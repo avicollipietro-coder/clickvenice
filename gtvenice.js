@@ -86,7 +86,7 @@ const UI_CSS = `
   #bAds,#bReload{display:none;position:fixed;z-index:4;width:58px;height:58px;font-size:10px}
   #bAds{right:calc(196px + var(--safe-r));bottom:calc(110px + var(--safe-b));background:rgba(20,60,120,.55)} html.gtvFP.gtvArmed #bAds{display:grid} html.gtvAds #bAds{background:#2f7bd9}
   #bReload{right:calc(196px + var(--safe-r));bottom:calc(36px + var(--safe-b))} html.gtvArmed #bReload{display:grid} #bReload.off{opacity:.35}
-  #ammo{position:fixed;z-index:3;right:calc(20px + var(--safe-r));bottom:calc(205px + var(--safe-b));display:none;color:#fff;font:italic 900 34px/1 system-ui;text-shadow:0 2px 4px #000;pointer-events:none}
+  #ammo{position:fixed;z-index:3;right:calc(22px + var(--safe-r));bottom:calc(300px + var(--safe-b));display:none;color:#fff;font:italic 900 34px/1 system-ui;text-shadow:0 2px 4px #000;pointer-events:none}
   #ammo span{font-size:16px;opacity:.8;margin-left:4px} #ammo.low b{color:#ff5a4a} html.gtvArmed #ammo{display:block}
   html.gtvBoat #ammo, html.gtvBoat #bAds, html.gtvBoat #bReload, html.gtvPass #ammo, html.gtvPass #bAds, html.gtvPass #bReload{display:none!important}
   html.gtvAds #xhair{display:none!important}
@@ -3182,7 +3182,7 @@ function gunTick(dt, now){
   const dy = angDiff(GUN.yaw0 ?? S.yaw, S.yaw); GUN.yaw0 = S.yaw; GUN.sw = ((GUN.sw || 0) + dy * .004) * Math.exp(-dt * 9);
   let rl = 0; if (GUN.rl > 0){ const t = 1 - GUN.rl / GUN.RL; rl = Math.sin(Math.min(1, t * 1.15) * Math.PI); }
   const R = V.root;
-  R.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.165 * (1 - a) - .107 * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .07, -.36 * (1 - a) - .29 * a + GUN.kick * .045);
+  R.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.165 * (1 - a) - .107 * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .07, -.36 * (1 - a) - .44 * a + GUN.kick * .045);
   R.rotation.set(GUN.kick * (.22 - a * .1) + rl * .35, .06 * (1 - a) + GUN.sw * 2, rl * .55 + Math.sin(ph * .5) * .01 * mv);
   // carrello: arretra a ogni colpo; resta aperto a caricatore vuoto finché non ricarichi
   const sl = GUN.mag <= 0 && GUN.rl <= 0 ? 1 : GUN.rl > 0 ? (1 - GUN.rl / GUN.RL < .8 ? 1 : 0) : GUN.slide;
