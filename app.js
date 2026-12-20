@@ -13822,6 +13822,19 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 function gtvBoot(){
   document.documentElement.classList.add("gtv");
+  const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
+  if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
+    const pick = br => { if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
+    $("#gmStoria").onclick = () => { haptic(); pick(false); };
+    $("#gmBR").onclick = () => { haptic(); pick(true); };
+    $("#gmEsci").onclick = () => { location.href = "./"; };
+    return;
+  }
+  gtvStart();
+}
+function gtvStart(){
+  // il menu resta sopra finché la schermata di caricamento del gioco (#load) non c'è, così la mappa di clickVenice non si vede mai
+  const mw = setInterval(() => { if (document.getElementById("load")){ clearInterval(mw); document.documentElement.classList.remove("gtvMenu"); } }, 100);
   const t = setInterval(() => {
     if (!map || !map.isStyleLoaded || !map.isStyleLoaded()) return;
     clearInterval(t);
