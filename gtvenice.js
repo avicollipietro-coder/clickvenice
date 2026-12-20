@@ -82,7 +82,19 @@ const UI_CSS = `
   #misCard em{font:italic 900 12px/1 system-ui;letter-spacing:.12em;color:#ffc400} #misCard b{display:block;font:italic 900 26px/1.1 system-ui;margin:6px 0 8px;text-transform:uppercase}
   #misCard .mb{display:flex;gap:10px;margin-top:14px} #misCard button{flex:1;min-height:46px;border-radius:12px;border:0;font:italic 900 15px/1 system-ui;text-transform:uppercase}
   #misGo{background:#ffc400;color:#111} #misNo{background:#2a2c31;color:#fff}
-  #bShoot{display:none;background:rgba(160,20,20,.6)} html.gtvFP #bShoot{display:grid} html.gtvFP #bJump{display:none}
+  #bShoot{display:none;background:rgba(160,20,20,.6)} html.gtvFP #bShoot, html.gtvArmed #bShoot{display:grid} html.gtvFP #bJump{display:none}
+  #bAds,#bReload{display:none;position:fixed;z-index:4;width:58px;height:58px;font-size:10px}
+  #bAds{right:calc(196px + var(--safe-r));bottom:calc(110px + var(--safe-b));background:rgba(20,60,120,.55)} html.gtvFP.gtvArmed #bAds{display:grid} html.gtvAds #bAds{background:#2f7bd9}
+  #bReload{right:calc(196px + var(--safe-r));bottom:calc(36px + var(--safe-b))} html.gtvArmed #bReload{display:grid} #bReload.off{opacity:.35}
+  #ammo{position:fixed;z-index:3;right:calc(20px + var(--safe-r));bottom:calc(205px + var(--safe-b));display:none;color:#fff;font:italic 900 34px/1 system-ui;text-shadow:0 2px 4px #000;pointer-events:none}
+  #ammo span{font-size:16px;opacity:.8;margin-left:4px} #ammo.low b{color:#ff5a4a} html.gtvArmed #ammo{display:block}
+  html.gtvBoat #ammo, html.gtvBoat #bAds, html.gtvBoat #bReload, html.gtvPass #ammo, html.gtvPass #bAds, html.gtvPass #bReload{display:none!important}
+  html.gtvAds #xhair{display:none!important}
+  #hitm{position:fixed;z-index:3;left:50%;top:45%;width:26px;height:26px;margin:-13px 0 0 -13px;display:none;pointer-events:none}
+  #hitm.on{display:block} #hitm i{position:absolute;left:12px;width:2px;height:8px;background:#fff;box-shadow:0 0 2px #000}
+  #hitm i:nth-child(1){top:0;transform:rotate(45deg);transform-origin:1px 13px} #hitm i:nth-child(2){top:0;transform:rotate(135deg);transform-origin:1px 13px}
+  #hitm i:nth-child(3){top:0;transform:rotate(225deg);transform-origin:1px 13px} #hitm i:nth-child(4){top:0;transform:rotate(315deg);transform-origin:1px 13px}
+  #hitm.kill i{background:#ff3b30}
   #xhair{position:fixed;z-index:3;left:50%;top:42%;width:34px;height:34px;margin:-17px 0 0 -17px;display:none;pointer-events:none}
   #xhair i{position:absolute;background:#fff;box-shadow:0 0 2px #000,0 0 1px #000}
   #xhair i:nth-child(1){left:16px;top:0;width:2px;height:11px} #xhair i:nth-child(2){left:16px;bottom:0;width:2px;height:11px}
@@ -91,7 +103,7 @@ const UI_CSS = `
   #xhair.hit i{background:#ff3b30} #xhair.hit{transform:scale(1.25)}
   html.gtvFP #xhair{display:block}
   #fpGun{position:fixed;z-index:2;right:12%;bottom:-6px;width:min(46vw,260px);display:none;pointer-events:none;transform-origin:70% 100%;transition:transform .09s ease-out}
-  html.gtvFP.gtvArmed #fpGun{display:block}
+  html.gtvFP.gtvArmed #fpGun{display:none}
   #fpGun.kick{transform:translateY(16px) rotate(-7deg);transition:none}
   #fpFlash{position:absolute;left:4%;top:-2%;width:34%;opacity:0} #fpGun.kick #fpFlash{opacity:1}
   html.gtvFP #bPunch{grid-column:1}
@@ -262,6 +274,10 @@ const UI_HTML = `
 <div id="misCard"><div><em>NUOVA MISSIONE</em><b>La rimozione</b><p>Esci dal Tortuga in Campo dei Gesuiti: una patana si sta portando via il tuo Cofano MT a rimorchio verso il Tronchetto. Ruba una barchetta, raggiungila e passa sopra la corda del traino.</p>
 <div class="mb"><button id="misGo">Inizia</button><button id="misNo">Dopo</button></div></div></div>
 <div id="xhair"><i></i><i></i><i></i><i></i><b></b></div>
+<div id="hitm"><i></i><i></i><i></i><i></i></div>
+<div id="ammo" class="hud"><b>12</b><span>/ 36</span></div>
+<button class="ab" id="bAds">Mira</button>
+<button class="ab" id="bReload">Ricarica</button>
 <div id="fpGun"><svg viewBox="0 0 200 170"><defs><linearGradient id="fpg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4d52"/><stop offset="1" stop-color="#15171a"/></linearGradient>
 <linearGradient id="fps" x1="0" x2="1"><stop offset="0" stop-color="#c79a76"/><stop offset="1" stop-color="#8e6246"/></linearGradient></defs>
 <path d="M58 40 L150 38 L156 46 L156 70 L60 72 Z" fill="url(#fpg)" stroke="#000" stroke-width="2"/>
@@ -286,7 +302,7 @@ const UI_HTML = `
   <p id="lt">Carico il personaggio…</p>
   <div id="bar"><i></i></div>
   <button id="go">GIOCA</button>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0.</small>
 </div>
 
 <div id="info"><div>
@@ -297,7 +313,7 @@ const UI_HTML = `
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
   </ul>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0.</small>
   <button id="bClose">Torna a giocare</button>
 </div></div>
 
@@ -438,7 +454,9 @@ const layer = {
     const mc = maplibregl.MercatorCoordinate.fromLngLat([S.lng, S.lat], 0), k = mc.meterInMercatorCoordinateUnits();   // origine = il personaggio
     const l = new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new THREE.Vector3(k, -k, k)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     cam.projectionMatrix = new THREE.Matrix4().fromArray(mm).multiply(l); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    const t0 = performance.now(); renderer.resetState(); renderer.render(scene, cam); PERF.me += performance.now() - t0;
+    const t0 = performance.now(); renderer.resetState(); renderer.render(scene, cam);
+    if (FP.on && S.gun && GUN.vm){ renderer.clearDepth(); renderer.render(VM.scene, VM.cam); }
+    PERF.me += performance.now() - t0;
   }
 };
 const cam = new THREE.Camera();
@@ -457,6 +475,9 @@ function makeRig(model, idleClip, A){
   const air = act("Jump_Loop", 1), land = act("Jump_Land", 1), punch = act("Punch_Cross", 1), dance = act("Dance_Loop", 1);
   const vlt = act("ClimbUp_1m", 1); if (vlt){ vlt.setLoop(THREE.LoopOnce); vlt.clampWhenFinished = true; }
   const swF = act("Swim_Fwd_Loop", 1), swI = act("Swim_Idle_Loop", 1), drv = act("Driving_Loop", 1), sit = act("Sitting_Idle_Loop", 1);
+  // pistola puntata (solo braccia, collo e testa di Pistol_Aim_Neutral), si somma alla camminata
+  const aimSrc = A.Pistol_Aim_Neutral && A.Pistol_Aim_Neutral.clip, aimA = aimSrc ? mixer.clipAction(new THREE.AnimationClip("aimUp", aimSrc.duration, aimSrc.tracks.filter(t => /Clavicle|Upperarm|Forearm|_Hand_|Neck|Head/.test(t.name)))) : null;
+  if (aimA){ aimA.play(); aimA.setEffectiveWeight(0); }
   const R = { ph: 0, lift: 0, air: 0, land: 0, landT: 9, punch: 0, punchT: 9, dance: 0, dancing: false, VW: LOC[0] ? LOC[0].v : 1.5, VJ: LOC[1] ? LOC[1].v : 4, VS: LOC[2] ? LOC[2].v : 5.3, sprintW: 0, jogW: 0 };
   const v3 = new THREE.Vector3(), feet = []; model.traverse(o => { if (o.isBone && /CC_Base_[LR]_Foot_/.test(o.name)) feet.push(o); });
   const footY = () => { let m = Infinity; for (const b of feet){ b.getWorldPosition(v3); model.worldToLocal(v3); m = Math.min(m, v3.y); } return m; };
@@ -497,6 +518,7 @@ function makeRig(model, idleClip, A){
     const ks = (1 - R.swim) * (1 - R.seat) * (1 - R.vault); O *= (1 - R.seat) * (1 - R.vault);
     if (idle) idle.setEffectiveWeight(wi * (1 - O) * ks); else if (LOC[0]) w[0] += wi;
     LOC.forEach((x, i) => x.a.setEffectiveWeight(w[i] * (1 - O) * ks));
+    R.aimW = ease(R.aimW || 0, R.aiming ? 1 : 0, 8); if (aimA) aimA.setEffectiveWeight(R.aimW * 3 * ks * (1 - R.punch));
     mixer.update(dt);
     if (!(R.n = (R.n || 0) + 1) || R.n % 3 === 0){ model.updateMatrixWorld(true); R.liftT = Math.max(0, rest - footY()) * (1 - R.air) * (1 - R.swim) * (1 - R.seat) * (1 - (R.vault || 0)) * (clim ? 0 : 1); }   // i piedi non vanno mai sotto terra
     R.lift += ((R.liftT || 0) - R.lift) * Math.min(1, dt * 20);
@@ -1849,7 +1871,7 @@ function cloneSkinned(src){
   return c;
 }
 const npcBone = (root, re) => { let b = null; root.traverse(o => { if (o.isBone && re.test(o.name)) b = o; }); return b; };
-function pistolMesh(){ const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x1b1b1d });
+function pistolMesh(){ const G3 = pistolGLB(); if (G3) return G3; const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: 0x1b1b1d });
   const sl = new THREE.Mesh(new THREE.BoxGeometry(.03, .035, .17), m); sl.position.set(0, .02, .05); g.add(sl);
   const gr = new THREE.Mesh(new THREE.BoxGeometry(.028, .1, .045), m); gr.position.set(0, -.03, -.015); gr.rotation.x = -.25; g.add(gr); return g; }
 function vestTex(){ const c = document.createElement("canvas"); c.width = 256; c.height = 128; const x = c.getContext("2d");
@@ -1941,7 +1963,7 @@ function npcTick(dt, now){
   }
   // pistola per terra: «Prendi la pistola»
   const G = NPC.gunDrop; let near = false;
-  if (G){ const ge = (G.lng - S.lng) * k.x, gn = (G.lat - S.lat) * k.y; G.m.position.set(ge, .03, -gn); near = !S.gun && Math.hypot(ge, gn) < 1.6 && !S.boat; }
+  if (G){ const ge = (G.lng - S.lng) * k.x, gn = (G.lat - S.lat) * k.y; G.m.position.set(ge, .03, -gn); near = Math.hypot(ge, gn) < 1.6 && !S.boat; if (near) $("#bGun span").textContent = S.gun ? "Prendi i caricatori" : "Prendi la pistola"; }
   if (near !== NPC.gunShown){ NPC.gunShown = near; $("#bGun").style.display = near ? "flex" : "none"; }
 }
 function npcPunch(){
@@ -1964,10 +1986,12 @@ function npcKill(n){
   if (n.gun && !NPC.gunDrop){ const m = n.gun; m.parent && m.parent.remove(m); const g = new THREE.Group(); m.position.set(0, 0, 0); m.rotation.set(Math.PI / 2, 0, Math.random() * 6); g.add(m); g.scale.setScalar(MAN_K); scene.add(g);
     m.scale.set(1, 1, 1); const p = gmOff(n, (n.hdg + 70) % 360, .6); NPC.gunDrop = { lat: p.lat, lng: p.lng, m: g, gun: m, from: n }; }
 }
-function takeGun(){ const G = NPC.gunDrop; if (!G || S.gun) return; scene.remove(G.m); NPC.gunDrop = null; S.gun = true;
+function takeGun(){ const G = NPC.gunDrop; if (!G) return;
+  if (S.gun){ scene.remove(G.m); NPC.gunDrop = null; GUN.res += 24; gunHud(); $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso due caricatori (+24 colpi)", 2000); return; }
+  scene.remove(G.m); NPC.gunDrop = null; S.gun = true; GUN.mag = GUN.cap; GUN.res = 36; GUN.rl = 0; setTimeout(gunHud, 0);
   const hand = npcBone(model, /CC_Base_R_Hand_?\d*$/), m = G.gun; G.from.gun = pistolMesh();
   if (hand){ man.updateMatrixWorld(true); const P = new THREE.Vector3(); hand.getWorldPosition(P); man.worldToLocal(P); m.position.set(P.x - .02, P.y - .03, P.z + .06); m.rotation.set(0, 0, 0); man.add(m); man.updateMatrixWorld(true); hand.attach(m); }
-  $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso la pistola del vigile", 2200); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){}
+  GUN.hand = m; $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso la pistola del vigile: 12 colpi + 36", 2400); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){}
 }
 /* barche NPC: girano da sole dove c'è acqua (sonde davanti a ventaglio), rallentano in curva, evitano rive, bricole e altre barche */
 function npcBoatsBuild(){ NPC.boats = []; if (/[?&]nonpc=1/.test(location.search)) return; (NPC.preBoats || []).forEach((m, i) => { if (!m) return;
@@ -2919,7 +2943,12 @@ $("#bJump").addEventListener("pointerdown", e => { e.preventDefault(); jump(); }
 const punchNow = () => { if (playing && rig && S.y <= 0 && !S.cl){ rig.dancing = false; rig.doPunch(); setTimeout(npcPunch, 260); } };
 $("#bPunch").addEventListener("pointerdown", e => { e.preventDefault(); if (FP.on) S.hdg = S.yaw; punchNow(); });
 $("#bShoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); shoot(); });
-addEventListener("keydown", e => { if (e.code === "KeyX" || e.code === "Enter" && FP.on) shoot(); });
+addEventListener("keydown", e => { if (e.code === "KeyX" || e.code === "Enter" && FP.on) shoot(); if (e.code === "KeyR" && !S.boat) gunReload(); if (e.code === "KeyZ" && FP.on && S.gun) GUN.adsOn = !GUN.adsOn; });
+addEventListener("mousedown", e => { if (FP.on && S.gun && e.button === 2 && e.target && e.target.tagName === "CANVAS"){ GUN.adsOn = true; e.preventDefault(); } });
+addEventListener("mouseup", e => { if (e.button === 2) GUN.adsOn = false; });
+addEventListener("contextmenu", e => { if (FP.on && e.target && e.target.tagName === "CANVAS") e.preventDefault(); });
+$("#bReload").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); gunReload(); });
+$("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); GUN.adsOn = !GUN.adsOn; });
 addEventListener("mousedown", e => { if (FP.on && e.button === 0 && e.target && e.target.tagName === "CANVAS") shoot(); });
 addEventListener("keydown", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
 addEventListener("keyup", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
@@ -2960,7 +2989,7 @@ function hint(t, ms){ const h = $("#hint"); h.textContent = t; h.style.opacity =
 const FP = { fov: 60, eye: 1.62, shotT: 0, aim: -4, NPC_H: 1.76 };   // aim = mira in gradi sopra (+) o sotto (−) l'orizzonte; altezza degli NPC × MAN_K
 const fpActive = () => !!(VIEWS[S.view] && VIEWS[S.view].fp && !S.boat && !S.cl);
 function fpSet(on){
-  if (on === FP.on) return; FP.on = on; document.documentElement.classList.toggle("gtvFP", on);
+  if (on === FP.on) return; FP.on = on; document.documentElement.classList.toggle("gtvFP", on); if (!on){ GUN.adsOn = false; GUN.ads = 0; FP.fov = 60; }
   if (VIEWS[S.view] && VIEWS[S.view].fp){ S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; }   // in barca o arrampicandosi la prima persona lascia la visuale normale
   try{ map.transform.fov = on ? FP.fov : 36.87; }catch(e){}
   if (model) model.visible = !on;
@@ -2979,7 +3008,7 @@ function fpCam(){
   const now = performance.now(); if (now - (FP.xT || 0) > 500){ FP.xT = now; try{ const far = gmOff(S, S.yaw, 3000), pt = map.project([far.lng, far.lat]), H = map.getCanvas().clientHeight || innerHeight;
     if (isFinite(pt.y) && pt.y > 0 && pt.y < H) FP.hy = pt.y / H; }catch(e){} }
   // il mirino si sposta in su e in giù (trascinando la visuale): orizzonte + angolo di mira
-  { const H = 1, f = 1 / Math.tan(FP.fov / 2 * Math.PI / 180), y0 = .5 - .5 * f * Math.tan(5 * Math.PI / 180), ya = .5 - .5 * f * Math.tan((5 + FP.aim) * Math.PI / 180);
+  { const H = 1, f = 1 / Math.tan(FP.fov / 2 * Math.PI / 180), y0 = .5 - .5 * f * Math.tan(5 * Math.PI / 180), ya = .5 - .5 * f * Math.tan((5 + FP.aim + (FP.rec || 0)) * Math.PI / 180);
     const y = (FP.hy ?? y0) + (ya - y0); if (Math.abs(y - (FP.yS || 0)) > .001){ FP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; } }
   return { center: [c.lng, c.lat], bearing: S.yaw, pitch: 85, zoom: z };
 }
@@ -2991,28 +3020,179 @@ function shotSnd(){ const c = SND.ensure(); if (!c || !SND.on) return; const out
   og.gain.setValueAtTime(.7, t); og.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(og); og.connect(out); o.start(t); o.stop(t + .25);
   // eco tra le case
   const dl = c.createDelay(); dl.delayTime.value = .14; const eg = c.createGain(); eg.gain.value = .22; g.connect(dl); dl.connect(eg); eg.connect(out); }
+/* ---------- pistola 3D e sparo «come COD» ----------
+   Modello «Pistol» di loafbrr (OpenGameArt, CC0): gtvenice/pistola.glb (texture webp 512, 2,4 mila triangoli), canna lungo +x, impugnatura in basso.
+   Colpo istantaneo (hitscan) dagli occhi lungo il mirino in prima persona; in terza persona dal petto con mira assistita sul più vicino davanti.
+   Prima persona: pistola vera in mano in una scena a parte (VM) disegnata sopra tutto dopo clearDepth, con rinculo, carrello che arretra,
+   bossolo, vampata, mira di precisione (tasto MIRA) e ricarica animata. Caricatore 12 colpi + riserva (GUN.mag/GUN.res). */
+const GUN = { glb: null, cap: 12, mag: 12, res: 36, rl: 0, RL: 1.5, kick: 0, slide: 0, ads: 0, adsOn: false, shotT: 0, last: 0, fx: [], hand: null, vm: null };
+const VM = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(54, 1, .01, 20) };
+VM.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x40362e, 1.5)); { const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(-.6, 1, .5); VM.scene.add(l); }
+VM.flashL = new THREE.PointLight(0xffb84a, 0, 2, 2); VM.scene.add(VM.flashL);
+const gunFlashTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
+  const g = x.createRadialGradient(64, 64, 2, 64, 64, 60); g.addColorStop(0, "rgba(255,255,230,1)"); g.addColorStop(.25, "rgba(255,200,90,.9)"); g.addColorStop(1, "rgba(255,120,20,0)");
+  x.fillStyle = g; x.beginPath(); for (let i = 0; i < 16; i++){ const a = i / 16 * Math.PI * 2, r = i % 2 ? 22 : 62; x.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } x.fill();
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+const gunFlashMat = new THREE.SpriteMaterial({ map: gunFlashTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+// luce della vampata nel mondo (sempre presente a intensità 0: accenderla e spegnerla ricompilerebbe i materiali)
+const gunLight = new THREE.PointLight(0xffb060, 0, 9, 2); scene.add(gunLight);
+const gunWFlash = new THREE.Sprite(gunFlashMat); gunWFlash.scale.setScalar(.35); gunWFlash.visible = false; gunWFlash.renderOrder = 9; scene.add(gunWFlash);
+// scia del proiettile e schegge dell'impatto: un solo disegno ciascuno
+const TRACER = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.5),
+  new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
+TRACER.visible = false; TRACER.frustumCulled = false; scene.add(TRACER);
+const PART_N = 160, PARTS = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), PART_N);
+PARTS.setColorAt(0, new THREE.Color()); PARTS.count = 0; PARTS.frustumCulled = false; PARTS.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(PARTS);
+const PART = [];   // { a: ancoraggio lat/lng, p, v, life, t, s, c }
+function gunMats(root){ root.traverse(o => { if (!o.isMesh) return; const m = o.material;
+  o.material = new THREE.MeshPhongMaterial({ map: m.map, normalMap: m.normalMap, color: 0xffffff, specular: 0x5a5a5a, shininess: 70 }); o.castShadow = false; }); }
+new GLTFLoader().load("gtvenice/pistola.glb?v=1", g => { GUN.glb = g.scene; gunMats(GUN.glb); }, undefined, () => {});
+/* pistola da tenere in mano (personaggio, vigili, per terra): canna verso +z, impugnatura al centro come la vecchia scatola; "muzzle" = volata */
+function pistolGLB(){ if (!GUN.glb) return null; const w = new THREE.Group(), c = GUN.glb.clone(); c.rotation.y = -Math.PI / 2; c.position.set(0, -.09, .035); w.add(c);
+  const mz = new THREE.Object3D(); mz.name = "muzzle"; mz.position.set(0, .058, .19); w.add(mz); return w; }
+/* pistola in prima persona: perno sull'impugnatura, canna verso −z, mirini sull'asse a y = .107 */
+function gunVM(){ if (GUN.vm || !GUN.glb) return GUN.vm; const root = new THREE.Group(), c = GUN.glb.clone(); c.rotation.y = Math.PI / 2; c.position.set(0, -.06, -.05); root.add(c);
+  c.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  const P = {}; ["Pistol_Slide", "Pistol_Slide4", "Pistol_Barrel", "Pistol_Hammer", "Pistol_Magazine.001"].forEach(n => { const o = c.getObjectByName(n); if (o) P[n] = { o, x: o.position.x, y: o.position.y }; });
+  const fl = new THREE.Sprite(gunFlashMat); fl.position.set(0, .09, -.24); fl.scale.setScalar(.13); fl.visible = false; root.add(fl);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(.0045, .0045, .02, 8), new THREE.MeshPhongMaterial({ color: 0xc8962e, specular: 0xffe08a, shininess: 90 })); shell.visible = false; VM.scene.add(shell);
+  VM.scene.add(root); GUN.vm = { root, P, fl, shell, sh: null }; return GUN.vm; }
+function gunSnd(kind){ const c = SND.ensure(); if (!c || !SND.on) return; const out = stepFx(), t = c.currentTime;
+  const tick = (at, f, d, v) => { const n = Math.floor(c.sampleRate * d), b = c.createBuffer(1, n, c.sampleRate), x = b.getChannelData(0);
+    for (let i = 0; i < n; i++) x[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * d * .25));
+    const s = c.createBufferSource(); s.buffer = b; const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f; bp.Q.value = 3; const g = c.createGain(); g.gain.value = v;
+    s.connect(bp); bp.connect(g); g.connect(out); s.start(t + at); };
+  if (kind === "dry"){ tick(0, 3200, .03, .5); return; }
+  if (kind === "out"){ tick(0, 1800, .05, .5); tick(.05, 900, .08, .35); return; }
+  if (kind === "in"){ tick(0, 1400, .05, .6); tick(.03, 2600, .04, .4); return; }
+  if (kind === "rack"){ tick(0, 2200, .05, .55); tick(.11, 1600, .06, .6); return; }
+  if (kind === "shell"){ tick(.35, 5200, .03, .18); tick(.45, 4600, .03, .1); return; } }
+function gunHud(){ const a = $("#ammo"); if (!a) return; a.querySelector("b").textContent = GUN.rl > 0 ? "··" : GUN.mag; a.querySelector("span").textContent = "/ " + GUN.res;
+  a.classList.toggle("low", GUN.mag <= 3); $("#bReload").classList.toggle("off", GUN.mag >= GUN.cap || !GUN.res || GUN.rl > 0); }
+function gunReload(){ if (!S.gun || GUN.rl > 0 || GUN.mag >= GUN.cap) return; if (!GUN.res){ hint("Niente caricatori: prendili alla pistola di un altro vigile", 2200); return; }
+  GUN.rl = GUN.RL; GUN.adsOn = false; gunSnd("out"); setTimeout(() => gunSnd("in"), 700); setTimeout(() => gunSnd("rack"), 1150); gunHud(); }
+function hitMark(kill){ const h = $("#hitm"); if (!h) return; h.className = kill ? "on kill" : "on"; h.style.top = FP.on ? ((FP.yS ?? .45) * 100).toFixed(2) + "%" : "45%";
+  clearTimeout(hitMark.t); hitMark.t = setTimeout(() => h.className = "", kill ? 320 : 170); }
+/* schegge: tipo «muro» (polvere di intonaco), «metallo» (scintille), «sangue», «acqua» (spruzzo) */
+function gunBurst(at, kind, nrm){ const k = gmM(S.lat), A = { lat: S.lat, lng: S.lng };
+  const C = { muro: [0xd8cdb8, 0xb8ab94, 0x9b8f7c], metallo: [0xffd27a, 0xffa53a, 0xfff2c0], sangue: [0x8a0a0a, 0xb01212, 0x5a0606], acqua: [0xeaf6f4, 0xcfe9e6, 0xffffff], terra: [0x8f8576, 0xb2a894, 0x6e665a] }[kind] || [0xcccccc];
+  const n = kind === "acqua" ? 16 : kind === "sangue" ? 14 : 10;
+  for (let i = 0; i < n && PART.length < PART_N; i++){ const sp = kind === "metallo" ? 6 : kind === "acqua" ? 2.2 : 2.6;
+    const v = new THREE.Vector3((Math.random() - .5) * sp, Math.random() * sp * (kind === "acqua" ? 1.8 : .9), (Math.random() - .5) * sp); if (nrm) v.addScaledVector(nrm, sp * .6);
+    PART.push({ a: A, p: at.clone(), v, life: (kind === "metallo" ? .25 : .55) + Math.random() * .35, t: 0, s: kind === "metallo" ? .02 : kind === "acqua" ? .06 : .035 + Math.random() * .03, c: new THREE.Color(C[i % C.length]), g: kind === "metallo" ? 6 : 9.8 }); } }
+function gunFxTick(dt){ const k = gmM(S.lat), M = new THREE.Matrix4(), q = new THREE.Quaternion();
+  let j = 0; for (let i = PART.length - 1; i >= 0; i--){ const P = PART[i]; P.t += dt; if (P.t > P.life){ PART.splice(i, 1); continue; } }
+  for (const P of PART){ P.v.y -= P.g * dt; P.p.addScaledVector(P.v, dt); if (P.p.y < 0){ P.p.y = 0; P.v.set(0, 0, 0); }
+    const ox = (P.a.lng - S.lng) * k.x, oz = -(P.a.lat - S.lat) * k.y, s = P.s * (1 - P.t / P.life * .7);
+    M.compose(new THREE.Vector3(P.p.x + ox, P.p.y, P.p.z + oz), q, new THREE.Vector3(s, s, s)); PARTS.setMatrixAt(j, M); PARTS.setColorAt(j, P.c); j++; }
+  PARTS.count = j; PARTS.instanceMatrix.needsUpdate = true; if (PARTS.instanceColor) PARTS.instanceColor.needsUpdate = true;
+  // scia: un tratto di 4 m che corre a 420 m/s dalla volata al punto colpito
+  const T = GUN.tr; if (T){ T.t += dt; const ox = (T.a.lng - S.lng) * k.x, oz = -(T.a.lat - S.lat) * k.y, d = T.t * 420;
+    if (d - 4 > T.len){ GUN.tr = null; TRACER.visible = false; }
+    else { const a = Math.max(0, d - 4), b = Math.min(T.len, d); TRACER.visible = b > a;
+      TRACER.position.set(T.o.x + T.d.x * b + ox, T.o.y + T.d.y * b, T.o.z + T.d.z * b + oz); TRACER.lookAt(TRACER.position.clone().add(T.d)); TRACER.scale.set(1, 1, Math.max(.01, b - a)); } }
+  if (GUN.flashT > 0){ GUN.flashT -= dt; if (GUN.flashT <= 0){ gunLight.intensity = 0; gunWFlash.visible = false; VM.flashL.intensity = 0; if (GUN.vm) GUN.vm.fl.visible = false; } } }
+/* dove va il colpo: il primo tra persone (testa = sfera, corpo = capsula), muri, tetti, barche, terra e acqua */
+function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K;
+  let best = null, bt = maxD, head = false;
+  const segHit = (ax, ay, az, by, r) => {   // capsula verticale da (ax,ay,az) a (ax,by,az): distanza minima tra raggio e segmento
+    const ux = d.x, uy = d.y, uz = d.z, w0x = o.x - ax, w0y = o.y - ay, w0z = o.z - az, L = by - ay;
+    const b = uy, a = 1, c = 1, dd = ux * w0x + uy * w0y + uz * w0z, e = w0y, den = a * c - b * b;
+    let sc, tc; if (den < 1e-6){ sc = 0; tc = e; } else { sc = (b * e - c * dd) / den; tc = (a * e - b * dd) / den; }
+    tc = Math.max(0, Math.min(L, tc)); sc = Math.max(0, (tc * b - dd)); const px = o.x + ux * sc - ax, py = o.y + uy * sc - (ay + tc), pz = o.z + uz * sc - az;
+    return Math.hypot(px, py, pz) < r ? sc : null; };
+  const sph = (cx, cy, cz, r) => { const lx = o.x - cx, ly = o.y - cy, lz = o.z - cz, b = lx * d.x + ly * d.y + lz * d.z, c = lx * lx + ly * ly + lz * lz - r * r, h = b * b - c;
+    if (h < 0) return null; const t = -b - Math.sqrt(h); return t > 0 ? t : null; };
+  for (const n of NPC.peds){ if (!n.placed || !n.alive || !n.root || !n.root.visible) continue;
+    const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, y = n.y || 0; if (Math.hypot(x - o.x, z - o.z) > bt + 1) continue;
+    const th = sph(x, y + H * .925, z, .13 * MAN_K * 1.15); if (th !== null && th < bt){ bt = th; best = n; head = true; continue; }
+    const tb = segHit(x, y + H * .08, z, y + H * .82, .24 * MAN_K); if (tb !== null && tb < bt){ bt = tb; best = n; head = false; } }
+  // mondo: si avanza a passi di 30 cm (fino alla persona colpita o al massimo)
+  let hit = null; const ll = { lat: 0, lng: 0 };
+  for (let t = .25; t < bt; t += .3){ const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; ll.lat = S.lat - z / k.y; ll.lng = S.lng + x / k.x;
+    if (HOUSE.in || BIA.in){ if (y < 3.2 && (HOUSE.in ? houseBlocked(ll) : biaBlocked(ll))){ hit = { t, kind: "muro" }; break; } if (y < 0){ hit = { t, kind: "terra" }; break; } continue; }
+    if (y < 1.4 && boats.some(B => B.placed !== false && B.m && boatDistP(B, ll) < .1)){ hit = { t, kind: "metallo" }; break; }
+    let solid = false; for (const s of slabAt(ll)) if (y >= s.bot && y <= s.top){ solid = true; break; }
+    if (solid){ hit = { t, kind: "muro" }; break; }
+    const b = bits(ll);
+    if (b !== null && (b & 2)){ const h = bldH(ll), hh = h === undefined ? 10 : h; if ((b & 4) ? (y > 2.6 && y < hh) : y < hh){ hit = { t, kind: "muro" }; break; } }
+    if (y < .02){ hit = { t, kind: inWater(ll) ? "acqua" : "terra" }; break; } }
+  if (hit) return { t: hit.t, kind: hit.kind };
+  if (best) return { t: bt, npc: best, head };
+  return { t: maxD, kind: null };
+}
+// mira assistita in terza persona: chi è più vicino al centro davanti a te (entro 16° e 45 m)
+function gunAssist(o){ const k = gmM(S.lat); let best = null, bs = 1e9;
+  for (const n of NPC.peds){ if (!n.placed || !n.alive || !n.root || !n.root.visible) continue; const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, dd = Math.hypot(x, z);
+    if (dd > 45 || dd < .3) continue; const a = Math.abs(angDiff(S.yaw, Math.atan2(x, -z) * 180 / Math.PI)); if (a > 16) continue; const s = a * 2 + dd; if (s < bs){ bs = s; best = { n, x, z }; } }
+  if (!best) return null; const y = (best.n.y || 0) + FP.NPC_H * MAN_K * .62, v = new THREE.Vector3(best.x - o.x, y - o.y, best.z - o.z); return { n: best.n, d: v.normalize() }; }
 function shoot(){
-  if (!playing || !FP.on) return;
-  if (!S.gun){ hint("Ti serve una pistola: prendila a un vigile (tre pugni)", 2400); return; }
-  const now = performance.now(); if (now - FP.shotT < 280) return; FP.shotT = now;
-  shotSnd(); if (navigator.vibrate) try{ navigator.vibrate(30); }catch(e){}
-  const G = $("#fpGun"); G.classList.add("kick"); setTimeout(() => G.classList.remove("kick"), 70);
-  S.yaw = (S.yaw + (Math.random() - .5) * .8 + 360) % 360;   // un filo di rinculo
-  // il colpo va dritto dagli occhi lungo la visuale: si ferma al primo muro più alto degli occhi
-  const Z = (S.swim ? .35 : FP.eye * MAN_K) + S.fl, k = gmM(S.lat), yr = S.yaw * Math.PI / 180, sx = Math.sin(yr), cy = Math.cos(yr);
-  let wall = 90; for (let d = 1; d < 90; d += .6){ if (blockedAt(gmOff(S, S.yaw, d), Z)){ wall = d; break; } }
-  let best = null, bf = wall;
-  for (const n of NPC.peds){ if (!n.placed || !n.alive || !n.root.visible) continue;
-    const e = (n.lng - S.lng) * k.x, nn = (n.lat - S.lat) * k.y, f = e * sx + nn * cy, l = e * cy - nn * sx;
-    const hgt = Z + f * Math.tan(FP.aim * Math.PI / 180), top = FP.NPC_H * MAN_K;
-    if (f > .4 && f < bf && Math.abs(l) < .3 + f * .004 && hgt > 0 && hgt < top + .05){ bf = f; best = n; best.hitHead = hgt > top * .84; } }
+  if (!playing) return;
+  if (S.boat || S.cl || S.swim || RESC.st === "ride") return;
+  if (!S.gun){ if (FP.on) hint("Ti serve una pistola: prendila a un vigile (un pugno)", 2400); return; }
+  const now = performance.now(); if (now - GUN.shotT < 150 || GUN.rl > 0) return;
+  if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
+  GUN.shotT = now; GUN.last = now; GUN.mag--; gunHud();
+  shotSnd(); gunSnd("shell"); if (navigator.vibrate) try{ navigator.vibrate(28); }catch(e){}
+  const k = gmM(S.lat), base = S.fl + (S.y || 0) * MAN_K, yr = S.yaw * Math.PI / 180;
+  let o, d, mz;
+  if (FP.on){ const ar = (FP.aim + (FP.rec || 0)) * Math.PI / 180, ca = Math.cos(ar);
+    o = new THREE.Vector3(Math.sin(yr) * .12, FP.alt ?? base + FP.eye * MAN_K, -Math.cos(yr) * .12);
+    d = new THREE.Vector3(Math.sin(yr) * ca, Math.sin(ar), -Math.cos(yr) * ca);
+    // dispersione: piccola mirando, di più dal fianco e correndo
+    const sp = (GUN.ads > .6 ? .12 : .9 + Math.min(1.6, S.v * .35)) * Math.PI / 180;
+    const rx = new THREE.Vector3(Math.cos(yr), 0, Math.sin(yr)); d.applyAxisAngle(rx, (Math.random() - .5) * sp).applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp).normalize();
+    mz = o.clone().addScaledVector(d, .35).add(rx.multiplyScalar(GUN.ads > .6 ? 0 : .09)).add(new THREE.Vector3(0, GUN.ads > .6 ? -.03 : -.1, 0));
+    FP.rec = (FP.rec || 0) + (GUN.ads > .6 ? .7 : 1.2); S.yaw = (S.yaw + (Math.random() - .5) * (GUN.ads > .6 ? .35 : .7) + 360) % 360; GUN.kick = 1; GUN.slide = 1;
+    if (GUN.vm){ GUN.vm.fl.visible = true; GUN.vm.fl.material.rotation = Math.random() * 6; VM.flashL.intensity = 3; const sh = GUN.vm.shell; sh.visible = true; GUN.vm.sh = { t: 0 }; }
+  } else {
+    o = new THREE.Vector3(0, base + 1.3 * MAN_K, 0);
+    const as = gunAssist(o); if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; }
+    else d = new THREE.Vector3(Math.sin(yr), 0, -Math.cos(yr));
+    const sp = (as ? .6 : 1.5) * Math.PI / 180; d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp); d.y += (Math.random() - .5) * sp; d.normalize();
+    mz = null; const m = GUN.hand && GUN.hand.getObjectByName && GUN.hand.getObjectByName("muzzle"); if (m){ man.updateMatrixWorld(true); mz = new THREE.Vector3(); m.getWorldPosition(mz); }
+    if (!mz) mz = o.clone().addScaledVector(d, .6);
+    gunWFlash.position.copy(mz); gunWFlash.visible = true; GUN.aimT = now; }
+  gunLight.position.copy(mz); gunLight.intensity = 25; GUN.flashT = .055;
+  const r = gunTrace(o, d, 140), P = o.clone().addScaledVector(d, r.t);
+  // scia dalla volata al punto colpito
+  const td = P.clone().sub(mz), len = td.length(); if (len > .5){ GUN.tr = { a: { lat: S.lat, lng: S.lng }, o: mz.clone(), d: td.normalize(), len, t: 0 }; }
+  if (r.npc){ const n = r.npc, far = r.t > 30 ? .7 : 1, dmg = r.head ? 100 : Math.round(40 * far), dead = npcDamage(n, dmg);
+    gunBurst(P, "sangue", d.clone().negate()); hitMark(dead); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){}
+    hint(r.head ? "Colpo alla testa!" : dead ? "A terra" : "Colpito · vita " + n.hp, 1100); }
+  else if (r.kind) gunBurst(P.addScaledVector(d, -.05), r.kind, d.clone().negate());
   // chi sente lo sparo scappa, i vigili ti puntano
-  for (const n of NPC.peds){ if (!n.placed || !n.alive || n === best) continue; const d = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
-    if (d < 45 && n.st !== "aim" && n.st !== "flee"){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
-  const X = $("#xhair");
-  if (best){ X.classList.add("hit"); setTimeout(() => X.classList.remove("hit"), 160);
-    const head = best.hitHead, dead = npcDamage(best, head ? 100 : 25);
-    hint(head ? "Colpo alla testa!" : dead ? "A terra" : "Colpito · vita " + best.hp, 1100); }
+  for (const n of NPC.peds){ if (!n.placed || !n.alive || n === r.npc) continue; const dd = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
+    if (dd < 45 && n.st !== "aim" && n.st !== "flee"){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
+  if (!GUN.mag && GUN.res) setTimeout(gunReload, 260);
+}
+/* ogni fotogramma: pistola in prima persona (posa dal fianco ↔ mira, passo, rinculo, carrello, ricarica), effetti, rinculo del mirino */
+function gunTick(dt, now){
+  gunFxTick(dt); FP.rec = (FP.rec || 0) * Math.exp(-dt * 6);
+  if (rig) rig.aiming = !!S.gun && !FP.on && !S.boat && !S.swim && !S.cl && (S.v < 4.5 || now - GUN.last < 2500);
+  if (GUN.rl > 0){ GUN.rl -= dt; if (GUN.rl <= 0){ const n = Math.min(GUN.cap - GUN.mag, GUN.res); GUN.mag += n; GUN.res -= n; GUN.rl = 0; } gunHud(); }
+  const on = FP.on && S.gun; document.documentElement.classList.toggle("gtvAds", on && GUN.adsOn);
+  GUN.ads += ((on && GUN.adsOn && GUN.rl <= 0 ? 1 : 0) - GUN.ads) * Math.min(1, dt * 12);
+  { const f = 60 - 20 * GUN.ads; if (Math.abs(f - FP.fov) > .05){ FP.fov = f; if (FP.on) try{ map.transform.fov = f; }catch(e){} } }
+  if (!on) return; const V = gunVM(); if (!V) return;
+  const cv = map.getCanvas(), W = cv.clientWidth || innerWidth, Hh = cv.clientHeight || innerHeight;
+  VM.cam.aspect = W / Hh; VM.cam.fov = 54 - 8 * GUN.ads; VM.cam.setViewOffset(W, Hh, 0, (.5 - (FP.yS ?? .45)) * Hh, W, Hh); VM.cam.updateProjectionMatrix();
+  GUN.kick *= Math.exp(-dt * 14); GUN.slide = Math.max(0, GUN.slide - dt * 14);
+  const a = GUN.ads, mv = Math.min(1, S.v / 2.5) * (1 - a * .8), ph = now / 1000 * (5 + S.v * 1.2);
+  const dy = angDiff(GUN.yaw0 ?? S.yaw, S.yaw); GUN.yaw0 = S.yaw; GUN.sw = ((GUN.sw || 0) + dy * .004) * Math.exp(-dt * 9);
+  let rl = 0; if (GUN.rl > 0){ const t = 1 - GUN.rl / GUN.RL; rl = Math.sin(Math.min(1, t * 1.15) * Math.PI); }
+  const R = V.root;
+  R.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.165 * (1 - a) - .107 * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .07, -.36 * (1 - a) - .29 * a + GUN.kick * .045);
+  R.rotation.set(GUN.kick * (.22 - a * .1) + rl * .35, .06 * (1 - a) + GUN.sw * 2, rl * .55 + Math.sin(ph * .5) * .01 * mv);
+  // carrello: arretra a ogni colpo; resta aperto a caricatore vuoto finché non ricarichi
+  const sl = GUN.mag <= 0 && GUN.rl <= 0 ? 1 : GUN.rl > 0 ? (1 - GUN.rl / GUN.RL < .8 ? 1 : 0) : GUN.slide;
+  for (const n of ["Pistol_Slide", "Pistol_Slide4"]){ const p = V.P[n]; if (p) p.o.position.x = p.x - sl * .032; }
+  const B = V.P["Pistol_Barrel"]; if (B) B.o.position.x = B.x - sl * .008;
+  const M = V.P["Pistol_Magazine.001"]; if (M){ let off = 0, vis = true; if (GUN.rl > 0){ const t = 1 - GUN.rl / GUN.RL; if (t > .18 && t < .42) off = (t - .18) / .24 * .25; else if (t >= .42 && t < .55) vis = false; else if (t >= .55 && t < .75) off = (1 - (t - .55) / .2) * .2; }
+    M.o.position.y = M.y - off; M.o.visible = vis; }
+  // bossolo che vola a destra
+  if (V.sh){ V.sh.t += dt; const t = V.sh.t, S0 = new THREE.Vector3(.012, .11, -.06).applyMatrix4(R.matrixWorld);
+    V.shell.position.set(S0.x + t * 1.4, S0.y + t * 1.6 - 4.9 * t * t, S0.z + t * .3); V.shell.rotation.set(t * 30, 0, t * 22); if (t > .5){ V.sh = null; V.shell.visible = false; } }
 }
 /* ---------- telecamera "silenziosa" ----------
    map.jumpTo avvisa a ogni chiamata tutti gli ascoltatori di movestart/move/moveend (in Naviga una decina: 3D, zone, ricerche…)
@@ -3111,7 +3291,7 @@ function step(now){
   blob.visible = !FP.on && !S.boat && !S.swim && !(S.cl && S.cl.st !== "vault");
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
-    const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); bloodTick(dt); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
+    const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
   // telecamera
   // telecamera a molla: segue con un filo di ritardo e si allarga quando corri
