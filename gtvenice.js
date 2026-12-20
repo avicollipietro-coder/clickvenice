@@ -701,7 +701,7 @@ function sinkTick(now){
     if (t > 9 && S.boat !== B && B.br){ B.sink = null; B.gone = true; B.lat = 0; B.lng = 0; B.g.visible = false; continue; }   // Battle Royale: la barca affondata non torna
     if (t > 9 && S.boat !== B && B.toMag){ scene.remove(B.g); boats.splice(boats.indexOf(B), 1); continue; }
     if (t > 9 && S.boat !== B && B.restore){ B.restore = false; try{ rebuildBoat(B); }catch(e){} }
-    if (t > 9 && S.boat !== B){ B.sink = null; B.lat = B.home.lat; B.lng = B.home.lng; if (B.home.h != null) B.h = B.home.h; B.v = 0; B.thr = 0; B.lift = 0; B.pitch = 0; B.roll = 0; } }
+    if (t > 9 && S.boat !== B){ B.sink = null; B.cap = null; B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; B.lat = B.home.lat; B.lng = B.home.lng; if (B.home.h != null) B.h = B.home.h; B.v = 0; B.thr = 0; B.lift = 0; B.pitch = 0; B.roll = 0; } }
 }
 /* ---------- benzina: ogni barca ha la sua tanica (capacità e litri); consuma col gas (×4 rispetto al vero, così conta nel gioco),
    pesa (0,74 kg/l + la tanica): più benzina = barca più pesante = meno velocità e spunto. A secco il motore non tira. ---------- */
@@ -3276,6 +3276,7 @@ function step(now){
   else S.fallTop = null;
   if (S.boat){ boatDrive(S.boat, dt, ix, iy); S.v = 0; try{ SND.tick(dt, S.boat); }catch(e){} }
   if (S.boat || WAKE.pts.length) wakeTick(dt);
+  if (!BR.on){ try{ waveEmit(dt, now); if (S.boat) waveBoat(S.boat, dt, now); waveDraw(); }catch(e){ console.warn("onde", e); } }
   if (S.boat || ROO.mesh) rooTick(dt);
   routeTick(now);
   // personaggio: si inclina in curva come in un gioco vero
@@ -3741,7 +3742,7 @@ function boardTick(){
 }
 function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
   if (S.boat){ const B = S.boat; if (Math.abs(B.v) >= 1.5) return;
-    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); liftHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.planed = false; B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
+    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); liftHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.planed = false; if (!B.cap){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; } B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
     // all'ormeggio: sulla sua passerella; altrove: sulla riva più vicina (entro 25 m), se no in acqua di fianco alla barca
     const k = gmM(B.lat), home = Math.hypot((B.lat - B.home.lat) * k.y, (B.lng - B.home.lng) * k.x) < 6;
     let to = home ? B.pier : null;
@@ -3911,12 +3912,12 @@ function boatDrive(B, dt, ix, iy){
   if (JP){ if (B.planed){ lf = jd <= 0 ? 1 + .1 * jh / LIFT_OPT : Math.max(.45, 1.1 - .04 * jd - .025 * jd * jd); jVent = jd > 0 ? Math.min(1, jd / 3) : 0; }
     else if (jh > 3){ jAcc = Math.max(.3, 1 - .12 * (jh - 3)); jVent = B.thr > .3 ? Math.min(1, (jh - 3) / 5) : 0; } }
   B.thr += ((iy > .08 ? iy : iy < -.08 ? iy : 0) - B.thr) * Math.min(1, dt * 2.2);   // la manetta si apre e si chiude con dolcezza
-  const acc = 1.3 * (.8 + 12 * D.hp / (B.kgNow || D.kg)) * jAcc * (1 - .35 * ing);   // m/s² a tutto gas (+30% richiesto da Pietro): più CV e meno peso = più spunto
+  const acc = 1.3 * (.8 + 12 * D.hp / (B.kgNow || D.kg)) * jAcc * (1 - .35 * ing) * (B.air ? 0 : 1);   // in volo l'elica non spinge   // m/s² a tutto gas (+30% richiesto da Pietro): più CV e meno peso = più spunto
   let vt = B.thr >= 0 ? vmax * B.thr * tf * lf : 2.2 * B.thr;
   if (ing > 0) vt = Math.min(vt, vmax * (.45 - .1 * ing));   // ingavonata: resta sotto la velocità di planata   // in retro al massimo ~8 km/h
   if (B.thr > .02 && B.v < vt) B.v += acc * Math.max(.3, 1 - B.v / Math.max(vt, .1)) * dt;
   else if (B.thr < -.02 && B.v > vt) B.v -= 1.6 * dt;
-  else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (.35 + .045 * Math.abs(B.v)) * dt * 2.2);   // senza gas l'acqua frena
+  else if (!B.air) B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (.35 + .045 * Math.abs(B.v)) * dt * 2.2);   // senza gas l'acqua frena
   if (B.thr >= 0 && B.v > vt && vt >= 0) B.v -= (B.v - vt) * Math.min(1, dt * .8);
   // timone: gira di più in velocità, poco da fermo
   B.steer += (Math.max(-1, Math.min(1, ix)) - B.steer) * Math.min(1, dt * 5);
@@ -3925,7 +3926,7 @@ function boatDrive(B, dt, ix, iy){
   const sv = Math.abs(B.v), thrA = Math.abs(B.thr), slow = Math.max(0, 1 - sv / (.4 * vmax));
   const wash = 80 * thrA * slow * slow, flow = 42 * Math.min(1, sv / 3.5) * (1 - .58 * Math.min(1, sv / vmax));
   // in retro la poppa va dalla parte della levetta (levetta a sinistra = poppa a sinistra, prua a destra): getto dell'elica secondo il gas, acqua secondo il moto
-  const rate = B.steer * (wash * Math.sign(B.thr) + flow * (B.v < 0 ? -1 : 1));
+  const rate = B.steer * (wash * Math.sign(B.thr) + flow * (B.v < 0 ? -1 : 1)) * (B.air ? .1 : 1);
   B.h = (B.h + rate * dt + 360) % 360;
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
   if (sv > .01){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
@@ -4051,6 +4052,110 @@ function wakeTick(dt){
       C.array[o * 4] = .93; C.array[o * 4 + 1] = .97; C.array[o * 4 + 2] = 1; C.array[o * 4 + 3] = a * cc * fade * .85; }); }
   WAKE.mesh.geometry.setDrawRange(0, Math.max(0, m - 1) * 24); P.needsUpdate = true; C.needsUpdate = true; WAKE.mesh.visible = m > 1;
 }
+/* ---------- onde dei taxi ----------
+   Ogni taxi (NPC o guidato) che va sopra ~5 km/h lascia a poppa, ogni 0,3 s, un punto d'onda. Da ogni punto partono due creste (dritta e sinistra)
+   che si allontanano dalla rotta a c = 0,35 × velocità del taxi (angolo di Kelvin ~19°: la V della scia nasce da sola unendo i punti), fino a 30 m,
+   con l'altezza che cala: A = A0 × (1 − r/30)^1,3, A0 = 0,006 × (km/h)^1,5 (max 0,6 m: ~0,5 m a 20 km/h in laguna). Una cresta che tocca la riva si spegne.
+   La tua barca galleggia su 4 punti (prua/poppa × dritta/sinistra) come un corpo rigido: ogni punto è una molla che spinge ma non tira (l'acqua non trattiene).
+   Se la superficie scende più in fretta della gravità la barca si stacca e vola (rampa); presa storta, un lato si alza prima dell'altro e la barca ruota;
+   oltre ~75° di sbandamento (o 70° di beccheggio) si ribalta. Atterraggi duri: danni e velocità persa. */
+const WAVE = { src: new Map(), mesh: null, R: 30, EMIT: .3, MAXV: 6000, chk: 0 };
+const WAVE_G = 9.81, WAVE_K = 80, WAVE_C = 9, WAVE_Q = 4, WAVE_T = 3.4;   // T = urto sullo spigolo della carena presa storta (fa rollare, cresce con la velocità)
+const isTaxiBoat = B => !!B && !B.gond && /taxi|vizianello/i.test(B.name || "");
+function waveEmit(dt, now){
+  const t = now / 1000, list = [];
+  for (const B of NPC.boats) if (B.placed && !B.sink && isTaxiBoat(B)) list.push(B);
+  for (const B of boats) if (!B.sink && !B.gone && isTaxiBoat(B) && Math.abs(B.v || 0) > .1) list.push(B);
+  const k = gmM(S.lat);
+  for (const B of list){ const v = Math.abs(B.v || 0), d = Math.hypot((B.lat - S.lat) * k.y, (B.lng - S.lng) * k.x);
+    let W = WAVE.src.get(B); if (!W){ if (v < 1.5 || d > 600) continue; W = { pts: [], acc: 0 }; WAVE.src.set(B, W); }
+    W.acc += dt; if (v >= 1.5 && d < 600 && W.acc >= WAVE.EMIT){ W.acc = 0; const kmh = v * 3.6, st = gmOff(B, (B.h + 180) % 360, B.L / 2);
+      W.pts.unshift({ lat: st.lat, lng: st.lng, h: B.h, t, A0: Math.min(.6, .006 * Math.pow(kmh, 1.5)), w: .6 + .05 * kmh, c: Math.max(.6, .35 * v), dead: [0, 0] }); } }
+  // via le creste arrivate a 30 m (o vecchie), e i taxi senza più onde
+  for (const [B, W] of WAVE.src){ while (W.pts.length){ const p = W.pts[W.pts.length - 1], age = t - p.t; if (p.c * age > WAVE.R || age > 40) W.pts.pop(); else break; }
+    if (!W.pts.length && (Math.abs(B.v || 0) < 1.5 || !B.placed && NPC.boats.includes(B))) WAVE.src.delete(B); }
+  // le creste che arrivano sulla riva si rompono (una volta ogni 0,2 s)
+  WAVE.chk += dt; if (WAVE.chk > .2){ WAVE.chk = 0;
+    for (const W of WAVE.src.values()) for (const p of W.pts){ const r = Math.min(WAVE.R, p.c * (t - p.t)); if (r < 1) continue;
+      [1, -1].forEach((sd, j) => { if (p.dead[j]) return; const q = gmOff(p, (p.h + 90 * sd + 360) % 360, r), b = bits(q); if (b !== null && !(b & 1)) p.dead[j] = 1; }); } }
+  // creste di adesso in metri locali (attorno a te)
+  WAVE.cr = [];
+  for (const [B, W] of WAVE.src){ const own = B === S.boat; for (const [j, sd] of [[0, 1], [1, -1]]){ const L = [];
+    for (const p of W.pts){ const age = t - p.t, r = Math.min(WAVE.R, p.c * age), A = p.dead[j] ? 0 : p.A0 * Math.pow(Math.max(0, 1 - r / WAVE.R), 1.3) * Math.min(1, age / .4);
+      const a = (p.h + 90 * sd) * Math.PI / 180, e = (p.lng - S.lng) * k.x + Math.sin(a) * r, n = (p.lat - S.lat) * k.y + Math.cos(a) * r;
+      L.push({ e, n, A, w: p.w, dx: Math.sin(a), dn: Math.cos(a) }); }
+    if (L.length > 1) WAVE.cr.push({ L, own }); } }
+}
+// altezza dell'acqua (m) in un punto locale (e, n): la cresta più alta che lo copre, profilo cos² largo 2w
+function waveAt(e, n){
+  let h = 0; const cr = WAVE.cr; if (!cr) return 0;
+  for (const C of cr){ if (C.own) continue; const L = C.L;
+    for (let i = 0; i < L.length - 1; i++){ const a = L[i], b = L[i + 1]; if (a.A < .015 && b.A < .015) continue;
+      const wm = Math.max(a.w, b.w); if (Math.min(a.e, b.e) - wm > e || Math.max(a.e, b.e) + wm < e || Math.min(a.n, b.n) - wm > n || Math.max(a.n, b.n) + wm < n) continue;
+      const ux = b.e - a.e, un = b.n - a.n, l2 = ux * ux + un * un; if (l2 > 150) continue;   // pezzo troppo lungo (il taxi ha girato): niente cresta
+      const u = l2 ? Math.max(0, Math.min(1, ((e - a.e) * ux + (n - a.n) * un) / l2)) : 0, d = Math.hypot(e - a.e - u * ux, n - a.n - u * un);
+      const w = a.w + (b.w - a.w) * u; if (d >= w) continue; const A = a.A + (b.A - a.A) * u, c = Math.cos(Math.PI / 2 * d / w), hh = A * c * c; if (hh > h) h = hh; } }
+  return h;
+}
+// la tua barca sulle onde: corpo rigido su 4 molle (spingono ma non tirano)
+function waveBoat(B, dt, now){
+  if (!B || B.gone){ return; }
+  if (B.cap){ const ct = (now - B.cap.t0) / 1000; B.wr += (B.cap.sd * Math.PI - B.wr) * Math.min(1, dt * 3.2); B.wp *= .95; B.wy += (-.35 - B.wy) * Math.min(1, dt * 1.5); B.air = false; if (!B.sink && ct > 2) B.cap = null; return; }
+  if (B.sink){ B.wy *= .9; B.wp *= .9; B.wr *= .9; B.air = false; return; }
+  const k = gmM(S.lat), e0 = (B.lng - S.lng) * k.x, n0 = (B.lat - S.lat) * k.y, r = B.h * Math.PI / 180, fx = Math.sin(r), fn = Math.cos(r), sx = Math.cos(r), sn = -Math.sin(r);
+  const X = B.L * .42, Z = B.Bw * .42, P = [[X, Z], [X, -Z], [-X, Z], [-X, -Z]];   // [avanti, a dritta]
+  const hNow = P.map(([x, z]) => waveAt(e0 + fx * x + sx * z, n0 + fn * x + sn * z));
+  const hPrev = B.wh || hNow; B.wh = hNow;
+  if (B.wy == null){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; }
+  const quiet = hNow.every(h => h < .005) && Math.abs(B.wy) < .004 && Math.abs(B.wvy) < .02 && Math.abs(B.wp) < .002 && Math.abs(B.wr) < .002 && Math.abs(B.wwp) < .02 && Math.abs(B.wwr) < .02;
+  if (quiet){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; return; }
+  const N = 6, h = Math.min(dt, .05) / N, s0 = WAVE_G / WAVE_K, Ip = (2 * X) * (2 * X) / 12 * 1.8, Ir = (2 * Z) * (2 * Z) / 12 * 1.3, wasAir = B.air, vyIn = B.wvy;
+  let wet = 0, minVy = 0;
+  for (let st = 1; st <= N; st++){ const f = st / N; let Fy = 0, Tp = 0, Tr = 0; wet = 0;
+    for (let c = 0; c < 4; c++){ const [x, z] = P[c], hs = hPrev[c] + (hNow[c] - hPrev[c]) * f, dhs = (hNow[c] - hPrev[c]) / Math.max(dt, 1e-3);
+      const zc = B.wy + x * Math.sin(B.wp) - z * Math.sin(B.wr), vz = B.wvy + x * Math.cos(B.wp) * B.wwp - z * Math.cos(B.wr) * B.wwr, sub = hs + s0 - zc;
+      if (sub <= 0) continue; wet++; const rv = dhs - vz, F = Math.max(0, WAVE_K * sub + WAVE_C * rv + (rv > 0 ? WAVE_Q * rv * rv : 0)) / 4; Fy += F; Tp += F * x; Tr -= F * z + (rv > 0 ? WAVE_T * Math.abs(B.v) * rv * z / 4 : 0); }   // + spinta da impatto della carena planante (col quadrato della velocità relativa)
+    B.wvy += (Fy - WAVE_G) * h; B.wwp += (Tp / Ip - (wet ? 5 * B.wwp : 0)) * h;   /* in acqua lo scafo lungo frena il beccheggio */ B.wwr += (Tr / Ir - (B.wr * 2.5) * (wet ? 1 : 0)) * h;   // stabilità di forma: lo scafo raddrizza in acqua
+    if (!wet){ B.wwp *= 1 - .15 * h; B.wwr *= 1 - .15 * h; }
+    B.wy += B.wvy * h; B.wp += B.wwp * h; B.wr += B.wwr * h; minVy = Math.min(minVy, B.wvy); }
+  B.air = wet === 0;
+  // atterraggio
+  if (wasAir && !B.air && B === S.boat){ const imp = -vyIn;
+    if (imp > 2.2){ hurt((imp - 2.2) / 7, "barca"); B.v *= 1 - Math.min(.4, .05 * imp); if (navigator.vibrate) try{ navigator.vibrate(Math.round(30 + imp * 25)); }catch(e){} }
+    if (B.wp < -.4 && B.v > 12){ B.v *= .55; hint("Atterrato di prua: la barca pianta il muso!", 2200); }
+    if (Math.abs(B.wr) > .95) waveCapsize(B, now); }
+  if (B.air && B.thr > .2) B.vent = 1;   // in volo l'elica gira a vuoto
+  if (Math.abs(B.wr) > 1.3 || Math.abs(B.wp) > 1.22) waveCapsize(B, now);
+}
+function waveCapsize(B, now){
+  if (B.cap || B.sink) return; B.cap = { t0: now, sd: Math.sign(B.wr || 1) }; B.v *= .2; B.thr = 0;
+  B.sink = { t0: now + 1500 };   // si rovescia, poi va giù come un'affondata
+  hint("Onda presa storta a tutta velocità: la barca si è ribaltata!", 3800); if (navigator.vibrate) try{ navigator.vibrate([120, 60, 200]); }catch(e){}
+  if (B === S.boat && !BR.on) setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 4000);
+}
+// creste disegnate: nastri bianchi rialzati lungo le creste (fino a 250 m da te)
+function waveDraw(){
+  const cr = WAVE.cr || []; if (!cr.length){ if (WAVE.mesh) WAVE.mesh.visible = false; return; }
+  if (!WAVE.mesh){ const g = new THREE.BufferGeometry(), M = WAVE.MAXV;
+    g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(M * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage));
+    g.setIndex(new THREE.BufferAttribute(new Uint32Array(M * 4), 1).setUsage(THREE.DynamicDrawUsage));
+    WAVE.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+    WAVE.mesh.frustumCulled = false; WAVE.mesh.renderOrder = 1; scene.add(WAVE.mesh); }
+  const g = WAVE.mesh.geometry, P = g.attributes.position.array, C = g.attributes.color.array, I = g.index.array; let v = 0, ii = 0;
+  for (const cr0 of cr){ let run = -1;
+    for (let i = 0; i < cr0.L.length; i++){ const q = cr0.L[i], far = Math.abs(q.e) > 250 || Math.abs(q.n) > 250;
+      const prev = i ? cr0.L[i - 1] : null, gap = prev && ((q.e - prev.e) ** 2 + (q.n - prev.n) ** 2 > 150);
+      if (q.A < .015 || far || gap){ run = -1; if (q.A < .015 || far) continue; }
+      if (v + 3 > WAVE.MAXV) break;
+      const w = q.w * .9, y0 = .06, y1 = .06 + q.A * .85, al = Math.min(.8, q.A * 1.9);
+      [[-w, y0, 0], [0, y1, al], [w, y0, 0]].forEach(([o, y, a], j) => { const b = (v + j) * 3, c4 = (v + j) * 4;
+        P[b] = q.e + q.dx * o; P[b + 1] = y; P[b + 2] = -(q.n + q.dn * o); const wht = j === 1;
+        C[c4] = wht ? .95 : .55; C[c4 + 1] = wht ? .98 : .75; C[c4 + 2] = wht ? 1 : .78; C[c4 + 3] = a; });
+      if (run >= 0 && ii + 12 <= I.length) for (let j = 0; j < 2; j++){ const a = run + j, b2 = a + 1, c2 = v + j, d2 = c2 + 1; I[ii++] = a; I[ii++] = c2; I[ii++] = b2; I[ii++] = b2; I[ii++] = c2; I[ii++] = d2; }
+      run = v; v += 3; } }
+  g.setDrawRange(0, ii); g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = g.index.needsUpdate = true; if (ii) g.computeVertexNormals(); WAVE.mesh.visible = ii > 0;
+}
 /* ---------- navigatore: cerca la destinazione (stesse ricerche di Naviga: posti, civici veneziani, indirizzi) e indica la strada ---------- */
 const GS = { t: 0, seq: 0, list: [] };
 const gsIn = $("#gsIn"), gsRes = $("#gsRes"), gsF = $("#gs");
@@ -4168,9 +4273,10 @@ function boatsTick(t){
   boats.forEach(B => { const e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y, d = Math.hypot(e, n);
     B.g.visible = d < 400 && B.full !== false && !B.gone; if (!B.g.visible) return;
     const calm = 1 / (1 + Math.abs(B.v) * .6);   // in planata dondola meno
-    const sk = B.sink ? Math.min(1, (performance.now() - B.sink.t0) / 6000) : 0;
-    B.bob = Math.sin(t * 1.1 + B.ph) * .05 * calm + (B.lift || 0) - sk * 2.6; B.g.position.set(e, B.bob, -n); if (sk) B.roll = sk * .5;   // dondolano sull'acqua
-    B.g.rotation.set(Math.sin(t * .9 + B.ph) * .02 * calm + (B.roll || 0), (90 - B.h) * Math.PI / 180, Math.sin(t * 1.3 + B.ph) * .025 * calm + (B.pitch || 0), "YXZ"); });
+    const sk = B.sink ? Math.min(1, Math.max(0, (performance.now() - B.sink.t0) / 6000)) : 0;
+    const cap = !!B.cap; if (cap) B.roll = 0;   // ribaltata: comanda la rotazione dell'onda
+    B.bob = Math.sin(t * 1.1 + B.ph) * .05 * calm + (B.lift || 0) - sk * 2.6 + (B.wy || 0); B.g.position.set(e, B.bob, -n); if (sk && !cap) B.roll = sk * .5;   // dondolano sull'acqua (+ onde dei taxi)
+    B.g.rotation.set(Math.sin(t * .9 + B.ph) * .02 * calm + (B.roll || 0) + (B.wr || 0), (90 - B.h) * Math.PI / 180, Math.sin(t * 1.3 + B.ph) * .025 * calm + (B.pitch || 0) + (B.wp || 0), "YXZ"); });
   // la mano sulla manetta segue il motore (trim e timone) e la barca
   const B = S.boat; if (B && B.helm && B.helm.type === "manetta" && B.eng && B.eng.userData.grip && model){ B.g.updateMatrixWorld(true); armIK(B.eng.localToWorld(B.eng.userData.grip.clone())); }
 }
