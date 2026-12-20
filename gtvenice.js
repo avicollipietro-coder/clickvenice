@@ -82,7 +82,7 @@ const UI_CSS = `
   #misCard em{font:italic 900 12px/1 system-ui;letter-spacing:.12em;color:#ffc400} #misCard b{display:block;font:italic 900 26px/1.1 system-ui;margin:6px 0 8px;text-transform:uppercase}
   #misCard .mb{display:flex;gap:10px;margin-top:14px} #misCard button{flex:1;min-height:46px;border-radius:12px;border:0;font:italic 900 15px/1 system-ui;text-transform:uppercase}
   #misGo{background:#ffc400;color:#111} #misNo{background:#2a2c31;color:#fff}
-  #bShoot{display:none;background:rgba(160,20,20,.6)} html.gtvFP #bShoot, html.gtvArmed #bShoot{display:grid} html.gtvFP #bJump{display:none}
+  #bShoot,#bPunch{display:none!important} html.gtvFP #bJump{display:none}
   #bAds,#bReload{display:none;position:fixed;z-index:4;width:58px;height:58px;font-size:10px}
   #bAds{right:calc(196px + var(--safe-r));bottom:calc(110px + var(--safe-b));background:rgba(20,60,120,.55)} html.gtvFP.gtvArmed #bAds{display:grid} html.gtvAds #bAds{background:#2f7bd9}
   #bReload{right:calc(196px + var(--safe-r));bottom:calc(36px + var(--safe-b))} html.gtvArmed #bReload{display:grid} #bReload.off{opacity:.35}
@@ -308,7 +308,7 @@ const UI_HTML = `
 <div id="info"><div>
   <h2>Comandi</h2>
   <ul>
-    <li><b>Telefono:</b> trascina col pollice a sinistra per muoverti, a destra per girare la visuale. Spingi poco la levetta per camminare, tutta per correre; tieni premuto <b>Corri</b> per lo scatto. <b>Salta</b> e <b>Pugno</b> fanno quello che dicono.</li>
+    <li><b>Telefono:</b> trascina col pollice a sinistra per muoverti, a destra per girare la visuale. Spingi poco la levetta per camminare, tutta per correre; tieni premuto <b>Corri</b> per lo scatto. <b>Salta</b> fa quello che dice. Un tocco sullo schermo senza trascinare dà un pugno, o spara se hai la pistola (trascinando miri); <b>Mira</b> e <b>Ricarica</b> per la pistola.</li>
     <li><b>Tastiera:</b> W A S D o frecce per muoverti, Maiusc per lo scatto, Spazio per saltare, F pugno, mouse per girare la visuale, rotellina per avvicinarti.</li>
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
@@ -558,7 +558,7 @@ new GLTFLoader().load("gtvenice/avatar.glb?v=1", async g => {
 () => { $("#lt").textContent = "Non riesco a caricare il personaggio. Controlla la connessione e ricarica."; });
 
 let playing = false;
-$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, a destra per girare la visuale" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
+$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
@@ -2910,14 +2910,16 @@ const P = new Map();
 pad.addEventListener("pointerdown", e => {
   pad.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (e.pointerType !== "mouse" && e.clientX < innerWidth * .45 && !T.move){ T.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; stick.style.left = e.clientX + "px"; stick.style.top = e.clientY + "px"; stick.style.display = "block"; knob.style.transform = ""; }
-  else if (!T.look) T.look = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  else if (!T.look){ T.look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
+    if (e.pointerType === "mouse" && e.button === 2 && FP.on && S.gun) GUN.adsOn = true; }
+  if (T.move && T.move.id === e.pointerId){ T.move.x0 = e.clientX; T.move.y0 = e.clientY; T.move.t0 = performance.now(); T.move.far = false; }
 });
 pad.addEventListener("pointermove", e => {
   const p = P.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
   if (T.move && T.move.id === e.pointerId){
     let dx = e.clientX - T.move.x, dy = e.clientY - T.move.y; const d = Math.hypot(dx, dy), R = 56;
     if (d > R){ dx *= R / d; dy *= R / d; }
-    knob.style.transform = `translate(${dx}px,${dy}px)`; S.jx = dx / R; S.jy = -dy / R;
+    knob.style.transform = `translate(${dx}px,${dy}px)`; S.jx = dx / R; S.jy = -dy / R; if (d > 12) T.move.far = true;
   } else if (T.look && T.look.id === e.pointerId){
     const k = e.pointerType === "mouse" ? .22 : .32;
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
@@ -2926,9 +2928,10 @@ pad.addEventListener("pointermove", e => {
     T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
 });
-const up = e => { P.delete(e.pointerId);
-  if (T.move && T.move.id === e.pointerId){ T.move = null; S.jx = S.jy = 0; stick.style.display = "none"; }
-  if (T.look && T.look.id === e.pointerId) T.look = null; };
+const up = e => { P.delete(e.pointerId); const tap = e.type === "pointerup";
+  if (T.move && T.move.id === e.pointerId){ const M = T.move; T.move = null; S.jx = S.jy = 0; stick.style.display = "none"; if (tap && !M.far && performance.now() - M.t0 < 350) tapAction(); }
+  if (T.look && T.look.id === e.pointerId){ const L = T.look; T.look = null; if (e.pointerType === "mouse" && e.button === 2){ GUN.adsOn = false; return; }
+    if (tap && Math.hypot(e.clientX - L.x0, e.clientY - L.y0) < 12 && performance.now() - L.t0 < 350) tapAction(); } };
 pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up);
 pad.addEventListener("wheel", e => { e.preventDefault(); S.zoom = Math.max(19.5, Math.min(21.5, S.zoom - e.deltaY * .002)); }, { passive: false });
 pad.addEventListener("contextmenu", e => e.preventDefault());
@@ -2956,7 +2959,7 @@ addEventListener("keydown", e => { if (e.code === "KeyF") punchNow(); });
 S.bview = store.get("ln_gtv_bview", 0); $("#camB").classList.toggle("on", !!S.bview);
 $("#camB").addEventListener("click", () => { S.bview = S.bview ? 0 : 1; store.set("ln_gtv_bview", S.bview); $("#camB").classList.toggle("on", !!S.bview); hint(S.bview ? "Visuale di guida vicina" : "Visuale di guida normale", 1600); });
 $("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length; const V = VIEWS[S.view].fp ? VIEWS[0] : VIEWS[S.view]; S.zoom = V.z; S.pitch = V.p; store.set("ln_gtv_view2", S.view);
-  if (VIEWS[S.view].fp) hint(S.gun ? "Prima persona · tocca SPARA" : "Prima persona · prendi la pistola a un vigile per sparare", 2200); });
+  if (VIEWS[S.view].fp) hint(S.gun ? "Prima persona · trascina per mirare, tocca lo schermo per sparare" : "Prima persona · prendi la pistola a un vigile per sparare", 2400); });
 $("#bInfo").addEventListener("click", e => { e.stopPropagation(); $("#info").style.display = "flex"; });
 $("#bExit").addEventListener("click", () => { try{ saveGame(); }catch(e){} });
 const audLab = () => { $("#bAud").textContent = SND.on ? "AUDIO SÌ" : "AUDIO NO"; };
@@ -3067,9 +3070,9 @@ function gunSnd(kind){ const c = SND.ensure(); if (!c || !SND.on) return; const 
   if (kind === "in"){ tick(0, 1400, .05, .6); tick(.03, 2600, .04, .4); return; }
   if (kind === "rack"){ tick(0, 2200, .05, .55); tick(.11, 1600, .06, .6); return; }
   if (kind === "shell"){ tick(.35, 5200, .03, .18); tick(.45, 4600, .03, .1); return; } }
-function gunHud(){ const a = $("#ammo"); if (!a) return; a.querySelector("b").textContent = GUN.rl > 0 ? "··" : GUN.mag; a.querySelector("span").textContent = "/ " + GUN.res;
+function gunHud(){ const a = $("#ammo"); if (!a) return; a.querySelector("b").textContent = GUN.inf ? "∞" : GUN.rl > 0 ? "··" : GUN.mag; a.querySelector("span").textContent = GUN.inf ? "" : "/ " + GUN.res;
   a.classList.toggle("low", GUN.mag <= 3); $("#bReload").classList.toggle("off", GUN.mag >= GUN.cap || !GUN.res || GUN.rl > 0); }
-function gunReload(){ if (!S.gun || GUN.rl > 0 || GUN.mag >= GUN.cap) return; if (!GUN.res){ hint("Niente caricatori: prendili alla pistola di un altro vigile", 2200); return; }
+function gunReload(){ if (!S.gun || GUN.inf || GUN.rl > 0 || GUN.mag >= GUN.cap) return; if (!GUN.res){ hint("Niente caricatori: prendili alla pistola di un altro vigile", 2200); return; }
   GUN.rl = GUN.RL; GUN.adsOn = false; gunSnd("out"); setTimeout(() => gunSnd("in"), 700); setTimeout(() => gunSnd("rack"), 1150); gunHud(); }
 function hitMark(kill){ const h = $("#hitm"); if (!h) return; h.className = kill ? "on kill" : "on"; h.style.top = FP.on ? ((FP.yS ?? .45) * 100).toFixed(2) + "%" : "45%";
   clearTimeout(hitMark.t); hitMark.t = setTimeout(() => h.className = "", kill ? 320 : 170); }
@@ -3126,19 +3129,34 @@ function gunAssist(o){ const k = gmM(S.lat); let best = null, bs = 1e9;
   for (const n of NPC.peds){ if (!n.placed || !n.alive || !n.root || !n.root.visible) continue; const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, dd = Math.hypot(x, z);
     if (dd > 45 || dd < .3) continue; const a = Math.abs(angDiff(S.yaw, Math.atan2(x, -z) * 180 / Math.PI)); if (a > 16) continue; const s = a * 2 + dd; if (s < bs){ bs = s; best = { n, x, z }; } }
   if (!best) return null; const y = (best.n.y || 0) + FP.NPC_H * MAN_K * .62, v = new THREE.Vector3(best.x - o.x, y - o.y, best.z - o.z); return { n: best.n, d: v.normalize() }; }
+function gunScreenRay(fx, fy){ try{ const inv = cam.projectionMatrixInverse, nx = fx * 2 - 1, ny = 1 - fy * 2;
+  const a = new THREE.Vector4(nx, ny, -1, 1).applyMatrix4(inv), b = new THREE.Vector4(nx, ny, .5, 1).applyMatrix4(inv);
+  if (!a.w || !b.w) return null; a.divideScalar(a.w); b.divideScalar(b.w);
+  const o = new THREE.Vector3(a.x, a.y, a.z), d = new THREE.Vector3(b.x - a.x, b.y - a.y, b.z - a.z); if (!(d.lengthSq() > 1e-9) || !isFinite(o.x + o.y + o.z)) return null;
+  return { o, d: d.normalize() }; }catch(e){ return null; } }
+/* tropss: pistola con colpi infiniti fin dall'inizio */
+const isTropss = () => { try{ const p = store.get("ln_profile", null); return !!(p && /^tropss$/i.test(p.clickname || "")); }catch(e){ return false; } };
+function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true; if (S.gun) return gunHud();
+  const hand = npcBone(model, /CC_Base_R_Hand_?\d*$/), m = pistolMesh(); S.gun = true;
+  if (hand){ man.updateMatrixWorld(true); const Pp = new THREE.Vector3(); hand.getWorldPosition(Pp); man.worldToLocal(Pp); m.position.set(Pp.x - .02, Pp.y - .03, Pp.z + .06); man.add(m); man.updateMatrixWorld(true); hand.attach(m); }
+  GUN.hand = m; gunHud(); hint("Pistola di tropss: colpi infiniti", 2200); }
+/* tocco sullo schermo senza trascinare: spara (con la pistola) o pugno */
+function tapAction(){ if (!playing || S.boat || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
 function shoot(){
   if (!playing) return;
   if (S.boat || S.cl || S.swim || RESC.st === "ride") return;
   if (!S.gun){ if (FP.on) hint("Ti serve una pistola: prendila a un vigile (un pugno)", 2400); return; }
   const now = performance.now(); if (now - GUN.shotT < 150 || GUN.rl > 0) return;
-  if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
-  GUN.shotT = now; GUN.last = now; GUN.mag--; gunHud();
+  if (GUN.inf) GUN.mag = GUN.cap; if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
+  GUN.shotT = now; GUN.last = now; if (!GUN.inf) GUN.mag--; gunHud();
   shotSnd(); gunSnd("shell"); if (navigator.vibrate) try{ navigator.vibrate(28); }catch(e){}
   const k = gmM(S.lat), base = S.fl + (S.y || 0) * MAN_K, yr = S.yaw * Math.PI / 180;
   let o, d, mz;
   if (FP.on){ const ar = (FP.aim + (FP.rec || 0)) * Math.PI / 180, ca = Math.cos(ar);
     o = new THREE.Vector3(Math.sin(yr) * .12, FP.alt ?? base + FP.eye * MAN_K, -Math.cos(yr) * .12);
     d = new THREE.Vector3(Math.sin(yr) * ca, Math.sin(ar), -Math.cos(yr) * ca);
+    // il colpo va esattamente dove sta il mirino: raggio dalla telecamera vera della mappa attraverso il punto del mirino sullo schermo
+    { const r = gunScreenRay(.5, FP.yS ?? .45); if (r){ o = r.o; d = r.d; } }
     // dispersione: piccola mirando, di più dal fianco e correndo
     const sp = (GUN.ads > .6 ? .12 : .9 + Math.min(1.6, S.v * .35)) * Math.PI / 180;
     const rx = new THREE.Vector3(Math.cos(yr), 0, Math.sin(yr)); d.applyAxisAngle(rx, (Math.random() - .5) * sp).applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp).normalize();
@@ -3164,7 +3182,7 @@ function shoot(){
   // chi sente lo sparo scappa, i vigili ti puntano
   for (const n of NPC.peds){ if (!n.placed || !n.alive || n === r.npc) continue; const dd = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
     if (dd < 45 && n.st !== "aim" && n.st !== "flee"){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
-  if (!GUN.mag && GUN.res) setTimeout(gunReload, 260);
+  if (!GUN.inf && !GUN.mag && GUN.res) setTimeout(gunReload, 260);
 }
 /* ogni fotogramma: pistola in prima persona (posa dal fianco ↔ mira, passo, rinculo, carrello, ricarica), effetti, rinculo del mirino */
 function gunTick(dt, now){
