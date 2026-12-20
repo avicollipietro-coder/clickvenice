@@ -13841,7 +13841,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=86").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=87").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -16526,6 +16526,23 @@ function brScalzi(T, M, L, W){
   return G;
 }
 const BR_MAKE = { rialto: brRialto, accademia: brAccademia, calatrava: brCalatrava, scalzi: brScalzi };
+// piano su cui si cammina (stessa curva dei modelli) e larghezza percorribile: per le lastre del gioco (GTVenice), così avatar e NPC salgono sull'arco
+const BR_WALK = {
+  rialto:    { top: (x, L) => 1.6 + 6.0 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => 8 },   // passaggio centrale tra le botteghe
+  accademia: { top: (x, L) => 1.2 + 5.6 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W - 0.6 },
+  calatrava: { top: (x, L) => 1.0 + 8.2 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W * (0.75 + 0.25 * (1 - Math.pow(2 * x / L, 2))) - 0.3 },
+  scalzi:    { top: (x, L) => 1.5 + 5.7 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W - 1 },
+};
+function brSlabs(k, ax, L, W){
+  const P = BR_WALK[k]; if (!P) return [];
+  const u = [Math.sin(ax.b * Math.PI / 180), Math.cos(ax.b * Math.PI / 180)], sl = [], DX = 0.7;
+  const put = (x, h, len, w) => { const ll = salLL(SAL_O, ax.c[0] + u[0] * x, ax.c[1] + u[1] * x); sl.push({ lat: ll[1], lng: ll[0], out: ax.b, hl: len / 2 + 0.03, hw: w / 2, bot: h - 0.5, top: h, br: k }); };
+  const n = Math.ceil(L / DX), dx = L / n; for (let i = 0; i < n; i++){ const x = -L / 2 + (i + 0.5) * dx; put(x, P.top(x, L), dx, P.w(x, L, W)); }
+  // rampe sulle rive: dal piano dei capi (1-1,6 m) giù fino a terra, pendenza ~0,4 m per metro
+  const h0 = P.top(L / 2, L), ext = h0 / 0.4, m = Math.ceil(ext / DX), w0 = P.w(L / 2, L, W);
+  [-1, 1].forEach(s => { for (let j = 0; j < m; j++){ const d = (j + 0.5) * ext / m; put(s * (L / 2 + d), h0 * (1 - d / ext), ext / m, w0); } });
+  return sl;
+}
 function brBuild(k, T, pieces, lines){
   const def = BR_DEFS[k], O = SAL_O, M = brMats(T), ax = brAxis(def, lines || [], O);
   const L = ax.L * 1.02, W = def.W, G = new T.Group(), B = BR_MAKE[k](T, M, L, W);
@@ -16534,6 +16551,7 @@ function brBuild(k, T, pieces, lines){
   const u = [Math.sin(ax.b * Math.PI / 180), Math.cos(ax.b * Math.PI / 180)], v = [u[1], -u[0]];
   const q = (a, s) => [ax.c[0] + u[0] * a + v[0] * s, ax.c[1] + u[1] * a + v[1] * s], a = L * 0.42, s = W * 0.45;
   SAL["dbg_" + k] = { found: ax.found, L: Math.round(ax.L), b: Math.round(ax.b) };
+  try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== k).concat(brSlabs(k, ax, L, W)); }catch(e){}   // il gioco cammina sull'arco
   return { group: G, hide: [], shapes: [[q(-a, -s), q(a, -s), q(a, s), q(-a, s), q(-a, -s)]] };
 }
 
@@ -17082,6 +17100,55 @@ const SAL_SITES = [
  .concat([{ id: "casino", box: CVC_BOX, min: 1, build: (T, P) => cvcBuild(T, P) }])   // Ca' Vendramin Calergi, Casinò
  .concat([{ id: "nicelli", box: [NIC.lng - NIC.dx, NIC.lat - NIC.dy, NIC.lng + NIC.dx, NIC.lat + NIC.dy], aeroway: true, min: 1, build: (T, P, Ls) => nicBuild(T, P, Ls) }]);   // aeroporto Nicelli
 const salAll = () => SAL_SITES.concat(SAL_DYN);
+/* ---------- Imbarcaderi ACTV in 3D (come quelli della Ferrovia alla stazione) ----------
+   Una zona per ogni fermata ACTV di fermate.json (non Alilaguna; «Ferrovia A/B» li fa già la stazione): pontone grigio, cabina bianca
+   con la fascia gialla e il nome della fermata sui due lati, vetrate, tetto in lamiera. Posizione e direzione dalla pianta OSM
+   dell'imbarcadero (edificio piccolo vicino al punto, che si nasconde), altrimenti dal pontile (strato transportation, classe pier),
+   altrimenti parallelo al bordo della casa più vicina. */
+let ACTV_ZONES = false;
+async function actvSites(){
+  if (ACTV_ZONES) return; ACTV_ZONES = true;
+  let L = []; try{ const r = await fetch("fermate.json"); L = (await r.json()).p || []; }catch(e){ ACTV_ZONES = false; return; }
+  L.forEach(([id, n, lat, lng]) => { if (!/^5/.test(id) || /^Ferrovia "[AB]"$/.test(n)) return;
+    SAL_DYN.push({ id: "actv_" + id, box: [lng - 0.00035, lat - 0.00025, lng + 0.00035, lat + 0.00025], piers: true, build: (T, P, Ls) => actvBuild({ id, n, lat, lng }, T, P, Ls) }); });
+}
+function actvAxis(pts){   // centro, direzione (rotta) e lunghezza di una nuvola di punti locali
+  let cx = 0, cy = 0; pts.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= pts.length; cy /= pts.length;
+  let xx = 0, yy = 0, xy = 0; pts.forEach(p => { const dx = p[0] - cx, dy = p[1] - cy; xx += dx * dx; yy += dy * dy; xy += dx * dy; });
+  const th = 0.5 * Math.atan2(2 * xy, xx - yy), ax = [Math.cos(th), Math.sin(th)]; let lo = 1e9, hi = -1e9;
+  pts.forEach(p => { const t = (p[0] - cx) * ax[0] + (p[1] - cy) * ax[1]; lo = Math.min(lo, t); hi = Math.max(hi, t); }); const m = (lo + hi) / 2;
+  return { c: [cx + ax[0] * m, cy + ax[1] * m], b: (Math.atan2(ax[0], ax[1]) * 180 / Math.PI + 360) % 360, L: hi - lo };
+}
+function actvBuild(f, T, pieces, lines){
+  const O = SAL_O, s = salEN(O, f.lng, f.lat), d2 = p => Math.hypot(p[0] - s[0], p[1] - s[1]);
+  const area = r => Math.abs(r.reduce((a, q, i) => { const t = r[(i + 1) % r.length]; return a + q[0] * t[1] - t[0] * q[1]; }, 0) / 2);
+  const cen = r => [r.reduce((a, q) => a + q[0], 0) / r.length, r.reduce((a, q) => a + q[1], 0) / r.length];
+  let ax = null, hide = [];
+  // 1) la cabina dell'imbarcadero nella pianta OSM: edificio piccolo vicino al punto
+  const pip = r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++){ const a1 = r[i], b1 = r[j]; if ((a1[1] > s[1]) !== (b1[1] > s[1]) && s[0] < (b1[0] - a1[0]) * (s[1] - a1[1]) / (b1[1] - a1[1]) + a1[0]) c = !c; } return c; };
+  // solo se il punto della fermata ci sta dentro (o quasi): una casetta sulla riva non va scambiata per l'imbarcadero
+  const cab = pieces.map(p => p.rings[0]).filter(r => r && r.length > 3 && area(r) < 300 && (pip(r) || d2(cen(r)) < 6)).sort((x, y) => d2(cen(x)) - d2(cen(y)))[0];
+  if (cab){ ax = actvAxis(cab); hide.push(cen(cab)); }
+  // 2) il pontile (linea o area «pier»)
+  if (!ax && lines && lines.length){ const pl = lines.filter(l => l.length > 1 && l.some(p => d2(p) < 20)).sort((x, y) => Math.min(...x.map(d2)) - Math.min(...y.map(d2)))[0]; if (pl) ax = actvAxis(pl); }
+  // 3) parallelo al bordo della casa più vicina
+  if (!ax){ let best = null, bd = 60; pieces.forEach(p => { const r = p.rings[0] || []; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((s[0] - u[0]) * dx + (s[1] - u[1]) * dy) / LL)), dd = Math.hypot(s[0] - u[0] - t * dx, s[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
+    ax = { c: s, b: best ? (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360 : 0, L: 13 }; }
+  const lw = Math.max(10, Math.min(18, ax.L || 13)), lab = f.n.replace(/\s*"([A-Z])"\s*$/, "  $1");
+  const G = new T.Group(), P = new T.Group(); G.add(P); P.position.set(ax.c[0], 0, -ax.c[1]); P.rotation.y = (90 - ax.b) * Math.PI / 180;
+  const MC = {}, cm = c => MC[c] || (MC[c] = new T.MeshLambertMaterial({ color: c }));
+  const box = (x0, x1, y0, y1, z0, z1, c) => { const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cm(c)); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); P.add(m); };
+  box(-lw / 2, lw / 2, -.6, .35, -2.7, 2.7, 0x55595c);                                                     // pontone
+  box(-lw / 2 + .3, lw / 2 - .3, .35, 3.1, -1.9, 1.9, 0xf2f2ee);                                           // cabina bianca
+  box(-lw / 2 + .28, lw / 2 - .28, 2.4, 2.9, -1.92, 1.92, 0xf2c22e);                                       // fascia gialla
+  box(-lw / 2 + .5, lw / 2 - 2.2, 1.0, 2.3, 1.91, 1.93, 0x5f7480); box(-lw / 2 + .5, lw / 2 - 2.2, 1.0, 2.3, -1.93, -1.91, 0x5f7480);   // vetrate
+  box(-lw / 2, lw / 2, 3.1, 3.3, -2.5, 2.5, 0x8d9296);                                                     // tetto in lamiera
+  const sw = Math.min(lw - 1.2, Math.max(3.6, lab.length * 0.34)), px = Math.round(sw / 0.66 * 96);
+  const t = stzText(T, lab, "#f2c22e", "#1b1b1b", px, 96, "800 " + Math.min(50, Math.floor(px / Math.max(6, lab.length) * 1.55)) + "px system-ui");
+  [-1, 1].forEach(sd => { const m = new T.Mesh(new T.PlaneGeometry(sw, .66), new T.MeshLambertMaterial({ map: t })); m.position.set(lw / 2 - .4 - sw / 2, 2.65, sd * 1.94); if (sd < 0) m.rotation.y = Math.PI; P.add(m); });
+  return { group: G, hide };
+}
 // piante dei 3D salvate sul telefono: dalla seconda volta il 3D compare subito, senza aspettare le tessere della mappa
 const SAL3D_V = 2, SAL3D_TTL = 45 * 864e5;
 const sal3dKey = id => "ln_3d_" + id;
@@ -17099,6 +17166,7 @@ function salTryBuild(){
   if (!map || !SAL.T || !map.getLayer("sal3d") || map.getZoom() < 13.8) return;
   if (!SAL.site) SAL.site = {};
   if (!SAL.dynInit){ SAL.dynInit = true; try{ salDynSync(); }catch(e){} }
+  if (!ACTV_ZONES) actvSites();   // imbarcaderi ACTV in 3D
   // GTVenice: al massimo ogni 2 s, solo le zone entro ~700 m dal personaggio (la visuale inclinata arriva all'orizzonte) e quelle che non si
   // riescono a fare (tessere non arrivate) si riprovano con attesa crescente: prima ogni tentativo rileggeva tutti gli edifici (50-500 ms)
   const GP = CV_GTV && window.CV_GTV && window.CV_GTV.pos, now = Date.now();
@@ -17140,6 +17208,11 @@ function salTryBuild(){
         const ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
         ls.forEach(l => { if (l.some(q => q[0] > B[0] && q[0] < B[2] && q[1] > B[1] && q[1] < B[3])) lines.push(l.map(q => salEN(O, q[0], q[1]))); }); });
       if (!lines.length && !pieces.length) return;
+    } else if (z.piers){   // imbarcaderi: i pontili (classe pier); si costruisce comunque (in laguna aperta non c'è niente attorno)
+      lines = []; let LF = []; try{ LF = map.querySourceFeatures(src, { sourceLayer: "transportation" }); }catch(e){}
+      LF.forEach(f => { const pr = f.properties || {}, g = f.geometry; if (pr.class !== "pier" || !g) return;
+        const rs = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map(p => p[0]) : [];
+        rs.forEach(r => { if (r.some(q => q[0] > B[0] && q[0] < B[2] && q[1] > B[1] && q[1] < B[3])) lines.push(r.map(q => salEN(O, q[0], q[1]))); }); });
     } else if (pieces.length < (z.min || 3)) return;   // tessere non ancora arrivate: si riprova
     if (z.aeroway){   // aeroporto: piste (linee o aree "runway") dallo strato aeroway
       lines = []; let AF = []; try{ AF = map.querySourceFeatures(src, { sourceLayer: "aeroway" }); }catch(e){}

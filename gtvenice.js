@@ -824,7 +824,7 @@ function engItem(m){ return { id: invId(), name: m.name, brand: m.brand || "Merc
 function engOf(spec, drive){ const m = (spec.engModel || ""), b = spec.engBrand || "";
   return { name: m, brand: b, hp: +spec.hp || (drive || {}).hp || 0, kg: engKgOf(spec), snd: (drive || {}).snd || (SELVA_ENG.find(e => e.name === m) || MERC.find(e => e.name === m) || {}).snd }; }
 function invLevel(){ if (INV.lv < 2 && INV.hulls.length && INV.engs.length){ INV.lv = 2; invSave(); lvShow();
-  hint("LIVELLO 2! Da ora ogni partita comincia da casa tua (" + HOME.via + ", " + HOME.civ + ") e le barche comprate ti aspettano nel rio davanti", 6000); } }
+  hint("LIVELLO 2! Le barche comprate ti aspettano nel rio davanti a casa tua (" + HOME.via + ", " + HOME.civ + ")", 6000); } }
 function lvShow(){ const el = $("#lvl"); if (el) el.textContent = "LIV " + INV.lv; }
 // vecchie barche comprate (ln_gtv_owned) → magazzino nuovo, una volta sola
 function invMigrate(){ const old = store.get("ln_gtv_owned", []) || []; if (!old.length || INV.hulls.length) return;
@@ -1850,7 +1850,8 @@ function npcTick(dt, now){
         n.spd = v; } }
     e = (n.lng - S.lng) * k.x; nn = (n.lat - S.lat) * k.y; d = Math.hypot(e, nn);
     n.root.visible = d < 70; if (!n.root.visible) continue;
-    n.root.position.set(e, 0, -nn); n.root.rotation.y = Math.PI - n.hdg * Math.PI / 180;
+    { const fy = brSlabY(n); n.y = (n.y || 0) + (fy - (n.y || 0)) * Math.min(1, dt * 10); }   // sui ponti 3D camminano sull'arco, non sulla linea a terra
+    n.root.position.set(e, n.y, -nn); n.root.rotation.y = Math.PI - n.hdg * Math.PI / 180;
     npcW(n, want, dt);
     // il passo segue la velocità; animazioni aggiornate meno spesso lontano
     if (n.acts.walk) n.acts.walk.timeScale = (n.spd || VW) / VW; if (n.acts.run) n.acts.run.timeScale = 1.1;
@@ -2492,6 +2493,8 @@ function aliTick(dt, now){
   }
 }
 function bldH(p){ if (!bldReady(p)) return undefined; const b = bldFind(p); if (b) return b.h; const e = bldEdge(p, 1.6); return e ? e.b.h : 10; }
+// altezza dell'arco dei ponti 3D in questo punto (lastre `br` che app.js mette in SAL_SLABS), 0 altrove: per gli NPC a piedi
+function brSlabY(p){ let y = 0; for (const s of SLABS) if (s.br && s.top > y && inRect(s, p)) y = s.top; return y; }
 function slabAt(p){ const r = []; for (const s of SLABS) if (inRect(s, p)) r.push(s); return r; }
 // il piano più alto sotto i piedi (cima ≤ Z + gradino); undefined = non si sa ancora
 function floorAt(p, Z){ if (HOUSE.in || BIA.in) return 0; let f = 0; const b = bits(p);
@@ -2791,7 +2794,7 @@ setInterval(() => { if (styled) tilesBuild();
   if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && (BRI.n !== BRIC.length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on) unstick(); }
   if (S.placed && !DOCK_A) DOCK_A = { lat: S.lat, lng: S.lng };
   if (S.placed && !S.moored){ try{ S.moored = moorBoats() !== false; }catch(e){ S.moored = true; console.warn(e); }
-    if (S.moored && !BR.on){ try{ ownedRestore(); }catch(e){ console.warn(e); } let ld = false; try{ ld = loadGame(); }catch(e){ console.warn(e); } if (!ld){ INV.engs.forEach(E => { if (E.on && E.on[0] !== "h") E.on = null; }); invSave();   /* partita nuova: le barche della darsena tornano al posto col loro motore, i motori comprati montati lì tornano in magazzino */ let dars = false; try{ dars = sessionStorage.getItem("gtv_dars") === "1"; sessionStorage.removeItem("gtv_dars"); }catch(_){} if (!dars) homeStart(); } invLevel(); lvShow(); if (S.wp) setTimeout(routeTo, 1200); } } }, 700);
+    if (S.moored && !BR.on){ try{ ownedRestore(); }catch(e){ console.warn(e); } let ld = false; try{ ld = loadGame(); }catch(e){ console.warn(e); } if (!ld){ INV.engs.forEach(E => { if (E.on && E.on[0] !== "h") E.on = null; }); invSave();   /* partita nuova: le barche della darsena tornano al posto col loro motore, i motori comprati montati lì tornano in magazzino */ let dars = false; try{ dars = sessionStorage.getItem("gtv_dars") === "1"; sessionStorage.removeItem("gtv_dars"); }catch(_){} } invLevel(); lvShow(); if (S.wp) setTimeout(routeTo, 1200); } } }, 700);
 function unstick(){ for (let r = 1.5; r <= 80; r += 1.5) for (let a = 0; a < 360; a += Math.max(10, 90 / r)){ const q = gmOff(S, a, r); if (bits(q) !== null && walkable(q)){ S.lat = q.lat; S.lng = q.lng; return; } } }
 
 /* ---------- comandi ---------- */
@@ -3863,7 +3866,7 @@ function loadGame(){
     if (b.tank){ B.tank = b.tank; B.fuel = Math.min(b.tank, b.fuel ?? b.tank); } });
   INV.engs.forEach(E => { if (E.on && E.on[0] === "n" && !boatByKey(E.on)) E.on = null; if (E.on && E.on[0] === "d"){ const B = boatByKey(E.on); if (B) try{ rebuildBoat(B); }catch(e){} else E.on = null; } });
   if (sv.my != null) S.myBoat = sv.my; if (sv.myKey) S.myKey = sv.myKey;
-  homeStart(); return true;   // tutti hanno la casa: ogni partita comincia da casa
+  return true;   // ogni partita comincia in darsena (richiesta di Pietro), anche con la casa: la posizione salvata non si riprende
   S.lat = sv.lat; S.lng = sv.lng; S.fl = sv.fl || 0; S.cl = null; S.hdg = S.yaw = sv.hdg || 0; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
   if (sv.boat >= 0 && boats[sv.boat]){ boardNear = boats[sv.boat]; boardToggle(); }
   WATER.lat = 1e3; WATER.tried = false; RLAST = null;
