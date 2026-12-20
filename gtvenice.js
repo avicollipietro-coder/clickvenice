@@ -1719,9 +1719,11 @@ function biaTick(dt){
   const vis = dd < 650; [BIA.g, BIA.roof, BIA.dock].forEach(o => { if (!o) return; o.position.set(e, 0, -n); o.visible = vis; });
   if (BIA.roof) BIA.roof.visible = vis && (!BIA.in || FP.on);
   const L = biaLocal(S);
-  if (BIA.in){ if (L.x > 9.7 && L.x < 12.9 && L.d > 19.2 && L.d < 23.8) return (BIA.shopObj = BIA.shopObj || { bia: "shop" });   // il venditore dietro al tavolo
+  if (BIA.in){ if (Math.hypot(L.x - 11.1, L.d - 22.4) < 4.2) return (BIA.shopObj = BIA.shopObj || { bia: "shop" });   // il venditore dietro al tavolo (entro ~4 m)
     if (BIA.boat && L.d > 2 && L.d < 13 && ((L.x > 9.4 && L.x < 13) || (L.x < 3.6 && L.x > biaXl(L.d)))) return (BIA.brdObj = BIA.brdObj || { bia: "board" });   // banchina sotto la gru
-    return ((L.x > 14.5 && L.x < 21.5 && L.d < 1.7) || (L.x > 9.6 && L.x < 12.6 && L.d < 1.6)) ? (BIA.outObj = BIA.outObj || { bia: "out" }) : null; }
+    // uscita: la porta verde col cartello USCITA, tutta la fascia davanti (vetrate e banchina alla bocca)
+    if (Math.hypot(L.x - 13, L.d - 12) < 2.2 || L.d < 3.2) return (BIA.outObj = BIA.outObj || { bia: "out" });
+    return null; }
   // in barca: ferma (sotto ~6 km/h) davanti al cantiere, dalla punta del Selva al Casino degli Spiriti, fino a 16 m dalla facciata
   if (S.boat){ const b = biaLocal(S.boat); return b.x > -5 && b.x < 40 && b.d > -16 && b.d < .5 && Math.abs(S.boat.v) < 1.7 ? (BIA.boatObj = BIA.boatObj || { bia: "boat" }) : null; }
   if (S.cl || S.swim) return null;
@@ -1735,7 +1737,7 @@ function biaEnter(mode){
   else p = biaWorld(18, 1.9);
   BIA.in = true; BIA.v0 = { z: S.zoom, p: S.pitch }; S.zoom = 20.6; S.pitch = 46; S.lat = p.lat; S.lng = p.lng; S.fl = 0; S.y = S.vy = 0; S.cruise = null; S.swim = false; S.cl = null;
   S.hdg = S.yaw = BIA.inl; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
-  hint(BIA.boat ? "Cantieri Biasin: la tua barca è nella darsena interna. Per ripartire torna in banchina sotto la gru rossa" : "Cantieri Biasin: darsena interna e rimessaggio coperto", 3200); }
+  hint((BIA.boat ? "Cantieri Biasin: la tua barca è nella darsena interna, per ripartire torna in banchina sotto la gru rossa. " : "Cantieri Biasin. ") + "Nicola (usato e power lift) è al tavolo in fondo alla banchina; per uscire la porta verde USCITA o le vetrate", 5200); }
 // dalla banchina sotto la gru: risali in barca e la barca esce dalla bocca della darsena, prua verso la laguna
 function biaBoard(){ const B = BIA.boat; if (!B) return; BIA.in = false; BIA.boat = null; if (BIA.v0){ S.zoom = BIA.v0.z; S.pitch = BIA.v0.p; }
   const o = biaWorld(6.5, -4.5); B.lat = o.lat; B.lng = o.lng; B.h = BIA.water; B.v = B.thr = 0; B.home = { lat: B.lat, lng: B.lng, h: B.h }; B.pier = biaWorld(12.2, -1);
