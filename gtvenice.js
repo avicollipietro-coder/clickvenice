@@ -2908,7 +2908,7 @@ const pad = $("#pad"), stick = $("#stick"), knob = $("#stick i");
 const T = { move: null, look: null, pinch: null };
 const P = new Map();
 pad.addEventListener("pointerdown", e => {
-  pad.setPointerCapture(e.pointerId); P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try{ pad.setPointerCapture(e.pointerId); }catch(_){} P.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (e.pointerType !== "mouse" && e.clientX < innerWidth * .45 && !T.move){ T.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; stick.style.left = e.clientX + "px"; stick.style.top = e.clientY + "px"; stick.style.display = "block"; knob.style.transform = ""; }
   else if (!T.look){ T.look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
     if (e.pointerType === "mouse" && e.button === 2 && FP.on && S.gun) GUN.adsOn = true; }
