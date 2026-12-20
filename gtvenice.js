@@ -678,7 +678,7 @@ function sinkTick(now){
    pesa (0,74 kg/l + la tanica): più benzina = barca più pesante = meno velocità e spunto. A secco il motore non tira. ---------- */
 const TANKS = [{ l: 5, p: 12 }, { l: 12, p: 25 }, { l: 25, p: 45 }, { l: 50, p: 80 }, { l: 100, p: 140 }];
 const tankKg = cap => 1.5 + cap * .12;
-const ENG_KG0 = { "Yamaha|F70": 119, "Mercury|90 2 tempi": 136, "Yamaha|F40": 97, "Selva Marine|Amberjack 25 E.F.I.": 72 };
+const ENG_KG0 = { "MerCruiser|5.0 V8 260": 430, "MerCruiser|5.7 V8 300": 460, "MerCruiser|7.4 V8 330 Bravo": 520, "Yamaha|F70": 119, "Mercury|90 2 tempi": 136, "Yamaha|F40": 97, "Selva Marine|Amberjack 25 E.F.I.": 72 };
 function fuelInit(B){ if (B.tank == null){ B.tank = /taxi/i.test(B.name || "") ? 150 : 22; B.fuel = B.tank; } if (B.engKg == null) B.engKg = engKgOf(B.spec); }
 function fuelTick(B, dt){ if (B.gond) return; if (BR.on){ B.kgNow = B.dv.kg; B.vmax = B.dv.C * Math.sqrt(B.dv.hp / B.dv.kg) / 3.6; return; }   /* Battle Royale: benzina infinita */   /* gondola: a remi */ fuelInit(B); const D = B.dv;
   B.kgNow = D.kg + B.fuel * .74 + tankKg(B.tank); B.vmax = D.C * Math.sqrt(D.hp / B.kgNow) / 3.6;
@@ -732,8 +732,8 @@ function shopTick(dt, now){
     if (d < 3 && !S.boat && !S.cl) near = sh; }
   const sv = selvaTick(dt); if (!near && sv) near = SELVA;
   const pm = pumpTick(now); if (!near && pm) near = pm; homeTick(); const hs = houseTick(); if (HOUSE.in) near = hs; else if (!near && hs) near = hs;
-  const bs = biaTick(); if (BIA.in) near = bs; else if (bs && (!near || bs.bia === "boat")) near = bs;
-  const lab = near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
+  const bs = biaTick(dt); if (BIA.in) near = bs; else if (bs && (!near || bs.bia === "boat")) near = bs;
+  const lab = near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : near.bia === "shop" ? "Parla con " + BIA_SHOP.who.split(",")[0] : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
   if (near !== SHOP_NEAR || lab !== SHOP_LAB){ SHOP_NEAR = near; SHOP_LAB = lab; $("#bTalk").style.display = near ? "flex" : "none"; $("#bTalk").classList.toggle("pump", !!(near && near.pump)); if (near) $("#bTalk span").textContent = lab; }
 }
 let SHOP_NEAR = null, SHOP_LAB = "";
@@ -746,20 +746,30 @@ function shopOpen(sh){
   const box = $("#shop"), body = $("#shopB"); $("#shopT").textContent = sh.name; $("#shopS").textContent = sh.sub + " · parli con " + sh.who.split(",")[0];
   let tab = sh.sell[0];
   const paint = () => {
-    $("#shopTabs").innerHTML = sh.sell.map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${{ motori: "Motori Mercury", barche: "Cofani MT", benzina: "Taniche di benzina", selva_motori: "Motori Selva", selva_barche: "Barche Selva" }[t]}</button>`).join("");
+    $("#shopTabs").innerHTML = sh.sell.map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${{ motori: "Motori Mercury", barche: "Cofani MT", benzina: "Taniche di benzina", selva_motori: "Motori Selva", selva_barche: "Barche Selva", usato: "Usato · Tullio Abbate" }[t]}</button>`).join("");
     $("#shopTabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; paint(); });
     const mine = B ? `<div class="shMine">La tua barca: <b>${B.name || "barca"}</b>${B.spec && B.spec.engModel ? " · motore " + (B.spec.engBrand || "").replace(" / Mariner", "") + " " + B.spec.engModel : ""} · tanica ${B.tank} l</div>` : "";
     if (tab === "motori" || tab === "selva_motori"){
       const SEL = tab === "selva_motori", LIST = SEL ? SELVA_ENG : MERC, BR = SEL ? "Selva" : "Mercury";
-      const inb = !B || /taxi/i.test(B.name || "");
+      const inb = !B || isInboard(B);
       let fam0 = "";
-      body.innerHTML = mine + (inb ? `<p class="shNote">Il taxi ha il motore entrobordo: i fuoribordo ${BR} si montano su cofani, patane e motoscafi.</p>` : "") +
+      body.innerHTML = mine + (inb ? `<p class="shNote">${B && /taxi|vizianello/i.test(B.name || "") ? "Il taxi ha il motore entrobordo" : "La tua barca ha il motore entrofuoribordo"}: i fuoribordo ${BR} si montano su cofani, patane e motoscafi.</p>` : "") +
         `<p class="shNote">${SEL ? "Tutta la gamma Selva Marine (4 tempi, 4 tempi XSR, 2 tempi). Pesi indicativi, stimati per potenza: il sito Selva non li riporta. I bimotori montano due motori (sulla barca se ne vede uno)." : "Peso a secco indicativo del catalogo Mercury."} Accelerazione e velocità calcolate sulla tua barca, con la benzina che hai a bordo.</p>` +
         LIST.map((m, i) => { const s = B ? boatSpecs(B, m.hp, m.kg) : null, hd = SEL && m.fam !== fam0 ? `<h4 class="shH">${(fam0 = m.fam).toUpperCase()}</h4>` : "";
           return hd + `<div class="shRow"><div class="shN"><b>${m.name}</b><small>${m.hp} CV · ${m.kg} kg · ${m.n > 1 ? "2 × " : ""}${m.snd.cyl} cil. · ${m.snd.t} tempi</small></div>
           <div class="shSp">${s ? `<span>0-40 km/h <b>${s.t40 ? s.t40.toFixed(1) + " s" : "—"}</b></span><span>max <b>${Math.round(s.vmax)} km/h</b></span>` : ""}</div>
           <button class="shBuy" data-i="${i}" ${inb || S.schei < m.price ? "disabled" : ""}>${m.price} schei</button></div>`; }).join("");
       body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const m = LIST[+b.dataset.i]; if (S.schei < m.price) return; if (S.boat){ hint("Scendi a terra per far montare il motore", 2400); return; } addSchei(-m.price); buyEngine(Object.assign({ brand: SEL ? "Selva Marine" : "Mercury / Mariner" }, m)); hint("Montato il " + BR + " " + m.name + (myBoat() && myBoat().hullId ? " sulla tua barca" : " sulla barca che stai usando (se affondi torna in magazzino)"), 3600); paint(); });
+    } else if (tab === "usato"){
+      const sold = INV.biaSold || [];
+      body.innerHTML = `<p class="shNote">Barche usate in conto vendita, revisionate dal cantiere. Tullio Abbate Elite 25: 7,60 × 2,50 m, entrofuoribordo MerCruiser, più grande e più pesante del Ritmo Mare (negli scontri vince quasi sempre). Arriva con la sua tanica da ${BIA_USATO[0].spec.tank0} litri, non piena: la trovi ormeggiata fuori, davanti alle vetrate, e diventa la tua barca. Pesi e velocità stimati.</p>` +
+        BIA_USATO.map((u, i) => { const D = u.spec.drive, kg = D.kg + u.spec.fuel0 * .74 + tankKg(u.spec.tank0), v = D.C * Math.sqrt(D.hp / kg), gone = sold.includes(u.id);
+          return `<div class="shRow"><div class="shN"><b>Elite 25 · ${u.anno}</b><small>${u.desc} · ${u.spec.engBrand} ${u.spec.engModel} (${u.spec.hp} CV) · ${u.ore} ore motore · ${D.kg} kg · max ~${Math.round(v)} km/h</small>
+          <div class="shCol"><i style="background:${u.spec.colorHull};border-color:${u.spec.colorSeat}"></i></div></div>
+          <button class="shBuy" data-i="${i}" ${gone || S.schei < u.price ? "disabled" : ""}>${gone ? "Venduta" : u.price + " schei"}</button></div>`; }).join("");
+      body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const u = BIA_USATO[+b.dataset.i]; if (S.schei < u.price || (INV.biaSold || []).includes(u.id)) return;
+        const nb = biaBuy(u); if (!nb){ hint("Non trovo un posto in acqua davanti al cantiere: riprova", 2400); return; }
+        addSchei(-u.price); hint("La tua Tullio Abbate Elite 25 è ormeggiata fuori, davanti alle vetrate del Biasin", 3600); shopClose(); });
     } else if (tab === "selva_barche"){
       let line0 = "";
       body.innerHTML = `<p class="shNote">Tutte le barche Selva Marine, in vetroresina e pneumatiche, col fuoribordo Selva consigliato. Misure dal nome del modello; pesi e potenze stimati. La trovi ormeggiata qui davanti al cantiere e diventa la tua barca.</p>` +
@@ -820,9 +830,9 @@ const invSave = () => store.set("ln_gtv_inv", INV);
 const invId = () => "x" + (INV.n++);
 const HOME = { lat: 45.42755, lng: 12.36290, civ: "Castello 1330", via: "Viale Piave, Sant'Elena", out: 80, dock: { lat: 45.42742, lng: 12.36311 }, cb: 352 };   // casa sul Viale Piave, il rio di Sant'Elena e lo stadio davanti (a est)
 const homeSlot = i => gmOff(HOME.dock, HOME.cb, i * 7.5);
-function engItem(m){ return { id: invId(), name: m.name, brand: m.brand || "Mercury / Mariner", hp: m.hp, kg: m.kg, snd: m.snd, on: null }; }
+function engItem(m){ const E = { id: invId(), name: m.name, brand: m.brand || "Mercury / Mariner", hp: m.hp, kg: m.kg, snd: m.snd, on: null }; if (m.inb) E.inb = true; return E; }
 function engOf(spec, drive){ const m = (spec.engModel || ""), b = spec.engBrand || "";
-  return { name: m, brand: b, hp: +spec.hp || (drive || {}).hp || 0, kg: engKgOf(spec), snd: (drive || {}).snd || (SELVA_ENG.find(e => e.name === m) || MERC.find(e => e.name === m) || {}).snd }; }
+  return { name: m, brand: b, inb: /entro/i.test(spec.engType || ""), hp: +spec.hp || (drive || {}).hp || 0, kg: engKgOf(spec), snd: (drive || {}).snd || (SELVA_ENG.find(e => e.name === m) || MERC.find(e => e.name === m) || {}).snd }; }
 function invLevel(){ if (INV.lv < 2 && INV.hulls.length && INV.engs.length){ INV.lv = 2; invSave(); lvShow();
   hint("LIVELLO 2! Le barche comprate ti aspettano nel rio davanti a casa tua (" + HOME.via + ", " + HOME.civ + ")", 6000); } }
 function lvShow(){ const el = $("#lvl"); if (el) el.textContent = "LIV " + INV.lv; }
@@ -833,14 +843,15 @@ function invMigrate(){ const old = store.get("ln_gtv_owned", []) || []; if (!old
   store.set("ln_gtv_owned", []); if (INV.hulls.length && INV.engs.length) INV.lv = 2; invSave(); }
 const OWNED = [];   // (vecchio elenco: ora è INV.hulls)
 function hullSpec(H){ const E = INV.engs.find(e => e.on === "h:" + H.id), sp = Object.assign({}, H.spec, { noAvatar: true });
-  if (E) Object.assign(sp, { engType: "Fuoribordo", engBrand: E.brand, engModel: E.name, hp: E.hp, drive: Object.assign({}, H.drive, { kg: H.kg + E.kg, hp: E.hp, snd: E.snd }) });
+  if (E) Object.assign(sp, { engType: E.inb ? (H.spec.engType || "Entrofuoribordo") : "Fuoribordo", engBrand: E.brand, engModel: E.name, hp: E.hp, drive: Object.assign({}, H.drive, { kg: H.kg + E.kg, hp: E.hp, snd: E.snd }) });
   else sp.drive = Object.assign({}, H.drive, { kg: H.kg, hp: .01 });
   return sp; }
 // chiave di una barca: h: = tua (magazzino), d: = della darsena (posto fisso), n: = rubata e non salvata (missione, soccorso…): chiave a caso,
 // così dopo un riavvio il motore montato lì torna in magazzino invece di finire su un'altra barca con lo stesso indice
 const boatKey = B => B.hullId ? "h:" + B.hullId : B.noSave ? (B.nkey || (B.nkey = "n:" + Math.random().toString(36).slice(2, 9))) : "d:" + boats.indexOf(B);
 const boatByKey = k => !k ? null : k[0] === "h" ? boats.find(B => B.hullId === k.slice(2)) || null : k[0] === "n" ? boats.find(B => B.nkey === k) || null : boats[+k.slice(2)] || null;
-const canMount = B => !!B && !B.gond && !/Taxi|Vizianello/i.test(B.name || "") && !B.sink && !B.gone;   // gondole a remi e taxi entrobordo no
+const isInboard = B => !!B && (/Taxi|Vizianello/i.test(B.name || "") || /entro/i.test(((B.spec || {}).engType) || ""));   // taxi entrobordo, Elite 25 entrofuoribordo
+const canMount = B => !!B && !B.gond && !isInboard(B) && !B.sink && !B.gone;   // gondole a remi ed entrobordo no
 function myBoat(){ return boatByKey(S.myKey) || boats[S.myBoat ?? -1] || boats[0] || null; }
 function hullBoat(H, at){ const sp = hullSpec(H), E = INV.engs.find(e => e.on === "h:" + H.id);
   const B = addBoat(sp, at, at.h ?? 0, H.pier || { lat: at.lat, lng: at.lng }, { hullId: H.id, hullKg: H.kg, engKg: E ? E.kg : 0, noEng: !E, tank: H.tank || 22, fuel: H.fuel ?? H.tank ?? 22 });
@@ -862,7 +873,7 @@ function mountEngine(B, E){
 // barca rubata: ci si monta da solo il tuo motore comprato più potente (se va più del suo); scendendo il motore torna in magazzino
 function autoEngine(B){
   if (BR.on || !B || B.hullId || B.mis || B.cop || !canMount(B)) return false;
-  const key = boatKey(B), best = INV.engs.filter(E => !E.on || E.on[0] !== "h").sort((a, b) => (+b.hp || 0) - (+a.hp || 0))[0];
+  const key = boatKey(B), best = INV.engs.filter(E => !E.inb && (!E.on || E.on[0] !== "h")).sort((a, b) => (+b.hp || 0) - (+a.hp || 0))[0];
   if (!best || (+best.hp || 0) <= (+(B.dv0 || B.dv || {}).hp || 0)) return false;
   if (best.on === key && B.engBuy === best.id) return false;
   mountEngine(B, best); hint("Ci hai montato il tuo " + best.name + " (" + best.hp + " CV)", 2800); return true;
@@ -875,7 +886,7 @@ function buyEngine(m){ const B = myBoat(); if (!B) return false; const E = engIt
 function waterSpot(sh, dist0){ let spot = null; for (let r = dist0 || 4; r <= 34 && !spot; r += 2) for (const a of [0, 25, -25, 50, -50]){ const p = gmOff(sh, sh.water + a, r); if ([0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ spot = p; break; } } return spot; }
 function buyHull(sh, spec, spot){
   const dr = driveOf(spec), H = { id: invId(), spec: Object.assign({}, spec), kg: hullKgOf(spec, dr), drive: { C: dr.C, trim: dr.trim }, at: { lat: spot.lat, lng: spot.lng, h: (sh.water + 90) % 360 },
-    pier: { lat: sh.foot ? sh.foot.lat : sh.lat, lng: sh.foot ? sh.foot.lng : sh.lng }, tank: 22, fuel: 22 };
+    pier: { lat: sh.foot ? sh.foot.lat : sh.lat, lng: sh.foot ? sh.foot.lng : sh.lng }, tank: spec.tank0 || 22, fuel: spec.fuel0 ?? spec.tank0 ?? 22 };
   const E = engItem(engOf(spec, dr)); E.on = "h:" + H.id; INV.hulls.push(H); INV.engs.push(E); invSave();
   const B = hullBoat(H, H.at); if (!B) return null; S.myKey = "h:" + H.id; invLevel(); saveGame(); return B;
 }
@@ -907,7 +918,7 @@ function magOpen(){
   $("#shopTabs").innerHTML = "";
   const paint = () => { const B = myBoat(), where = E => { if (!E.on) return "in magazzino"; const b = boatByKey(E.on); if (!b) return "in magazzino"; return E.on[0] === "h" ? "sulla tua " + (b.name || "barca").replace(" (mio)", "") : "sulla barca rubata (" + (b.name || "barca") + ")"; };
     body.innerHTML = `<p class="shNote">Quello che compri non si perde mai: se affondi torna qui. Le barche rimesse in acqua le trovi nel rio davanti a casa.</p>` +
-      `<h4 class="shH">MOTORI (${INV.engs.length})</h4>` + (INV.engs.length ? INV.engs.map((E, i) => { const can = canMount(B) && (E.on !== boatKey(B) || (!B.hullId && B.engBuy !== E.id)) && (S.boat !== B || Math.abs(B.v) < 1.5);   // anche se risulta già lì ma la barca ha ancora il suo motore
+      `<h4 class="shH">MOTORI (${INV.engs.length})</h4>` + (INV.engs.length ? INV.engs.map((E, i) => { const can = !E.inb && canMount(B) && (E.on !== boatKey(B) || (!B.hullId && B.engBuy !== E.id)) && (S.boat !== B || Math.abs(B.v) < 1.5);   // anche se risulta già lì ma la barca ha ancora il suo motore
         return `<div class="shRow"><div class="shN"><b>${esc2((E.brand || "").replace(" / Mariner", "") + " " + E.name)}</b><small>${E.hp} CV · ${E.kg} kg · ${where(E)}</small></div>
         <button class="shBuy" data-e="${i}" ${can ? "" : "disabled"}>Monta</button></div>`; }).join("") : `<p class="shNote">Nessun motore: comprali da Donà (Mercury) o da Selva.</p>`) +
       `<h4 class="shH">BARCHE (${INV.hulls.length})</h4>` + (INV.hulls.length ? INV.hulls.map((H, i) => { const E = INV.engs.find(e => e.on === "h:" + H.id);
@@ -1637,13 +1648,15 @@ function biaBuild(){
   const bb = biaBoat({ L: 5.2, B: 1.95, H: .9, col: 0xf6f6f2, stripe: 0x1d3f8f, eng: "yamaha" }); bb.position.set(20.1, -.55, 3.3); D.add(bb);   // barchetta bianca ormeggiata davanti
   BIA.dock = bake(D); BIA.dock.rotation.y = BIA.g.rotation.y; scene.add(BIA.dock);
 }
-function biaTick(){
+function biaTick(dt){
   const k = gmM(S.lat), e = (BIA.A.lng - S.lng) * k.x, n = (BIA.A.lat - S.lat) * k.y, dd = Math.hypot(e, n);
+  if (BIA.g) biaSeller(dt || 0, k);
   if (!BIA.g){ if (dd < 500) try{ biaBuild(); }catch(err){ console.warn("biasin", err); BIA.g = BIA.g || new THREE.Group(); } return null; }
   const vis = dd < 650; [BIA.g, BIA.roof, BIA.dock].forEach(o => { if (!o) return; o.position.set(e, 0, -n); o.visible = vis; });
   if (BIA.roof) BIA.roof.visible = vis && (!BIA.in || FP.on);
   const L = biaLocal(S);
-  if (BIA.in){ if (BIA.boat && L.d > 2 && L.d < 13 && ((L.x > 9.4 && L.x < 13) || (L.x < 3.6 && L.x > biaXl(L.d)))) return (BIA.brdObj = BIA.brdObj || { bia: "board" });   // banchina sotto la gru
+  if (BIA.in){ if (L.x > 9.7 && L.x < 12.9 && L.d > 19.2 && L.d < 23.8) return (BIA.shopObj = BIA.shopObj || { bia: "shop" });   // il venditore dietro al tavolo
+    if (BIA.boat && L.d > 2 && L.d < 13 && ((L.x > 9.4 && L.x < 13) || (L.x < 3.6 && L.x > biaXl(L.d)))) return (BIA.brdObj = BIA.brdObj || { bia: "board" });   // banchina sotto la gru
     return ((L.x > 14.5 && L.x < 21.5 && L.d < 1.7) || (L.x > 9.6 && L.x < 12.6 && L.d < 1.6)) ? (BIA.outObj = BIA.outObj || { bia: "out" }) : null; }
   // in barca: ferma (sotto ~6 km/h) davanti al cantiere, dalla punta del Selva al Casino degli Spiriti, fino a 16 m dalla facciata
   if (S.boat){ const b = biaLocal(S.boat); return b.x > -5 && b.x < 40 && b.d > -16 && b.d < .5 && Math.abs(S.boat.v) < 1.7 ? (BIA.boatObj = BIA.boatObj || { bia: "boat" }) : null; }
@@ -1665,6 +1678,33 @@ function biaBoard(){ const B = BIA.boat; if (!B) return; BIA.in = false; BIA.boa
   S.lat = B.lat; S.lng = B.lng; boardNear = B; boardToggle(); if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } }
 function biaExit(){ BIA.in = false; if (BIA.boat){ const B = BIA.boat, o = biaWorld(6.5, -4.5); B.lat = o.lat; B.lng = o.lng; B.h = BIA.water; B.home = { lat: B.lat, lng: B.lng, h: B.h }; B.pier = biaWorld(12.2, -1); BIA.boat = null; } if (BIA.v0){ S.zoom = BIA.v0.z; S.pitch = BIA.v0.p; } const L = biaLocal(S), p = L.x < 13 ? biaWorld(12.2, -1.0) : biaWorld(Math.max(15.5, Math.min(30.5, L.x)), -1.0);
   S.lat = p.lat; S.lng = p.lng; S.fl = 0; S.y = S.vy = 0; S.hdg = S.yaw = BIA.water; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } saveGame(); }
+/* ---------- usato al Cantiere Biasin: Tullio Abbate Elite 25 (foto di Pietro), entrofuoribordo MerCruiser ----------
+   Nicola sta dietro al tavolo sulla banchina in fondo alla darsena interna; ogni barca usata si vende una volta sola (INV.biaSold).
+   Velocità con Crouch: C 245 (carena offshore a V profonda), 5.7 da 300 CV → ~88 km/h col pieno parziale. Valori stimati, si cambiano qui. */
+const BIA_SHOP = { id: "biasin", name: "Cantieri Biasin", sub: "Usato · Fondamenta Gasparo Contarini, Cannaregio", sell: ["usato"], who: "Nicola, Cantieri Biasin", water: BIA.water };
+const ELITE_SND = { t: 4, cyl: 8, idle: 650, max: 6000, rough: .3, dark: .85 };   // V8 MerCruiser
+const eliteSpec = (o) => ({ name: "Tullio Abbate Elite 25", bbBrand: "Tullio Abbate", model: "Elite (25/28/30)", loa: 7.6, beam: 2.5, colorHull: o.hull, colorStripe: o.str, colorSeat: o.seat,
+  engType: "Entrofuoribordo", engBrand: "MerCruiser", engModel: o.eng, hp: o.hp, parts: {}, tank0: 200, fuel0: o.fuel, noAvatar: true,
+  drive: { kg: 1650 + o.ekg, C: 245, hp: o.hp, trim: 6, snd: ELITE_SND } });
+const BIA_USATO = [
+  { id: "elite25_90", anno: 1990, ore: 640, price: 1900, desc: "bianca, sedili fucsia, prendisole lime (quella della foto)", spec: eliteSpec({ hull: "#f7f7f5", str: "#9bd21e", seat: "#c8197a", eng: "5.7 V8 300", hp: 300, ekg: 460, fuel: 90 }) },
+  { id: "elite25_87", anno: 1987, ore: 1150, price: 1450, desc: "bianca, sedili e filetto blu", spec: eliteSpec({ hull: "#f4f2ec", str: "#1d3f8a", seat: "#1d3f8a", eng: "5.0 V8 260", hp: 260, ekg: 430, fuel: 60 }) },
+  { id: "elite25_93", anno: 1993, ore: 820, price: 2400, desc: "nera, sedili e filetto rossi", spec: eliteSpec({ hull: "#141516", str: "#d23a2a", seat: "#d23a2a", eng: "7.4 V8 330 Bravo", hp: 330, ekg: 520, fuel: 110 }) }];
+// venditore: dietro al tavolo, girato verso la darsena (verso di te quando ti avvicini)
+function biaSeller(dt, k){
+  if (!BIA.npc){ if (!NPC.src || BIA.npcTry) return; BIA.npcTry = true; try{ BIA.npc = npcMake("ped", 3); }catch(e){ return; } }
+  const N = BIA.npc, at = biaWorld(11.1, 23.1), e = (at.lng - S.lng) * k.x, n = (at.lat - S.lat) * k.y, d = Math.hypot(e, n);
+  N.root.visible = BIA.in && d < 40; if (!N.root.visible) return;
+  N.root.position.set(e, 0, -n); const face = d < 6 ? (Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360 : BIA.water;
+  N.root.rotation.y = Math.PI - face * Math.PI / 180; npcW(N, { idle: 1 }, dt); N.mixer.update(dt);
+}
+// la barca comprata si ormeggia fuori, di fianco al pontiletto davanti alle vetrate, parallela alla facciata
+function biaBuy(u){
+  const spot0 = biaWorld(29.3, -3.0), foot = biaWorld(29.3, -1.0), sh = Object.assign({}, BIA_SHOP, { lat: foot.lat, lng: foot.lng, foot });
+  const spot = bits(spot0) === null || waterOk(spot0) ? spot0 : waterSpot(sh, 4); if (!spot) return null;
+  const B = buyHull(sh, JSON.parse(JSON.stringify(u.spec)), spot); if (!B) return null;
+  INV.biaSold = (INV.biaSold || []).concat(u.id); invSave(); return B;
+}
 
 /* ---------- bricole della mappa di clickVenice (BRIC di Naviga): in 3D attorno a te (320 m, max 400), come quelle della darsena;
    sono anche pali su cui arrampicarsi e ostacoli per le barche (lastre "pole" in SLABS, rifatte ogni 40 m) ---------- */
@@ -3693,7 +3733,7 @@ function armIK(target){
 BB.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); boardToggle(); });
 $("#bGun").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeGun(); });
 $("#bLoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeLoot(); });
-$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
+$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "shop" ? shopOpen(BIA_SHOP) : SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
 $("#shopX").addEventListener("click", e => { e.stopPropagation(); shopClose(); });
 $("#shop").addEventListener("pointerdown", e => { e.stopPropagation(); if (e.target.id === "shop") shopClose(); });
 addEventListener("keydown", e => { if (e.code === "KeyG") takeGun(); });

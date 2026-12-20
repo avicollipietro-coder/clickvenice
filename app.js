@@ -13841,7 +13841,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=87").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=88").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -15470,6 +15470,7 @@ async function mbStart(b){
 function mbModel(T, b){
   if (mbIsMT(b)) return mbMT(T, b);
   if (mbIsRitmo(b)) return mbRitmo(T, b);
+  if (mbIsElite(b)) return mbElite25(T, b);
   if (mbIsPatana(b)) return mbPatana(T, b);
   if (mbIsViz(b)) return mbVizianello(T, b);
   const k = bbKind(b), P = bbParts(b), d = (BB_CATS[bbCatOf(b)] || {}).d || {};
@@ -15947,7 +15948,7 @@ function mbSeatedMan(T, G, hand, floorY, cushC, addFn, opt){
 /* ---------- il Cofano MT 3D vero anche sulla mappa (Naviga): in acqua, al posto della barchetta a blocchetti,
    la barca di meBarca con il tuo avatar seduto al timone, nella tua posizione e direzione (livello 3D di MapLibre con three.js) ---------- */
 var MT3D = { on: false, T: null, loading: false, key: "", model: null, pos: null, h: 0, tilt: 0 };
-function mt3dBoat(){ try{ if (typeof GM !== "undefined" && GM) return null; const b = mbBoatNow(); return b && (mbIsMT(b) || mbIsRitmo(b) || mbIsPatana(b) || mbIsViz(b)) ? b : null; }catch(e){ return null; } }
+function mt3dBoat(){ try{ if (typeof GM !== "undefined" && GM) return null; const b = mbBoatNow(); return b && (mbIsMT(b) || mbIsRitmo(b) || mbIsElite(b) || mbIsPatana(b) || mbIsViz(b)) ? b : null; }catch(e){ return null; } }
 function mt3dSync(){
   const b = mt3dBoat(), want = !!b && manWat && map && map.getZoom() >= MAN_MINZ - 0.3;
   if (!want){ if (MT3D.on){ MT3D.on = false; map.triggerRepaint(); } return; }
@@ -17425,6 +17426,183 @@ function mbRitmo(T, b){
     const E = mbYamaha(T, +b.hp || 90, { prop: b.propType, style: mbIsMerc(b) || !b.engBrand ? "merc" : "" });
     E.position.copy(mount); G.add(E); }
   G.position.y = 0.19;
+  return G;
+}
+
+/* ---------- Tullio Abbate Elite 25 (foto di Pietro, dicembre 2026): più grande del Ritmo Mare, 7,6 × 2,5 m, entrofuoribordo MerCruiser ----------
+   scafo bianco a V profonda con due pattini per lato, bottazzo inox, filetto verde lime sul bagnasciuga, cofano di prua lungo e scolpito col passo d'uomo,
+   tientibene inox sulle falchette, parabrezza basso avvolgente fumé, due sedili a guscio con lo schienale fucsia, prendisole bianco a poppa
+   col bordo lime sopra il vano motore, plancetta bagno e piede poppiero (in GTVenice si inclina col trim e gira col timone) */
+const mbIsElite = b => /abbate/i.test((b && b.bbBrand) || "") && /elite/i.test((b && b.model) || "");
+function mbElite25(T, b){
+  const env = MB.env, G = new T.Group();
+  const L = +b.loa || 7.6, B = +b.beam || 2.5;
+  const C = c => new T.Color(bbHex(c));
+  const hullC = C(b.colorHull || "#f7f7f5"), strC = C(b.colorStripe || "#9bd21e"), deckC = b.colorCop ? C(b.colorCop) : hullC, rubC = C(b.colorRub || "#c9ced3");
+  const intC = b.colorInt ? C(b.colorInt) : C("#f2f2ef"), cushC = C(b.colorCusc || "#f3f3f0"), accC = C(b.colorSeat || "#c8197a");
+  let tag = "carena";
+  const gel = (c, o) => new T.MeshPhysicalMaterial(Object.assign({ color: c, roughness: 0.16, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06, envMap: env, envMapIntensity: 0.9, side: T.DoubleSide }, o || {}));
+  const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.5, metalness: 0.05, envMap: env, side: T.DoubleSide }, o || {}));
+  const chrome = M(0xeef2f5, { roughness: 0.06, metalness: 1, side: T.FrontSide }), black = M(0x16181b, { roughness: 0.6 }), vinyl = M(cushC, { roughness: 0.55 }), acc = M(accC, { roughness: 0.5 });
+  const add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true; m.userData.part = tag; G.add(m); return m; };
+  // carena: bordo libero alto, falchetta che sale piano verso prua, prua fine, V profonda (offshore) con due pattini per lato
+  const ys = t => 0.74 + 0.05 * t + 0.16 * Math.pow(t, 3);
+  const hb = t => B / 2 * (t < 0.42 ? 0.9 + 0.1 * Math.sin(t / 0.42 * Math.PI / 2) : Math.pow(Math.max(0, Math.cos((t - 0.42) / 0.58 * Math.PI / 2)), 0.72));
+  const ky = t => t < 0.5 ? -0.4 : -0.4 + (ys(1) - 0.06 + 0.4) * Math.pow((t - 0.5) / 0.5, 2.1);
+  const beta = t => (22 + 26 * Math.pow(Math.max(0, (t - 0.2) / 0.8), 1.3)) * Math.PI / 180;
+  const X = t => -L / 2 + L * t;
+  const NS = 80, ts = []; for (let i = 0; i <= NS; i++){ const u = i / NS; ts.push(1 - Math.pow(1 - u, 1.3)); }
+  const xs = ts.map(X);
+  const sect = t => { const w = hb(t), y0 = ky(t), yS = ys(t), tb = Math.tan(beta(t)), hc = w * 0.86, ycRaw = y0 + hc * tb, yc = Math.min(ycRaw, yS - 0.2), hcE = yc < ycRaw ? (yc - y0) / tb : hc;
+    const sk = Math.min(1, Math.max(0, (0.88 - t) / 0.18));
+    return { w, y0, yS, hc: hcE, yc, tb, sk }; };
+  const SC = ts.map(sect);
+  const fr = [0, 0.34, 0.68, 1];
+  for (let k = 0; k < 3; k++){
+    add(mbLoft(T, xs, SC.map(s => { const a = s.hc * fr[k] + (k ? 0.034 * s.sk : 0), c2 = s.hc * fr[k + 1], ya = s.y0 + s.hc * fr[k] * s.tb + (k ? 0.004 : 0), yc2 = s.y0 + c2 * s.tb;
+      return [[a, ya], [(a + c2) / 2, (ya + yc2) / 2], [c2, yc2]]; }), true), gel(hullC));
+    if (k < 2) add(mbLoft(T, xs, SC.map(s => { const c2 = s.hc * fr[k + 1], yc2 = s.y0 + c2 * s.tb; return [[c2, yc2], [c2 + 0.032 * s.sk, yc2 - 0.006 * s.sk], [c2 + 0.034 * s.sk, yc2 + 0.004]]; }), true), gel(hullC));
+  }
+  add(mbLoft(T, xs, SC.map(s => [[s.hc, s.yc], [s.hc + 0.06 * Math.min(1, s.w * 4), s.yc - 0.008]]), true), gel(hullC));
+  const sideP = s => { const x0 = s.hc + 0.06 * Math.min(1, s.w * 4); return [[x0, s.yc - 0.008], [x0 + (s.w - x0) * 0.5, s.yc + (s.yS - s.yc) * 0.45], [s.w, s.yS - 0.04]]; };
+  add(mbLoft(T, xs, SC.map(sideP), true), gel(hullC));
+  add(mbLoft(T, xs, SC.map(s => [[s.w, s.yS - 0.04], [s.w + 0.005, s.yS - 0.01], [s.w - 0.015, s.yS + 0.012], [Math.max(0, s.w - 0.1), s.yS + 0.018]]), true), gel(hullC));
+  // filetti: lime sul bagnasciuga (poco sopra lo spigolo) e grigio sotto il bottazzo, come in foto
+  tag = "fascia";
+  const band = (f0, f1, col) => add(mbLoft(T, xs, SC.map(s => { const p = sideP(s), lerp = f => { const a = f * 2, i = Math.min(1, Math.floor(a)), u = a - i; return [p[i][0] + (p[i + 1][0] - p[i][0]) * u + 0.003, p[i][1] + (p[i + 1][1] - p[i][1]) * u]; };
+    return [lerp(f0), lerp(f1)]; }), true), gel(col, { roughness: 0.3 }));
+  band(0.1, 0.16, strC); band(0.84, 0.88, C("#8d959c"));
+  // bottazzo inox tutto intorno
+  tag = "bottazzo";
+  const rub = M(rubC, { roughness: 0.18, metalness: 0.8, side: T.FrontSide });
+  [1, -1].forEach(sd => add(new T.TubeGeometry(new T.CatmullRomCurve3(ts.map((t, i) => new T.Vector3(xs[i], SC[i].yS - 0.025, sd * (SC[i].w + 0.012)))), 160, 0.026, 10, false), rub));
+  add(new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(X(0) - 0.012, SC[0].yS - 0.025, -SC[0].w), new T.Vector3(X(0) - 0.022, SC[0].yS - 0.025, 0), new T.Vector3(X(0) - 0.012, SC[0].yS - 0.025, SC[0].w)]), 20, 0.026, 8, false), rub);
+  tag = "carena";
+  // specchio di poppa pieno (l'entrofuoribordo esce sotto la plancetta)
+  const s0 = SC[0], tp = [[0, s0.y0]]; for (let k = 1; k < 4; k++) tp.push([s0.hc * fr[k], s0.y0 + s0.hc * fr[k] * s0.tb]); tp.push([s0.w, s0.yS - 0.04], [s0.w - 0.015, s0.yS + 0.012], [s0.w - 0.1, s0.yS + 0.018]);
+  const tr = new T.Shape(); tr.moveTo(-tp[tp.length - 1][0], tp[tp.length - 1][1]); tp.slice().reverse().forEach(p => tr.lineTo(-p[0], p[1])); tp.forEach(p => tr.lineTo(p[0], p[1])); tr.closePath();
+  const trm = add(new T.ShapeGeometry(tr, 8), gel(hullC)); trm.rotation.y = -Math.PI / 2; trm.position.x = X(0) - 0.001;
+  // plancetta bagno a poppa con la scaletta inox
+  const yP = 0.2, pw = s0.w * 1.7;
+  add(new T.BoxGeometry(0.62, 0.06, pw), gel(hullC), X(0) - 0.31, yP, 0);
+  add(new T.BoxGeometry(0.6, 0.008, pw - 0.06), M(0xd9d4c6, { roughness: 0.9 }), X(0) - 0.31, yP + 0.034, 0);   // teak finto
+  tag = "bitte";
+  [-0.62, -0.82].forEach(z => add(new T.CylinderGeometry(0.012, 0.012, 0.5, 10), chrome, X(0) - 0.55, yP - 0.2, z));
+  [0, 1, 2].forEach(k => add(new T.CylinderGeometry(0.012, 0.012, 0.22, 10).rotateX(Math.PI / 2), chrome, X(0) - 0.55, yP - 0.42 + k * 0.15, -0.72));
+  // cofano di prua lungo e scolpito: dorso rialzato al centro, passo d'uomo fumé con la cornice inox
+  tag = "coperta";
+  const tD = 0.47, dts = ts.filter(t => t >= tD), dxs = dts.map(X);
+  add(mbLoft(T, dxs, dts.map(t => { const w = Math.max(0, hb(t) - 0.095), y = ys(t) + 0.018, cr = 0.09 * Math.min(1, hb(t) * 1.6) * (1 - 0.6 * Math.max(0, (t - 0.8) / 0.2));
+    return [1, 0.8, 0.55, 0.32, 0.16, 0].map(f => [w * f, y + cr * (f < 0.32 ? 1 : 1 - Math.pow((f - 0.32) / 0.68, 1.6))]); }), true), gel(deckC));
+  const th = 0.62, hx = X(th), hy = ys(th) + 0.018 + 0.09;
+  add(new T.BoxGeometry(0.5, 0.025, 0.46), M(0x2a3138, { roughness: 0.15, metalness: 0.3 }), hx, hy + 0.004, 0).rotation.z = -0.05;
+  add(new T.BoxGeometry(0.56, 0.02, 0.52), chrome, hx, hy - 0.006, 0).rotation.z = -0.05;
+  // tientibene inox lungo le falchette di prua e galloccia di prua
+  tag = "bitte";
+  [1, -1].forEach(sd => { const pts = [0.5, 0.6, 0.7, 0.8, 0.9, 0.97].map(t => new T.Vector3(X(t), ys(t) + 0.1, sd * Math.max(0.04, hb(t) - 0.07)));
+    add(new T.TubeGeometry(new T.CatmullRomCurve3(pts), 60, 0.012, 8, false), chrome);
+    [0.53, 0.75, 0.94].forEach(t => add(new T.CylinderGeometry(0.009, 0.009, 0.09, 8), chrome, X(t), ys(t) + 0.06, sd * Math.max(0.04, hb(t) - 0.07)));
+    add(new T.CapsuleGeometry(0.013, 0.13, 4, 10).rotateZ(Math.PI / 2), chrome, X(0.08), ys(0.08) + 0.04, sd * (hb(0.08) - 0.13)); });
+  add(new T.CapsuleGeometry(0.014, 0.12, 4, 10).rotateZ(Math.PI / 2), chrome, X(0.86), ys(0.86) + 0.13, 0);
+  add(new T.CylinderGeometry(0.04, 0.04, 0.02, 20), chrome, X(0.74), ys(0.74) + 0.12, 0);   // tappo inox sul dorso
+  // fianchi del pozzetto dalla poppa al parabrezza
+  tag = "coperta";
+  const tc0 = 0.015, cts = ts.filter(t => t >= tc0 && t <= tD + 0.01), cxs = cts.map(X), fy = 0.2;
+  add(mbLoft(T, cxs, cts.map(t => [[hb(t) - 0.095, ys(t) + 0.018], [hb(t) - 0.19, ys(t) + 0.024]]), true), gel(deckC));
+  tag = "interni";
+  add(mbLoft(T, cxs, cts.map(t => [[hb(t) - 0.19, ys(t) + 0.024], [hb(t) - 0.21, ys(t) - 0.14], [hb(t) - 0.26, fy]]), true), gel(intC));
+  add(mbLoft(T, cxs, cts.map(t => [[hb(t) - 0.26, fy], [0, fy]]), true), M(new T.Color(0x9aa1a8), { roughness: 0.95 }));   // pagliolo grigio
+  // prendisole a poppa sopra il vano motore, a filo della falchetta, bianco col bordo lime; schienale del divanetto davanti
+  const tw0 = 0.03, tw1 = 0.29, pw2 = (Math.min(hb(tw0), hb(tw1)) - 0.2) * 2, yPad = ys(0.1) - 0.08;
+  add(new T.BoxGeometry(X(tw1) - X(tw0), yPad - fy, pw2), gel(intC), (X(tw0) + X(tw1)) / 2, (yPad + fy) / 2, 0);
+  tag = "cuscini";
+  add(new T.BoxGeometry(X(tw1) - X(tw0) - 0.04, 0.1, pw2 - 0.04), vinyl, (X(tw0) + X(tw1)) / 2, yPad + 0.05, 0);
+  add(new T.BoxGeometry(X(tw1) - X(tw0) - 0.02, 0.03, pw2 - 0.02), M(strC, { roughness: 0.5 }), (X(tw0) + X(tw1)) / 2, yPad + 0.003, 0);
+  [-0.25, 0.25].forEach(z => add(new T.BoxGeometry(X(tw1) - X(tw0) - 0.06, 0.102, 0.02), M(strC, { roughness: 0.5 }), (X(tw0) + X(tw1)) / 2, yPad + 0.051, z * pw2));
+  // panchetta bassa davanti al prendisole
+  const bx = X(tw1) + 0.22;
+  tag = "interni"; add(new T.BoxGeometry(0.44, 0.3, pw2 * 0.92), gel(intC), bx, fy + 0.15, 0);
+  tag = "cuscini"; add(new T.BoxGeometry(0.42, 0.08, pw2 * 0.9), vinyl, bx, fy + 0.34, 0);
+  add(new T.BoxGeometry(0.1, yPad + 0.1 - (fy + 0.38), pw2 * 0.9), vinyl, X(tw1) + 0.02, (yPad + 0.1 + fy + 0.38) / 2, 0);
+  // parabrezza basso e avvolgente, fumé, col bordo inox
+  tag = "carena";
+  const wsP = []; for (let i = 0; i <= 28; i++){ const a = -Math.PI / 2 + Math.PI * i / 28, tt = tD - 0.1 + 0.1 * Math.cos(a); wsP.push([X(tt), (hb(tt) - 0.12) * Math.sin(a), ys(tt) + 0.04]); }
+  const wpos = [], widx = []; wsP.forEach(([x, z, y], i) => { wpos.push(x, y, z, x - 0.24, y + 0.34, z * 0.95); if (i){ const a = (i - 1) * 2; widx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } });
+  const wg = new T.BufferGeometry(); wg.setAttribute("position", new T.Float32BufferAttribute(wpos, 3)); wg.setIndex(widx); wg.computeVertexNormals();
+  add(wg, new T.MeshPhysicalMaterial({ color: 0x3e4b56, transparent: true, opacity: 0.45, roughness: 0.04, metalness: 0, envMap: env, side: T.DoubleSide, depthWrite: false }));
+  tag = "bitte";
+  add(new T.TubeGeometry(new T.CatmullRomCurve3(wsP.map(([x, z, y]) => new T.Vector3(x - 0.24, y + 0.34, z * 0.95))), 70, 0.012, 8, false), chrome);
+  [1, -1].forEach(sd => add(new T.TubeGeometry(new T.CatmullRomCurve3([0.38, 0.28, 0.18, 0.08].map(t => new T.Vector3(X(t), ys(t) + 0.08, sd * (hb(t) - 0.13)))), 30, 0.012, 8, false), chrome));
+  // cruscotto con gli strumenti e il volante a dritta
+  tag = "interni";
+  const xd = X(tD - 0.05), wDsh = (hb(tD - 0.05) - 0.24) * 2, yDt = ys(tD - 0.05) + 0.05;
+  add(new T.BoxGeometry(0.3, yDt - fy, wDsh), gel(intC), xd, (yDt + fy) / 2, 0);
+  add(new T.BoxGeometry(0.2, 0.02, wDsh * 0.96), M(0x24282c, { roughness: 0.7 }), xd - 0.04, yDt + 0.012, 0);
+  tag = "carena";
+  const face = M(0x111316, { roughness: 0.35 }), ring = M(0xf4f4f2, { roughness: 0.4 });
+  [[-0.07, 0.06, 0.1], [0.1, 0.06, 0.1], [-0.22, 0.036, 0.19], [-0.05, 0.036, 0.22], [0.12, 0.036, 0.22], [0.28, 0.036, 0.19]].forEach(([z, r, dy]) => {
+    add(new T.CylinderGeometry(r, r, 0.01, 24).rotateZ(Math.PI / 2), face, xd - 0.152, yDt - dy - 0.05, z + wDsh * 0.18);
+    add(new T.TorusGeometry(r, 0.007, 8, 24).rotateY(Math.PI / 2), chrome, xd - 0.155, yDt - dy - 0.05, z + wDsh * 0.18); });
+  add(new T.CylinderGeometry(0.07, 0.07, 0.01, 24).rotateZ(Math.PI / 2), ring, xd - 0.152, yDt - 0.14, -wDsh * 0.22);   // bussola
+  const wz = wDsh / 2 - 0.34, wc = new T.Vector3(xd - 0.36, yDt - 0.05, wz);
+  const wq = new T.Group(); wq.position.copy(wc); wq.rotation.z = 0.5; G.add(wq);
+  const wheel = new T.Mesh(new T.TorusGeometry(0.18, 0.017, 10, 36), black); wheel.rotation.y = Math.PI / 2; wq.add(wheel);
+  const hubm = new T.Mesh(new T.CylinderGeometry(0.045, 0.055, 0.2, 16).rotateZ(Math.PI / 2), chrome); hubm.position.set(0.1, 0, 0); wq.add(hubm);
+  [0, 2.1, 4.2].forEach(a => { const sp = new T.Mesh(new T.BoxGeometry(0.012, 0.17, 0.02), chrome); sp.position.set(0, Math.cos(a) * 0.085, Math.sin(a) * 0.085); sp.rotation.x = -a; wq.add(sp); });
+  // leva del gas a destra del volante
+  tag = "bitte"; add(new T.BoxGeometry(0.08, 0.05, 0.06), chrome, xd - 0.18, yDt - 0.06, wz + 0.3); add(new T.CylinderGeometry(0.01, 0.01, 0.18, 8).rotateZ(0.4), chrome, xd - 0.21, yDt + 0.02, wz + 0.3);
+  G.updateMatrixWorld(true);
+  const hand = wq.localToWorld(new T.Vector3(0, -0.12, -0.13));
+  mbHelm(T, G, "volante", hand, fy); G.userData.helm.wheel = wc.clone();
+  let seatAt = null;
+  if (!b.noAvatar) seatAt = mbSeatedMan(T, G, hand, fy, cushC, null, { noSeat: true });
+  const sx = seatAt ? seatAt.x : xd - 0.95, sz = seatAt ? seatAt.z : wz;
+  // due sedili a guscio bianchi con lo schienale fucsia (come in foto)
+  tag = "cuscini";
+  [sz, -sz].forEach(z => { add(new T.CylinderGeometry(0.12, 0.16, 0.34, 16), gel(intC), sx, fy + 0.17, z);
+    add(new T.BoxGeometry(0.46, 0.1, 0.5), vinyl, sx + 0.02, fy + 0.39, z);
+    // guscio: parte bassa bianca, schienale alto fucsia (ferro di cavallo aperto verso prua)
+    const hs = new T.Shape(), a0 = 0.75, a1 = Math.PI * 2 - 0.75; hs.absarc(0, 0, 0.27, a0, a1, false); hs.absarc(0, 0, 0.2, a1, a0, true);
+    const ring = (h, y, mat) => { const g = new T.ExtrudeGeometry(hs, { depth: h, bevelEnabled: true, bevelThickness: 0.025, bevelSize: 0.02, bevelSegments: 3, curveSegments: 24 }); g.rotateX(-Math.PI / 2); add(g, mat, sx + 0.02, y, z); };
+    ring(0.14, fy + 0.44, vinyl); ring(0.3, fy + 0.62, acc); });
+  // luci di via e fanale di poppa
+  tag = "luci";
+  [[1, 0x22ff55], [-1, 0xff2a1a]].forEach(([sd, col]) => { const p = new T.Vector3(X(0.88), ys(0.88) + 0.11, sd * 0.035);
+    add(new T.SphereGeometry(0.024, 12, 10), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 }), p.x, p.y, p.z); mbGlow(T, G, p.clone().add(new T.Vector3(0, 0.02, sd * 0.03)), col, 0.4); });
+  const sl = new T.Vector3(X(0.04), ys(0.04) + 0.32, -(hb(0.04) - 0.16)); add(new T.CylinderGeometry(0.009, 0.009, 0.3, 8), chrome, sl.x, sl.y - 0.16, sl.z);
+  add(new T.SphereGeometry(0.022, 12, 10), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 2.5 }), sl.x, sl.y, sl.z); mbGlow(T, G, sl, 0xfff1d6, 0.3);
+  // scritte "Tullio Abbate" ed "ELITE 25" sui due fianchi, prese d'aria del vano motore
+  tag = "carena";
+  const lt = mbScriptTex(T, "Tullio Abbate"), lt2 = mbLabelTex(T, "ELITE 25", "", "#2a2f35");
+  [1, -1].forEach(sd => {
+    const t0 = 0.7, d = new T.Mesh(new T.PlaneGeometry(1.0, 0.2), new T.MeshStandardMaterial({ map: lt, transparent: true, roughness: 0.3, color: 0x2a2f35 }));
+    d.position.set(X(t0), ys(t0) - 0.16, sd * (hb(t0) + 0.008)); d.rotation.y = sd > 0 ? 0 : Math.PI; d.rotation.x = sd * -0.16; d.userData.part = "carena"; G.add(d);
+    const t1 = 0.14, e = new T.Mesh(new T.PlaneGeometry(0.7, 0.17), new T.MeshStandardMaterial({ map: lt2, transparent: true, roughness: 0.3 }));
+    e.position.set(X(t1), ys(t1) - 0.2, sd * (hb(t1) + 0.008)); e.rotation.y = sd > 0 ? 0 : Math.PI; e.userData.part = "carena"; G.add(e);
+    for (let k = 0; k < 4; k++) add(new T.BoxGeometry(0.16, 0.022, 0.01), black, X(0.3) + k * 0.2, ys(0.3) - 0.12, sd * (hb(0.3) + 0.006)); });
+  // motore: entrofuoribordo MerCruiser (piede poppiero sotto la plancetta), oppure il fuoribordo scelto in meBarca
+  tag = "lift";
+  if (/Fuoribordo/i.test(b.engType || "") && !/Entro/i.test(b.engType || "")){
+    add(new T.BoxGeometry(0.02, 0.3, 0.3), M(0x8d9399, { metalness: 0.7, roughness: 0.3 }), X(0) - 0.62, yP - 0.1, 0);
+    const E = mbYamaha(T, +b.hp || 150, { prop: b.propType, style: mbIsMerc(b) || !b.engBrand ? "merc" : "" }); E.position.set(X(0) - 0.64, yP + 0.08, 0); G.add(E);
+  } else if (!/Nessuno/i.test(b.engType || "")){
+    // piede poppiero Alpha/Bravo: campana sullo specchio, gambo inclinato, scatola ingranaggi, pinna e elica. Origine = cerniera sullo specchio, va verso -x
+    const D = new T.Group(), dk = M(0x1b1d20, { roughness: 0.35, metalness: 0.4, side: T.FrontSide }), gr = M(0x3a3f45, { roughness: 0.4, metalness: 0.5, side: T.FrontSide });
+    const part = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.userData.part = "lift"; D.add(m); return m; };
+    part(new T.BoxGeometry(0.1, 0.34, 0.42), gr, 0.05, 0, 0);                                     // campana sullo specchio
+    part(new T.BoxGeometry(0.34, 0.22, 0.2), dk, -0.16, 0.02, 0);                                  // testa del piede
+    part(new T.BoxGeometry(0.2, 0.06, 0.24), dk, -0.2, 0.15, 0);                                    // cofanetto con la scritta
+    const sh = part(new T.BoxGeometry(0.15, 0.5, 0.11), dk, -0.28, -0.25, 0); sh.rotation.z = -0.12;  // gambo
+    part(new T.CylinderGeometry(0.075, 0.06, 0.48, 14).rotateZ(Math.PI / 2), dk, -0.3, -0.5, 0);   // scatola ingranaggi
+    part(new T.BoxGeometry(0.42, 0.03, 0.34), dk, -0.26, -0.38, 0);                                 // piastra anticavitazione
+    part(new T.BoxGeometry(0.16, 0.2, 0.02), dk, -0.18, -0.64, 0);                                   // pinna
+    part(new T.CylinderGeometry(0.04, 0.05, 0.1, 10).rotateZ(Math.PI / 2), M(0x9aa1a6, { metalness: 0.8, roughness: 0.25 }), -0.58, -0.5, 0);
+    for (let k = 0; k < 3; k++){ const bl = part(new T.BoxGeometry(0.02, 0.2, 0.09), M(0xa8aeb3, { metalness: 0.8, roughness: 0.25 }), -0.58, -0.5, 0); bl.rotation.x = k * Math.PI * 2 / 3; bl.translateY(0.1); bl.rotation.y = 0.35; }
+    const lab = new T.Mesh(new T.PlaneGeometry(0.18, 0.05), new T.MeshStandardMaterial({ map: mbLabelTex(T, "MERCRUISER", "", "#e8ecef"), transparent: true })); lab.position.set(-0.2, 0.02, 0.102); D.add(lab);
+    const lab2 = lab.clone(); lab2.position.z = -0.102; lab2.rotation.y = Math.PI; D.add(lab2);
+    D.position.set(X(0) - 0.02, 0.0, 0); D.userData.ob = true; G.add(D);   // GTVenice lo stacca: si inclina col trim e gira col timone
+  }
+  G.position.y = 0.2;
   return G;
 }
 
