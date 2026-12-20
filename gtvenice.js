@@ -157,6 +157,12 @@ const UI_CSS = `
   #trim .tb:active{background:rgba(255,255,255,.18)}
   #trimL{font:italic 900 9px/1.1 system-ui;letter-spacing:.06em;text-align:center;color:#fff;padding:3px 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:linear-gradient(0deg,rgba(18,163,97,.55) var(--tp,0%),transparent var(--tp,0%))}
   #trimL b{display:block;font-size:17px;font-style:normal}
+  #lift{position:fixed;z-index:4;right:calc(80px + var(--safe-r));bottom:calc(30px + var(--safe-b));display:none;flex-direction:column;align-items:stretch;width:52px;border-radius:26px;border:2px solid rgba(255,255,255,.9);background:rgba(5,7,6,.55);backdrop-filter:blur(4px);overflow:hidden}
+  html.gtvBoat.gtvLift #lift{display:flex} html.gtvOar #lift{display:none!important}
+  #lift .tb{height:40px;border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
+  #lift .tb:active{background:rgba(255,255,255,.18)}
+  #liftL{font:italic 900 9px/1.1 system-ui;letter-spacing:.06em;text-align:center;color:#fff;padding:3px 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:linear-gradient(0deg,rgba(42,143,216,.6) var(--lp,0%),transparent var(--lp,0%))}
+  #liftL b{display:block;font-size:17px;font-style:normal} #lift.cav #liftL{background:linear-gradient(0deg,rgba(226,58,42,.7) var(--lp,0%),transparent var(--lp,0%))}
   #radio{position:fixed;z-index:4;left:10px;top:calc(138px + var(--safe-t));display:none;align-items:center;gap:7px;max-width:58vw;padding:5px 12px 5px 6px;border-radius:14px;border:2px solid rgba(255,255,255,.85);background:rgba(12,14,18,.78);color:#fff;text-align:left}
   #radio i{flex:none;width:26px;height:26px;border-radius:50%;background:#e8336b;display:grid;place-items:center}#radio.off i{background:#555}
   #radio i svg{width:16px;height:16px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -247,6 +253,7 @@ const UI_HTML = `
 <div id="shop"><div class="shBox"><div class="shHead"><div><b id="shopT"></b><small id="shopS"></small></div><button id="shopX" aria-label="Chiudi">✕</button></div><div id="shopTabs"></div><div id="shopB"></div></div></div>
 <button id="bBoard" class="hud"><i><svg viewBox="0 0 24 24"><path d="M3 17l2 3h14l2-3zM12 3v11M12 4l6 8h-6"/></svg></i><span>Sali a bordo</span></button>
 <div id="trim" class="hud"><button class="tb" id="trimUp" aria-label="Trim su">+</button><div id="trimL" class="out">TRIM<b id="trimV">0</b></div><button class="tb" id="trimDn" aria-label="Trim giù">−</button></div>
+<div id="lift" class="hud"><button class="tb" id="liftUp" aria-label="Power lift su">+</button><div id="liftL" class="out">LIFT<b id="liftV">0</b></div><button class="tb" id="liftDn" aria-label="Power lift giù">−</button></div>
 <button id="radio" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l10-5"/><circle cx="9" cy="14.5" r="2.4"/><path d="M14 13h4M14 16h4"/></svg></i><span><b>RADIO</b><small></small></span></button><div id="radioBig"><b></b><small></small></div>
 <div id="cruise" class="hud">AVANTI DA SOLO · TOCCA LA LEVETTA PER FERMARE</div>
 <div id="assetto">In assetto</div>
@@ -746,7 +753,7 @@ function shopOpen(sh){
   const box = $("#shop"), body = $("#shopB"); $("#shopT").textContent = sh.name; $("#shopS").textContent = sh.sub + " · parli con " + sh.who.split(",")[0];
   let tab = sh.sell[0];
   const paint = () => {
-    $("#shopTabs").innerHTML = sh.sell.map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${{ motori: "Motori Mercury", barche: "Cofani MT", benzina: "Taniche di benzina", selva_motori: "Motori Selva", selva_barche: "Barche Selva", usato: "Usato · Tullio Abbate" }[t]}</button>`).join("");
+    $("#shopTabs").innerHTML = sh.sell.map(t => `<button data-t="${t}" class="${t === tab ? "on" : ""}">${{ motori: "Motori Mercury", barche: "Cofani MT", benzina: "Taniche di benzina", selva_motori: "Motori Selva", selva_barche: "Barche Selva", usato: "Usato · Tullio Abbate", lift: "Power lift" }[t]}</button>`).join("");
     $("#shopTabs").querySelectorAll("button").forEach(b => b.onclick = () => { tab = b.dataset.t; paint(); });
     const mine = B ? `<div class="shMine">La tua barca: <b>${B.name || "barca"}</b>${B.spec && B.spec.engModel ? " · motore " + (B.spec.engBrand || "").replace(" / Mariner", "") + " " + B.spec.engModel : ""} · tanica ${B.tank} l</div>` : "";
     if (tab === "motori" || tab === "selva_motori"){
@@ -760,6 +767,18 @@ function shopOpen(sh){
           <div class="shSp">${s ? `<span>0-40 km/h <b>${s.t40 ? s.t40.toFixed(1) + " s" : "—"}</b></span><span>max <b>${Math.round(s.vmax)} km/h</b></span>` : ""}</div>
           <button class="shBuy" data-i="${i}" ${inb || S.schei < m.price ? "disabled" : ""}>${m.price} schei</button></div>`; }).join("");
       body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const m = LIST[+b.dataset.i]; if (S.schei < m.price) return; if (S.boat){ hint("Scendi a terra per far montare il motore", 2400); return; } addSchei(-m.price); buyEngine(Object.assign({ brand: SEL ? "Selva Marine" : "Mercury / Mariner" }, m)); hint("Montato il " + BR + " " + m.name + (myBoat() && myBoat().hullId ? " sulla tua barca" : " sulla barca che stai usando (se affondi torna in magazzino)"), 3600); paint(); });
+    } else if (tab === "lift"){
+      const LB = B && canLift(B) ? B : null, cur = LB ? liftOf(LB) : null;
+      body.innerHTML = mine + `<p class="shNote">Il power lift (jack plate idraulico) alza e abbassa il fuoribordo mentre navighi, col tasto <b>LIFT</b> accanto al trim (tastiera U/J). In planata, alzandolo fino a ${LIFT_OPT} la barca va fino al <b>10% più veloce</b>; più su l'elica pesca aria e <b>cavita</b>: il motore va su di giri e la barca rallenta. In partenza tienilo basso: alto fa slittare l'elica. Si monta solo sui fuoribordo; se non va sulla barca che stai usando finisce nel magazzino.</p>` +
+        (LB ? (cur ? `<p class="shNote">Sulla ${esc2(LB.name || "barca")} c'è già il ${esc2(cur.name)}: quello nuovo lo sostituisce e il vecchio torna in magazzino.</p>` : "") : `<p class="shNote">${B ? "La tua barca ha l'entrobordo o l'entrofuoribordo: il lift va in magazzino, lo monti poi su un fuoribordo." : "Nessuna barca: il lift va in magazzino."}</p>`) +
+        BIA_LIFTS.map((m, i) => { const fit = LB && LB.dv.hp <= m.hpMax, s0 = fit ? Math.round(LB.dv.C * Math.sqrt(LB.dv.hp / (LB.kgNow || LB.dv.kg)) * 1.1) : 0;
+          return `<div class="shRow"><div class="shN"><b>${esc2(m.name)}</b><small>fuoribordo fino a ${m.hpMax} CV · ${m.kg} kg${LB ? fit ? " · sulla tua barca max ~" + s0 + " km/h" : " · troppo piccolo per i " + LB.dv.hp + " CV della tua barca" : ""}</small></div>
+          <button class="shBuy" data-i="${i}" ${S.schei < m.price ? "disabled" : ""}>${m.price} schei</button></div>`; }).join("");
+      body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const m = BIA_LIFTS[+b.dataset.i]; if (S.schei < m.price) return; addSchei(-m.price);
+        const L = { id: invId(), name: m.name, hpMax: m.hpMax, kg: m.kg, on: null }; INV.lifts.push(L); invSave();
+        if (LB && liftFits(L, LB)){ mountLift(LB, L); hint("Power lift montato sulla " + (LB.name || "barca") + ": regolalo col tasto LIFT in planata", 3600); }
+        else hint("Power lift nel magazzino: montalo su un fuoribordo (mappa grande → MAGAZZINO)", 3600);
+        paint(); });
     } else if (tab === "usato"){
       const sold = INV.biaSold || [];
       body.innerHTML = `<p class="shNote">Barche usate in conto vendita, revisionate dal cantiere. Tullio Abbate Elite 25: 7,60 × 2,50 m, entrofuoribordo MerCruiser, più grande e più pesante del Ritmo Mare (negli scontri vince quasi sempre). Arriva con la sua tanica da ${BIA_USATO[0].spec.tank0} litri, non piena: la trovi ormeggiata fuori, davanti alle vetrate, e diventa la tua barca. Pesi e velocità stimati.</p>` +
@@ -825,7 +844,7 @@ function engKgOf(spec){ if (!spec) return 0; if (/taxi|vizianello/i.test(spec.na
 function hullKgOf(spec, drive){ const nm = (spec && (spec.model || spec.name)) || ""; const k = Object.keys(HULL_KG).find(x => nm.indexOf(x) === 0);
   if (k) return HULL_KG[k]; return Math.round(((drive || {}).kg || 700) - engKgOf(spec)); }
 const hullKg = B => B.hullKg || (B.hullKg = hullKgOf(B.spec, B.dv));
-const INV = Object.assign({ lv: 1, n: 1, hulls: [], engs: [] }, store.get("ln_gtv_inv", {}) || {});
+const INV = Object.assign({ lv: 1, n: 1, hulls: [], engs: [], lifts: [] }, store.get("ln_gtv_inv", {}) || {}); if (!Array.isArray(INV.lifts)) INV.lifts = [];
 const invSave = () => store.set("ln_gtv_inv", INV);
 const invId = () => "x" + (INV.n++);
 const HOME = { lat: 45.42755, lng: 12.36290, civ: "Castello 1330", via: "Viale Piave, Sant'Elena", out: 80, dock: { lat: 45.42742, lng: 12.36311 }, cb: 352 };   // casa sul Viale Piave, il rio di Sant'Elena e lo stadio davanti (a est)
@@ -882,6 +901,24 @@ function engHome(B){   // scendi da una barca non tua: il tuo motore torna in ma
   if (!B || B.hullId) return; const key = boatKey(B), E = INV.engs.find(e => e.on === key); if (!E) return;
   E.on = null; invSave(); setTimeout(() => { if (S.boat !== B) try{ rebuildBoat(B); }catch(e){} }, 400);
 }
+/* ---------- power lift idraulico (jack plate), venduto al Cantiere Biasin ----------
+   Si monta sui fuoribordo (non entrobordo, entrofuoribordo, gondole). Alza il motore: meno appendici in acqua, fino a +10% di velocità massima
+   all'altezza giusta (LIFT_OPT); più su l'elica pesca aria (cavita): il motore va su di giri e la barca rallenta. In partenza il lift alto fa slittare l'elica.
+   Come i motori: oggetti in INV.lifts con `on` = chiave della barca; su una barca non tua si monta da solo e scendendo torna in magazzino. */
+const LIFT_MAX = 10, LIFT_OPT = 6;
+const BIA_LIFTS = [
+  { id: "atlas4", name: "T-H Marine Atlas 4\" elettrico", hpMax: 150, price: 240, kg: 9 },
+  { id: "cmc65", name: "CMC PL-65 idraulico 6\"", hpMax: 250, price: 320, kg: 14 },
+  { id: "bobs6", name: "Bob's Machine Action Jack 6\"", hpMax: 350, price: 420, kg: 13 }];
+let LIFT_V = 1;   // cambia a ogni montaggio/smontaggio: le barche ricalcolano il loro lift
+const canLift = B => canMount(B) && !B.cop && !B.mis;
+const liftOf = B => { if (!B) return null; if (B.jpV !== LIFT_V){ B.jpV = LIFT_V; const k = boatKey(B); B.jp = INV.lifts.find(l => l.on === k) || null; if (!B.jp) B.jpH = 0; } return B.jp; };
+const liftFits = (L, B) => !!L && !!B && (+(B.dv || {}).hp || 0) <= L.hpMax;
+function mountLift(B, L){ const k = boatKey(B); INV.lifts.forEach(x => { if (x !== L && x.on === k) x.on = null; }); L.on = k; LIFT_V++; B.jpH = B.jpH || 0; invSave(); }
+function autoLift(B){   // barca rubata: ci va il tuo lift libero più adatto
+  if (BR.on || !B || B.hullId || !canLift(B) || liftOf(B)) return false;
+  const L = INV.lifts.filter(x => (!x.on || x.on[0] !== "h") && liftFits(x, B)).sort((a, b) => a.hpMax - b.hpMax)[0]; if (!L) return false; mountLift(B, L); return true; }
+function liftHome(B){ if (!B || B.hullId) return; const k = boatKey(B); let ch = false; INV.lifts.forEach(L => { if (L.on === k){ L.on = null; ch = true; } }); if (ch){ LIFT_V++; invSave(); } }
 function buyEngine(m){ const B = myBoat(); if (!B) return false; const E = engItem(m); INV.engs.push(E); mountEngine(B, E); invLevel(); invSave(); return true; }
 function waterSpot(sh, dist0){ let spot = null; for (let r = dist0 || 4; r <= 34 && !spot; r += 2) for (const a of [0, 25, -25, 50, -50]){ const p = gmOff(sh, sh.water + a, r); if ([0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ spot = p; break; } } return spot; }
 function buyHull(sh, spec, spot){
@@ -906,7 +943,7 @@ function sinkMine(B){
   const key = boatKey(B);
   if (B.hullId){ const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = null; H.fuel = H.tank; } B.toMag = true;
     hint("La tua barca è affondata: scafo e motore sono nel magazzino. Li rimetti in acqua davanti a casa", 4200); }
-  else { const E = INV.engs.find(e => e.on === key); if (E){ E.on = null; B.restore = true; hint("Il tuo motore è salvo nel magazzino; la barca rubata è persa: in darsena ne arriva un'altra col motore di serie", 4200); } }
+  else { liftHome(B); const E = INV.engs.find(e => e.on === key); if (E){ E.on = null; B.restore = true; hint("Il tuo motore è salvo nel magazzino; la barca rubata è persa: in darsena ne arriva un'altra col motore di serie", 4200); } }
   if (S.myKey === key) S.myKey = null; invSave();
 }
 // gli scafi tornano in acqua dal magazzino (davanti a casa)
@@ -921,6 +958,9 @@ function magOpen(){
       `<h4 class="shH">MOTORI (${INV.engs.length})</h4>` + (INV.engs.length ? INV.engs.map((E, i) => { const can = !E.inb && canMount(B) && (E.on !== boatKey(B) || (!B.hullId && B.engBuy !== E.id)) && (S.boat !== B || Math.abs(B.v) < 1.5);   // anche se risulta già lì ma la barca ha ancora il suo motore
         return `<div class="shRow"><div class="shN"><b>${esc2((E.brand || "").replace(" / Mariner", "") + " " + E.name)}</b><small>${E.hp} CV · ${E.kg} kg · ${where(E)}</small></div>
         <button class="shBuy" data-e="${i}" ${can ? "" : "disabled"}>Monta</button></div>`; }).join("") : `<p class="shNote">Nessun motore: comprali da Donà (Mercury) o da Selva.</p>`) +
+      `<h4 class="shH">POWER LIFT (${INV.lifts.length})</h4>` + (INV.lifts.length ? INV.lifts.map((L, i) => { const can = canLift(B) && liftFits(L, B) && L.on !== boatKey(B);
+        return `<div class="shRow"><div class="shN"><b>${esc2(L.name)}</b><small>fino a ${L.hpMax} CV · ${where(L)}</small></div>
+        <button class="shBuy" data-l="${i}" ${can ? "" : "disabled"}>Monta</button></div>`; }).join("") : `<p class="shNote">Nessun power lift: li vende Nicola al Cantiere Biasin.</p>`) +
       `<h4 class="shH">BARCHE (${INV.hulls.length})</h4>` + (INV.hulls.length ? INV.hulls.map((H, i) => { const E = INV.engs.find(e => e.on === "h:" + H.id);
         return `<div class="shRow"><div class="shN"><b>${esc2((H.spec.name || "barca").replace(" (mio)", ""))}</b><small>scafo ${H.kg} kg · ${E ? E.name + " " + E.hp + " CV" : "senza motore"} · ${H.at ? (INV.lv >= 2 ? "in acqua" : "in acqua") : "in magazzino"}</small></div>
         ${H.at ? "" : `<button class="shBuy" data-h="${i}">In acqua</button>`}</div>`; }).join("") : `<p class="shNote">Nessuna barca: i cofani MT da Mardegan, tutte le Selva al Cantiere Selva.</p>`) +
@@ -929,6 +969,8 @@ function magOpen(){
       mountEngine(B2, E);
       if (S.boat === B2){ seatMan(B2); try{ SND.stop(); SND.start(B2).catch(() => {}); }catch(e){} try{ trimShow(); }catch(e){} }   // a bordo: ti risiedi al posto di guida del motore nuovo
       hint("Montato il " + E.name + " su " + (B2.name || "barca"), 2600); paint(); });
+    body.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { const L = INV.lifts[+b.dataset.l], B2 = myBoat(); if (!canLift(B2) || !liftFits(L, B2)) return;
+      mountLift(B2, L); if (S.boat === B2) liftShow(); hint("Montato il " + L.name + " su " + (B2.name || "barca"), 2600); paint(); });
     body.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { const H = INV.hulls[+b.dataset.h]; if (hullLaunch(H)) hint("La tua barca è nel rio davanti a casa (" + HOME.civ + ")", 3000); paint(); });
   };
   paint(); box.style.display = "flex";
@@ -1681,7 +1723,7 @@ function biaExit(){ BIA.in = false; if (BIA.boat){ const B = BIA.boat, o = biaWo
 /* ---------- usato al Cantiere Biasin: Tullio Abbate Elite 25 (foto di Pietro), entrofuoribordo MerCruiser ----------
    Nicola sta dietro al tavolo sulla banchina in fondo alla darsena interna; ogni barca usata si vende una volta sola (INV.biaSold).
    Velocità con Crouch: C 245 (carena offshore a V profonda), 5.7 da 300 CV → ~88 km/h col pieno parziale. Valori stimati, si cambiano qui. */
-const BIA_SHOP = { id: "biasin", name: "Cantieri Biasin", sub: "Usato · Fondamenta Gasparo Contarini, Cannaregio", sell: ["usato"], who: "Nicola, Cantieri Biasin", water: BIA.water };
+const BIA_SHOP = { id: "biasin", name: "Cantieri Biasin", sub: "Usato · Fondamenta Gasparo Contarini, Cannaregio", sell: ["usato", "lift"], who: "Nicola, Cantieri Biasin", water: BIA.water };
 const ELITE_SND = { t: 4, cyl: 8, idle: 650, max: 6000, rough: .3, dark: .85 };   // V8 MerCruiser
 const eliteSpec = (o) => ({ name: "Tullio Abbate Elite 25", bbBrand: "Tullio Abbate", model: "Elite (25/28/30)", loa: 7.6, beam: 2.5, colorHull: o.hull, colorStripe: o.str, colorSeat: o.seat,
   engType: "Entrofuoribordo", engBrand: "MerCruiser", engModel: o.eng, hp: o.hp, parts: {}, tank0: 200, fuel0: o.fuel, noAvatar: true,
@@ -2834,7 +2876,7 @@ setInterval(() => { if (styled) tilesBuild();
   if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && (BRI.n !== BRIC.length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on) unstick(); }
   if (S.placed && !DOCK_A) DOCK_A = { lat: S.lat, lng: S.lng };
   if (S.placed && !S.moored){ try{ S.moored = moorBoats() !== false; }catch(e){ S.moored = true; console.warn(e); }
-    if (S.moored && !BR.on){ try{ ownedRestore(); }catch(e){ console.warn(e); } let ld = false; try{ ld = loadGame(); }catch(e){ console.warn(e); } if (!ld){ INV.engs.forEach(E => { if (E.on && E.on[0] !== "h") E.on = null; }); invSave();   /* partita nuova: le barche della darsena tornano al posto col loro motore, i motori comprati montati lì tornano in magazzino */ let dars = false; try{ dars = sessionStorage.getItem("gtv_dars") === "1"; sessionStorage.removeItem("gtv_dars"); }catch(_){} } invLevel(); lvShow(); if (S.wp) setTimeout(routeTo, 1200); } } }, 700);
+    if (S.moored && !BR.on){ try{ ownedRestore(); }catch(e){ console.warn(e); } let ld = false; try{ ld = loadGame(); }catch(e){ console.warn(e); } if (!ld){ INV.engs.forEach(E => { if (E.on && E.on[0] !== "h") E.on = null; }); INV.lifts.forEach(L => { if (L.on && L.on[0] !== "h") L.on = null; }); LIFT_V++; invSave();   /* partita nuova: le barche della darsena tornano al posto col loro motore, i motori comprati montati lì tornano in magazzino */ let dars = false; try{ dars = sessionStorage.getItem("gtv_dars") === "1"; sessionStorage.removeItem("gtv_dars"); }catch(_){} } invLevel(); lvShow(); if (S.wp) setTimeout(routeTo, 1200); } } }, 700);
 function unstick(){ for (let r = 1.5; r <= 80; r += 1.5) for (let a = 0; a < 360; a += Math.max(10, 90 / r)){ const q = gmOff(S, a, r); if (bits(q) !== null && walkable(q)){ S.lat = q.lat; S.lng = q.lng; return; } } }
 
 /* ---------- comandi ---------- */
@@ -3519,7 +3561,7 @@ function boardTick(){
 }
 function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
   if (S.boat){ const B = S.boat; if (Math.abs(B.v) >= 1.5) return;
-    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
+    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); liftHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.planed = false; B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
     // all'ormeggio: sulla sua passerella; altrove: sulla riva più vicina (entro 25 m), se no in acqua di fianco alla barca
     const k = gmM(B.lat), home = Math.hypot((B.lat - B.home.lat) * k.y, (B.lng - B.home.lng) * k.x) < 6;
     let to = home ? B.pier : null;
@@ -3529,7 +3571,7 @@ function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
     if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
     hint(inWater(S) ? "Ti sei tuffato dalla barca" : "Sei sceso dalla barca"); boardShown = ""; boardTick(); saveGame(); return; }
   if (!boardNear) return;
-  if (!boardNear.hullId) try{ autoEngine(boardNear); }catch(e){ console.warn(e); }
+  if (!boardNear.hullId) try{ autoEngine(boardNear); autoLift(boardNear); }catch(e){ console.warn(e); }
   S.boat = boardNear; S.myBoat = boats.indexOf(boardNear); S.myKey = boatKey(boardNear); if (boardNear.noEng) hint("Questa barca non ha motore: montane uno dal magazzino (mappa grande → MAGAZZINO)", 4000); S.y = S.vy = 0; S.v = 0; S.swim = false; S.hdg = S.yaw = S.boat.h;
   if (S.cam){ S.cam.lat = S.boat.lat; S.cam.lng = S.boat.lng; }
   seatMan(S.boat); document.documentElement.classList.add("gtvBoat"); try{ SND.start(S.boat).catch(() => {}); }catch(e){} trimShow(); radioBoard(true);
@@ -3665,7 +3707,12 @@ document.addEventListener("visibilitychange", () => { if (SND.ctx) document.hidd
 
 /* ---------- guida della barca: stessa levetta (su = gas, giù = retro, lati = timone), trim per l'assetto ---------- */
 const TRIM_MAX = 10;
-function trimShow(){ const B = S.boat; if (!B) return; $("#trimV").textContent = B.trim; $("#trimL").style.setProperty("--tp", (B.trim / TRIM_MAX * 100) + "%"); }
+function trimShow(){ const B = S.boat; if (!B) return; $("#trimV").textContent = B.trim; $("#trimL").style.setProperty("--tp", (B.trim / TRIM_MAX * 100) + "%"); liftShow(); }
+// trim massimo per partire: più su la prua si alza troppo e la barca non entra in planata (s'ingavona)
+function TRIM_GO(opt){ return Math.max(2, Math.ceil(opt / 2)); }
+function liftShow(){ const B = S.boat, L = B ? liftOf(B) : null; document.documentElement.classList.toggle("gtvLift", !!L); if (!L) return;
+  $("#liftV").textContent = B.jpH || 0; $("#liftL").style.setProperty("--lp", ((B.jpH || 0) / LIFT_MAX * 100) + "%"); $("#lift").classList.toggle("cav", (B.jpH || 0) > LIFT_OPT); }
+function liftStep(d){ const B = S.boat; if (!B || !liftOf(B)) return; const h = Math.max(0, Math.min(LIFT_MAX, (B.jpH || 0) + d)); if (h === (B.jpH || 0)) return; B.jpH = h; liftShow(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
 function trimStep(d){ const B = S.boat; if (!B) return; const t = Math.max(0, Math.min(TRIM_MAX, B.trim + d)); if (t === B.trim) return; B.trim = t; trimShow(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
 function boatDrive(B, dt, ix, iy){
   if (B.sink){ ix = 0; iy = 0; }
@@ -3673,9 +3720,20 @@ function boatDrive(B, dt, ix, iy){
   const D = B.dv, vmax = B.vmax, opt = D.trim;
   // trim: sotto l'ottimo la prua è giù e frena (al minimo -10%), all'ottimo velocità piena, sopra la prua sale troppo e la barca saltella
   const tf = B.trim <= opt ? .9 + .1 * B.trim / opt : 1 - .035 * (B.trim - opt);
+  // planata con isteresi: si entra sopra il 52% della massima, si esce sotto il 40%
+  const sv0 = Math.abs(B.v); if (!B.planed && sv0 > vmax * .52) B.planed = true; else if (B.planed && sv0 < vmax * .4) B.planed = false;
+  // trim alto in partenza: la prua si alza, la poppa affonda e la barca non sale sull'onda (s'ingavona). Il trim si alza solo in planata
+  const tGo = TRIM_GO(opt), ing = !B.planed && B.thr > .3 && B.trim > tGo ? Math.min(1, (B.trim - tGo) / 3) : 0; B.ing = ing;
+  if (ing > 0 && B === S.boat){ B.ingT = (B.ingT || 0) + dt; if (B.ingT > 1.6 && performance.now() - (B.ingH || 0) > 7000){ B.ingH = performance.now(); hint("Prua alta, la barca s'ingavona e non entra in planata: abbassa il trim (−), poi rialzalo quando plani", 4200); } } else B.ingT = 0;
+  // power lift: fino a +10% all'altezza giusta, sopra l'elica pesca aria e cavita (la barca rallenta); in partenza il lift alto fa slittare l'elica
+  const JP = B.gond ? null : liftOf(B), jh = JP ? (B.jpH || 0) : 0, jd = jh - LIFT_OPT;
+  let lf = 1, jVent = 0, jAcc = 1;
+  if (JP){ if (B.planed){ lf = jd <= 0 ? 1 + .1 * jh / LIFT_OPT : Math.max(.45, 1.1 - .04 * jd - .025 * jd * jd); jVent = jd > 0 ? Math.min(1, jd / 3) : 0; }
+    else if (jh > 3){ jAcc = Math.max(.3, 1 - .12 * (jh - 3)); jVent = B.thr > .3 ? Math.min(1, (jh - 3) / 5) : 0; } }
   B.thr += ((iy > .08 ? iy : iy < -.08 ? iy : 0) - B.thr) * Math.min(1, dt * 2.2);   // la manetta si apre e si chiude con dolcezza
-  const acc = 1.3 * (.8 + 12 * D.hp / (B.kgNow || D.kg));   // m/s² a tutto gas (+30% richiesto da Pietro): più CV e meno peso = più spunto
-  const vt = B.thr >= 0 ? vmax * B.thr * tf : 2.2 * B.thr;   // in retro al massimo ~8 km/h
+  const acc = 1.3 * (.8 + 12 * D.hp / (B.kgNow || D.kg)) * jAcc * (1 - .35 * ing);   // m/s² a tutto gas (+30% richiesto da Pietro): più CV e meno peso = più spunto
+  let vt = B.thr >= 0 ? vmax * B.thr * tf * lf : 2.2 * B.thr;
+  if (ing > 0) vt = Math.min(vt, vmax * (.45 - .1 * ing));   // ingavonata: resta sotto la velocità di planata   // in retro al massimo ~8 km/h
   if (B.thr > .02 && B.v < vt) B.v += acc * Math.max(.3, 1 - B.v / Math.max(vt, .1)) * dt;
   else if (B.thr < -.02 && B.v > vt) B.v -= 1.6 * dt;
   else B.v -= Math.sign(B.v) * Math.min(Math.abs(B.v), (.35 + .045 * Math.abs(B.v)) * dt * 2.2);   // senza gas l'acqua frena
@@ -3697,9 +3755,10 @@ function boatDrive(B, dt, ix, iy){
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
     else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } if (B === S.boat) hurt((sv * 3.6 - 12) / 45, "barca"); B.v *= -.15; } }
   // assetto: da fermo piatta, in partenza la prua si alza (scalino), planando l'angolo lo decide il trim
-  const pl = Math.min(1, Math.max(0, (sv / vmax - .35) / .25)), hump = Math.exp(-Math.pow((sv / vmax - .28) / .13, 2)) * Math.max(0, B.thr) * 6;
+  const pl = Math.min(1, Math.max(0, (sv / vmax - .35) / .25)), hump = Math.exp(-Math.pow((sv / vmax - .28) / .13, 2)) * Math.max(0, B.thr) * 6 + ing * 7 * Math.min(1, sv / 2);   // ingavonata: prua alta
   const trimDeg = B.trim <= opt ? -1.2 + 5.6 * B.trim / opt : 4.4 + .7 * (B.trim - opt);
   B.vent = B.trim >= opt + 2 && pl > .5 && Math.sin(B.porp) < -.35 ? Math.min(1, (B.trim - opt - 1) / 3) : 0;   // elica fuori dall'acqua
+  if (jVent > 0 && B.thr > .2) B.vent = Math.max(B.vent, jVent * (.75 + .25 * Math.sin(B.porp * 2.3)));   // lift troppo alto: l'elica cavita
   B.porp += dt * 8.2; const porp = B.trim > opt ? Math.sin(B.porp) * .9 * (B.trim - opt) * pl : 0;   // sopra l'ottimo: la prua sale e scende (delfinamento)
   const pt = (hump + trimDeg * pl + porp) * Math.PI / 180;
   B.pitch += (pt - B.pitch) * Math.min(1, dt * (B.trim > opt ? 9 : 3));
@@ -3709,9 +3768,9 @@ function boatDrive(B, dt, ix, iy){
   // planando lo scafo si alza: tocca l'acqua solo la parte di poppa (la barca ruota attorno alla poppa, non al centro)
   B.lift = pl * .14 * BOAT_K + Math.max(0, Math.sin(B.pitch)) * B.L * .48;
   // motore: si inclina col trim e gira col timone
-  if (B.eng){ B.eng.rotation.set(0, B.steer * .45, -B.trim * 1.6 * Math.PI / 180, "YZX"); }
+  if (B.eng){ B.eng.rotation.set(0, B.steer * .45, -B.trim * 1.6 * Math.PI / 180, "YZX"); if (B.engY0 == null || B.engM !== B.eng){ B.engM = B.eng; B.engY0 = B.eng.position.y; } B.eng.position.y = B.engY0 + jh * .012; }   // il lift alza il motore (12 cm in tutto)
   // in assetto: trim giusto e barca in planata
-  const ok = B.trim === opt && sv > vmax * .55;
+  const ok = B.trim === opt && B.planed && sv > vmax * .55 && (!JP || jd === 0);
   if (ok !== B.inAssetto){ B.inAssetto = ok; $("#assetto").classList.toggle("on", ok); if (ok && navigator.vibrate) try{ navigator.vibrate([10, 40, 10]); }catch(e){} }
 }
 // mano sulla manetta: braccio sinistro (due ossa) puntato sulla manopola, ricalcolato a ogni fotogramma dopo l'animazione
@@ -3739,6 +3798,9 @@ $("#shop").addEventListener("pointerdown", e => { e.stopPropagation(); if (e.tar
 addEventListener("keydown", e => { if (e.code === "KeyG") takeGun(); });
 $("#trimUp").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); trimStep(1); });
 $("#trimDn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); trimStep(-1); });
+$("#liftUp").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); liftStep(1); });
+$("#liftDn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); liftStep(-1); });
+addEventListener("keydown", e => { if (!S.boat || (e.target && /INPUT|TEXTAREA/.test(e.target.tagName))) return; if (e.code === "KeyU") liftStep(1); if (e.code === "KeyJ") liftStep(-1); });
 addEventListener("keydown", e => { if (!S.boat) return; if (e.code === "KeyR" || e.key === "+" || e.code === "PageUp") trimStep(1); if (e.code === "KeyV" || e.key === "-" || e.code === "PageDown") trimStep(-1); });
 addEventListener("keydown", e => { if (e.code === "KeyB" || e.code === "Enter") boardToggle(); });
 addEventListener("keydown", e => { if (e.code === "KeyT" && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) radioNext(); });
@@ -3904,6 +3966,7 @@ function loadGame(){
     if (typeof b.eng === "string" && !INV.engs.some(e => e.on === "d:" + i)){ const m = MERC.find(x => x.name === b.eng) || SELVA_ENG.find(x => x.name === b.eng);
       if (m){ const E = engItem(Object.assign({ brand: SELVA_ENG.includes(m) ? "Selva Marine" : "Mercury / Mariner" }, m)); E.on = "d:" + i; INV.engs.push(E); invSave(); } }
     if (b.tank){ B.tank = b.tank; B.fuel = Math.min(b.tank, b.fuel ?? b.tank); } });
+  INV.lifts.forEach(L => { if (L.on && L.on[0] !== "h") L.on = null; }); LIFT_V++;
   INV.engs.forEach(E => { if (E.on && E.on[0] === "n" && !boatByKey(E.on)) E.on = null; if (E.on && E.on[0] === "d"){ const B = boatByKey(E.on); if (B) try{ rebuildBoat(B); }catch(e){} else E.on = null; } });
   if (sv.my != null) S.myBoat = sv.my; if (sv.myKey) S.myKey = sv.myKey;
   return true;   // ogni partita comincia in darsena (richiesta di Pietro), anche con la casa: la posizione salvata non si riprende
@@ -4065,7 +4128,7 @@ function brPlace(){
   BR.ring.rotation.x = -Math.PI / 2; BR.ring.frustumCulled = false; scene.add(BR.ring);
   // a bordo della tua patana, assetto già giusto
   S.lat = P.lat; S.lng = P.lng; S.hdg = S.yaw = P.h; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
-  boardNear = P; boardToggle(); P.trim = P.dv.trim; try{ trimShow(); }catch(e){}
+  boardNear = P; boardToggle(); P.trim = Math.min(P.dv.trim, TRIM_GO(P.dv.trim)); try{ trimShow(); }catch(e){}
   brHud();
   setTimeout(() => hint(BR.me.kind === "cof" ? "BATTLE ROYALE: 100 in gara, metà in patana e metà in cofano. Sei in cofano 40/70 (80 km/h, leggero: scappa dalle patane, colpisci le poppe). Fra un minuto la Bora comincia a stringersi"
     : "BATTLE ROYALE: 100 in gara, metà in patana e metà in cofano. Sei in patana 40/60 (60 km/h, pesante: vince gli urti). I cofani liberi sono gialli sul radar. Fra un minuto la Bora comincia a stringersi", 7500), 600);
@@ -4337,7 +4400,7 @@ function brSwap(C){
   const old = S.boat; if (!old) return;
   try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; old.thr = 0; old.v = 0; old.lift = 0; old.pitch = 0; old.roll = 0; document.documentElement.classList.remove("gtvBoat");
   brFreeLod(old);
-  S.lat = C.lat; S.lng = C.lng; boardNear = C; boardShown = ""; boardToggle(); C.trim = C.dv.trim; try{ trimShow(); }catch(e){}
+  S.lat = C.lat; S.lng = C.lng; boardNear = C; boardShown = ""; boardToggle(); C.trim = Math.min(C.dv.trim, TRIM_GO(C.dv.trim)); try{ trimShow(); }catch(e){}
   hint(C.br === "cof" ? "Cofano rubato! 80 km/h, ma negli urti perde contro le patane. La tua patana resta lì: chiunque può prenderla" : "Sei a bordo", 4500);
   if (navigator.vibrate) try{ navigator.vibrate([30, 40, 60]); }catch(e){}
 }
