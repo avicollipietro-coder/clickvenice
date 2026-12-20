@@ -668,7 +668,7 @@ function sinkTick(now){
   for (const B of boats){ if (!B.sink) continue; const t = (now - B.sink.t0) / 1000;
     if (S.boat === B && t > 1.1){ try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; B.thr = 0; B.v = 0; document.documentElement.classList.remove("gtvBoat");
       const to = gmOff(B, (B.h + 90) % 360, B.Bw / 2 + 1.5); S.lat = to.lat; S.lng = to.lng; S.fl = 0; S.y = S.vy = 0; S.hdg = S.yaw = B.h; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
-      boardShown = ""; boardTick(); S.sankT = now; hint(BR.on ? (BR.out ? "Sei stato eliminato" : "Sei in acqua con metà salute: nuota fino a una barca libera (gialli e azzurri sul radar)") : B.hullId ? "Sei in acqua: la tua barca è affondata" : "Sei in acqua: la barca torna in darsena", 4200); }
+      boardShown = ""; boardTick(); S.sankT = now; hint(BR.on ? (BR.out ? "Sei stato eliminato" : "Sei in acqua con metà salute: nuota fino a una barca libera (gialli e azzurri sul radar)") : B.hullId ? "Sei in acqua: la tua barca è affondata" : "Sei in acqua: la barca rubata è persa", 4200); }
     if (t > 9 && S.boat !== B && B.br){ B.sink = null; B.gone = true; B.lat = 0; B.lng = 0; B.g.visible = false; continue; }   // Battle Royale: la barca affondata non torna
     if (t > 9 && S.boat !== B && B.toMag){ scene.remove(B.g); boats.splice(boats.indexOf(B), 1); continue; }
     if (t > 9 && S.boat !== B && B.restore){ B.restore = false; try{ rebuildBoat(B); }catch(e){} }
@@ -859,6 +859,18 @@ function mountEngine(B, E){
   INV.engs.forEach(x => { if (x !== E && x.on === key) x.on = null; });   // il motore comprato che c'era torna in magazzino
   E.on = key; if (was) rebuildBoat(was); rebuildBoat(B); invSave(); saveGame();
 }
+// barca rubata: ci si monta da solo il tuo motore comprato più potente (se va più del suo); scendendo il motore torna in magazzino
+function autoEngine(B){
+  if (BR.on || !B || B.hullId || B.mis || B.cop || !canMount(B)) return false;
+  const key = boatKey(B), best = INV.engs.filter(E => !E.on || E.on[0] !== "h").sort((a, b) => (+b.hp || 0) - (+a.hp || 0))[0];
+  if (!best || (+best.hp || 0) <= (+(B.dv0 || B.dv || {}).hp || 0)) return false;
+  if (best.on === key && B.engBuy === best.id) return false;
+  mountEngine(B, best); hint("Ci hai montato il tuo " + best.name + " (" + best.hp + " CV)", 2800); return true;
+}
+function engHome(B){   // scendi da una barca non tua: il tuo motore torna in magazzino e lei torna col motore di serie
+  if (!B || B.hullId) return; const key = boatKey(B), E = INV.engs.find(e => e.on === key); if (!E) return;
+  E.on = null; invSave(); setTimeout(() => { if (S.boat !== B) try{ rebuildBoat(B); }catch(e){} }, 400);
+}
 function buyEngine(m){ const B = myBoat(); if (!B) return false; const E = engItem(m); INV.engs.push(E); mountEngine(B, E); invLevel(); invSave(); return true; }
 function waterSpot(sh, dist0){ let spot = null; for (let r = dist0 || 4; r <= 34 && !spot; r += 2) for (const a of [0, 25, -25, 50, -50]){ const p = gmOff(sh, sh.water + a, r); if ([0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ spot = p; break; } } return spot; }
 function buyHull(sh, spec, spot){
@@ -883,7 +895,7 @@ function sinkMine(B){
   const key = boatKey(B);
   if (B.hullId){ const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = null; H.fuel = H.tank; } B.toMag = true;
     hint("La tua barca è affondata: scafo e motore sono nel magazzino. Li rimetti in acqua davanti a casa", 4200); }
-  else { const E = INV.engs.find(e => e.on === key); if (E){ E.on = null; B.restore = true; hint("Il motore che avevi comprato è salvo nel magazzino; la barca rubata affonda e torna in darsena", 4200); } }
+  else { const E = INV.engs.find(e => e.on === key); if (E){ E.on = null; B.restore = true; hint("Il tuo motore è salvo nel magazzino; la barca rubata è persa: in darsena ne arriva un'altra col motore di serie", 4200); } }
   if (S.myKey === key) S.myKey = null; invSave();
 }
 // gli scafi tornano in acqua dal magazzino (davanti a casa)
@@ -3464,7 +3476,7 @@ function boardTick(){
 }
 function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
   if (S.boat){ const B = S.boat; if (Math.abs(B.v) >= 1.5) return;
-    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); B.thr = 0; B.v = 0; B.lift = 0; B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
+    try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
     // all'ormeggio: sulla sua passerella; altrove: sulla riva più vicina (entro 25 m), se no in acqua di fianco alla barca
     const k = gmM(B.lat), home = Math.hypot((B.lat - B.home.lat) * k.y, (B.lng - B.home.lng) * k.x) < 6;
     let to = home ? B.pier : null;
@@ -3474,7 +3486,7 @@ function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
     if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
     hint(inWater(S) ? "Ti sei tuffato dalla barca" : "Sei sceso dalla barca"); boardShown = ""; boardTick(); saveGame(); return; }
   if (!boardNear) return;
-  if (!boardNear.hullId && canMount(boardNear) && INV.engs.some(E => E.on !== boatKey(boardNear))) setTimeout(() => { if (S.boat && !S.boat.hullId) hint("Barca rubata: puoi montarci un tuo motore (mappa grande → MAGAZZINO → Monta)", 3800); }, 4200);
+  if (!boardNear.hullId) try{ autoEngine(boardNear); }catch(e){ console.warn(e); }
   S.boat = boardNear; S.myBoat = boats.indexOf(boardNear); S.myKey = boatKey(boardNear); if (boardNear.noEng) hint("Questa barca non ha motore: montane uno dal magazzino (mappa grande → MAGAZZINO)", 4000); S.y = S.vy = 0; S.v = 0; S.swim = false; S.hdg = S.yaw = S.boat.h;
   if (S.cam){ S.cam.lat = S.boat.lat; S.cam.lng = S.boat.lng; }
   seatMan(S.boat); document.documentElement.classList.add("gtvBoat"); try{ SND.start(S.boat).catch(() => {}); }catch(e){} trimShow(); radioBoard(true);
