@@ -17145,7 +17145,7 @@ function actvBuild(f, T, pieces, lines){
   box(-lw / 2 + .5, lw / 2 - 2.2, 1.0, 2.3, 1.91, 1.93, 0x5f7480); box(-lw / 2 + .5, lw / 2 - 2.2, 1.0, 2.3, -1.93, -1.91, 0x5f7480);   // vetrate
   box(-lw / 2, lw / 2, 3.1, 3.3, -2.5, 2.5, 0x8d9296);                                                     // tetto in lamiera
   const sw = Math.min(lw - 1.2, Math.max(3.6, lab.length * 0.34)), px = Math.round(sw / 0.66 * 96);
-  const t = stzText(T, lab, "#f2c22e", "#1b1b1b", px, 96, "800 " + Math.min(50, Math.floor(px / Math.max(6, lab.length) * 1.55)) + "px system-ui");
+  const t = stzText(T, lab, "#f2c22e", "#1b1b1b", px, 96, "800 " + Math.min(68, Math.floor(px / Math.max(6, lab.length) * 1.6)) + "px system-ui");
   [-1, 1].forEach(sd => { const m = new T.Mesh(new T.PlaneGeometry(sw, .66), new T.MeshLambertMaterial({ map: t })); m.position.set(lw / 2 - .4 - sw / 2, 2.65, sd * 1.94); if (sd < 0) m.rotation.y = Math.PI; P.add(m); });
   return { group: G, hide };
 }
