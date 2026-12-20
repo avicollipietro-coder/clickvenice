@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#F4F4F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0B0C0E" media="(prefers-color-scheme: dark)">
+<title>Installa clickVenice</title>
+<meta name="description" content="Installa clickVenice sul telefono: navigatore della laguna, mezzi pubblici, servizi di Venezia.">
+<link rel="icon" href="favicon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="clickVenice">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* ===== Token del design system di clickVenice (gli stessi di app.css: Servizi "sv5", tema chiaro e scuro) ===== */
+  :root{
+    --font:"Plus Jakarta Sans",Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --bg:#F4F4F2; --surface:#FFFFFF; --surface-2:#F1F1EE; --surface-3:#E6E6E2;
+    --line:rgba(16,18,22,.07); --line-2:rgba(16,18,22,.12);
+    --text:#121418; --text-2:#5A606B; --text-3:#8D929B;
+    --ink:#111111; --ink-on:#FFFFFF;                      /* tasto principale e selezione: nero come .btn e .chips.on */
+    --brand:#12A361; --brand-soft:rgba(18,163,97,.12);    /* verde dell'app (--ok di Servizi, tema chiaro) */
+    --wave:#17B6B0; --wave-soft:rgba(23,182,176,.13);     /* il turchese delle onde del logo */
+    --ok:#12A361; --ok-soft:rgba(18,163,97,.11); --wait:#C98A06; --wait-soft:rgba(201,138,6,.12); --info:#2A72D8; --info-soft:rgba(42,114,216,.10);
+    --shadow:0 14px 34px rgba(20,22,26,.12); --shadow-sm:0 1px 2px rgba(0,0,0,.04);
+    --r-xl:26px; --r-lg:20px; --r-md:14px; --r-sm:10px;
+    --ease:cubic-bezier(.2,.8,.2,1);
+    --safe-t:env(safe-area-inset-top,0px); --safe-b:env(safe-area-inset-bottom,0px);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0B0C0E; --surface:#15171B; --surface-2:#1C1F24; --surface-3:#24282E;
+      --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.12);
+      --text:#F4F5F7; --text-2:#A3A9B3; --text-3:#6E747E;
+      --ink:#F4F5F7; --ink-on:#0B0C0E;
+      --brand:#1FB874; --brand-soft:rgba(61,214,140,.16); --wave-soft:rgba(23,182,176,.16);
+      --ok:#3DD68C; --ok-soft:rgba(61,214,140,.13); --wait:#F5B83D; --wait-soft:rgba(245,184,61,.13); --info:#62A8FF; --info-soft:rgba(98,168,255,.14);
+      --shadow:0 18px 40px rgba(0,0,0,.45);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font);-webkit-font-smoothing:antialiased}
+  button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  a{color:inherit}
+  svg{display:block}
+  .wrap{max-width:520px;min-height:100vh;min-height:100dvh;margin:0 auto;display:flex;flex-direction:column;justify-content:center;padding:calc(22px + var(--safe-t)) 18px calc(26px + var(--safe-b))}
+
+  /* intestazione: icona dell'app + titolo come le pagine del sito */
+  .hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:10px 0 6px}
+  .appicon{width:92px;height:92px;border-radius:22px;background:#fff;box-shadow:var(--shadow),0 0 0 1px var(--line)}
+  .hero h1{margin:0;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.04em}
+  .hero p{margin:0;max-width:360px;font-size:15px;line-height:1.45;color:var(--text-2)}
+  .pills{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;margin-top:2px}
+  .pill{display:inline-flex;align-items:center;gap:5px;padding:5px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--text-2)}
+  .pill svg{width:13px;height:13px;color:var(--wave)}
+  .pill.beta{background:var(--ink);color:var(--ink-on);border-color:var(--ink)}.pill.beta svg{color:var(--brand)}
+  .promo{display:flex;align-items:center;gap:12px;margin-top:6px;padding:12px 16px;border-radius:var(--r-lg);text-align:left;color:#fff;
+    background:linear-gradient(120deg,var(--brand),#2FBF7A);box-shadow:0 10px 26px rgba(18,163,97,.28)}
+  .promo>svg{flex:none;width:26px;height:26px}
+  .promo b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em;line-height:1.15}
+  .promo small{display:block;font-size:13px;font-weight:600;opacity:.9}
+
+  /* icona in un riquadro colorato, come i riquadri di Servizi (.svI) */
+  .ico{flex:none;width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--cc,var(--text));background:color-mix(in srgb,var(--cc,var(--text)) 13%,transparent)}
+  .ico svg{width:19px;height:19px}
+  .ico.sm{width:28px;height:28px;border-radius:9px}.ico.sm svg{width:16px;height:16px}
+
+  /* scheda */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-lg);box-shadow:var(--shadow-sm)}
+  .sec{margin:22px 2px 10px;font-size:13px;font-weight:800;letter-spacing:.02em;color:var(--text-2);text-transform:uppercase}
+
+  /* tasto principale (come .btn del sito) */
+  .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:20px;padding:16px;border-radius:var(--r-md);background:var(--ink);color:var(--ink-on);font-weight:800;font-size:16.5px;letter-spacing:-.01em;transition:transform .15s var(--ease)}
+  .btn svg{width:20px;height:20px}
+  .btn:active{transform:scale(.98)}
+  .btn[hidden]{display:none}
+
+  /* passi numerati */
+  .steps{list-style:none;margin:0;padding:4px 14px;counter-reset:s}
+  .steps li{counter-increment:s;display:flex;gap:12px;align-items:flex-start;padding:14px 0;border-bottom:1px solid var(--line)}
+  .steps li:last-child{border-bottom:0}
+  .steps li::before{content:counter(s);flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:800;color:#fff;background:var(--brand)}
+  .steps .tx{flex:1;min-width:0}
+  .steps b{display:block;font-size:15.5px;font-weight:750;letter-spacing:-.01em;line-height:1.5}
+  .steps span{display:block;margin-top:3px;font-size:13.5px;line-height:1.5;color:var(--text-2)}
+  .k{display:inline-flex;align-items:center;justify-content:center;vertical-align:-6px;width:24px;height:24px;margin:0 2px;border-radius:7px;background:var(--info-soft);color:var(--info)}
+  .k svg{width:15px;height:15px}
+
+  /* avvisi e conferme */
+  .note{display:flex;gap:12px;align-items:flex-start;padding:14px;font-size:14px;line-height:1.5}
+  .note p{margin:0;color:var(--text)}
+  .note.warn{background:var(--wait-soft);border-color:transparent}
+  .note.okk{background:var(--ok-soft);border-color:transparent;align-items:center;font-weight:700}
+  .note + .note,.steps + .note{margin-top:10px}
+
+  /* store: presto disponibili */
+  .stores{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .store{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:var(--r-md);background:var(--ink);color:var(--ink-on)}
+  .store>svg{flex:none;width:22px;height:22px}
+  .store small{display:block;font-size:10px;font-weight:700;letter-spacing:.06em;opacity:.65}
+  .store b{display:block;font-size:14.5px;font-weight:800;line-height:1.15;letter-spacing:-.01em}
+  .soon{display:inline-block;margin-top:4px;padding:2px 7px;border-radius:99px;background:var(--brand);color:#fff;font-size:9.5px;font-weight:800;font-style:normal;letter-spacing:.05em}
+  .foot{margin:22px 0 0;text-align:center;font-size:14px;color:var(--text-2)}
+  .foot a{color:var(--brand);font-weight:800;text-decoration:none}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="hero">
+    <img class="appicon" src="icon-512.png" alt="Icona di clickVenice" width="92" height="92">
+    <h1>Installa clickVenice</h1>
+    <p>Il navigatore della laguna, i mezzi pubblici e i servizi di Venezia, con un'icona sul telefono come un'app vera.</p>
+    <div class="pills"><span class="pill beta" data-i="spark">Versione beta</span><span class="pill" data-i="clock">Ci vuole 1 minuto</span></div>
+    <div class="promo" data-i="gift"><span><b>100% gratis per sempre</b><small>per chi installa adesso</small></span></div>
+  </header>
+
+
+  <button class="btn" id="go" data-i="download" hidden>Installa adesso</button>
+  <h2 class="sec">Come si installa</h2>
+  <div id="how"></div>
+
+  <h2 class="sec">Presto negli store</h2>
+  <div class="stores">
+    <div class="store" data-i="download"><span><small>PRESTO SU</small><b>Google Play</b><i class="soon">IN ARRIVO</i></span></div>
+    <div class="store" data-i="phone"><span><small>PRESTO SU</small><b>App Store</b><i class="soon">IN ARRIVO</i></span></div>
+  </div>
+  <p class="foot">Hai già l'app? <a href="./">Apri clickVenice</a></p>
+</main>
+<script>
+/* Pagina per invitare a installare clickVenice: riconosce telefono e browser e mostra i passi giusti.
+   Su Android e computer con Chrome o Edge, se il browser lo permette, compare il tasto "Installa adesso". */
+const ua = navigator.userAgent, $ = s => document.querySelector(s);
+/* icone a tratto (spessore 2, come quelle dell'app) */
+const ICON = {
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+  spark: '<path d="M12 3.5l1.9 5.1 5.1 1.9-5.1 1.9L12 17.5l-1.9-5.1L5 10.5l5.1-1.9z"/>',
+  gift: '<rect x="4" y="9" width="16" height="11" rx="2"/><path d="M3 9h18M12 9v11M12 9c-1.5-3-5.5-3.5-5.5-1S10 9 12 9zM12 9c1.5-3 5.5-3.5 5.5-1S14 9 12 9z"/>',
+  phone: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.8"/><path d="M10.5 18.5h3"/>',
+  android: '<rect x="5" y="9" width="14" height="11" rx="2.5"/><path d="M8 9a4 4 0 0 1 8 0M7.5 4.5 9 6.8M16.5 4.5 15 6.8"/><circle cx="9.5" cy="12.8" r=".6" fill="currentColor"/><circle cx="14.5" cy="12.8" r=".6" fill="currentColor"/>',
+  laptop: '<rect x="4.5" y="5" width="15" height="10.5" rx="1.8"/><path d="M2.5 19h19"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5"/><path d="M4.5 17.5v2h15v-2"/>',
+  done: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12.2l2.4 2.4 4.6-4.8"/>',
+  alert: '<path d="M12 4 21 19.5H3z"/><path d="M12 10v4.2M12 16.8v.2"/>',
+  party: '<path d="M4 20l4.5-12 7.5 7.5z"/><path d="M14 4.5c.5 1.5 0 3-1.5 3.5M18.5 8c-1.3.3-2.3 1.3-2.5 2.6"/>',
+  share: '<path d="M12 3.5v11M8.5 7 12 3.5 15.5 7"/><path d="M7.5 10.5H6v10h12v-10h-1.5"/>',
+  plus: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
+  dots: '<circle cx="12" cy="5.5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="18.5" r="1.4" fill="currentColor" stroke="none"/>',
+  hdots: '<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+  burger: '<path d="M4.5 7h15M4.5 12h15M4.5 17h15"/>',
+  inst: '<rect x="3.5" y="4" width="17" height="12.5" rx="2"/><path d="M12 7.5v5.5M9.5 10.8 12 13.3l2.5-2.5M8 20h8"/>',
+  open: '<path d="M14 4.5h5.5V10M19.5 4.5 11 13"/><path d="M18 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 4 18.5v-11A1.5 1.5 0 0 1 5.5 6H10"/>' };
+const svg = n => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[n]}</svg>`;
+const K = n => `<i class="k">${svg(n)}</i>`;   // tasto del telefono dentro il testo
+document.querySelectorAll("[data-i]").forEach(el => el.insertAdjacentHTML("afterbegin", svg(el.dataset.i)));
+
+/* riconoscimento di dispositivo e browser */
+const IOS = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+const AND = /Android/i.test(ua);
+const inApp = /FBAN|FBAV|FB_IAB|Instagram|Line\/|MicroMessenger|Snapchat|TikTok|musical_ly|Telegram|GSA\/|; wv\)/i.test(ua);
+const iosVer = (() => { const m = /OS (\d+)_(\d+)/.exec(ua); return m ? +m[1] + +m[2] / 100 : null; })();
+const br = IOS ? (/CriOS/.test(ua) ? "Chrome" : /FxiOS/.test(ua) ? "Firefox" : /EdgiOS/.test(ua) ? "Edge" : /OPiOS|OPT\//.test(ua) ? "Opera" : /DuckDuckGo/.test(ua) ? "DuckDuckGo" : "Safari")
+  : /SamsungBrowser/.test(ua) ? "Samsung Internet" : /EdgA?\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Firefox/.test(ua) ? "Firefox" : /Chrome/.test(ua) ? "Chrome" : /Safari/.test(ua) ? "Safari" : "il browser";
+const standalone = matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches || navigator.standalone;
+const MINE = IOS ? "ios" : AND ? "android" : "pc";
+let OS = MINE, prompt = null;
+
+const st = (t, s) => `<li><div class="tx"><b>${t}</b>${s ? `<span>${s}</span>` : ""}</div></li>`;
+const list = items => `<ol class="steps card">${items.join("")}</ol>`;   // passi solo per il dispositivo e il browser che si stanno usando
+const note = (kind, icon, html) => `<div class="card note ${kind}"><span class="ico sm" style="--cc:var(--${kind === "warn" ? "wait" : "ok"})">${svg(icon)}</span><p>${html}</p></div>`;
+function steps(os){
+  const real = os === MINE, b = real ? br : os === "ios" ? "Safari" : "Chrome";
+  if (real && inApp) return note("warn", "open", `Stai aprendo la pagina dentro un'altra app (Instagram, Facebook, WhatsApp…): da qui non si installa. Tocca ${K("hdots")} o ${K("dots")} in alto, scegli <b>Apri nel browser</b> (${IOS ? "Safari" : "Chrome"}) e ripeti da lì.`);
+  if (os === "ios"){
+    if (b === "Safari") return list([
+      st(`Tocca ${K("share")} Condividi`, `In basso al centro. Se non vedi la barra, scorri un po' la pagina verso l'alto. Con la barra compatta degli iOS più recenti tocca prima ${K("hdots")} accanto all'indirizzo.`),
+      st(`Scegli ${K("plus")} Aggiungi alla schermata Home`, "Se non c'è, scorri in fondo e tocca «Modifica azioni» per aggiungerla."),
+      st("Tocca Aggiungi", "In alto a destra: l'icona di clickVenice compare sulla schermata Home.")]);
+    if (b === "Chrome" || b === "Edge") return list([
+      st(`Tocca ${K("share")} Condividi`, b === "Chrome" ? "Nella barra dell'indirizzo, in alto a destra." : `Nel menu ${K("hdots")} in basso.`),
+      st(`Scegli ${K("plus")} Aggiungi alla schermata Home`, "Scorri il menu se non lo vedi subito."),
+      st("Tocca Aggiungi", "L'icona di clickVenice compare sulla schermata Home.")])
+      + (iosVer && iosVer < 16.4 ? note("warn", "alert", `Il tuo iPhone ha una versione di iOS vecchia: da ${b} potresti non avere l'opzione. Apri questa pagina in <b>Safari</b>.`) : "");
+    return note("warn", "alert", `Da ${b} su iPhone l'opzione «Aggiungi alla schermata Home» spesso non c'è. Copia l'indirizzo <b>clickvenice.com/installa</b>, aprilo in <b>Safari</b> e segui i passi.`);
+  }
+  if (os === "android"){
+    if (b === "Samsung Internet") return list([st(`Tocca ${K("burger")} Menu`, "In basso a destra."), st(`Scegli ${K("plus")} Aggiungi pagina a`, "Poi «Schermata Home»."), st("Conferma con Aggiungi", "L'icona compare sulla schermata Home.")]);
+    if (b === "Firefox") return list([st(`Tocca ${K("dots")} Menu`, "In alto o in basso a destra."), st(`Scegli ${K("plus")} Aggiungi alla schermata Home`, "O «Installa»."), st("Conferma con Aggiungi", "L'icona compare sulla schermata Home.")]);
+    if (b === "Edge") return list([st(`Tocca ${K("hdots")} Menu`, "In basso al centro."), st(`Scegli ${K("inst")} Aggiungi al telefono`, "O «Installa»."), st("Conferma con Installa", "L'icona compare sulla schermata Home.")]);
+    return list([...(real && prompt ? [st("Tocca «Installa adesso» qui sopra", "È il modo più veloce.")] : []),
+      st(`${real && prompt ? "Oppure tocca" : "Tocca"} ${K("dots")} Menu`, "In alto a destra in Chrome."),
+      st(`Scegli ${K("inst")} Installa app`, "O «Aggiungi a schermata Home» → «Installa»."),
+      st("Conferma", "clickVenice compare tra le app e sulla schermata Home.")]);
+  }
+  if (b === "Firefox") return note("warn", "alert", "Firefox sul computer non installa le app web. Apri <b>clickvenice.com</b> con Chrome o Edge, oppure usala dal telefono.");
+  if (b === "Safari") return list([st("Apri il menu File", "Nella barra in alto del Mac."), st("Scegli Aggiungi al Dock", "Serve macOS Sonoma o più recente."), st("Conferma con Aggiungi", "clickVenice si apre come un'app.")]);
+  return list([...(real && prompt ? [st("Clicca «Installa adesso» qui sopra", "È il modo più veloce.")] : []),
+    st(`${real && prompt ? "Oppure clicca" : "Clicca"} ${K("inst")} nella barra dell'indirizzo`, "A destra, accanto alla stellina dei preferiti."),
+    st("Clicca Installa", "clickVenice si apre in una finestra sua e la trovi tra le app.")]);
+}
+function paint(){
+  $("#how").innerHTML = standalone ? note("okk", "done", "Stai già usando clickVenice come app. Manda questa pagina a un amico: clickvenice.com/installa") : steps(OS);
+  $("#go").hidden = !(prompt && !standalone);
+}
+addEventListener("beforeinstallprompt", e => { e.preventDefault(); prompt = e; paint(); });
+addEventListener("appinstalled", () => { prompt = null; $("#go").hidden = true; $("#how").innerHTML = note("okk", "party", "Fatto! Trovi clickVenice sulla schermata Home."); });
+$("#go").onclick = async () => { if (!prompt) return; prompt.prompt(); try{ const r = await prompt.userChoice; if (r && r.outcome === "accepted") prompt = null; }catch(e){} paint(); };
+try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}); }catch(e){}
+paint();
+</script>
+</body>
+</html>
