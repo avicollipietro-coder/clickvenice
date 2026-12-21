@@ -3984,7 +3984,12 @@ function waterBuild_(){
   if (WATER.g){ scene.remove(WATER.g); WATER.g.traverse(o => o.geometry && o.geometry.dispose()); WATER.g = null; }
   WATER.lat = S.lat; WATER.lng = S.lng; if (!Wp.length) return;
   const G = new THREE.Group(), mk = (arr, mat, ro, y) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.position.y = y; G.add(m); return m; };
-  mk(Lp, WATER.occ, -3, -.03);           // terra invisibile: nasconde l'acqua bassa che passerebbe sotto la fondamenta
+  // terra: pavimento in masegni (la stessa trachite del distributore delle Fondamente Nove) su fondamenta, campi e calli; nasconde anche l'acqua bassa
+  // che passerebbe sotto la fondamenta. UV in metri assoluti (da 12,33/45,43), così rifacendo la maglia il disegno non salta
+  { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t }); }
+    const lm = mk(Lp, WATER.pav, -3, .005), ox = (S.lng - 12.33) * k.x, oz = -(S.lat - 45.43) * k.y, uv = new Float32Array(Lp.length / 3 * 2);
+    for (let i = 0, j = 0; i < Lp.length; i += 3, j += 2){ uv[j] = (Lp[i] + ox) / 1.4; uv[j + 1] = (Lp[i + 2] + oz) / 1.4; }
+    lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
   mk(Wp, WATER.mat, -1, WL + .04);       // acqua
   // muri delle rive: pietra d'Istria in cima, mattoni, alghe vicino all'acqua
   if (Sg.length){ const P = [], Cc = [], band = [[.02, -.14, [.93, .91, .86]], [-.14, WL + .12, [.55, .36, .27]], [WL + .12, WL - .3, [.2, .26, .2]]];
