@@ -604,7 +604,7 @@ let BASIN = null, DARS = null, PRE_TAXI = null, DARS_P = null;
 const TM = { n: 0, npc: 0, nb: 0, occ: 0 };
 /* ---------- passi: suono sintetizzato a ogni appoggio del piede (masegni; legno sulle passerelle), più forte e secco correndo ---------- */
 const STEPS = { ph: null, fx: null };
-const STEP_VOL = .4;   // volume dei passi (prima 1: troppo forti)
+const STEP_VOL = .18;   // volume dei passi (prima 1, poi .4: ancora troppo forti per Pietro)
 function stepFx(){ const c = SND.ensure(); if (!c) return null; if (!STEPS.fx){ STEPS.fx = c.createGain(); STEPS.fx.gain.value = STEP_VOL; STEPS.fx.connect(SND.bus || c.destination); } return STEPS.fx; }
 function footstep(run, wood){
   const out = stepFx(); if (!out || !SND.on || !SND.noise) return; const c = SND.ctx, t = c.currentTime;
@@ -622,6 +622,69 @@ function stepTick(){
   if (prev === null || S.boat || S.swim || S.cl || S.y > .02 || S.v < .35) return;
   const hit = x => (prev < x && ph >= x) || (prev > ph && (x > prev || x <= ph));
   if (hit(.08) || hit(.58)) footstep(S.v > rig.VJ * SPD * .7, !!onPier(S));
+}
+/* ---------- suoni d'ambiente: onde dell'acqua (sciacquio sulle rive e sullo scafo) e motori delle barche che passano vicino ----------
+   Onde: rumore filtrato con un'onda lenta che sale e scende + colpetti d'acqua a caso; forti a bordo o a nuoto, vicino all'acqua a piedi, niente lontano.
+   Motori: fino a 3 voci per le barche a motore più vicine (NPC, Alilaguna, pattuglie, rimozione, Battle Royale) entro 90 m, volume con la distanza,
+   giri con la velocità e effetto Doppler (più acuto quando si avvicina, più grave quando si allontana). */
+const AMB = { on: false, w: null, wet: 0, slapT: 0, scanT: 0, voices: [], t: 0 };
+const AMB_VOL = { wave: .22, eng: .32 };
+function ambInit(){
+  const c = SND.ensure(); if (!c || AMB.on) return !!c; AMB.on = true; const out = SND.bus || c.destination;
+  // onde: due rumori (basso e sciacquio) con volumi mossi da ambTick
+  const nz = (type, f, q) => { const src = c.createBufferSource(); src.buffer = SND.noise; src.loop = true; src.playbackRate.value = .7 + Math.random() * .2;
+    const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; const g = c.createGain(); g.gain.value = 0; src.connect(fl); fl.connect(g); g.connect(out); src.start(0, Math.random()); return { src, fl, g }; };
+  AMB.w = { lo: nz("lowpass", 320, .6), hi: nz("bandpass", 900, .7), ph: Math.random() * 9 };
+  AMB.fx = c.createGain(); AMB.fx.gain.value = 1; AMB.fx.connect(out);
+  const re = new Float32Array(20), im = new Float32Array(20); for (let k = 1; k < 20; k++) im[k] = Math.pow(.7, k); AMB.pw = c.createPeriodicWave(re, im);
+  for (let i = 0; i < 3; i++){ const o = c.createOscillator(); o.setPeriodicWave(AMB.pw); o.frequency.value = 40;
+    const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 500; lp.Q.value = .8;
+    const am = c.createGain(); am.gain.value = 1; const lfo = c.createOscillator(); lfo.type = "triangle"; lfo.frequency.value = 9; const lg = c.createGain(); lg.gain.value = .25; lfo.connect(lg); lg.connect(am.gain);
+    const g = c.createGain(); g.gain.value = 0; o.connect(lp); lp.connect(am); am.connect(g); g.connect(AMB.fx); o.start(); lfo.start();
+    AMB.voices.push({ o, lp, g, lfo, B: null, d0: 0 }); }
+  return true; }
+// colpetto d'acqua contro la riva o lo scafo
+function ambSlap(v){ const c = SND.ctx; if (!c || !SND.noise) return; const t = c.currentTime, s = c.createBufferSource(); s.buffer = SND.noise;
+  const bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 350 + Math.random() * 700; bp.Q.value = 1.6;
+  const g = c.createGain(), d = .12 + Math.random() * .25; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .03); g.gain.exponentialRampToValueAtTime(.001, t + d);
+  s.connect(bp); bp.connect(g); g.connect(AMB.fx); s.start(t, Math.random() * 1.5, d + .05); }
+function ambBoats(){ const L = [];
+  const add = (B, kind) => { if (B && B.lat && !B.sink && !B.gone && !B.dead && !B.gond && !(B.dv && B.dv.oar) && B !== S.boat) L.push([B, kind]); };
+  if (BR.on){ for (const o of BR.npcs || []) if (o.alive && o.st === "boat") add(o, o.kind === "cof" ? 70 : 40); return L; }
+  for (const B of NPC.boats) if (B.placed) add(B, (B.dv && B.dv.hp) || 60);
+  for (const A of ALI.list) add(A, 400);
+  for (const C of MIS.cops || []) add(C, 150);
+  if (MIS.pat) add(MIS.pat, 40);
+  for (const B of boats) if (Math.abs(B.v || 0) > .5) add(B, (B.dv && B.dv.hp) || 60);
+  return L; }
+function ambTick(dt, now){
+  if (!SND.ctx || !playing) return; if (!AMB.on && !ambInit()) return;
+  const c = SND.ctx, t = c.currentTime, on = SND.on && !HOUSE.in && !BIA.in, k = gmM(S.lat);
+  // quanta acqua c'è attorno (ogni 0,5 s, 16 punti a 3 e 8 m)
+  if (now - AMB.scanT > 500){ AMB.scanT = now; let w = 0, n = 0;
+    for (const r of [3, 8]) for (let a = 0; a < 360; a += 45){ const p = gmOff(S, a, r), b = bits(p); n++; if (b !== null && (b & 1) && !(b & 4)) w++; }
+    AMB.wet = S.boat || S.swim ? 1 : Math.min(1, w / n * 1.6); }
+  // onde: respiro lento (5-8 s) + piccolo mosso; più forte in barca veloce e a nuoto
+  AMB.w.ph += dt; const ph = AMB.w.ph, sw = .55 + .3 * Math.sin(ph * .9) + .15 * Math.sin(ph * 2.3 + 1);
+  const vb = S.boat ? Math.min(1, Math.abs(S.boat.v || 0) / 12) : 0, base = on ? AMB.wet * AMB_VOL.wave : 0;
+  AMB.w.lo.g.gain.setTargetAtTime(base * sw * (S.boat ? .7 : 1), t, .3);
+  AMB.w.hi.g.gain.setTargetAtTime(base * .45 * Math.max(0, sw - .3) * (1 - .5 * vb), t, .25);
+  AMB.w.hi.fl.frequency.setTargetAtTime(700 + 500 * sw, t, .3);
+  if (on && AMB.wet > .2 && now > AMB.slapT){ AMB.slapT = now + 350 + Math.random() * (S.boat ? 900 : 1800); if (!S.boat || Math.abs(S.boat.v || 0) < 4) ambSlap(.07 * AMB.wet * (S.swim ? 1.4 : 1)); }
+  // motori vicini: le 3 barche più vicine entro 90 m
+  const L = ambBoats().map(([B, hp]) => { const e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y; return { B, hp, e, n, d: Math.hypot(e, n) }; }).filter(o => o.d < 90).sort((a, b) => a.d - b.d).slice(0, 3);
+  const used = new Set();
+  for (const V of AMB.voices){ const o = L.find(x => x.B === V.B && !used.has(x)); if (o){ used.add(o); V.cur = o; } else V.cur = null; }
+  for (const V of AMB.voices) if (!V.cur){ const o = L.find(x => !used.has(x)); if (o){ used.add(o); V.cur = o; V.B = o.B; V.d0 = o.d; } else V.B = null; }
+  for (const V of AMB.voices){ const o = V.cur;
+    if (!o || !on){ V.g.gain.setTargetAtTime(0, t, .4); continue; }
+    const B = o.B, v = Math.abs(B.v || 0), vm = B.vmax || 14, rn = Math.min(1, v / vm), big = o.hp >= 300;
+    const vr = dt > 0 ? (V.d0 - o.d) / dt : 0; V.d0 = o.d; const dop = Math.max(.8, Math.min(1.25, 343 / (343 - Math.max(-60, Math.min(60, vr)))));
+    const rpm = (big ? 700 : 900) + (big ? 1500 : 4800) * rn, cyl = big ? 6 : (o.hp > 100 ? 6 : 3), fire = rpm / 60 * cyl / 2 * dop;
+    V.o.frequency.setTargetAtTime(Math.max(18, fire), t, .08); V.lfo.frequency.setTargetAtTime(3 + 6 * rn, t, .2);
+    V.lp.frequency.setTargetAtTime((big ? 260 : 380) + 1400 * rn * Math.max(.2, 1 - o.d / 90), t, .15);
+    const pw = .4 + .6 * Math.log10(o.hp / 30 + 1), g = AMB_VOL.eng * pw * (.25 + .75 * rn) * Math.min(1, 6 / Math.max(6, o.d)) * Math.max(0, 1 - o.d / 90);
+    V.g.gain.setTargetAtTime(v < .3 ? g * .3 : g, t, .15); }
 }
 /* ---------- schei: i soldi del giocatore (in alto a destra, accanto alla velocità; salvati sul telefono e, con l'account, sugli altri telefoni) ---------- */
 S.schei = Math.max(0, Math.round(+store.get("ln_gtv_schei", 50) || 0));
@@ -3538,7 +3601,7 @@ function step(now){
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
   fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun);
   blob.visible = !FP.on && !S.boat && !S.swim && !(S.cl && S.cl.st !== "vault");
-  if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
+  if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
