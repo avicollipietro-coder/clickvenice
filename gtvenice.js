@@ -302,6 +302,12 @@ const UI_CSS = `
   #radar{width:172px;height:118px;border-radius:12px;border:2px solid rgba(255,255,255,.85)}
   #rcv{inset:auto;left:0;top:50%;width:100%;height:auto;aspect-ratio:1;transform:translateY(-50%)}
   #wpbox{top:calc(138px + var(--safe-t))}
+  /* Sali a bordo / Scendi / Ruba i soldi a destra (richiesta di Pietro): a piedi a sinistra di Mira e sopra Salta, in barca a sinistra di trim e lift */
+  #bBoard, #bLoot{left:auto;transform:none;right:calc(96px + var(--safe-r));min-height:46px;padding:0 16px 0 6px;font-size:13px;gap:8px}
+  #bBoard i, #bLoot i{width:32px;height:32px}
+  #bBoard{bottom:calc(116px + var(--safe-b))} #bLoot{bottom:calc(172px + var(--safe-b))}
+  html.gtvBoat #bBoard, html.gtvCar #bBoard{right:calc(146px + var(--safe-r));bottom:calc(30px + var(--safe-b))}
+  html.gtvBoat #bLoot, html.gtvCar #bLoot{right:calc(146px + var(--safe-r));bottom:calc(86px + var(--safe-b))}
   @media (orientation:portrait){
     #radar{width:150px;height:100px} #wpbox{top:calc(120px + var(--safe-t))}
     #wbar{left:calc(12px + var(--safe-l));transform:none} #ammo{left:calc(14px + var(--safe-l));bottom:calc(86px + var(--safe-b))}
