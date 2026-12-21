@@ -13835,7 +13835,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
 const GTV_ASSETS = ["gtvenice/avatar.glb?v=1", "gtvenice/npc.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/supercar.glb?v=1",
-  "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js"];
+  "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
   document.documentElement.classList.add("gtv"); gtvPrecache();
@@ -13859,7 +13859,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=139").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=140").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -17490,6 +17490,9 @@ function vdTree(e, n, t, r){
   return { e, n, t, h, r };
 }
 // per GTVenice: prova «c'è un prato qui?» limitata alle aree verdi entro R metri (i masegni del gioco lasciano l'erba dov'è)
+// per GTVenice: le aree verdi vicine come anelli [lng, lat] (il pavimento del gioco lascia l'erba della mappa)
+window.VERDE_NEAR = (lat, lng, R) => { if (!VERDE.polys) return null; const ce = vdE(lng), cn = vdN(lat);
+  return VERDE.polys.filter(P => P.k !== "t" && !(P.b[2] < ce - R || P.b[0] > ce + R || P.b[3] < cn - R || P.b[1] > cn + R)).map(P => P.rings.map(r => r.map(([e, n]) => [SAL_O.lng + e / VD_KX, SAL_O.lat + n / VD_KY]))); };
 window.VERDE_TEST = (lat, lng, R) => { if (!VERDE.polys) return null; const ce = vdE(lng), cn = vdN(lat);
   const L = VERDE.polys.filter(P => P.k !== "t" && !(P.b[2] < ce - R || P.b[0] > ce + R || P.b[3] < cn - R || P.b[1] > cn + R));
   return (la, lo) => { const x = vdE(lo), y = vdN(la); for (const P of L){ const b = P.b; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (vdInside(P.rings, x, y)) return true; } return false; }; };

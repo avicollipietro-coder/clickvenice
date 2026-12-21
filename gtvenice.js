@@ -5,6 +5,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/BufferGeometryUtils.js";
 import { MeshoptSimplifier } from "./vendor/meshopt_simplifier.js";
+import { vecClip } from "./acqua-poligoni.js?v=1";
 import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=3";
 
 const $ = s => document.querySelector(s);
@@ -632,7 +633,14 @@ function bits(p){ if (BASIN && basinHas(p)) return 1; const t = tileOf(p.lat, p.
 function walkable(p){ if (onPier(p)) return true; const b = bits(p); if (b === null) return true; if (b & 4) return true; return !(b & 3); }
 // si passa camminando o nuotando: bloccano solo le case e gli scafi delle barche
 function passable(p){ if (onPier(p)) return true; if (boats.length && boats.some(B => boatDistP(B, p) < .15)) return false; const b = bits(p); if (b === null) return true; if (b & 4) return true; return !(b & 2) || !!(b & 1); }
-function inWater(p){ if (HOUSE.in || BIA.in) return false; if (onPier(p)) return false; const b = bits(p); return b !== null && !!(b & 1) && !(b & 4); }
+function inWater(p){ if (HOUSE.in || BIA.in) return false; if (onPier(p)) return false; const b = bits(p); if (b === null || (b & 4)) return false;
+  // si nuota dove si vede l'acqua: i contorni veri (poligoni di waterBuild), o la griglia smussata se i poligoni non ci sono
+  const V = typeof WATER !== "undefined" && WATER.vec; if (V){ const x = (p.lng - V.lng) * V.kx, y = (p.lat - V.lat) * V.ky;
+    if (Math.abs(x) < V.M - 1 && Math.abs(y) < V.M - 1){ for (const w of V.W){ const bb = w.bb; if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue; if (pip(w.R, x, y)) return true; } return false; } }
+  const Fg = typeof WATER !== "undefined" && WATER.F; if (Fg){ const fi = ((p.lng - Fg.lng) * Fg.kx + Fg.half) / Fg.C, fj = (Fg.half - (p.lat - Fg.lat) * Fg.ky) / Fg.C;
+    if (fi > 0 && fj > 0 && fi < Fg.V - 1 && fj < Fg.V - 1){ const i = fi | 0, j = fj | 0, u = fi - i, v = fj - j, F = Fg.F, V2 = Fg.V;
+      return ((F[j * V2 + i] * (1 - u) + F[j * V2 + i + 1] * u) * (1 - v) + (F[(j + 1) * V2 + i] * (1 - u) + F[(j + 1) * V2 + i + 1] * u) * v) >= .5; } }
+  return !!(b & 1); }
 // passerelle della darsena: rettangoli percorribili sopra l'acqua (c = centro, out = direzione verso il largo, hl = mezza lunghezza, hw = mezza larghezza)
 const PIERS = [];
 // specchio d'acqua della darsena: nel gioco qui c'è sempre acqua (in Naviga è stata tolta perché è privata e non deve dare indicazioni)
@@ -2994,7 +3002,8 @@ function brSlabY(p){ let y = 0; for (const s of SLABS) if (s.br && s.top > y && 
 function slabAt(p){ const r = []; for (const s of SLABS) if (inRect(s, p)) r.push(s); return r; }
 // il piano più alto sotto i piedi (cima ≤ Z + gradino); undefined = non si sa ancora
 function floorAt(p, Z){ if (HOUSE.in || BIA.in) return 0; let f = 0; const b = bits(p);
-  if (b !== null && (b & 2)){ const h = bldH(p); if (h === undefined) return undefined; if (h <= Z + STEP) f = Math.max(f, h); }
+  if (bldReady(p)){ const bb = bldFind(p); if (bb && bb.h <= Z + STEP) f = bb.h; }   // piante vere degli edifici
+  else if (b !== null && (b & 2)){ const h = bldH(p); if (h === undefined) return undefined; if (h <= Z + STEP) f = Math.max(f, h); }
   for (const s of slabAt(p)) if (s.top <= Z + STEP && s.top > f) f = s.top;
   return f; }
 // qualcosa blocca il corpo a questa altezza?
@@ -3004,11 +3013,46 @@ function blockedAt(p, Z){
   if (Z < 1.2){ if (onPier(p)) return false; if (boats.length && boats.some(B => boatDistP(B, p) < .15)) return true; if (NPC.boats.some(B => B.placed && boatDistP(B, p) < .15)) return true; }
   for (const s of SLABS) if (s.bot < Z + BODY && s.top > Z + STEP && inRect(s, p)) return true;
   const b = bits(p); if (b === null) return false;
+  if (bldReady(p)) return bldBlock(p, Z, b);   // piante vere degli edifici (non la griglia di 1,1 m che chiudeva le calli strette)
   if ((b & 2) && !(b & 4)){ const h = bldH(p); return (h === undefined ? 10 : h) > Z + STEP; }
   if ((b & 2) && (b & 4) && Z > 2){ const h = bldH(p); return h !== undefined && h > Z + STEP; }   // sottoportego: sotto si passa, ma in alto c'è la casa
   return false;
 }
 const feetZ = () => S.fl + S.y * MAN_K;
+/* pedone contro gli edifici, dalle piante vettoriali di BLD: il personaggio è un cerchio di raggio PED_R che scivola lungo i muri
+   (passa in ogni calle larga almeno 2 × PED_R + 0,1 m). Sottoporteghi (bit 4 delle tessere): dentro la casa in basso si passa,
+   e un muro con un sottoportego subito dietro non ferma. */
+const PED_R = .35;
+function vecMove(q, Z){
+  let [x, y] = bldLoc(q);
+  for (let it = 0; it < 4; it++){ let moved = false; const seen = new Set();
+    const at = () => ({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }), b0 = bits(at()), pas = b0 !== null && !!(b0 & 4) && Z < 2;
+    for (let gx = Math.floor((x - PED_R) / BG); gx <= Math.floor((x + PED_R) / BG); gx++) for (let gy = Math.floor((y - PED_R) / BG); gy <= Math.floor((y + PED_R) / BG); gy++)
+      for (const i of BLD.grid.get(gx + "," + gy) || []){ if (seen.has(i)) continue; seen.add(i); const B = BLD.list[i];
+        if (B.h <= Z + STEP || x < B.bb[0] - PED_R || x > B.bb[2] + PED_R || y < B.bb[1] - PED_R || y > B.bb[3] + PED_R) continue;
+        if (pip(B.R, x, y)){ if (pas) continue; return null; }
+        for (const r of B.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) continue;
+          const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)), cx = ax + ex * t, cy = ay + ey * t, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); if (d >= PED_R) continue;
+          if (d < 1e-4) return null;
+          if (Z < 2){ const w = { lat: BLD.O.lat + (cy - dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx - dx / d * .3) / BLD.k.x }, bq = bits(w); if (bq !== null && (bq & 4)) continue; }
+          x = cx + dx / d * (PED_R + .003); y = cy + dy / d * (PED_R + .003); moved = true; } }
+    if (!moved) break; }
+  const r = { lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x };
+  return blockedAt(r, Z) ? null : r;   // altri ostacoli (lastre, barche) o ancora stretto tra due muri
+}
+function bldBlock(p, Z, b){
+  const [x, y] = bldLoc(p), seen = new Set(), pas = b !== null && !!(b & 4);
+  for (let gx = Math.floor((x - PED_R) / BG); gx <= Math.floor((x + PED_R) / BG); gx++) for (let gy = Math.floor((y - PED_R) / BG); gy <= Math.floor((y + PED_R) / BG); gy++)
+    for (const i of BLD.grid.get(gx + "," + gy) || []){ if (seen.has(i)) continue; seen.add(i); const B = BLD.list[i];
+      if (B.h <= Z + STEP || x < B.bb[0] - PED_R || x > B.bb[2] + PED_R || y < B.bb[1] - PED_R || y > B.bb[3] + PED_R) continue;
+      if (pip(B.R, x, y)){ if (pas && Z < 2) continue; return true; }
+      // il bordo del cerchio tocca un muro?
+      for (const r of B.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) continue;
+        const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)), cx = ax + ex * t, cy = ay + ey * t, dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy); if (d >= PED_R) continue;
+        if (Z < 2 && d > 1e-3){ const q = { lat: BLD.O.lat + (cy + dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx + dx / d * .3) / BLD.k.x }, bq = bits(q); if (bq !== null && (bq & 4)) continue; }
+        return true; } }
+  return false;
+}
 // cosa c'è davanti: cima, tipo di arrampicata, muro (punto, direzione verso fuori), dove si arriva in cima
 function obstacle(Z){
   for (const d of [.55 * CK + .15, .85 * CK + .2]){ const p = gmOff(S, S.hdg, d);
@@ -3913,7 +3957,10 @@ function step(now){
   if (S.cl){ S.v = 0; climbTick(dt, ix, iy); }
   else if (S.v > .05){
     const step = S.v * dt, nx = gmOff(S, S.hdg, step), look = gmOff(S, S.hdg, step + .5);
-    if (go(nx) && go(look)){ S.lat = nx.lat; S.lng = nx.lng; }
+    // con le piante vere degli edifici: passo e poi il cerchio del corpo spinto fuori dai muri (scivola lungo i muri, entra nelle calli strette)
+    const vm = !air && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
+    if (vm && vd > step * .15){ S.lat = vm.lat; S.lng = vm.lng; }
+    else if (go(nx) && go(look)){ S.lat = nx.lat; S.lng = nx.lng; }
     else if ((air || S.swim) && tryGrab(S.swim)){}   // saltando (o nuotando verso un palo) contro una superficie: ci si aggrappa da soli
     else {   // scivola lungo il muro o la riva
       let ok = false;
@@ -4367,13 +4414,74 @@ const WATER = { g: null, lat: 0, lng: 0, mat: new THREE.MeshLambertMaterial({ co
 WATER.mat.polygonOffset = true; WATER.mat.polygonOffsetFactor = -1;
 // per i ponticelli di app.js: c'è acqua qui? (null = tessera non ancora pronta); i ponti contano come acqua
 window.GTV_WET = (lat, lng) => { const p = { lat, lng }, b = bits(p); if (b === null) return null; return !!(b & 1) || basinHas(p); };
+/* ---------- terra e acqua vettoriali (richiesta di Pietro: niente quadrati di griglia, rive e calli non seghettate) ----------
+   I contorni veri: poligoni dell'acqua delle tessere z14 (OpenStreetMap, gli stessi che la mappa disegna), più la darsena (BASIN) e la darsena
+   interna del Biasin, uniti e ritagliati al riquadro di 200 m con polygon-clipping (MIT). Terra = riquadro − acqua; prati (zone verdi di app.js)
+   tolti dal pavimento. Triangolati (earcut di three.js); l'ombra di contatto sta in una piccola tela del materiale del pavimento (`WATER.aoU`).
+   Le rive: muro lungo il contorno dell'acqua e cordolo di pietra chiara di 0,5 m sulla terra. Stessi poligoni per sapere se si nuota (`inWater`).
+   Se le tessere non ci sono tutte → null e si usa la griglia (marching squares smussato, come prima). */
+function vecGather(k, B){
+  if (!map.getSource("openmaptiles")) return null;
+  const need = new Set(); for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]){ const t = tileOf(S.lat + dy * (B + 4) / k.y, S.lng + dx * (B + 4) / k.x); need.add(t.tx + "/" + t.ty); }
+  const tk = f => { const v = f._vectorTileFeature || {}, z = f._z ?? v._z, x = f._x ?? v._x, y = f._y ?? v._y; return z === GMT_Z && x !== undefined ? x + "/" + y : null; };
+  const lat0 = S.lat, lng0 = S.lng, loc = ([lo, la]) => [(lo - lng0) * k.x, (la - lat0) * k.y], M = B + 2;
+  const seen = new Set(), polys = [], inBox = R => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of R[0]){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return !(x1 < -M || x0 > M || y1 < -M || y0 > M); };
+  for (const sl of ["water", "building"]){ let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: sl }); }catch(e){ return null; }
+    for (const f of F){ const key = tk(f); if (!key || !need.has(key)) continue; seen.add(key); if (sl !== "water") continue;
+      const g = f.geometry, P = g && (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : null); if (!P) continue;
+      for (const rings of P){ if (!rings[0] || rings[0].length < 4) continue; const R = rings.map(r => r.map(loc)); if (inBox(R)) polys.push(R); } } }
+  if ([...need].some(t => !seen.has(t))) return null;   // tessere non ancora caricate
+  if (BASIN) polys.push([BASIN.P.map(([x, y]) => loc([BASIN.lng + x / BASIN.kx, BASIN.lat + y / BASIN.ky])).concat([loc([BASIN.lng + BASIN.P[0][0] / BASIN.kx, BASIN.lat + BASIN.P[0][1] / BASIN.ky])])]);
+  if (BIA.A && BIA.g){ const c = [[3.6, -3], [9.4, -3], [9.4, 19.5], [3.6, 19.5], [3.6, -3]].map(([x, d]) => { const q = biaWorld(x, d); return loc([q.lng, q.lat]); }); polys.push([c]); }
+  const VN = typeof window.VERDE_NEAR === "function" ? window.VERDE_NEAR(lat0, lng0, M + 30) : null;
+  const greens = VN ? VN.map(rs => rs.map(r => r.map(loc))).filter(inBox) : [];
+  return { polys, greens, M, lat: lat0, lng: lng0 };
+}
+// unione e differenza nel lavoratore (acqua-worker.js); senza lavoratore, qui
+const AQW = { w: null, id: 0, pend: null, res: null, fail: false };
+function vecRequest(gq){
+  if (!AQW.w && !AQW.fail){ try{ AQW.w = new Worker(new URL("./acqua-worker.js?v=1", import.meta.url), { type: "module" });
+      AQW.w.onmessage = e => { const d = e.data; if (!AQW.pend || d.id !== AQW.pend.id) return; const gq = AQW.pend.gq; AQW.pend = null;
+        if (d.r){ AQW.res = { gq, r: d.r }; WATER.lat = 1e3; WATER.tried = false; } else console.warn("acqua vettoriale", d.err); };
+      AQW.w.onerror = () => { AQW.fail = true; AQW.w = null; AQW.pend = null; }; }catch(e){ AQW.fail = true; } }
+  if (AQW.w){ if (AQW.pend && performance.now() - AQW.pend.t < 4000) return; const id = ++AQW.id; AQW.pend = { id, gq, t: performance.now() }; AQW.w.postMessage({ id, polys: gq.polys, greens: gq.greens, M: gq.M }); return; }
+  try{ AQW.res = { gq, r: vecClip(gq.polys, gq.greens, gq.M) }; }catch(e){ console.warn("acqua vettoriale", e); }
+}
+function vecMesh(gq, r){
+  const { W, L, Gn } = r, M = gq.M;
+  // triangoli in coordinate della scena (x = est, z = −nord), sempre con la faccia in su
+  const tri = (MP, out) => { for (const poly of MP){ const rings = poly.map(rr => rr.slice(0, -1).map(([x, y]) => new THREE.Vector2(x, y))); if (rings[0].length < 3) continue;
+      let faces; try{ faces = THREE.ShapeUtils.triangulateShape(rings[0], rings.slice(1)); }catch(e){ continue; } const all = [].concat(...rings);
+      for (const [a, b, c] of faces){ const A = all[a], Bv = all[b], Cv = all[c]; if (!A || !Bv || !Cv) continue;
+        const ar = (Bv.x - A.x) * (Cv.y - A.y) - (Bv.y - A.y) * (Cv.x - A.x);
+        if (ar > 0) out.push(A.x, 0, -A.y, Bv.x, 0, -Bv.y, Cv.x, 0, -Cv.y); else out.push(A.x, 0, -A.y, Cv.x, 0, -Cv.y, Bv.x, 0, -Bv.y); } } };
+  const Wp = [], Lp = [], Gp = []; tri(W, Wp); tri(L, Lp); tri(Gn, Gp);
+  // contorni dell'acqua senza i lati sul bordo del riquadro: per muri e cordolo; lato dell'acqua dall'orientamento dell'anello
+  const shore = [], onBox = (a, b) => (Math.abs(a[0]) > M - .01 && Math.abs(b[0]) > M - .01 && Math.sign(a[0]) === Math.sign(b[0])) || (Math.abs(a[1]) > M - .01 && Math.abs(b[1]) > M - .01 && Math.sign(a[1]) === Math.sign(b[1]));
+  for (const poly of W) poly.forEach((rr, ri) => { const p = rr.slice(0, -1), n = p.length; if (n < 3) return; let A2 = 0; for (let i = 0, j = n - 1; i < n; j = i++) A2 += p[j][0] * p[i][1] - p[i][0] * p[j][1];
+    const left = (ri === 0) === (A2 > 0);   // l'acqua sta a sinistra del verso dell'anello?
+    shore.push({ p, left, skip: p.map((a, i) => onBox(a, p[(i + 1) % n])) }); });
+  return { Wp, Lp, Gp, W, shore, M };
+}
+// i contorni veri per questo punto: pronti (dal lavoratore, per un punto entro 20 m da qui) o null (si chiedono e intanto si usa la griglia)
+function waterVec(k, B){
+  if (AQW.pend && performance.now() - AQW.pend.t < 4000 && !AQW.res) return null;
+  const R = AQW.res; if (R && Math.abs((R.gq.lat - S.lat) * k.y) < 20 && Math.abs((R.gq.lng - S.lng) * k.x) < 20){ AQW.res = null; const v = vecMesh(R.gq, R.r); v.lat = R.gq.lat; v.lng = R.gq.lng; return v; }
+  const gq = vecGather(k, B); if (gq) vecRequest(gq);
+  if (AQW.res){ const R2 = AQW.res; AQW.res = null; const v = vecMesh(R2.gq, R2.r); v.lat = R2.gq.lat; v.lng = R2.gq.lng; return v; }   // fatto subito qui (senza lavoratore)
+  return null;
+}
 function waterBuild(){ const _t0 = performance.now(); try{ return waterBuild_(); }finally{ const ms = performance.now() - _t0; slowNote("gioco:waterBuild", ms); } }
 function waterBuild_(){
-  const N = 100, C = 2, half = N * C / 2, k = gmM(S.lat), P = [];   // 200 × 200 m a celle di 2 m
+  const N = 100, C = 2, half = N * C / 2, P = [];   // 200 × 200 m a celle di 2 m
+  // prima i contorni veri (poligoni); il riquadro si centra dove sono stati presi (al massimo 20 m da qui)
+  const VEC = waterVec(gmM(S.lat), half), O = VEC ? { lat: VEC.lat, lng: VEC.lng } : { lat: S.lat, lng: S.lng }, k = gmM(O.lat);
+  // in attesa dei poligoni dal lavoratore: si tiene la maglia di prima se copre ancora (niente griglia rifatta per niente)
+  if (!VEC && AQW.pend && WATER.g && Math.hypot((WATER.lng - S.lng) * k.x, (WATER.lat - S.lat) * k.y) < 70) return;
   let any = false;
   // acqua e «apertura» di ogni cella: distanza dalla riva (onde di laguna solo lontano dalle rive: niente nei rii né in Canal Grande)
   const WET = new Uint8Array(N * N), D = new Float32Array(N * N).fill(1e9), Q = [];
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, b = bits({ lat: S.lat + n / k.y, lng: S.lng + e / k.x });
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, b = bits({ lat: O.lat + n / k.y, lng: O.lng + e / k.x });
     const w = b !== null && (b & 1) && !(b & 4); WET[j * N + i] = w ? 1 : 0; if (b !== null && !(b & 1)){ D[j * N + i] = 0; Q.push(j * N + i); } }
   for (let q = 0; q < Q.length; q++){ const c = Q[q], i = c % N, j = (c / N) | 0, dv = D[c] + C;   // distanza a passi di 2 m (4 direzioni, poi un po' corretta)
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const cc = jj * N + ii; if (D[cc] > dv){ D[cc] = dv; Q.push(cc); } } }
@@ -4385,21 +4493,25 @@ function waterBuild_(){
   if (!LAG.off) lagBuild(N, C, half, OPEN, SW); else if (SW.fill) SW.fill(0);   // onde di laguna spente (Pietro: davano lampi neri)
   // rive dritte: campo «acqua» ai vertici (media di 3 × 3 campioni a ±0,9 m, i ponti contano come acqua) e quadrati che marciano a quota 0,5
   const V = N + 1, F = new Float32Array(V * V), q = { lat: 0, lng: 0 };
-  const wetAt = (e, n) => { q.lat = S.lat + n / k.y; q.lng = S.lng + e / k.x; const b = bits(q);
+  const wetAt = (e, n) => { q.lat = O.lat + n / k.y; q.lng = O.lng + e / k.x; const b = bits(q);
     if (b !== null && (b & 1)) return 1; if (basinHas(q)) return 1;
     if (BIA.A && BIA.g){ const Lb = biaLocal(q); if (Lb.x > 3.6 && Lb.x < 9.4 && Lb.d > -3 && Lb.d < 19.5) return 1; } return 0; };
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const e = -half + i * C, n = half - j * C; let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += wetAt(e + di * .9, n + dj * .9); F[j * V + i] = a / 9; }
   const Wp = [], Lp = [], Gp = [], SG = [], X = i => -half + i * C, Z = j => -(half - j * C);
   // prati (aree verdi di app.js): lì niente masegni, resta l'erba della mappa
-  const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(S.lat, S.lng, half + 20) : null, GR = new Uint8Array(N * N), BL = new Uint8Array(N * N);
+  const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(O.lat, O.lng, half + 20) : null, GR = new Uint8Array(N * N), BL = new Uint8Array(N * N);
   // e niente masegni sopra gli edifici (né dove la tessera non c'è ancora): lì si vede quello che disegna la mappa, così il pavimento non copre mai una casa
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, la = S.lat + n / k.y, lo = S.lng + e / k.x;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, la = O.lat + n / k.y, lo = O.lng + e / k.x;
     q.lat = la; q.lng = lo; const b = bits(q), bld = b !== null && (b & 2) && !(b & 5); BL[j * N + i] = bld ? 1 : 0;
     GR[j * N + i] = GT && GT(la, lo) ? 2 : (b === null || bld) ? 1 : 0; }   // 2 = prato, 1 = edificio o tessera non pronta
   const fan = (pp, out) => { for (let t = 1; t + 1 < pp.length; t++){ const A = pp[0], B = pp[t], D = pp[t + 1];
     // sempre con la faccia in su (come i rettangoli pieni): prima i triangoli delle celle sulla riva giravano al contrario, non si disegnavano e restava il fondo scuro della mappa
             if ((B[1] - A[1]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[1] - A[1]) >= 0) out.push(A[0], 0, A[1], B[0], 0, B[1], D[0], 0, D[1]); else out.push(A[0], 0, A[1], D[0], 0, D[1], B[0], 0, B[1]); } };
-  for (let j = 0; j < N; j++){
+  // contorni veri se pronti, se no la griglia di 2 m qui sotto (marching squares smussato)
+  if (VEC){ for (const [src, dst] of [[VEC.Wp, Wp], [VEC.Lp, Lp], [VEC.Gp, Gp]]) for (let t = 0; t < src.length; t++) dst.push(src[t]); }
+  WATER.vec = VEC ? { lat: O.lat, lng: O.lng, kx: k.x, ky: k.y, M: VEC.M, W: VEC.W.map(poly => { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of poly[0]){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; } return { R: poly, bb: [x0, y0, x1, y1] }; }) } : null;
+  WATER.F = VEC ? null : { F, V, C, half, lat: O.lat, lng: O.lng, kx: k.x, ky: k.y };   // senza poligoni: si nuota dove la griglia disegna l'acqua
+  if (!VEC) for (let j = 0; j < N; j++){
     let rw = -1, rg = -1;   // file di quadrati tutti acqua / tutti prato unite in un rettangolo; la terra va a quadrati (servono i vertici per l'ombra di contatto)
     for (let i = 0; i <= N; i++){
       let full = 0; if (i < N){ const c = [F[j * V + i], F[j * V + i + 1], F[(j + 1) * V + i + 1], F[(j + 1) * V + i]]; full = c.every(v => v >= .5) ? 1 : c.every(v => v < .5) ? -1 : 0;
@@ -4427,11 +4539,17 @@ function waterBuild_(){
     for (let t = 0; t < nx.length; t += 3){ nx[t].x = nx[t + 1]; nx[t].z = nx[t + 2]; } }
   if (PT.size) for (const arr of [Lp, Wp, Gp]) for (let t = 0; t < arr.length; t += 3){ const P = PT.get(KEY(arr[t], arr[t + 2])); if (P){ arr[t] = P.x; arr[t + 2] = P.z; } }
   if (WATER.g){ scene.remove(WATER.g); WATER.g.traverse(o => o.geometry && o.geometry.dispose()); WATER.g = null; }
-  WATER.lat = S.lat; WATER.lng = S.lng; if (!Wp.length) return;
+  WATER.lat = O.lat; WATER.lng = O.lng; if (!Wp.length && !Lp.length) return;
   const G = new THREE.Group(), mk = (arr, mat, ro, y) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.position.y = y; G.add(m); return m; };
   // terra: pavimento in masegni (la stessa trachite del distributore delle Fondamente Nove) su fondamenta, campi e calli; nasconde anche l'acqua bassa
   // che passerebbe sotto la fondamenta. UV in metri assoluti (da 12,33/45,43), così rifacendo la maglia il disegno non salta
-  { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t, vertexColors: true }); }
+  { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t });
+      // ombra di contatto da una piccola tela (un valore ogni 2 m, filtrata): vale anche sui triangoli grandi dei poligoni veri
+      WATER.aoU = { aoTex: { value: null }, aoH: { value: 100 }, aoC: { value: 2 }, aoV: { value: 101 } };
+      WATER.pav.onBeforeCompile = sh => { Object.assign(sh.uniforms, WATER.aoU);
+        sh.vertexShader = "uniform float aoH, aoC, aoV;\nvarying vec2 vAoUv;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAoUv = (vec2(position.x, position.z) + aoH) / aoC / aoV + .5 / aoV;");
+        sh.fragmentShader = "uniform sampler2D aoTex;\nvarying vec2 vAoUv;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= texture2D(aoTex, vAoUv).r;"); };
+      WATER.pav.customProgramCacheKey = () => "pavAO"; }
     // ombra di contatto: ai vertici della griglia la quota di celle-edificio attorno, poi interpolata (sfuma su ~2 m dal muro)
     const AO = new Float32Array(V * V);
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ let a = 0, n = 0; for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; n++; a += BL[jj * N + ii]; } AO[j * V + i] = n ? a / n : 0; }
@@ -4441,10 +4559,12 @@ function waterBuild_(){
         for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const u = T[Math.max(0, j - 1) * V + i], d = T[Math.min(V - 1, j + 1) * V + i]; AO[j * V + i] = (u + 2 * T[j * V + i] + d) / 4; } } }
     const aoAt = (x, z) => { const fi = Math.max(0, Math.min(N - 1e-6, (x + half) / C)), fj = Math.max(0, Math.min(N - 1e-6, (z + half) / C)), i = fi | 0, j = fj | 0, u = fi - i, v = fj - j;
       return (AO[j * V + i] * (1 - u) + AO[j * V + i + 1] * u) * (1 - v) + (AO[(j + 1) * V + i] * (1 - u) + AO[(j + 1) * V + i + 1] * u) * v; };
-    const lm = mk(Lp, WATER.pav, -3, .005), ox = (S.lng - 12.33) * k.x, oz = -(S.lat - 45.43) * k.y, nv = Lp.length / 3, uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3);
-    for (let i = 0, j = 0, c = 0; i < Lp.length; i += 3, j += 2, c += 3){ uv[j] = (Lp[i] + ox) / 2.4; uv[j + 1] = (Lp[i + 2] + oz) / 2.4;
-      const ao = Math.min(1, aoAt(Lp[i], Lp[i + 2]) * 2.2), sh = 1 - .26 * ao * ao * (3 - 2 * ao); col[c] = col[c + 1] = col[c + 2] = sh; }   // ombra morbida, al massimo −26% contro il muro
-    lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); lm.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
+    const lm = mk(Lp, WATER.pav, -3, .005), ox = (O.lng - 12.33) * k.x, oz = -(O.lat - 45.43) * k.y, nv = Lp.length / 3, uv = new Float32Array(nv * 2);
+    for (let i = 0, j = 0; i < Lp.length; i += 3, j += 2){ uv[j] = (Lp[i] + ox) / 2.4; uv[j + 1] = (Lp[i + 2] + oz) / 2.4; }
+    lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+    { const d8 = new Uint8Array(V * V * 4); for (let c = 0; c < V * V; c++){ const ao = Math.min(1, AO[c] * 2.2), v = Math.round((1 - .26 * ao * ao * (3 - 2 * ao)) * 255); d8[c * 4] = d8[c * 4 + 1] = d8[c * 4 + 2] = v; d8[c * 4 + 3] = 255; }   // ombra morbida, al massimo −26% contro il muro
+      const at = new THREE.DataTexture(d8, V, V); at.magFilter = at.minFilter = THREE.LinearFilter; at.needsUpdate = true;
+      if (WATER.aoT) WATER.aoT.dispose(); WATER.aoT = at; WATER.aoU.aoTex.value = at; WATER.aoU.aoH.value = half; WATER.aoU.aoC.value = C; WATER.aoU.aoV.value = V; } }
   if (Gp.length) mk(Gp, WATER.occ, -3, -.03);   // prati: invisibili (si vede l'erba della mappa), nascondono solo l'acqua bassa
   mk(Wp, WATER.mat, -1, WL + .04);       // acqua
   // muro della riva: una sola parete continua (vertici condivisi tra i tratti, ombreggiatura liscia), pietra chiara che scurisce poco verso il basso,
@@ -4470,7 +4590,34 @@ function waterBuild_(){
     const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
     { const nn = g.attributes.normal.array; for (let v = wallN; v < nv; v++){ nn[v * 3] = 0; nn[v * 3 + 1] = 1; nn[v * 3 + 2] = 0; } }   // cordolo: piano, illuminato dall'alto
     const m = new THREE.Mesh(g, WATER.wall); m.frustumCulled = false; G.add(m); }
+  if (VEC) try{ vecShore(VEC, G); }catch(e){ console.warn("rive", e); }
   WATER.g = G; scene.add(G);
+}
+// rive dai poligoni: muro dal pavimento a sotto il filo d'acqua lungo ogni lato del contorno dell'acqua (vertici condivisi: ombreggiatura liscia)
+// e cordolo piano di pietra chiara largo 0,5 m sulla terra, con le giunzioni a mitra
+function vecShore(VEC, G){
+  const ROWS = [[.02, [.9, .88, .83]], [-.06, [.84, .82, .77]], [WL + .17, [.72, .7, .65]], [WL + .155, [.42, .42, .37]], [WL + .04, [.3, .32, .27]], [WL - .3, [.17, .22, .18]]];
+  const pos = [], col = [], idx = [], cpos = [], ccol = [], cidx = []; let nv = 0, cv = 0; const CW = .5;
+  const tri = (I, a, b, c, P, want) => {   // indici con la faccia verso want (vettore della scena)
+    const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2], ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az, vx = P[c * 3] - ax, vy = P[c * 3 + 1] - ay, vz = P[c * 3 + 2] - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; if (nx * want[0] + ny * want[1] + nz * want[2] >= 0) I.push(a, b, c); else I.push(a, c, b); };
+  for (const sh of VEC.shore){ const p = sh.p, n = p.length, s = sh.left ? 1 : -1;
+    // normale verso l'acqua di ogni lato (x, y del piano) e di ogni vertice (media dei lati veri)
+    const en = p.map((a, i) => { const b = p[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1; return [-dy / L * s, dx / L * s]; });
+    const vn = p.map((a, i) => { const j = (i - 1 + n) % n; let x = 0, y = 0; if (!sh.skip[i]){ x += en[i][0]; y += en[i][1]; } if (!sh.skip[j]){ x += en[j][0]; y += en[j][1]; } const L = Math.hypot(x, y); return L ? [x / L, y / L] : null; });
+    const wb = new Int32Array(n).fill(-1), cb = new Int32Array(n).fill(-1);
+    const wallV = i => { if (wb[i] >= 0) return wb[i]; wb[i] = nv; for (const [y, c] of ROWS){ pos.push(p[i][0], y, -p[i][1]); col.push(c[0], c[1], c[2]); nv++; } return wb[i]; };
+    const curbV = i => { if (cb[i] >= 0) return cb[i]; const v = vn[i] || [0, 0]; let m = 1; const j = (i - 1 + n) % n;
+      for (const e of [sh.skip[i] ? null : en[i], sh.skip[j] ? null : en[j]]) if (e) m = Math.min(m, Math.max(.35, v[0] * e[0] + v[1] * e[1]));
+      const w = CW / m; cb[i] = cv; cpos.push(p[i][0], .02, -p[i][1], p[i][0] - v[0] * w, .02, -(p[i][1] - v[1] * w)); ccol.push(.93, .91, .87, .89, .87, .82); cv += 2; return cb[i]; };
+    for (let i = 0; i < n; i++){ if (sh.skip[i]) continue; const j = (i + 1) % n, a = wallV(i), b = wallV(j), want = [en[i][0], 0, -en[i][1]];
+      for (let r = 0; r + 1 < ROWS.length; r++){ tri(idx, a + r, b + r, b + r + 1, pos, want); tri(idx, a + r, b + r + 1, a + r + 1, pos, want); }
+      const ca = curbV(i), cbb = curbV(j); tri(cidx, ca, cbb, cbb + 1, cpos, [0, 1, 0]); tri(cidx, ca, cbb + 1, ca + 1, cpos, [0, 1, 0]); } }
+  if (nv){ const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, WATER.wall); m.frustumCulled = false; G.add(m); }
+  if (cv){ const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(cpos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(ccol, 3)); g.setIndex(cidx);
+    const nn = new Float32Array(cv * 3); for (let v = 0; v < cv; v++) nn[v * 3 + 1] = 1; g.setAttribute("normal", new THREE.BufferAttribute(nn, 3));
+    const m = new THREE.Mesh(g, WATER.wall); m.frustumCulled = false; G.add(m); }
 }
 /* ---------- onde di laguna (moto ondoso di fondo, non delle barche): solo dove l'acqua è lontana dalle rive ----------
    apertura 0 entro ~45 m dalla riva (rii, Canal Grande), 1 da ~95 m; onde da bora (nord-est) di 14, 9 e 6 m, ~25 cm.
@@ -4509,6 +4656,8 @@ function waterTick(){
   if (!S.placed) return;
   const k = gmM(S.lat), e = (WATER.lng - S.lng) * k.x, n = (WATER.lat - S.lat) * k.y;
   if (!WATER.g && !WATER.tried || Math.hypot(e, n) > 35){ WATER.tried = true; waterBuild(); return; }
+  // maglia fatta con la griglia (tessere non pronte): ogni 3 s si riprova coi contorni veri
+  if (WATER.g && !WATER.vec && !WATER.tried && !AQW.pend){ WATER.tried = true; const gq = vecGather(k, 100); if (gq) vecRequest(gq); }
   if (WATER.g) WATER.g.position.set((WATER.lng - S.lng) * k.x, 0, -(WATER.lat - S.lat) * k.y);
   lagTick();
 }
