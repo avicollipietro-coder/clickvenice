@@ -3956,9 +3956,10 @@ function chaseCam(){
   if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
   const L = Math.max(3, Math.min(12, (veh && veh.L) || (S.pass ? 6 : 5)));
   let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? 0 : S.camE || 0);
-  const foot = mode === "foot", tpA = S.tpA ?? -2;   // a piedi: la telecamera segue la mira (tpA = gradi sopra l'orizzonte del mirino)
+  const foot = mode === "foot", tpA = S.tpA ?? -2;   // a piedi: tpA = gradi sopra l'orizzonte del mirino
   if (foot && GUN.adsOn && S.gun) R *= .62;   // Mira con la pistola: la telecamera si avvicina alla spalla
-  const e = (foot ? Math.max(5, 6 - tpA) : Math.max(5.2, 90 - S.pitch)) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
+  if (foot) return footCam(R, th, tpA);
+  const e = Math.max(5.2, 90 - S.pitch) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
   const ppm = zz => 512 * 2 ** zz / (40075016.7 * cl);
   let hc = th + R * Math.sin(e), Dc = hc / Math.sin(e), z = 21, fov = 2 * Math.atan(H / 2 / (Dc * ppm(21))) * 180 / Math.PI;
   const W = map.transform.width || innerWidth, fMax = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * Math.PI / 180) * H / W) * 180 / Math.PI));   // in verticale si allarga di più (campo orizzontale ≤ ~84°)
@@ -3967,10 +3968,30 @@ function chaseCam(){
   if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * Math.PI / 180; tr._calcMatrices(); }catch(e2){} }   // MapLibre ferma `fov` a 60°: si scrive quello interno
   const q = gmOff(S.cam, S.yaw, hc / Math.tan(e) - R * Math.cos(e));
   const o = { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e * 180 / Math.PI, zoom: z };
-  if (foot){ // il mirino sta al centro dello schermo: si sposta il centro prospettico (come in prima persona) così il centro guarda tpA gradi sopra l'orizzonte
-    const f = H / 2 / Math.tan(fov / 2 * Math.PI / 180), th = (e * 180 / Math.PI + tpA) * Math.PI / 180, off = Math.max(-(H / 2 - 1), Math.min(H / 2 - 1, f * Math.tan(th)));
-    o.padding = off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 };
-    const y = (H / 2 + off - f * Math.tan(th)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; } }
+  return o;
+}
+/* a piedi come Fortnite (richiesta di Pietro): la telecamera resta sempre alla stessa distanza dal personaggio. Prima, col campo visivo fermo a fMax,
+   mirando in basso la distanza dal centro della mappa restava fissa e la telecamera si allontanava e saliva. Ora:
+   - posizione: orbita attorno al punto sopra il personaggio a distanza fissa (R, th presi com'erano a mira −2°); mirando in basso sale solo un po' (40% della mira);
+   - sguardo: l'asse della mappa guarda dove sta il mirino (inclinazione = mira, al massimo 85° di MapLibre); sopra, il resto con lo spostamento del centro prospettico;
+   - la distanza col centro della mappa cambia, quindi lo zoom si ricalcola (anche oltre 21) a campo visivo fisso. */
+const SHOULDER = .5;   // metri a destra (con la telecamera a distanza normale)
+function footCam(R, th, tpA){
+  const H = map.transform.height || innerHeight, W = map.transform.width || innerWidth, cl = Math.cos(S.lat * Math.PI / 180), d2r = Math.PI / 180;
+  const F = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * d2r) * H / W) / d2r)), ppm21 = 512 * 2 ** 21 / (40075016.7 * cl);
+  { const e0 = 8 * d2r, Dc0 = (th + R * Math.sin(e0)) / Math.sin(e0), Dn = H / 2 / (Math.tan(F / 2 * d2r) * ppm21); if (Dc0 > Dn){ const k = Dn / Dc0; R *= k; th *= k; } }   // stessa inquadratura di prima a mira normale
+  const eC = Math.min(30, 8 + .4 * Math.max(0, -2 - tpA)) * d2r;   // la telecamera sale un poco mirando in basso, la distanza non cambia
+  const camH = th + R * Math.sin(eC), back = R * Math.cos(eC);
+  const eA = Math.max(5, -tpA) * d2r, Dc = camH / Math.sin(eA);   // asse della mappa verso il mirino (MapLibre: inclinazione ≤ 85°)
+  const z = Math.min(24, Math.log2(H / 2 / (Math.tan(F / 2 * d2r) * Dc) * 40075016.7 * cl / 512));
+  if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
+  if (Math.abs((S.chF || 0) - F) > .05){ S.chF = F; try{ const tr = map.transform; tr._fov = F * d2r; tr._calcMatrices(); }catch(e2){} }
+  // sopra la spalla come Fortnite: telecamera spostata di lato a destra, così il personaggio sta a sinistra e non copre il mirino
+  const q = gmOff(gmOff(S.cam, (S.yaw + 90) % 360, SHOULDER * R / 2.1), S.yaw, camH / Math.tan(eA) - back);
+  const o = { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - eA / d2r, zoom: z };
+  const f = H / 2 / Math.tan(F / 2 * d2r), tp = (eA / d2r + tpA) * d2r, off = Math.max(-(H / 2 - 1), Math.min(H / 2 - 1, f * Math.tan(tp)));
+  o.padding = off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 };
+  const y = (H / 2 + off - f * Math.tan(tp)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
   return o;
 }
 function camSet(o, now){
