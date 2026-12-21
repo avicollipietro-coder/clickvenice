@@ -61,7 +61,16 @@ const UI_CSS = `
   #gsRes button small{display:block;font-weight:500;font-size:12px;opacity:.7;margin-top:2px}
   #gsRes p{margin:0;padding:12px 14px;color:#fff;opacity:.75;font:600 13px/1.3 system-ui}
   #rbar #bInfo{margin-left:auto}
-  #rbar .rb.txt{width:auto;padding:0 14px;color:#fff;font:italic 800 13px/1 system-ui;text-decoration:none;letter-spacing:.04em}
+  #rbar .rb{width:36px;height:36px;flex:none}
+  #rbar .rb svg{width:18px;height:18px}
+  #rbar .rb.txt{width:auto;height:32px;padding:0 10px;color:#fff;font:italic 800 11px/1 system-ui;text-decoration:none;letter-spacing:.03em;white-space:nowrap}
+  #rbar .rbBr{display:none}
+  #bAud.off{border-color:rgba(255,255,255,.45);opacity:.75}
+  @media (orientation:portrait){   /* in verticale: tasti tondi in alto, tasti scritti tutti su una seconda riga */
+    #rbar{flex-wrap:wrap;row-gap:8px;gap:8px;padding:calc(10px + var(--safe-t)) 10px 12px}
+    #rbar .rbBr{display:block;order:1;flex:0 0 100%;height:0}
+    #rbar .rb.txt{order:2;flex:1 1 0;min-width:0;padding:0 4px;font-size:10.5px}
+  }
   #perf{top:calc(118px + var(--safe-t));right:calc(12px + var(--safe-r));font:600 11px/1.3 system-ui;opacity:.9;text-align:right;max-width:calc(100vw - 160px)}
   #sp small{display:block;font-size:11px;opacity:.85;margin-top:3px;font-style:normal;font-weight:600;letter-spacing:.08em}
   #btns{right:calc(16px + var(--safe-r));bottom:calc(22px + var(--safe-b));display:grid;grid-template-columns:auto auto;gap:14px;align-items:end}
@@ -251,7 +260,7 @@ const UI_HTML = `
 <div id="radar"><canvas id="rcv"></canvas><div id="rmap"></div><div id="rtap" aria-label="Apri la mappa" role="button"></div><div id="rnorth"><b>N</b></div>
   <div id="rbar"><button class="rb" id="rclose" aria-label="Chiudi la mappa"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <button class="rb" id="bInfo" aria-label="Comandi e crediti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg></button>
-  <button class="rb txt" id="bAud" aria-label="Suoni">AUDIO</button>
+  <button class="rb" id="bAud" aria-label="Suoni"></button><i class="rbBr"></i>
   <button class="rb txt" id="bMag" aria-label="Magazzino">MAGAZZINO</button>
   <button class="rb txt" id="bMis" aria-label="Missione">MISSIONE</button>
   <button class="rb txt" id="bNew" aria-label="Nuova partita dalla darsena">DARSENA</button>
@@ -3029,7 +3038,8 @@ $("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length
   if (VIEWS[S.view].fp) hint(S.gun ? "Prima persona · trascina per mirare, tocca lo schermo per sparare" : "Prima persona · prendi la pistola a un vigile per sparare", 2400); });
 $("#bInfo").addEventListener("click", e => { e.stopPropagation(); $("#info").style.display = "flex"; });
 $("#bExit").addEventListener("click", () => { try{ saveGame(); }catch(e){} });
-const audLab = () => { $("#bAud").textContent = SND.on ? "AUDIO SÌ" : "AUDIO NO"; };
+const audLab = () => { const b = $("#bAud"); b.classList.toggle("off", !SND.on); b.setAttribute("aria-label", SND.on ? "Suoni accesi: tocca per spegnere" : "Suoni spenti: tocca per accendere");
+  b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/>' + (SND.on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>') + '</svg>'; };
 $("#bAud").addEventListener("click", e => { e.stopPropagation(); SND.on = !SND.on; store.set("ln_gtv_audio", SND.on); SND.mute(!SND.on); audLab(); });
 setTimeout(audLab, 0);
 $("#bMag").addEventListener("click", e => { e.stopPropagation(); try{ closeBig(); }catch(_){} magOpen(); });
