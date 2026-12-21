@@ -404,7 +404,7 @@ function lite(){
   if (!EMB) return;
   let ids = []; try{ ids = map.getLayersOrder ? map.getLayersOrder() : map.style._order; }catch(e){ return; }
   ids.forEach(id => {
-    if (id === "gtv-man" || id === "sal3d") return;
+    if (id === "gtv-man" || id === "sal3d" || id === "verde") return;   // «verde» = prati di Naviga
     const l = map.getLayer(id); if (!l) return;
     const src = l.source || (l.serialize ? (l.serialize() || {}).source : null);
     const off = l.type === "symbol" || l.type === "circle" || l.type === "heatmap" || l.type === "custom" || (src && src !== "openmaptiles");

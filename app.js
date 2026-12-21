@@ -2907,6 +2907,7 @@ function kissSummary(rows){
 function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
+  setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
   setTimeout(() => { applyNight(true); applyLandColors(); applyWaterColor(); loadWaterColor(); }, 0);
   // foto satellitare (sotto a tutti i nostri strati)
@@ -7186,6 +7187,7 @@ function applyMapMode(){
   BASE_LAYERS.forEach(l => { if (!map.getLayer(l.id)) return;
     const show = sat ? (l.type === "symbol" && /place/i.test(l.id)) : keepSimple(l) && !(flat && l.type === "fill-extrusion");   // gli edifici 3D restano anche con «Acqua adesso»: si spengono solo in 2D
     map.setLayoutProperty(l.id, "visibility", show ? "visible" : "none"); });
+  try{ verdeVis(); }catch(e){}
   fadeVis("sat", sat);
   $("#fabSat").textContent = sat ? "🛰" : "🗺️";
   document.querySelectorAll("#modes [data-mode]").forEach(b => b.classList.toggle("on", b.dataset.mode === mapMode));
@@ -17282,6 +17284,110 @@ function salInit(){
     map.on("moveend", t); map.on("idle", t); setInterval(t, 1500); }
 }
 
+/* ---------- zone verdi di Venezia: prati, parchi, giardini, boschi (strato «verde» della mappa) e alberi in 3D (nel livello sal3d) ----------
+   dati/verde.json da OpenStreetMap (funzione Supabase «verde», Overpass): a = [tipo, anello esterno, buchi…] in [lat, lng]; t = alberi singoli.
+   tipi: g prato, p parco/giardino, w bosco/macchia, c campi, v vigne/orti, m cimitero, t filare (linea) */
+const VERDE = { d: null, polys: null, osm: null, at: null, g: null, im: null, n: 0, vis: null, night: null };
+const VD_DENS = { w: 70, p: 170, m: 90, v: 45, g: 1800, c: 0 };   // m² per albero generato dentro le aree (deterministico)
+const VD_MAX = () => window.CV_GTV ? 6000 : 9000;
+function verdeLoad(){ if (VERDE.d || VERDE.loading) return; VERDE.loading = true;
+  fetch("dati/verde.json").then(r => r.json()).then(d => { VERDE.d = d; verdeLayer(); verdePrep(); setInterval(verdeTick, 1500); verdeTick(); }).catch(() => { VERDE.loading = false; }); }
+// erba disegnata (motivo che si ripete): prato, bosco, campi
+function verdeImg(base, dark, light, dens){
+  const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"); x.fillStyle = base; x.fillRect(0, 0, S, S);
+  let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < dens; i++){ const px = rnd() * S, py = rnd() * S, l = 2 + rnd() * 4, a = -Math.PI / 2 + (rnd() - .5) * .9; x.strokeStyle = rnd() < .5 ? dark : light; x.lineWidth = 1;
+    for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]){ x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + Math.cos(a) * l, py + oy + Math.sin(a) * l); x.stroke(); } }
+  return x.getImageData(0, 0, S, S);
+}
+function verdeLayer(){
+  if (!map || !VERDE.d || map.getSource("verde")) return;
+  const F = []; VERDE.d.a.forEach(a => { if (a[0] === "t") return; F.push({ type: "Feature", properties: { k: a[0] }, geometry: { type: "Polygon", coordinates: a.slice(1).map(r => r.map(p => [p[1], p[0]])) } }); });
+  try{
+    if (!map.hasImage("vd-prato")) map.addImage("vd-prato", verdeImg("#78a955", "#5f8f40", "#93c26b", 260));
+    if (!map.hasImage("vd-bosco")) map.addImage("vd-bosco", verdeImg("#4f8540", "#3c6e31", "#649a50", 320));
+    if (!map.hasImage("vd-campo")) map.addImage("vd-campo", verdeImg("#a9b86d", "#909f58", "#c2cf86", 200));
+    map.addSource("verde", { type: "geojson", data: { type: "FeatureCollection", features: F }, attribution: "Verde © OpenStreetMap" });
+    // sotto strade, ponti ed edifici della mappa di base
+    let before; const ord = map.getLayersOrder ? map.getLayersOrder() : map.getStyle().layers.map(l => l.id);
+    for (const id of ord){ const l = map.getLayer(id); const sl = l && (l.sourceLayer || l["source-layer"]); if (l && (l.type === "fill-extrusion" || /^(transportation|building|aeroway)$/.test(sl || ""))){ before = id; break; } }
+    map.addLayer({ id: "verde", type: "fill", source: "verde", minzoom: 12, paint: {
+      "fill-pattern": ["match", ["get", "k"], ["w"], "vd-bosco", ["c", "v"], "vd-campo", "vd-prato"], "fill-opacity": 1 } }, before);
+  }catch(e){ console.warn("verde", e); }
+}
+function verdeVis(){
+  if (!map || !map.getLayer("verde")) return; const v = mapMode !== "sat", n = !!NIGHT;
+  if (v !== VERDE.vis){ VERDE.vis = v; try{ map.setLayoutProperty("verde", "visibility", v ? "visible" : "none"); }catch(e){} }
+  if (n !== VERDE.night){ VERDE.night = n; try{ map.setPaintProperty("verde", "fill-opacity", n ? .45 : 1); }catch(e){} }
+}
+// metri nel sistema del livello sal3d (origine SAL_O: x = est, z = −nord)
+const VD_KX = 111320 * Math.cos(SAL_O.lat * Math.PI / 180), VD_KY = 111320;
+const vdE = lng => (lng - SAL_O.lng) * VD_KX, vdN = lat => (lat - SAL_O.lat) * VD_KY;
+function verdePrep(){
+  const P = []; VERDE.d.a.forEach((a, i) => { const rings = a.slice(1).map(r => r.map(p => [vdE(p[1]), vdN(p[0])]));
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; rings[0].forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); });
+    P.push({ k: a[0], rings, b: [x0, y0, x1, y1], i, trees: null }); });
+  VERDE.polys = P;
+  // alberi singoli di OpenStreetMap: per lo più latifoglie, qualche pino domestico
+  VERDE.osm = VERDE.d.t.map((p, i) => { const r = vdHash(i * 7 + 3); return vdTree(vdE(p[1]), vdN(p[0]), r < .8 ? "L" : "P", r); });
+}
+const vdHash = i => { let x = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); };
+function vdTree(e, n, t, r){
+  // t: L latifoglia, P pino domestico, C cipresso, S arbusto; altezza e chioma un po' diverse per ognuno
+  const h = t === "C" ? 8 + r * 6 : t === "P" ? 9 + r * 5 : t === "S" ? 1.2 + r * 1.3 : 6 + r * 6;
+  return { e, n, t, h, r };
+}
+function vdInside(rings, x, y){ let ins = false; for (const R of rings) for (let i = 0, j = R.length - 1; i < R.length; j = i++){ const a = R[i], b = R[j];
+  if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
+function verdeGen(P){
+  if (P.trees) return P.trees; const T = []; let sd = P.i * 977 + 13; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+  if (P.k === "t"){ const L = P.rings[0]; for (let i = 0; i < L.length - 1; i++){ const a = L[i], b = L[i + 1], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      for (let s = (i ? 7 : 0); s <= d; s += 7){ const f = d ? s / d : 0; T.push(vdTree(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, "L", rnd())); } }
+    return (P.trees = T); }
+  const dn = VD_DENS[P.k]; if (!dn) return (P.trees = T);
+  const [x0, y0, x1, y1] = P.b, n = Math.min(4000, Math.round((x1 - x0) * (y1 - y0) / dn));
+  for (let i = 0; i < n; i++){ const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), r = rnd(); if (!vdInside(P.rings, x, y)) continue;
+    const t = P.k === "m" ? (r < .7 ? "C" : "L") : P.k === "v" ? "S" : P.k === "w" ? (r < .3 ? "P" : r < .45 ? "S" : "L") : (r < .12 ? "P" : r < .2 ? "C" : r < .3 ? "S" : "L");
+    T.push(vdTree(x, y, t, rnd())); }
+  return (P.trees = T);
+}
+function verdeTick(){
+  if (!map || !VERDE.polys) return; verdeLayer(); verdeVis();
+  if (!SAL.T || !SAL.scene) return; const T3 = SAL.T;
+  if (!VERDE.g){ VERDE.g = new T3.Group(); VERDE.g.name = "verde";
+    const trunk = new T3.CylinderGeometry(.1, .16, 1, 5); trunk.translate(0, .5, 0);
+    const crown = new T3.IcosahedronGeometry(1, 0), cap = VD_MAX();
+    const mk = (geo) => { const m = new T3.InstancedMesh(geo, new T3.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), cap); m.frustumCulled = false; m.count = 0;
+      m.instanceColor = new T3.InstancedBufferAttribute(new Float32Array(cap * 3), 3); VERDE.g.add(m); return m; };
+    VERDE.im = { tr: mk(trunk), cr: mk(crown) }; }
+  if (VERDE.g.parent !== SAL.scene){ SAL.scene.add(VERDE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; VERDE.at = null; }
+  // centro: il personaggio in GTVenice, altrimenti il centro della mappa; si rifà dopo 120 m
+  const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat);
+  const R = window.CV_GTV ? 650 : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
+  if (map.getZoom() < 14.3){ return; }
+  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && Math.abs(R - VERDE.at[2]) < 150) return;
+  VERDE.at = [ce, cn, R];
+  const L = [], add = t => { const d = Math.hypot(t.e - ce, t.n - cn); if (d < R) L.push([d, t]); };
+  VERDE.osm.forEach(add);
+  VERDE.polys.forEach(P => { const b = P.b; if (b[2] < ce - R || b[0] > ce + R || b[3] < cn - R || b[1] > cn + R) return; verdeGen(P).forEach(add); });
+  const cap = VD_MAX(); if (L.length > cap){ L.sort((a, b) => a[0] - b[0]); L.length = cap; }
+  const M = new T3.Matrix4(), Q = new T3.Quaternion(), V = new T3.Vector3(), Sc = new T3.Vector3(), C = new T3.Color(), up = new T3.Vector3(0, 1, 0);
+  const tr = VERDE.im.tr, cr = VERDE.im.cr;
+  L.forEach(([, t], i) => { const r = t.r, h = t.h; Q.setFromAxisAngle(up, r * 6.28);
+    // tronco
+    const th = t.t === "S" ? .01 : t.t === "P" ? h * .72 : t.t === "C" ? h * .12 : h * .45, tw = t.t === "S" ? .01 : t.t === "P" ? 1.6 : 1.2 + r;
+    M.compose(V.set(t.e, 0, -t.n), Q, Sc.set(tw, th, tw)); tr.setMatrixAt(i, M); C.setHSL(.07 + r * .03, .35, .22 + r * .08); tr.setColorAt(i, C);
+    // chioma
+    let cw, ch, cy;
+    if (t.t === "C"){ cw = .9 + r * .5; ch = h * .5; cy = th + ch * .95; C.setHSL(.3 + r * .04, .45, .17 + r * .05); }
+    else if (t.t === "P"){ cw = 3.2 + r * 1.6; ch = 1.3 + r * .5; cy = th + ch * .6; C.setHSL(.26 + r * .05, .4, .24 + r * .06); }
+    else if (t.t === "S"){ cw = h * .7; ch = h * .55; cy = ch * .8; C.setHSL(.25 + r * .07, .45, .26 + r * .08); }
+    else { cw = h * (.3 + r * .1); ch = h * .36; cy = th + ch * .85; C.setHSL(.22 + r * .1, .45 + r * .1, .25 + r * .1); }
+    M.compose(V.set(t.e, cy, -t.n), Q, Sc.set(cw, ch, cw)); cr.setMatrixAt(i, M); cr.setColorAt(i, C); });
+  tr.count = cr.count = L.length; VERDE.n = L.length;
+  [tr, cr].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  try{ map.triggerRepaint(); }catch(e){}
+}
 /* ---------- Tullio Abbate Ritmo Mare (la barca di tropss, foto dicembre 2026) e Mercury 90 2 tempi ---------- */
 const mbIsRitmo = b => /abbate/i.test((b && b.bbBrand) || "") && /ritmo/i.test((b && b.model) || "");
 const mbIsMerc = b => /mercury|mariner/i.test((b && b.engBrand) || "");
