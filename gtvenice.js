@@ -185,9 +185,10 @@ const UI_CSS = `
   #radioBig.go{animation:rbIn .25s ease-out}@keyframes rbIn{from{opacity:0;transform:translateX(-50%) scale(1.25)}to{opacity:1;transform:translateX(-50%) scale(1)}}
   #cruise{position:fixed;z-index:4;left:50%;top:calc(150px + var(--safe-t));transform:translateX(-50%);display:none;padding:5px 10px;border-radius:12px;background:rgba(18,163,97,.9);color:#fff;font:italic 900 10px/1 system-ui;white-space:nowrap;letter-spacing:.06em;pointer-events:none}
   #cruise.on{display:block}
-  #assetto{position:fixed;z-index:4;left:50%;top:calc(190px + var(--safe-t));transform:translate(-50%,-8px) scale(.9);opacity:0;transition:all .35s;pointer-events:none;
-    font:italic 900 22px/1 system-ui;letter-spacing:.06em;color:#fff;background:#12A361;border:3px solid #fff;border-radius:99px;padding:10px 22px;box-shadow:0 6px 18px rgba(0,0,0,.35);text-transform:uppercase}
-  #assetto.on{opacity:1;transform:translate(-50%,0) scale(1)}
+  #assetto{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(150px + var(--safe-b));opacity:0;transition:opacity .25s;pointer-events:none;
+    font:italic 900 10px/1 system-ui;letter-spacing:.08em;color:#fff;border-radius:8px;padding:5px 8px;text-transform:uppercase;white-space:nowrap;background:#12A361}
+  #assetto.on{opacity:1} #assetto.ing{background:#e07b16} #assetto.pla{background:#2f7bd9} #assetto.ass{background:#12A361} #assetto.fg{background:#d6312b}
+  html:not(.gtvBoat) #assetto, html.gtvOar #assetto{display:none}
   #cam{position:absolute;right:0;top:-62px;width:46px;height:46px}
   #stick{position:fixed;z-index:3;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(5,7,6,.25);
     display:none;pointer-events:none}
@@ -268,7 +269,7 @@ const UI_HTML = `
 <div id="lift" class="hud"><button class="tb" id="liftUp" aria-label="Power lift su">+</button><div id="liftL" class="out">LIFT<b id="liftV">0</b></div><button class="tb" id="liftDn" aria-label="Power lift giù">−</button></div>
 <button id="radio" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l10-5"/><circle cx="9" cy="14.5" r="2.4"/><path d="M14 13h4M14 16h4"/></svg></i><span><b>RADIO</b><small></small></span></button><div id="radioBig"><b></b><small></small></div>
 <div id="cruise" class="hud">AVANTI DA SOLO · TOCCA LA LEVETTA PER FERMARE</div>
-<div id="assetto">In assetto</div>
+<div id="assetto"></div>
 <div id="mis"></div>
 <div id="rescBar"><button id="rescPunch">Pugno al barcaiolo</button><button id="rescSkip">Salta il tragitto</button></div>
 <div id="misCard"><div><em>NUOVA MISSIONE</em><b>La rimozione</b><p>Esci dal Tortuga in Campo dei Gesuiti: una patana si sta portando via il tuo Cofano MT a rimorchio verso il Tronchetto. Ruba una barchetta, raggiungila e passa sopra la corda del traino.</p>
@@ -803,7 +804,7 @@ function shopOpen(sh){
           <button class="shBuy" data-i="${i}" ${S.schei < m.price ? "disabled" : ""}>${m.price} schei</button></div>`; }).join("");
       body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const m = BIA_LIFTS[+b.dataset.i]; if (S.schei < m.price) return; addSchei(-m.price);
         const L = { id: invId(), name: m.name, hpMax: m.hpMax, kg: m.kg, on: null }; INV.lifts.push(L); invSave();
-        if (LB && liftFits(L, LB)){ mountLift(LB, L); hint("Power lift montato sulla " + (LB.name || "barca") + ": regolalo col tasto LIFT in planata", 3600); }
+        if (LB && liftFits(L, LB)){ mountLift(LB, L); hint("Power lift montato sulla " + (LB.name || "barca"), 2400); }
         else hint("Power lift nel magazzino: montalo su un fuoribordo (mappa grande → MAGAZZINO)", 3600);
         paint(); });
     } else if (tab === "usato"){
@@ -3848,7 +3849,7 @@ function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
   seatMan(S.boat); document.documentElement.classList.add("gtvBoat"); try{ SND.start(S.boat).catch(() => {}); }catch(e){} trimShow(); radioBoard(true);
   if (navigator.vibrate) try{ navigator.vibrate(20); }catch(e){}
   document.documentElement.classList.toggle("gtvOar", !!S.boat.gond);
-  if (S.boat.gond) hint("Ai remi della gondola: levetta su per vogare, ai lati per girare", 3400); else hint((S.boat.helm && S.boat.helm.type === "volante" ? "Al volante" : "Alla manetta") + " della " + (S.boat.name || "barca") + ": levetta su per accelerare, ai lati per girare. Trim + e − per l'assetto", 4200); boardShown = ""; boardTick();
+  if (S.boat.gond) hint("Ai remi della gondola: levetta su per vogare, ai lati per girare", 3400); else hint((S.boat.helm && S.boat.helm.type === "volante" ? "Al volante" : "Alla manetta") + " della " + (S.boat.name || "barca") + ": levetta su per accelerare, ai lati per girare", 3000); boardShown = ""; boardTick();
 }
 // il personaggio si siede al posto di guida: diventa parte della barca (segue dondolio, beccheggio e virate)
 function seatMan(B){ boatEnsure(B);
@@ -3995,7 +3996,7 @@ function boatDrive(B, dt, ix, iy){
   const sv0 = Math.abs(B.v); if (!B.planed && sv0 > vmax * .52) B.planed = true; else if (B.planed && sv0 < vmax * .4) B.planed = false;
   // trim alto in partenza: la prua si alza, la poppa affonda e la barca non sale sull'onda (s'ingavona). Il trim si alza solo in planata
   const tGo = TRIM_GO(opt), ing = !B.planed && B.thr > .3 && B.trim > tGo ? Math.min(1, (B.trim - tGo) / 3) : 0; B.ing = ing;
-  if (ing > 0 && B === S.boat){ B.ingT = (B.ingT || 0) + dt; if (B.ingT > 1.6 && performance.now() - (B.ingH || 0) > 7000){ B.ingH = performance.now(); hint("Prua alta, la barca s'ingavona e non entra in planata: abbassa il trim (−), poi rialzalo quando plani", 4200); } } else B.ingT = 0;
+  if (ing > 0 && B === S.boat){ B.ingT = (B.ingT || 0) + dt; } else B.ingT = 0;
   // power lift: fino a +10% all'altezza giusta, sopra l'elica pesca aria e cavita (la barca rallenta); in partenza il lift alto fa slittare l'elica
   const JP = B.gond ? null : liftOf(B), jh = JP ? (B.jpH || 0) : 0, jd = jh - LIFT_OPT;
   let lf = 1, jVent = 0, jAcc = 1;
@@ -4042,8 +4043,16 @@ function boatDrive(B, dt, ix, iy){
   if (B.eng){ B.eng.rotation.set(0, B.steer * .45, -B.trim * 1.6 * Math.PI / 180, "YZX"); if (B.engY0 == null || B.engM !== B.eng){ B.engM = B.eng; B.engY0 = B.eng.position.y; } B.eng.position.y = B.engY0 + jh * .012; }   // il lift alza il motore (12 cm in tutto)
   // in assetto: trim giusto e barca in planata
   const ok = B.trim === opt && B.planed && sv > vmax * .55 && (!JP || jd === 0);
-  if (ok !== B.inAssetto){ B.inAssetto = ok; $("#assetto").classList.toggle("on", ok); if (ok && navigator.vibrate) try{ navigator.vibrate([10, 40, 10]); }catch(e){} }
+  if (B === S.boat) assettoBanner(B, ok, ing, jd, JP, opt, jVent);
 }
+/* stato della barca, piccolo sopra trim e lift (nessuna istruzione): FUORI GIRI (trim o lift troppo alti), INGAVONATO (non sale in planata),
+   IN ASSETTO, PLANATA (per 2,5 s appena entra in planata) */
+function assettoBanner(B, ok, ing, jd, JP, opt, jVent){ const now = performance.now();
+  if (B.planed && !B.wasPl) B.plT = now; B.wasPl = B.planed;
+  const fg = (B.planed && (B.trim > opt || (JP && jd > 0))) || jVent > .2, st = fg ? "fg" : ing > 0 && B.thr > .3 && (B.ingT || 0) > .8 ? "ing" : ok ? "ass" : B.planed && now - (B.plT || 0) < 2500 ? "pla" : "";
+  if (st === B.bnr) return; B.bnr = st; const el = $("#assetto"); el.className = st ? "on " + st : "";
+  if (st) el.textContent = { fg: "Fuori giri", ing: "Ingavonato", ass: "In assetto", pla: "Planata" }[st];
+  if (st === "ass" && navigator.vibrate) try{ navigator.vibrate([10, 40, 10]); }catch(e){} }
 // mano sulla manetta: braccio sinistro (due ossa) puntato sulla manopola, ricalcolato a ogni fotogramma dopo l'animazione
 const IK = { v: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], q: new THREE.Quaternion(), q2: new THREE.Quaternion() };
 function armIK(target){
@@ -4150,6 +4159,7 @@ function wakeTick(dt){
    Se la superficie scende più in fretta della gravità la barca si stacca e vola (rampa); presa storta, un lato si alza prima dell'altro e la barca ruota;
    oltre ~75° di sbandamento (o 70° di beccheggio) si ribalta. Atterraggi duri: danni e velocità persa. */
 const WAVE = { src: new Map(), mesh: null, R: 30, EMIT: .3, MAXV: 6000, chk: 0 };
+const WAVE_RAMP = 1;   // l'onda fa da rampa: velocità verticale = velocità della barca × pendenza (max ~20°)
 const WAVE_G = 9.81, WAVE_K = 80, WAVE_C = 9, WAVE_Q = 4, WAVE_T = 3.4;   // T = urto sullo spigolo della carena presa storta (fa rollare, cresce con la velocità)
 const isTaxiBoat = B => !!B && !B.gond && /taxi|vizianello/i.test(B.name || "");
 const waveMaker = B => !!B && !B.gond && !(B.dv && B.dv.oar);
@@ -4204,19 +4214,29 @@ function waveBoat(B, dt, now){
   if (B.wy == null){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; }
   const quiet = hNow.every(h => h < .005) && Math.abs(B.wy) < .004 && Math.abs(B.wvy) < .02 && Math.abs(B.wp) < .002 && Math.abs(B.wr) < .002 && Math.abs(B.wwp) < .02 && Math.abs(B.wwr) < .02;
   if (quiet){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; return; }
+  // rampa: la faccia dell'onda che sale davanti è una rampa; finché lo scafo la tocca sale con la sua pendenza (vy = velocità × pendenza),
+  // e in cima, dove l'acqua scende, continua per conto suo: esce dall'acqua e vola (le molle spingono ma non tirano)
+  const hMax = Math.max(...hNow), vCap = 3 + 6 * hMax;   // il salto dipende dall'onda: ~0,2 m → ~4 m/s (0,8 m), 0,5 m → 6 m/s (1,8 m), 1 m → 9 m/s (4 m)
+  { const hb = (hNow[0] + hNow[1]) / 2, bx = e0 + fx * X, bn = n0 + fn * X, sp = B.v || 0;
+    // pendenza della faccia dell'onda proprio sotto la prua (±0,4 m lungo la rotta), massimo ~20°
+    const slope = Math.min(.35, (waveAt(bx + fx * .4, bn + fn * .4) - waveAt(bx - fx * .4, bn - fn * .4)) / .8);
+    const touching = hNow.some((v, c) => v + WAVE_G / WAVE_K - (B.wy + P[c][0] * Math.sin(B.wp) - P[c][1] * Math.sin(B.wr)) > 0);
+    if (touching && sp > 3 && slope > .04){ const vr = Math.min(vCap, sp * slope * WAVE_RAMP); if (vr > B.wvy) B.wvy = vr; } }   // rampa di ~20° al massimo; più alta l'onda, più alto il salto (fino a ~7 m/s ≈ 2,5 m)
   const N = 6, h = Math.min(dt, .05) / N, s0 = WAVE_G / WAVE_K, Ip = (2 * X) * (2 * X) / 12 * 1.8, Ir = (2 * Z) * (2 * Z) / 12 * 1.3, wasAir = B.air, vyIn = B.wvy;
-  let wet = 0, minVy = 0;
+  let wet = 0, minVy = 0; const vy0 = B.wvy;
   for (let st = 1; st <= N; st++){ const f = st / N; let Fy = 0, Tp = 0, Tr = 0; wet = 0;
     for (let c = 0; c < 4; c++){ const [x, z] = P[c], hs = hPrev[c] + (hNow[c] - hPrev[c]) * f, dhs = (hNow[c] - hPrev[c]) / Math.max(dt, 1e-3);
       const zc = B.wy + x * Math.sin(B.wp) - z * Math.sin(B.wr), vz = B.wvy + x * Math.cos(B.wp) * B.wwp - z * Math.cos(B.wr) * B.wwr, sub = hs + s0 - zc;
       if (sub <= 0) continue; wet++; const rv = dhs - vz, F = Math.max(0, WAVE_K * sub + WAVE_C * rv + (rv > 0 ? WAVE_Q * rv * rv : 0)) / 4; Fy += F; Tp += F * x; Tr -= F * z + (rv > 0 ? WAVE_T * Math.abs(B.v) * rv * z / 4 : 0); }   // + spinta da impatto della carena planante (col quadrato della velocità relativa)
     B.wvy += (Fy - WAVE_G) * h; B.wwp += (Tp / Ip - (wet ? 5 * B.wwp : 0)) * h;   /* in acqua lo scafo lungo frena il beccheggio */ B.wwr += (Tr / Ir - (B.wr * 2.5) * (wet ? 1 : 0)) * h;   // stabilità di forma: lo scafo raddrizza in acqua
-    if (!wet){ B.wwp *= 1 - .15 * h; B.wwr *= 1 - .15 * h; }
+    if (!wet){ B.wwp *= 1 - 1.5 * h; B.wwr *= 1 - .15 * h; }
+    if (wet) B.wwp = Math.max(-2.2, Math.min(2.2, B.wwp));   // l'urto sulla cresta alza la prua ma non fa fare il giro della morte
+    if (wet && B.wvy > Math.max(vCap, vy0)) B.wvy = Math.max(vCap, vy0);   // le spinte della carena non lanciano più in alto della rampa (in volo niente limiti)
     B.wy += B.wvy * h; B.wp += B.wwp * h; B.wr += B.wwr * h; minVy = Math.min(minVy, B.wvy); }
   B.air = wet === 0;
   // atterraggio
   if (wasAir && !B.air && B === S.boat){ const imp = -vyIn;
-    if (imp > 2.2){ hurt((imp - 2.2) / 7, "barca"); B.v *= 1 - Math.min(.4, .05 * imp); if (navigator.vibrate) try{ navigator.vibrate(Math.round(30 + imp * 25)); }catch(e){} }
+    if (imp > 6){ hurt((imp - 6) / 9, "barca"); B.v *= 1 - Math.min(.3, .03 * imp); if (navigator.vibrate) try{ navigator.vibrate(Math.round(30 + imp * 25)); }catch(e){} }
     if (B.wp < -.4 && B.v > 12){ B.v *= .55; hint("Atterrato di prua: la barca pianta il muso!", 2200); }
     if (Math.abs(B.wr) > .95) waveCapsize(B, now); }
   if (B.air && B.thr > .2) B.vent = 1;   // in volo l'elica gira a vuoto
