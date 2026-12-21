@@ -13841,7 +13841,7 @@ function gtvBoot(){
   document.documentElement.classList.add("gtv"); gtvPrecache();
   const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
   if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
-    const pick = br => { if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
+    const pick = br => { try{ screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); }catch(e){} if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
     $("#gmStoria").onclick = () => { haptic(); pick(false); };
     $("#gmBR").onclick = () => { haptic(); pick(true); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
@@ -13859,7 +13859,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=141").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=142").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 

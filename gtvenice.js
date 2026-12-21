@@ -277,7 +277,8 @@ const UI_CSS = `
   #bJump{position:absolute;right:calc(22px + var(--safe-r));bottom:calc(24px + var(--safe-b));width:86px;height:86px}
   #bRun{position:absolute;right:calc(124px + var(--safe-r));bottom:calc(34px + var(--safe-b));width:62px;height:62px}
   #cam{position:absolute;right:calc(34px + var(--safe-r));bottom:calc(128px + var(--safe-b));top:auto;width:46px;height:46px}
-  #bAds{right:calc(112px + var(--safe-r));bottom:calc(118px + var(--safe-b));width:64px;height:64px;background:rgba(5,7,6,.42)}
+  #cam{display:none!important}   /* tasto visuale tolto (richiesta di Pietro): la prima persona arriva col tasto Mira */
+  #bAds{right:calc(26px + var(--safe-r));bottom:calc(122px + var(--safe-b));width:60px;height:60px;background:rgba(5,7,6,.42)} html.gtvArmed #bAds{display:grid}
   html.gtvAds #bAds{background:rgba(255,255,255,.85)} html.gtvAds #bAds svg{fill:#111;stroke:#111}
   #bReload{right:calc(200px + var(--safe-r));bottom:calc(30px + var(--safe-b));width:50px;height:50px}
   #bWpn{display:none!important}
@@ -406,7 +407,7 @@ const UI_HTML = `
   if (EMB) document.documentElement.classList.add("gtv");
 })();
 
-const S = { lat: START.lat, lng: START.lng, hdg: START.hdg, yaw: START.hdg, pitch: 74, zoom: 22.25, view: store.get("ln_gtv_view3", 0) % VIEWS.length,
+const S = { lat: START.lat, lng: START.lng, hdg: START.hdg, yaw: START.hdg, pitch: 74, zoom: 22.25, view: 0,
   v: 0, y: 0, vy: 0, fl: 0, cl: null, jx: 0, jy: 0, run: false, keys: {}, camT: 0, radT: 0, wpT: 0, placed: false, wp: store.get("ln_gtv_wp", null) };
 S.zoom = VIEWS[S.view].fp ? VIEWS[0].z : VIEWS[S.view].z; S.pitch = VIEWS[S.view].fp ? VIEWS[0].p : VIEWS[S.view].p;
 
@@ -3423,7 +3424,12 @@ addEventListener("mousedown", e => { if (FP.on && S.gun && e.button === 2 && e.t
 addEventListener("mouseup", e => { if (e.button === 2) GUN.adsOn = false; });
 addEventListener("contextmenu", e => { if (FP.on && e.target && e.target.tagName === "CANVAS") e.preventDefault(); });
 $("#bReload").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); gunReload(); });
-$("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); GUN.adsOn = !GUN.adsOn; });
+$("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); aimToggle(); });
+/* Mira (al posto del vecchio tasto visuale): dalla terza persona passa in prima persona e mira; di nuovo = torna alla visuale alle spalle */
+function aimToggle(){ if (!S.gun || S.boat || S.car || S.cl || S.pass) return; const fi = VIEWS.findIndex(v => v.fp);
+  if (!FP.on){ S.aimPrev = S.view; S.view = fi; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; GUN.adsOn = true; return; }
+  if (GUN.adsOn){ GUN.adsOn = false; const p = S.aimPrev != null && VIEWS[S.aimPrev] && !VIEWS[S.aimPrev].fp ? S.aimPrev : 0; S.view = p; S.zoom = VIEWS[p].z; S.pitch = VIEWS[p].p; S.aimPrev = null; }
+  else GUN.adsOn = true; }
 document.querySelectorAll("#wbar .ws").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); wslot(b.dataset.w); }));
 $("#bWpn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); wpnSet(S.wpn === "cecchino" ? "pistola" : "cecchino"); });
 $("#snIn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); snipeZoom(SNIPE.zoom + .5); });
@@ -3679,7 +3685,7 @@ function wbarUpd(){ const own = !!(S.gun || S.gunOwn), sel = !S.gun ? "pugni" : 
   if (k === WBK) return; WBK = k; document.documentElement.classList.toggle("gtvHasGun", own);
   document.querySelectorAll("#wbar .ws").forEach(b => { const w = b.dataset.w; b.classList.toggle("sel", w === sel); b.classList.toggle("no", w === "cecchino" && (!SNIPE.own || S.swim)); }); }
 function wslot(w){ if (!(S.gun || S.gunOwn) || S.boat || S.car || S.pass) return;
-  if (w === "pugni"){ if (!S.gun) return; S.gun = false; S.gunOwn = true; GUN.adsOn = false; wpnVis(); hint("Pugni", 900); return; }
+  if (w === "pugni"){ if (!S.gun) return; S.gun = false; S.gunOwn = true; GUN.adsOn = false; if (VIEWS[S.view].fp){ S.view = 0; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; } wpnVis(); hint("Pugni", 900); return; }
   if (w === "cecchino" && (!SNIPE.own || S.swim)) return;
   const was = S.gun; S.gun = true; S.gunOwn = true; if (!was || w !== S.wpn) wpnSet(w, was && w === S.wpn); else wpnVis(); }
 // fucile: origine sull'impugnatura, canna verso −z, asse della canna a y .04, asse del cannocchiale a y .105
@@ -3719,7 +3725,7 @@ function snipeGive(){ if (!isTropss() || BR.on) return; SNIPE.own = true; docume
 function wpnSet(w, quiet){ if (w === "cecchino" && !SNIPE.own) w = "pistola"; S.wpn = w; store.set("ln_gtv_wpn", w);
   const sn = w === "cecchino"; document.documentElement.classList.toggle("gtvSnip", sn); $("#bWpn").textContent = sn ? "Pistola" : "Cecchino";
   if (GUN.hand) GUN.hand.visible = !!S.gun && !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
-  if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; store.set("ln_gtv_view3", S.view); } }
+  if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; } }
   wpnVis(); if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
 function snipeZoom(z){ SNIPE.zoom = Math.max(SNIPE.Z0, Math.min(SNIPE.Z1, Math.round(z * 10) / 10)); store.set("ln_gtv_snz", SNIPE.zoom);
   $("#snLab").textContent = SNIPE.zoom.toFixed(1).replace(".", ",") + "×"; $("#snThumb").style.top = ((1 - (SNIPE.zoom - SNIPE.Z0) / (SNIPE.Z1 - SNIPE.Z0)) * 100).toFixed(1) + "%"; }
@@ -5072,7 +5078,7 @@ function wakeTick(dt){
    oltre ~75° di sbandamento (o 70° di beccheggio) si ribalta. Atterraggi duri: danni e velocità persa. */
 const WAVE = { src: new Map(), mesh: null, R: 30, EMIT: .3, MAXV: 6000, chk: 0 };
 const WAVE_RAMP = 1;   // l'onda fa da rampa: velocità verticale = velocità della barca × pendenza (max ~20°)
-const WAVE_G = 9.81, WAVE_K = 80, WAVE_C = 9, WAVE_Q = 4, WAVE_T = 3.4;   // T = urto sullo spigolo della carena presa storta (fa rollare, cresce con la velocità)
+const WAVE_G = 9.81, WAVE_K = 80, WAVE_C = 9, WAVE_Q = 4, WAVE_T = 1.3;   // T = urto sullo spigolo della carena presa storta (fa rollare, cresce con la velocità)
 const isTaxiBoat = B => !!B && !B.gond && /taxi|vizianello/i.test(B.name || "");
 const waveMaker = B => !!B && !B.gond && !(B.dv && B.dv.oar);
 // onda in proporzione al peso: il taxi (~2,2 t) pieno, un cofano (~0,7 t) poco più della metà, una barchetta meno
@@ -5136,19 +5142,20 @@ function waveBoat(B, dt, now){
     const slope = Math.min(.35, (waveAt(bx + fx * .4, bn + fn * .4) - waveAt(bx - fx * .4, bn - fn * .4)) / .8);
     const touching = hNow.some((v, c) => v + WAVE_G / WAVE_K - (B.wy + P[c][0] * Math.sin(B.wp) - P[c][1] * Math.sin(B.wr)) > 0);
     if (touching && sp > 3 && slope > .04){ const vr = Math.min(vCap, sp * slope * WAVE_RAMP); if (vr > B.wvy) B.wvy = vr; } }   // rampa di ~20° al massimo; più alta l'onda, più alto il salto (fino a ~7 m/s ≈ 2,5 m)
-  const N = 6, h = Math.min(dt, .05) / N, s0 = WAVE_G / WAVE_K, Ip = (2 * X) * (2 * X) / 12 * 1.8, Ir = (2 * Z) * (2 * Z) / 12 * 1.3, wasAir = B.air, vyIn = B.wvy;
+  const N = 6, h = Math.min(dt, .05) / N, s0 = WAVE_G / WAVE_K, Ip = (2 * X) * (2 * X) / 12 * 2.5, Ir = (2 * Z) * (2 * Z) / 12 * 3.2, wasAir = B.air, vyIn = B.wvy;
   let wet = 0, minVy = 0; const vy0 = B.wvy;
   for (let st = 1; st <= N; st++){ const f = st / N; let Fy = 0, Tp = 0, Tr = 0; wet = 0;
     for (let c = 0; c < 4; c++){ const [x, z] = P[c], hs = hPrev[c] + (hNow[c] - hPrev[c]) * f, dhs = (hNow[c] - hPrev[c]) / Math.max(dt, 1e-3);
       const zc = B.wy + x * Math.sin(B.wp) - z * Math.sin(B.wr), vz = B.wvy + x * Math.cos(B.wp) * B.wwp - z * Math.cos(B.wr) * B.wwr, sub = hs + s0 - zc;
       if (sub <= 0) continue; wet++; const rv = dhs - vz, F = Math.max(0, WAVE_K * sub + WAVE_C * rv + (rv > 0 ? WAVE_Q * rv * rv : 0)) / 4; Fy += F; Tp += F * x; Tr -= F * z + (rv > 0 ? WAVE_T * Math.abs(B.v) * rv * z / 4 : 0); }   // + spinta da impatto della carena planante (col quadrato della velocità relativa)
-    B.wvy += (Fy - WAVE_G) * h; B.wwp += (Tp / Ip - (wet ? 5 * B.wwp : 0)) * h;   /* in acqua lo scafo lungo frena il beccheggio */ B.wwr += (Tr / Ir - (B.wr * 2.5) * (wet ? 1 : 0)) * h;   // stabilità di forma: lo scafo raddrizza in acqua
-    if (!wet){ B.wwp *= 1 - 1.5 * h; B.wwr *= 1 - .15 * h;
+    B.wvy += (Fy - WAVE_G) * h; B.wwp += (Tp / Ip - (wet ? 5 * B.wwp : 0)) * h;   /* in acqua lo scafo lungo frena il beccheggio */ B.wwr += (Tr / Ir - (B.wr * 4.5 + B.wwr * 2.2) * (wet ? 1 : 0)) * h;   // stabilità di forma: lo scafo raddrizza in acqua
+    if (!wet){ B.wwp *= 1 - 2 * h; B.wwr *= 1 - .8 * h;
       // in volo la levetta raddrizza la barca: di lato fa rollare (contro lo sbandamento), indietro alza la prua, avanti l'abbassa solo se è alta
       if (B === S.boat){ const st = B.steer || 0, th = B.thr || 0;
         B.wwr += st * 7 * h; if (st * B.wr < 0) B.wwr *= 1 - 2.5 * Math.abs(st) * h;
         if (th < 0) B.wwp += -th * 4 * h; else if (B.wp > .05) B.wwp -= th * 4 * h; } }
-    if (wet) B.wwp = Math.max(-2.2, Math.min(2.2, B.wwp));   // l'urto sulla cresta alza la prua ma non fa fare il giro della morte
+    if (wet) B.wwp = Math.max(-1.6, Math.min(1.6, B.wwp));
+    B.wwr = Math.max(-.7, Math.min(.7, B.wwr));   // la barca rolla al massimo di ~40°/s (richiesta di Pietro: prima si ribaltava troppo facilmente)   // l'urto sulla cresta alza la prua ma non fa fare il giro della morte
     if (wet && B.wvy > Math.max(vCap, vy0)) B.wvy = Math.max(vCap, vy0);   // le spinte della carena non lanciano più in alto della rampa (in volo niente limiti)
     B.wy += B.wvy * h; B.wp += B.wwp * h; B.wr += B.wwr * h; minVy = Math.min(minVy, B.wvy); }
   B.air = wet === 0;
@@ -5156,9 +5163,9 @@ function waveBoat(B, dt, now){
   if (wasAir && !B.air && B === S.boat){ const imp = -vyIn;
     if (imp > 6){ hurt((imp - 6) / 9, "barca"); B.v *= 1 - Math.min(.3, .03 * imp); if (navigator.vibrate) try{ navigator.vibrate(Math.round(30 + imp * 25)); }catch(e){} }
     if (B.wp < -.4 && B.v > 12){ B.v *= .55; hint("Atterrato di prua: la barca pianta il muso!", 2200); }
-    if (Math.abs(B.wr) > .95) waveCapsize(B, now); }
+    if (Math.abs(B.wr) > 1.15) waveCapsize(B, now); }
   if (B.air && B.thr > .2) B.vent = 1;   // in volo l'elica gira a vuoto
-  if (Math.abs(B.wr) > 1.3 || Math.abs(B.wp) > 1.22) waveCapsize(B, now);
+  if (Math.abs(B.wr) > 1.5 || Math.abs(B.wp) > 1.3) waveCapsize(B, now);
 }
 function waveCapsize(B, now){
   if (B.cap || B.sink) return; B.cap = { t0: now, sd: Math.sign(B.wr || 1) }; B.v *= .2; B.thr = 0;

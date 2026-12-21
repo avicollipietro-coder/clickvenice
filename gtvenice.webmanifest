@@ -6,7 +6,7 @@
  "start_url": "./gtvenice.html?modo=gtv",
  "scope": "./gtvenice",
  "display": "fullscreen",
- "orientation": "portrait",
+ "orientation": "landscape",
  "background_color": "#0b0d10",
  "theme_color": "#0b0d10",
  "lang": "it",

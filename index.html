@@ -5,6 +5,11 @@
 (function(){var q=location.search;if(!window.CV_PAGE&&/(^|[?&])modo=gtv(&|$)/.test(q)){var c=document.documentElement.classList;c.add("gtv");if(!/[?&]br=1(&|$)/.test(q))c.add("gtvMenu");}})();</script>
 <style>
 #gtvMenu{display:none}
+#gtvRot{display:none}
+@media (orientation:portrait){html.gtv #gtvRot{display:flex;position:fixed;inset:0;z-index:2147483600;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#0b0d10;color:#fff;font:700 17px/1.35 system-ui,-apple-system,sans-serif;text-align:center;padding:30px}
+  #gtvRot svg{width:84px;height:84px;fill:none;stroke:#f6b331;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;animation:gtvRotA 2.4s ease-in-out infinite}
+  #gtvRot small{font-weight:500;font-size:14px;color:#b9c0c9}}
+@keyframes gtvRotA{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 html.gtvMenu,html.gtvMenu body{background:#050706}
 html.gtvMenu #gtvMenu{display:flex;position:fixed;inset:0;z-index:2147483000;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:24px 24px calc(34px + env(safe-area-inset-bottom,0px));text-align:center;color:#fff;font-family:system-ui,-apple-system,sans-serif;
   background:linear-gradient(to bottom,rgba(26,6,5,0) 38%,rgba(26,6,5,.85) 56%,#1a0605 64%),url(gtvenice/menu-v.webp) top center/100% auto no-repeat,radial-gradient(120% 60% at 50% 100%,#4a1410,#120403 70%);background-color:#120403}
@@ -169,6 +174,7 @@ html.gtvMenu #gtvMenu{display:flex;position:fixed;inset:0;z-index:2147483000;fle
 </style>
 </head>
 <body>
+<div id="gtvRot" role="alert"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg>Gira il telefono in orizzontale<small>GTVenice si gioca solo col telefono in orizzontale</small></div>
 <div id="gtvMenu" role="dialog" aria-label="GTVenice">
   <h1>GT<b>Venice</b></h1>
   <p>Pronto. Benvenuto a Venezia.</p>
@@ -821,6 +827,6 @@ html.gtvMenu #gtvMenu{display:flex;position:fixed;inset:0;z-index:2147483000;fle
 <div id="sheet" class="hidden"><div class="in" id="sheetIn"></div></div>
 
 <script src="officina.js?v=6.84"></script>
-<script src="app.js?v=7.89"></script>
+<script src="app.js?v=7.90"></script>
 </body>
 </html>
