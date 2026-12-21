@@ -17477,11 +17477,8 @@ function ptGeos(T, L, W){
     band(x => top(x) - .5, x => top(x) + .06, -L / 2, L / 2, sz * (W / 2 - .14), .32, WHITE);                   // cordolo del parapetto (fascia bianca)
     band(x => bot(x) - .02, x => Math.min(top(x) - .3, bot(x) + .32), -P.S / 2 + .05, P.S / 2 - .05, sz * (W / 2 + .015), .05, WHITE);   // ghiera dell'arco
   });
-  // gradini: lastre una sull'altra (piramide), larghe fino ai cordoli; alzata bianca, pedata grigia
-  const r = H / n, a = x => (L / 2) * Math.pow(1 - x, 1 / P.p);   // distanza dal centro dove il piano arriva alla quota x·H
-  const wi = W / 2 - .3;
-  for (let j = 1; j <= n; j++){ const s = j === n ? Math.max(.55, a((j - .5) / n)) : a((j - .5) / n), y1 = h0 + j * r;
-    out.stone.push(box(-s, s, y1 - r, y1 - .035, -wi, wi, WHITE)); out.stone.push(box(-s + .03, s - .03, y1 - .035, y1, -wi, wi, GREY)); }
+  // piano del ponte: una lastra liscia di pietra chiara che segue la curva (Pietro: i gradini a strisce bianche e grigie facevano righe)
+  const wi = W / 2 - .3; band(x => top(x) - .2, x => top(x), -L / 2, L / 2, 0, 2 * wi, new T.Color(0xd6d1c8));
   // pilastrini di pietra ai capi e in cima, sui due lati
   [-1, 1].forEach(sz => [-L / 2 + .2, 0, L / 2 - .2].forEach(x => { const y = top(x) + .06, z = sz * (W / 2 - .14);
     out.stone.push(box(x - .17, x + .17, y, y + 1.05, z - .17, z + .17, WHITE)); out.stone.push(box(x - .22, x + .22, y + 1.05, y + 1.16, z - .22, z + .22, CAP)); }));
