@@ -2913,6 +2913,7 @@ function addLayers(){
   if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
+  try{ nicLoad(); }catch(e){}   // aeroporto Nicelli in 3D
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
   setTimeout(() => { applyNight(true); applyLandColors(); applyWaterColor(); loadWaterColor(); }, 0);
   // foto satellitare (sotto a tutti i nostri strati)
@@ -16711,7 +16712,7 @@ function zoneBuild(k, T, pieces, polys){
    "military" (strato landuse) → gli edifici dentro diventano caserme color sabbia con la bandiera sul più grande.
    Le zone trovate si ricordano sul telefono (`ln_3d_dyn`) e si costruiscono come le altre zone (`SAL_DYN`). */
 const SAL_DYN = [];
-const NIC = { lat: 45.4290, lng: 12.3870, dx: 0.0045, dy: 0.0030 };   // aeroporto Giovanni Nicelli (Lido, San Nicolò)
+const NIC = { lat: 45.4290, lng: 12.3870, dx: 0.0045, dy: 0.0030, d: null, loading: false };   // aeroporto Giovanni Nicelli (Lido, San Nicolò)
 function polKind(name){ const n = (name || "").toLowerCase();
   if (/carabinier/.test(n)) return "carabinieri"; if (/finanza/.test(n)) return "finanza";
   if (/locale|municipale|vigili/.test(n)) return "locale"; return "stato"; }
@@ -16779,49 +16780,169 @@ function milBuild(d, T, pieces){
   if (big){ const r = big.p.rings[0], v = r[0]; G.add(polFlag(T, M, v[0] + (big.c[0] - v[0]) * 0.1, big.H, -(v[1] + (big.c[1] - v[1]) * 0.1), 8)); }
   return { group: G, hide };
 }
-// aeroporto Nicelli: pista in erba con i segni bianchi e i numeri, aerostazione razionalista bianca con la torre, hangar, manica a vento
-function nicTex(T, kind){
-  const c = document.createElement("canvas"); c.width = 256; c.height = 256; const x = c.getContext("2d");
-  if (kind === "aero"){ x.fillStyle = "#f6f4ee"; x.fillRect(0, 0, 256, 256); x.fillStyle = "#2d3a44"; x.fillRect(0, 70, 256, 60); x.fillStyle = "#e6e2d8"; for (let k = 0; k < 256; k += 64) x.fillRect(k, 70, 6, 60); x.fillStyle = "#dedad0"; x.fillRect(0, 236, 256, 20); }
-  else { x.fillStyle = "#a9b0b4"; x.fillRect(0, 0, 256, 256); x.fillStyle = "#959ca0"; for (let k = 0; k < 256; k += 8) x.fillRect(k, 0, 3, 256); x.fillStyle = "#3a4146"; x.fillRect(40, 120, 176, 136); }
-  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; }
-function nicBuild(T, pieces, lines){
-  const O = SAL_O, M = zoneMats(T), G = new T.Group(), hide = [], S = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {}));
-  const aero = S(0xffffff, { map: nicTex(T, "aero") }); aero.userData = { fl: 4, bay: 6 };
-  const hang = S(0xffffff, { map: nicTex(T, "hangar") }); hang.userData = { full: true, bay: 14, roof: S(0x9aa1a5, { metalness: 0.4, roughness: 0.5 }) };
-  const B = [NIC.lng - NIC.dx, NIC.lat - NIC.dy, NIC.lng + NIC.dx, NIC.lat + NIC.dy], [bx0, by0] = salEN(O, B[0], B[1]), [bx1, by1] = salEN(O, B[2], B[3]);
-  // pista: la linea/area "runway" più lunga
-  let rw = null; (lines || []).forEach(l => { let xx = 0, yy = 0, xy = 0, cx = 0, cy = 0; l.forEach(p => { cx += p[0]; cy += p[1]; }); cx /= l.length; cy /= l.length;
-    l.forEach(p => { const dx = p[0] - cx, dy = p[1] - cy; xx += dx * dx; yy += dy * dy; xy += dx * dy; });
-    const th = 0.5 * Math.atan2(2 * xy, xx - yy), ax = [Math.cos(th), Math.sin(th)], pr = [-ax[1], ax[0]]; let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9;
-    l.forEach(p => { const dx = p[0] - cx, dy = p[1] - cy, a = dx * ax[0] + dy * ax[1], b = dx * pr[0] + dy * pr[1]; a0 = Math.min(a0, a); a1 = Math.max(a1, a); b0 = Math.min(b0, b); b1 = Math.max(b1, b); });
-    const L = a1 - a0; if (L > 300 && (!rw || L > rw.L)) rw = { c: [cx + ax[0] * (a0 + a1) / 2 + pr[0] * (b0 + b1) / 2, cy + ax[1] * (a0 + a1) / 2 + pr[1] * (b0 + b1) / 2], L, W: Math.max(30, Math.min(60, b1 - b0)), th }; });
-  if (!rw){ const c = salEN(O, 12.3878, 45.4296); rw = { c, L: 994, W: 40, th: (90 - 40) * Math.PI / 180 }; }   // 05/23, ~1 km in erba
-  const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 64; const x = cv.getContext("2d");
-  x.fillStyle = "#5f9e4a"; x.fillRect(0, 0, 1024, 64); x.fillStyle = "#6aab52"; for (let k = 0; k < 1024; k += 64) x.fillRect(k, 0, 32, 64);
-  x.fillStyle = "#ffffff"; for (let k = 0; k < 1024; k += 40){ x.fillRect(k, 0, 12, 3); x.fillRect(k, 61, 12, 3); }
-  x.font = "bold 40px sans-serif"; x.textBaseline = "middle"; x.save(); x.translate(40, 32); x.rotate(Math.PI / 2); x.textAlign = "center"; x.fillText("05", 0, 0); x.restore();
-  x.save(); x.translate(984, 32); x.rotate(-Math.PI / 2); x.textAlign = "center"; x.fillText("23", 0, 0); x.restore();
-  for (let k = 0; k < 6; k++){ x.fillRect(70, 6 + k * 10, 26, 5); x.fillRect(928, 6 + k * 10, 26, 5); }
-  const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace; tx.anisotropy = 4;
-  const strip = new T.Mesh(new T.PlaneGeometry(rw.L, rw.W), new T.MeshStandardMaterial({ map: tx, roughness: 1 })); strip.rotation.x = -Math.PI / 2; strip.position.y = 0.05;
-  const RG = new T.Group(); RG.position.set(rw.c[0], 0, -rw.c[1]); RG.rotation.y = rw.th; RG.add(strip); G.add(RG);
-  const ws = new T.Group(); ws.position.set(rw.L / 2 - 60, 0, rw.W / 2 + 25); RG.add(ws);
-  const wp = new T.Mesh(new T.CylinderGeometry(0.08, 0.1, 6, 8), M.steel); wp.position.y = 3; ws.add(wp);
-  const sk = new T.Mesh(new T.CylinderGeometry(0.45, 0.2, 3, 12, 1, true), S(0xff6a13, { side: T.DoubleSide })); sk.rotation.z = Math.PI / 2 - 0.2; sk.position.set(1.5, 5.6, 0); ws.add(sk);
-  // edifici: grandi = hangar, il più vicino alla pista fra gli altri = aerostazione con la torre
-  const P = pieces.map(p => ({ p, c: salCtrR(p.rings[0]), A: salAreaR(p.rings[0]) })).filter(q => q.c[0] > bx0 && q.c[0] < bx1 && q.c[1] > by0 && q.c[1] < by1);
-  const dRw = q => { const dx = q.c[0] - rw.c[0], dy = q.c[1] - rw.c[1]; return Math.abs(-dx * Math.sin(rw.th) + dy * Math.cos(rw.th)); };
-  const near = P.filter(q => dRw(q) < 220 && Math.hypot(q.c[0] - rw.c[0], q.c[1] - rw.c[1]) < rw.L * 0.7);
-  let term = null; near.forEach(q => { if (q.A > 120 && q.A < 900 && (!term || dRw(q) < dRw(term))) term = q; });
-  near.forEach(q => { const H = q.p.rh > 3 && q.p.rh < 25 ? q.p.rh : (q.A > 600 ? 9 : 7); hide.push(salPole(q.p.rings));
-    salBlock(T, G, q.p.rings, H, "_a", Object.assign({}, M, { _a: q.A > 600 && q !== term ? hang : aero })); if (q === term) q.H = H; });
-  if (term){ const tw = new T.Group(); tw.position.set(term.c[0], term.H, -term.c[1]); G.add(tw);
-    const b = new T.Mesh(new T.CylinderGeometry(1.8, 1.8, 4, 16), S(0xf6f4ee)); b.position.y = 2; tw.add(b);
-    const gl = new T.Mesh(new T.CylinderGeometry(2.3, 2.0, 2.2, 16), S(0x3b5566, { roughness: 0.2, metalness: 0.3 })); gl.position.y = 5.1; tw.add(gl);
-    const r = new T.Mesh(new T.CylinderGeometry(2.7, 2.7, 0.3, 16), S(0xf6f4ee)); r.position.y = 6.35; tw.add(r);
-    tw.add(polFlag(T, M, 0, 6.5, 0, 5)); }
-  SAL.dbg_nicelli = { pista: rw.L > 0 && (lines || []).length > 0, edifici: near.length, aerostazione: !!term };
+// aeroporto Nicelli (dalle 2 foto di Pietro + OpenStreetMap, dati/nicelli.json): aerostazione razionalista bianca con la torre a vetri a sinistra,
+// la scritta «✈ AEROPORTO NICELLI» sopra la fascia di finestre, ingresso a vetrate coi telai marroni e gradini in cotto, terrazza coi tavolini;
+// hangar bianco col portone scuro e il tetto ad arco grigio; piazzale rosso-mattone coi cerchi bianchi e gli aeroplani; pista 05/23 in erba;
+// dietro, la Caserma Pepe (lunga, ocra, tetti in coppi), il convento e la chiesa di San Nicolò col campanile chiaro.
+const NIC_BOX = [12.3800, 45.4255, 12.3945, 45.4320];
+function nicLoad(){ if (NIC.d || NIC.loading) return; NIC.loading = true;
+  fetch("dati/nicelli.json?v=1").then(r => r.json()).then(d => { NIC.d = d; if (!SAL_SITES.some(z => z.id === "nicelli2")) SAL_SITES.push({ id: "nicelli2", box: NIC_BOX, min: 1, build: (T, P) => nicBuild(T, P) }); try{ salTryBuild(); }catch(e){} })
+    .catch(() => { setTimeout(() => { NIC.loading = false; }, 30000); }); }
+function nicCanvas(w, h, draw){ const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); return c; }
+function nicTexOf(T, c, rep){ const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; if (rep){ t.wrapS = t.wrapT = T.RepeatWrapping; } return t; }
+// anello rientrato di d metri (spigoli raccordati); null se si rovescia
+function nicInset(r, d){
+  const p = r.slice(0, r.length - (r[0][0] === r[r.length - 1][0] && r[0][1] === r[r.length - 1][1] ? 1 : 0)).filter((q, i, a) => Math.hypot(q[0] - a[(i + a.length - 1) % a.length][0], q[1] - a[(i + a.length - 1) % a.length][1]) > .6);
+  const n = p.length; if (n < 3) return null; let A = 0; for (let i = 0; i < n; i++){ const a = p[i], b = p[(i + 1) % n]; A += a[0] * b[1] - b[0] * a[1]; } const s = A > 0 ? 1 : -1;
+  const out = [];
+  for (let i = 0; i < n; i++){ const a = p[(i + n - 1) % n], b = p[i], c = p[(i + 1) % n];
+    const e1 = [b[0] - a[0], b[1] - a[1]], e2 = [c[0] - b[0], c[1] - b[1]], l1 = Math.hypot(...e1), l2 = Math.hypot(...e2);
+    const n1 = [-e1[1] / l1 * s, e1[0] / l1 * s], n2 = [-e2[1] / l2 * s, e2[0] / l2 * s];   // normali verso dentro
+    const P1 = [a[0] + n1[0] * d, a[1] + n1[1] * d], P2 = [b[0] + n2[0] * d, b[1] + n2[1] * d], cr = e1[0] * e2[1] - e1[1] * e2[0];
+    if (Math.abs(cr) < 1e-6 * l1 * l2){ out.push([b[0] + n1[0] * d, b[1] + n1[1] * d]); continue; }
+    const t = ((P2[0] - P1[0]) * e2[1] - (P2[1] - P1[1]) * e2[0]) / cr, q = [P1[0] + e1[0] * t, P1[1] + e1[1] * t];
+    if (Math.hypot(q[0] - b[0], q[1] - b[1]) > d * 4) return null; out.push(q); }
+  for (let i = 0; i < n; i++){ const a = p[i], b = p[(i + 1) % n], A2 = out[i], B2 = out[(i + 1) % n];
+    if ((b[0] - a[0]) * (B2[0] - A2[0]) + (b[1] - a[1]) * (B2[1] - A2[1]) <= 0) return null; }   // un lato si è rovesciato
+  out.push(out[0]); return out; }
+// tetto a padiglione in coppi su una pianta con cortili: sagoma rientrata in cima, falde fino alla gronda (40 cm fuori dal muro)
+function nicRoof(T, G, rings, H, mat, d0, rise){
+  for (let d = d0; d >= 1.5; d *= .7){
+    const o = nicInset(rings[0], d), hs = rings.slice(1).map(h => nicInset(h, -d)); if (!o || hs.some(h => !h)) continue;
+    const sh = new T.Shape(o.map(q => new T.Vector2(q[0], q[1]))); hs.forEach(h => sh.holes.push(new T.Path(h.map(q => new T.Vector2(q[0], q[1])))));
+    const g = new T.ExtrudeGeometry(sh, { depth: .01, bevelEnabled: true, bevelThickness: rise * d / d0, bevelSize: d + .4, bevelSegments: 1, curveSegments: 1 });
+    const m = new T.Mesh(g, mat); m.rotation.x = -Math.PI / 2; m.position.y = H; G.add(m); return true; }
+  return false; }
+// piccolo aereo: «c» monomotore ad ala alta bianco, «p» turboelica ad ala bassa blu notte con la riga rossa (come nella foto)
+function nicPlane(T, k, M){
+  const G = new T.Group(), S = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .45, metalness: .1 }, o || {}));
+  const body = k === "p" ? S(0x1c2338) : S(0xf4f4f2), stripe = k === "p" ? S(0xa8202c) : S([0x1f4f9a, 0xc23b22, 0x2d7d3a][Math.floor(Math.random() * 3)]), glass = S(0x1a2630, { roughness: .1, metalness: .5 }), tyre = S(0x1b1b1b), wing = k === "p" ? S(0xb9bdc4) : body;
+  const add = (geo, m, x, y, z, rx, ry, rz) => { const o = new T.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx || 0, ry || 0, rz || 0); G.add(o); return o; };
+  const L = k === "p" ? 14.4 : 8.3, span = k === "p" ? 16.2 : 11, R = k === "p" ? .85 : .6, y0 = k === "p" ? 1.6 : 1.25;
+  // fusoliera lungo x (muso verso +x)
+  add(new T.CylinderGeometry(R, R * .95, L * .45, 14), body, L * .08, y0, 0, 0, 0, Math.PI / 2);
+  add(new T.CylinderGeometry(R * .95, R * .22, L * .45, 14), body, -L * .37, y0 + R * .25, 0, 0, 0, Math.PI / 2);
+  add(new T.SphereGeometry(R, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), body, L * .3, y0, 0, 0, 0, -Math.PI / 2).scale.set(1.3, 1, 1);
+  add(new T.BoxGeometry(L * .55, .12, R * 2.02), stripe, -L * .05, y0 - R * .15, 0);
+  add(new T.BoxGeometry(L * .14, R * .55, R * 1.9), glass, L * .2, y0 + R * .55, 0);
+  // ala: alta (c) o bassa (p)
+  const wy = k === "p" ? y0 - R * .7 : y0 + R * .95;
+  add(new T.BoxGeometry(span * .12, .16, span), wing, L * .1, wy, 0);
+  if (k === "c"){ [-1, 1].forEach(s => add(new T.CylinderGeometry(.05, .05, 1.6, 6), body, L * .12, y0 + .1, s * 1.4, s * .55, 0, 0)); }
+  // coda: deriva e piani orizzontali (a T sul turboelica)
+  add(new T.BoxGeometry(1.5, k === "p" ? 2.4 : 1.6, .1), body, -L * .5, y0 + R + (k === "p" ? 1 : .6), 0).rotation.z = .25;
+  add(new T.BoxGeometry(1.1, .08, k === "p" ? 5 : 3.6), body, -L * .52, k === "p" ? y0 + R + 2.1 : y0 + R * .4, 0);
+  // elica e carrello
+  const pr = new T.Group(); pr.position.set(L * .3 + R * 1.25, y0, 0); G.add(pr); const pb = k === "p" ? 4 : 2;
+  for (let i = 0; i < pb; i++){ const b = new T.Mesh(new T.BoxGeometry(.06, k === "p" ? 2.6 : 1.8, .14), tyre); b.rotation.x = i * Math.PI * 2 / pb; pr.add(b); }
+  pr.add(new T.Mesh(new T.ConeGeometry(.22, .45, 10).rotateZ(-Math.PI / 2), k === "p" ? S(0xeeeeee) : stripe));
+  [[L * .24, 0], [-.1 * L, 1.6], [-.1 * L, -1.6]].forEach(([x, z]) => { add(new T.CylinderGeometry(.05, .05, y0 - .3, 6), S(0x777777), x, (y0 - .3) / 2 + .2, z); add(new T.CylinderGeometry(.3, .3, .2, 12), tyre, x, .3, z, Math.PI / 2, 0, 0); });
+  return G; }
+function nicBuild(T, pieces){
+  const O = SAL_O, d = NIC.d, M = zoneMats(T), G = new T.Group(), hide = [], L = q => salEN(O, q[1], q[0]), Ls = r => r.map(L);
+  const S = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .85 }, o || {}));
+  const add = (P, geo, m, x, y, z, ry) => { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); if (ry) o.rotation.y = ry; P.add(o); return o; };
+  const coppi = S(0xb05a3f, { roughness: .9 }), white = S(0xf7f6f2, { roughness: .7 }), cotto = S(0xa5503d, { roughness: .95 }), dark = S(0x2b3a44, { roughness: .25, metalness: .3 }), wood = S(0x5a3a26, { roughness: .7 });
+  // edifici della mappa da togliere: quelli col centro dentro le piante che rifacciamo
+  const mine = [d.term, d.hangar, d.church, d.bell].concat(d.cas.o, d.conv.o, d.ochre).map(Ls);
+  pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (mine.some(r => salInPoly([r], c[0], c[1]))) hide.push(salPole(p.rings)); });
+  // asse comune di aerostazione e hangar (rotta 26,6°: lato lungo), fronte verso il piazzale (116,6°)
+  const ring = Ls(d.term), ax = 26.6 * Math.PI / 180, u = [Math.sin(ax), Math.cos(ax)], n = [Math.cos(ax), -Math.sin(ax)];
+  const pu = q => q[0] * u[0] + q[1] * u[1], pn = q => q[0] * n[0] + q[1] * n[1];
+  const local = (P0, a, b) => [P0[0] + u[0] * a + n[0] * b, P0[1] + u[1] * a + n[1] * b];
+  const frame = (o, rot) => { const F = new T.Group(); F.position.set(o[0], 0, -o[1]); F.rotation.y = rot; G.add(F); return F; };
+  const rotOf = Math.PI / 2 - ax;   // nel gruppo: x lungo l'asse (verso nord-nord-est), z verso il piazzale
+  // ---- piazzale in cotto coi cerchi bianchi ----
+  { const ap = Ls(d.apron), sh = new T.Shape(ap.map(q => new T.Vector2(q[0], q[1])));
+    const m = add(G, new T.ShapeGeometry(sh), S(0x9e4f3e, { roughness: .95 }), 0, .07, 0); m.rotation.x = -Math.PI / 2;
+    const c = salCtrR(ap); [[0, 0], [-14, -22], [12, 20]].forEach(([a, b], i) => { const p = local(c, a, b), r = add(G, new T.RingGeometry(5.6, 6, 48), white, p[0], .09, -p[1]); r.rotation.x = -Math.PI / 2; });
+    const ln = add(G, new T.PlaneGeometry(.25, 70), white, c[0] + n[0] * 8, .09, -(c[1] + n[1] * 8)); ln.rotation.set(-Math.PI / 2, 0, -ax); }
+  // ---- aerostazione ----
+  const u0 = Math.min(...ring.map(pu)), u1 = Math.max(...ring.map(pu)), nF = Math.max(...ring.map(pn)), Lt = u1 - u0, D = 13;
+  const P0 = local([0, 0], u0, nF);
+  const TF = frame(P0, rotOf);
+  // facciata disegnata (40 px/m) del corpo principale: porte a vetri, fascia di finestre, scritta
+  const xT = 9, xM = Math.min(50, Lt - 12), HM = 8.4, HT = 12.6, HR = 6.8;
+  const facade = nicCanvas(Math.round((xM - xT) * 40), Math.round(HM * 40), (x, W, Hh) => { const k = 40, Y = m => Hh - m * k;
+    x.fillStyle = "#f7f6f2"; x.fillRect(0, 0, W, Hh);
+    x.fillStyle = "#3a4650"; x.fillRect(.6 * k, Y(6.3), W - 1.2 * k, 1.5 * k);   // fascia di finestre del primo piano
+    x.fillStyle = "#e9e7e1"; for (let m = 2; m < W / k - 1; m += 2.4) x.fillRect(m * k, Y(6.3), .18 * k, 1.5 * k);
+    x.fillStyle = "#dedcd6"; x.fillRect(0, Y(4.4), W, .18 * k);
+    // ingresso: tre vetrate alte coi telai marroni
+    const cx = W / 2 / k; for (let i = -1; i <= 1; i++){ const x0 = (cx + i * 3.6 - 1.4) * k; x.fillStyle = "#5a3a26"; x.fillRect(x0, Y(4), 2.8 * k, 4 * k); x.fillStyle = "#2c3a45"; x.fillRect(x0 + .18 * k, Y(3.8), 2.44 * k, 3.8 * k); x.fillStyle = "#5a3a26"; x.fillRect(x0 + 1.31 * k, Y(3.8), .18 * k, 3.8 * k); x.fillRect(x0, Y(2.6), 2.8 * k, .15 * k); }
+    // finestre del piano terra ai lati
+    x.fillStyle = "#3a4650"; for (let m = 1.2; m < W / k - 1.5; m += 3.2){ if (Math.abs(m + 1 - cx) < 6.8) continue; x.fillRect(m * k, Y(3.3), 2 * k, 1.9 * k); }
+    // scritta con le ali
+    x.fillStyle = "#14171a"; x.font = "bold " + (.95 * k) + "px 'Arial Black', Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("AEROPORTO NICELLI", W / 2 + .6 * k, Y(7.35));
+    const tw = x.measureText("AEROPORTO NICELLI").width, wx = W / 2 - tw / 2 - .4 * k, wy = Y(7.35);
+    x.beginPath(); x.moveTo(wx - .9 * k, wy - .15 * k); x.lineTo(wx + .5 * k, wy); x.lineTo(wx - .9 * k, wy + .15 * k); x.closePath(); x.fill(); x.fillRect(wx - .5 * k, wy - .5 * k, .14 * k, k);
+  });
+  const facM = S(0xffffff, { map: nicTexOf(T, facade), roughness: .7 });
+  const winC = nicCanvas(128, 128, (x) => { x.fillStyle = "#f7f6f2"; x.fillRect(0, 0, 128, 128); x.fillStyle = "#3a4650"; x.fillRect(24, 30, 80, 56); x.fillStyle = "#e9e7e1"; x.fillRect(62, 30, 4, 56); });
+  const winT = nicTexOf(T, winC, true);
+  const wallM = (w, h) => { const t = winT.clone(); t.needsUpdate = true; t.repeat.set(Math.max(1, Math.round(w / 3.2)), Math.max(1, Math.round(h / 3.4))); return S(0xffffff, { map: t, roughness: .7 }); };
+  // blocco: x0..x1 lungo l'asse, da z = 0 (fronte) a −dep, alto h; front = materiale della facciata
+  const block = (x0, x1, dep, h, front, zf) => { zf = zf || 0; const w = x1 - x0, side = wallM(dep, h), back = wallM(w, h), mats = [side, side, white, white, front || wallM(w, h), back];
+    add(TF, new T.BoxGeometry(w, h, dep), mats, (x0 + x1) / 2, h / 2, zf - dep / 2);
+    add(TF, new T.BoxGeometry(w + .3, .45, dep + .3), white, (x0 + x1) / 2, h + .1, zf - dep / 2);   // parapetto in cima
+    add(TF, new T.BoxGeometry(w - .4, .05, dep - .4), S(0xa9aaa6), (x0 + x1) / 2, h + .3, zf - dep / 2); };   // terrazzo del tetto
+  block(xT, xM, D, HM, facM);
+  block(xM, Lt, D - 2, HR, null, -1.2);
+  // torre a vetri (lato sud), tre piani di vetrate verticali, antenna
+  { const tg = nicCanvas(256, 384, (x, W, Hh) => { x.fillStyle = "#f7f6f2"; x.fillRect(0, 0, W, Hh); for (let f = 0; f < 3; f++){ const y0 = 30 + f * 118; x.fillStyle = "#2f4351"; x.fillRect(18, y0, W - 36, 96); x.fillStyle = "#eceae4"; for (let i = 1; i < 6; i++) x.fillRect(18 + i * (W - 36) / 6 - 3, y0, 6, 96); } });
+    const gM = S(0xffffff, { map: nicTexOf(T, tg), roughness: .35, metalness: .15 }), w = xT;
+    add(TF, new T.BoxGeometry(w, HT, D - 3, 1, 1, 1), [gM, gM, white, white, gM, gM], w / 2, HT / 2, -(D - 3) / 2 + .4);
+    add(TF, new T.BoxGeometry(w + .5, .5, D - 2.5), white, w / 2, HT + .1, -(D - 3) / 2 + .4);
+    add(TF, new T.CylinderGeometry(.06, .09, 5, 8), M.steel || S(0x999999), w / 2, HT + 2.8, -4);
+    TF.add(polFlag(T, M, 1.2, HT + .3, -1.2, 4)); }
+  // gradini in cotto davanti all'ingresso e terrazza coi tavolini (lato della torre)
+  { const cx = (xT + xM) / 2; for (let s = 0; s < 4; s++) add(TF, new T.BoxGeometry(16 - s * .4, .2, 3.4 - s * .75), cotto, cx, .1 + s * .2, 1.7 - s * .375 + .4);
+    add(TF, new T.BoxGeometry(8, .6, 5.5), cotto, xT + 4.6, .3, 2.75);
+    const hedge = add(TF, new T.BoxGeometry(8, .7, .5), S(0x3e7a35, { roughness: 1 }), xT + 4.6, .95, 5.4);
+    for (let i = 0; i < 3; i++){ const tx = xT + 2 + i * 2.5; add(TF, new T.CylinderGeometry(.45, .45, .05, 12), white, tx, 1.35, 3); add(TF, new T.CylinderGeometry(.04, .04, .75, 6), S(0x333333), tx, .98, 3);
+      [-1, 1].forEach(s => add(TF, new T.BoxGeometry(.4, .45, .4), S(0x6a4a33), tx + s * .7, .83, 3)); } }
+  // ---- hangar: bianco, portone scuro a pannelli, tetto ad arco grigio ----
+  { const hr = Ls(d.hangar), hu0 = Math.min(...hr.map(pu)), hu1 = Math.max(...hr.map(pu)), hn0 = Math.min(...hr.map(pn)), hn1 = Math.max(...hr.map(pn)), W = hu1 - hu0, Dh = hn1 - hn0, Hh = 8.6;
+    const HF = frame(local([0, 0], hu0, hn1), rotOf);
+    const door = nicCanvas(512, 256, (x, w, h) => { x.fillStyle = "#f7f6f2"; x.fillRect(0, 0, w, h); x.fillStyle = "#2f3438"; x.fillRect(40, 40, w - 80, h - 40); x.fillStyle = "#454b50"; for (let i = 1; i < 8; i++) x.fillRect(40 + i * (w - 80) / 8 - 2, 40, 4, h - 40); });
+    const dM = S(0xffffff, { map: nicTexOf(T, door) }), sw = wallM(Dh, Hh);
+    add(HF, new T.BoxGeometry(W, Hh, Dh), [sw, sw, white, white, dM, wallM(W, Hh)], W / 2, Hh / 2, -Dh / 2);
+    const a0 = Math.asin(.5 / .9), arc = new T.CylinderGeometry(Dh * .9, Dh * .9, W + .6, 32, 1, true, Math.PI / 2 - a0, 2 * a0);
+    const rf = add(HF, arc, S(0xb8bec3, { metalness: .5, roughness: .45, side: T.DoubleSide }), W / 2, Hh - Dh * .9 * Math.cos(Math.asin(.5 / .9)), -Dh / 2); rf.rotation.set(0, 0, Math.PI / 2);
+    // le testate sotto l'arco
+    const tri = new T.Shape(); const R = Dh * .9, cy = -R * Math.cos(a0); tri.moveTo(-Dh / 2, 0); for (let i = 0; i <= 16; i++){ const a = -a0 + 2 * a0 * i / 16; tri.lineTo(R * Math.sin(a), cy + R * Math.cos(a)); } tri.lineTo(Dh / 2, 0);
+    [0, W].forEach(x => { const m = add(HF, new T.ShapeGeometry(tri), white, x, Hh, -Dh / 2); m.rotation.y = Math.PI / 2; m.material = S(0xf7f6f2, { side: T.DoubleSide }); }); }
+  // ---- aeroplani sul piazzale e sull'erba ----
+  { const ap = Ls(d.apron), c = salCtrR(ap), spots = [[6, 14, 200], [-6, 20, 205], [14, 6, 190], [-16, 4, 210], [20, -10, 195]];
+    spots.forEach(([a, b, h], i) => { const p = local(c, a, b); if (!salInPoly([ap], p[0], p[1])) return; const pl = nicPlane(T, i === 1 ? "p" : "c", M); pl.position.set(p[0], .07, -p[1]); pl.rotation.y = (90 - (296.6 + h - 200)) * Math.PI / 180; G.add(pl); });
+    const gr = Ls(d.grass), gc = salCtrR(gr); [[-30, -20, 30], [-10, -45, 60], [20, -35, 10]].forEach(([e, nn, h], i) => { const p = [gc[0] + e, gc[1] + nn]; if (!salInPoly([gr], p[0], p[1])) return; const pl = nicPlane(T, "c", M); pl.position.set(p[0], .05, -p[1]); pl.rotation.y = (90 - 296.6 - h) * Math.PI / 180; G.add(pl); });
+    // il turboelica blu sull'erba davanti all'aerostazione, come nella foto
+    const pp = local(P0, xT + 20, 26), pl = nicPlane(T, "p", M); pl.position.set(pp[0], .05, -pp[1]); pl.rotation.y = (90 - 326.6) * Math.PI / 180; G.add(pl); }
+  // ---- Caserma Pepe, convento, edifici ocra: intonaci e tetti in coppi ----
+  const ocra = M.palazzi[3], salm = M.palazzi[2];
+  const building = (rs, H, mat, d0) => { salBlock(T, G, rs, H, "_x", Object.assign({}, M, { _x: mat, cornice: white })); nicRoof(T, G, rs, H + .05, coppi, d0, d0 * .45); };
+  building([Ls(d.cas.o[0])].concat(d.cas.i.map(Ls)), 14, ocra, 6.5);
+  building([Ls(d.conv.o[0])].concat(d.conv.i.map(Ls)), 11, salm, 5);
+  d.ochre.forEach((r, i) => building([Ls(r)], i === 3 ? 10 : 12, i === 3 ? salm : ocra, 4));
+  // chiesa di San Nicolò (mattoni e pietra) e campanile chiaro con la cella e la cupoletta
+  building([Ls(d.church)], 15, M.chiesa, 6);
+  { const b = Ls(d.bell), c = salCtrR(b), s = Math.sqrt(salAreaR(b)), K = new T.Group(); K.position.set(c[0], 0, -c[1]); K.rotation.y = -ax; G.add(K);
+    const st = S(0xece4d2, { roughness: .8 }), st2 = S(0xd8cfbb);
+    add(K, new T.BoxGeometry(s, 30, s), st, 0, 15, 0); for (let k = 0; k < 4; k++) add(K, new T.BoxGeometry(s + .3, .4, s + .3), st2, 0, 6 + k * 7.6, 0);
+    add(K, new T.BoxGeometry(s + .4, 6, s + .4), st2, 0, 33, 0);
+    for (let k = 0; k < 4; k++){ const g = new T.Group(); g.rotation.y = k * Math.PI / 2; K.add(g); add(g, new T.BoxGeometry(1.4, 3.8, .2), dark, 0, 33, s / 2 + .12); }
+    add(K, new T.CylinderGeometry(s * .45, s * .5, 2.6, 8), st, 0, 37.3, 0); add(K, new T.SphereGeometry(s * .45, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), S(0x9a9f9c, { metalness: .3 }), 0, 38.6, 0);
+    add(K, new T.CylinderGeometry(.08, .08, 2.4, 6), M.steel || st2, 0, 41.2, 0); add(K, new T.BoxGeometry(.9, .08, .08), M.steel || st2, 0, 41.6, 0); }
+  // ---- pista 05/23 in erba (rasata a strisce, segni bianchi ai capi) e manica a vento ----
+  { const r = d.rw.map(L), a = r[r.length - 1], b = r[0], len = Math.hypot(b[0] - a[0], b[1] - a[1]), th = Math.atan2(b[1] - a[1], b[0] - a[0]);
+    const cv = nicCanvas(1024, 64, (x) => { x.fillStyle = "#5d9a47"; x.fillRect(0, 0, 1024, 64); x.fillStyle = "#68a64f"; for (let k = 0; k < 1024; k += 64) x.fillRect(k, 0, 32, 64);
+      x.fillStyle = "rgba(255,255,255,.85)"; for (let k = 20; k < 1024; k += 60){ x.fillRect(k, 1, 8, 3); x.fillRect(k, 60, 8, 3); } for (let k = 0; k < 4; k++){ x.fillRect(14, 10 + k * 13, 20, 5); x.fillRect(990, 10 + k * 13, 20, 5); } });
+    const strip = new T.Mesh(new T.PlaneGeometry(len, 45), new T.MeshStandardMaterial({ map: nicTexOf(T, cv), roughness: 1, transparent: true, opacity: .55 })); strip.rotation.x = -Math.PI / 2;
+    const RG = new T.Group(); RG.position.set((a[0] + b[0]) / 2, .05, -(a[1] + b[1]) / 2); RG.rotation.y = th; RG.add(strip); G.add(RG);
+    const ws = new T.Group(); ws.position.set(-len / 2 + 120, 0, -40); RG.add(ws);
+    add(ws, new T.CylinderGeometry(.08, .1, 6, 8), M.steel || white, 0, 3, 0);
+    const sk = add(ws, new T.CylinderGeometry(.45, .2, 3, 12, 1, true), S(0xff6a13, { side: T.DoubleSide }), 1.5, 5.6, 0); sk.rotation.z = Math.PI / 2 - .2; }
+  SAL.dbg_nicelli = { nascosti: hide.length, aerostazione: Math.round(Lt) + " m" };
   return { group: G, hide };
 }
 // scoperta: punti "police" e aree "military" nelle tessere caricate → nuove zone dinamiche (ricordate sul telefono)
@@ -17115,8 +17236,7 @@ const SAL_SITES = [
 ].concat(Object.keys(BR_DEFS).map(k => ({ id: k, box: brBox(k), lines: true, build: (T, P, Ls) => brBuild(k, T, P, Ls) })))   // ponti
  .concat(Object.keys(ZONE_DEFS).map(k => ({ id: k, box: zoneBox(k), landuse: !!ZONE_DEFS[k].stadium, build: (T, P, Ls) => zoneBuild(k, T, P, Ls) })))   // altre zone
  .concat([{ id: "stazione", box: SLU_BOX, min: 1, build: (T, P) => stzBuild(T, P) }])   // stazione di Santa Lucia
- .concat([{ id: "casino", box: CVC_BOX, min: 1, build: (T, P) => cvcBuild(T, P) }])   // Ca' Vendramin Calergi, Casinò
- .concat([{ id: "nicelli", box: [NIC.lng - NIC.dx, NIC.lat - NIC.dy, NIC.lng + NIC.dx, NIC.lat + NIC.dy], aeroway: true, min: 1, build: (T, P, Ls) => nicBuild(T, P, Ls) }]);   // aeroporto Nicelli
+ .concat([{ id: "casino", box: CVC_BOX, min: 1, build: (T, P) => cvcBuild(T, P) }])   // Ca' Vendramin Calergi, Casinò;   // aeroporto Nicelli: si aggiunge da nicLoad quando dati/nicelli.json è arrivato
 const salAll = () => SAL_SITES.concat(SAL_DYN);
 /* ---------- Imbarcaderi ACTV in 3D (come quelli della Ferrovia alla stazione) ----------
    Una zona per ogni fermata ACTV di fermate.json (non Alilaguna; «Ferrovia A/B» li fa già la stazione): pontone grigio, cabina bianca
