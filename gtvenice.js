@@ -1746,6 +1746,8 @@ function biaBuild(){
   const bb = biaBoat({ L: 5.2, B: 1.95, H: .9, col: 0xf6f6f2, stripe: 0x1d3f8f, eng: "yamaha" }); bb.position.set(20.1, -.55, 3.3); D.add(bb);   // barchetta bianca ormeggiata davanti
   BIA.dock = bake(D); BIA.dock.rotation.y = BIA.g.rotation.y; scene.add(BIA.dock);
 }
+// bocca della darsena interna del Biasin: acqua navigabile anche se la mappa la dà come edificio (ci si entra con la barca)
+function biaMouth(q){ if (!BIA.g || BIA.in) return false; const L = biaLocal(q); return L.x > 3.6 && L.x < 9.4 && L.d > -3 && L.d < 6; }
 function biaTick(dt){
   const k = gmM(S.lat), e = (BIA.A.lng - S.lng) * k.x, n = (BIA.A.lat - S.lat) * k.y, dd = Math.hypot(e, n);
   if (BIA.g){ biaSeller(dt || 0, k); try{ biaUsedTick(dd, performance.now()); }catch(err){ console.warn("usato", err); } }
@@ -1758,6 +1760,8 @@ function biaTick(dt){
     // uscita: la porta verde col cartello USCITA, tutta la fascia davanti (vetrate e banchina alla bocca)
     if (Math.hypot(L.x - 13, L.d - 12) < 2.2 || L.d < 3.2) return (BIA.outObj = BIA.outObj || { bia: "out" });
     return null; }
+  // in barca dentro la bocca della darsena interna: si entra nel cantiere (si carica tutto l'interno, la barca va sotto la gru)
+  if (S.boat && !S.boat.sink){ const b = biaLocal(S.boat); if (b.x > 3.6 && b.x < 9.4 && b.d > 1.2 && b.d < 8){ try{ biaEnter("boat"); }catch(err){ console.warn(err); } return null; } }
   // in barca: ferma (sotto ~6 km/h) davanti al cantiere, dalla punta del Selva al Casino degli Spiriti, fino a 16 m dalla facciata
   if (S.boat){ const b = biaLocal(S.boat); return b.x > -5 && b.x < 40 && b.d > -16 && b.d < .5 && Math.abs(S.boat.v) < 1.7 ? (BIA.boatObj = BIA.boatObj || { bia: "boat" }) : null; }
   if (S.cl || S.swim) return null;
@@ -4074,7 +4078,7 @@ function boatDrive(B, dt, ix, iy){
   B.h = (B.h + rate * dt + 360) % 360;
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
   if (sv > .01){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
-    const wet = q => { const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
+    const wet = q => { if (biaMouth(q)) return true; const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
     const nb = B === S.boat && !B.sink ? NPC.boats.find(o => o.placed && !o.sink && boatDistP(o, tip) < .3) : null;
     if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }

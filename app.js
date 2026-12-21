@@ -2910,6 +2910,7 @@ function addLayers(){
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
   if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
+  try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
   setTimeout(() => { applyNight(true); applyLandColors(); applyWaterColor(); loadWaterColor(); }, 0);
   // foto satellitare (sotto a tutti i nostri strati)
@@ -17519,6 +17520,94 @@ function sgmBuild(T, pieces){
   const [x0, y0] = salEN(O, SGM.box[0], SGM.box[1]), [x1, y1] = salEN(O, SGM.box[2], SGM.box[3]), hide = [];
   pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1) hide.push(salPole(p.rings)); });
   SAL.dbg_sgiorgio = { edifici: SGM.d.b.length, barche: SGM.d.moor.length, nascosti: hide.length };
+  return { group: G, hide };
+}
+/* ---------- Carcere di Santa Maria Maggiore in 3D (dalle 2 foto di Pietro + OpenStreetMap) ----------
+   dati/carcere.json: outer/inner = corpo principale (relazione OSM 2375799, pianta a pettine col cortile), walls = muri di cinta (barrier=wall),
+   area = recinto del carcere (OSM 569487640), church = Santa Maria Maggiore (resta quella della mappa).
+   Corpo in stile castello: intonaco rosso salmone con le finestre a inferriata, zoccolo bugnato bianco, cantonali in pietra, fascia di
+   beccatelli bianchi e merli bianchi in cima, due torri più alte sugli angoli del fronte sud; muri di cinta in mattoni coi merli e la torre
+   in mattoni con i cantonali bianchi e i beccatelli (foto 1). */
+const CARC = { box: [12.3162, 45.4347, 12.3185, 45.4364], d: null, loading: false, axis: 19.6 };
+function carcLoad(){ if (CARC.d || CARC.loading) return; CARC.loading = true;
+  fetch("dati/carcere.json?v=1").then(r => r.json()).then(d => { CARC.d = d; if (!SAL_SITES.some(z => z.id === "carcere")) SAL_SITES.push({ id: "carcere", box: CARC.box, min: 1, build: (T, P) => carcBuild(T, P) }); try{ salTryBuild(); }catch(e){} })
+    .catch(() => { setTimeout(() => { CARC.loading = false; }, 30000); }); }
+function carcTex(T, kind){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  if (kind === "salmone"){   // una campata e un piano: intonaco, finestra con cornice in pietra e inferriata
+    x.fillStyle = "#ffffff"; x.fillRect(0, 0, 256, 256); x.fillStyle = "rgba(0,0,0,.05)"; for (let i = 0; i < 120; i++) x.fillRect(Math.random() * 256, Math.random() * 256, 3, 3);
+    x.fillStyle = "#f3efe6"; x.fillRect(74, 44, 108, 168); x.fillStyle = "#2b3134"; x.fillRect(86, 56, 84, 144);
+    x.fillStyle = "#8a8f92"; for (let i = 0; i < 5; i++) x.fillRect(92 + i * 17, 56, 4, 144); for (let j = 0; j < 4; j++) x.fillRect(86, 76 + j * 36, 84, 4);
+    x.fillStyle = "#e9e4d8"; x.fillRect(66, 204, 124, 12);
+  } else if (kind === "bugnato"){   // zoccolo in pietra d'Istria a bugne
+    x.fillStyle = "#ece8de"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "#c9c3b5"; x.lineWidth = 4;
+    for (let r = 0; r < 4; r++){ const y = r * 64; x.beginPath(); x.moveTo(0, y); x.lineTo(256, y); x.stroke(); for (let k = 0; k < 3; k++){ const xx = (k * 96 + (r % 2) * 48) % 256; x.beginPath(); x.moveTo(xx, y); x.lineTo(xx, y + 64); x.stroke(); } }
+  } else {   // mattoni
+    x.fillStyle = "#b45c3e"; x.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 32; r++) for (let k = 0; k < 9; k++){ const v = 150 + Math.random() * 50; x.fillStyle = `rgb(${v + 30 | 0},${v * .48 | 0},${v * .32 | 0})`; x.fillRect(((k * 32 + (r % 2) * 16) % 272) - 16, r * 8, 30, 6); }
+  }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function carcBuild(T, pieces){
+  const O = SAL_O, G = new T.Group(), M = salMats(T), L = (la, lo) => salEN(O, lo, la), S = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {}));
+  const d = CARC.d, outer = d.outer.map(q => L(q[0], q[1])), inner = d.inner.map(q => L(q[0], q[1]));
+  const sal = S(0xe07658, { map: carcTex(T, "salmone") }); sal.userData = { fl: 3.8, bay: 3.6 };
+  const bug = S(0xffffff, { map: carcTex(T, "bugnato") }); bug.userData = { fl: 3.6, bay: 4.5 };
+  const mat = S(0xffffff, { map: carcTex(T, "mattoni") }); mat.userData = { fl: 3, bay: 4 };
+  const pietra = S(0xf2efe7, { roughness: .8 }), coppi = S(0x8f8a84, { roughness: .9 }), H = 14.5;
+  const add = (P, geo, m, x, y, z) => { const o = new T.Mesh(geo, m); o.position.set(x || 0, y || 0, z || 0); P.add(o); return o; };
+  const merl = [], mattM = [];   // merli (pietra) e merli in mattoni: InstancedMesh alla fine
+  const merlAlong = (ring, y, list, step, closed) => { for (let i = 1; i < ring.length; i++){ const a = ring[i - 1], b = ring[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 1) continue;
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]); for (let s = step / 2; s < l; s += step){ const t = s / l; list.push([a[0] + (b[0] - a[0]) * t, y, a[1] + (b[1] - a[1]) * t, ang]); } } };
+  // 1) corpo principale: muri salmone, zoccolo bugnato, fascia di beccatelli, merli, cantonali
+  salBlock(T, G, [outer, inner], H, "_z", Object.assign({}, M, { _z: sal, roof: coppi, cornice: pietra }));
+  const oc = salCtrR(outer), sc = 1 + .14 / 60; salBlock(T, G, [outer.map(p => [oc[0] + (p[0] - oc[0]) * sc, oc[1] + (p[1] - oc[1]) * sc])], 3.6, "_b", Object.assign({}, M, { _b: bug, roof: coppi, cornice: pietra }));
+  [outer, inner].forEach((r, ri) => { for (let i = 1; i < r.length; i++){ const a = r[i - 1], b = r[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .8) continue;
+      const band = add(G, new T.BoxGeometry(l + .6, 1.1, .7), pietra, (a[0] + b[0]) / 2, H - .2, -(a[1] + b[1]) / 2); band.rotation.y = Math.atan2(b[1] - a[1], b[0] - a[0]); } });
+  merlAlong(outer, H + .3, merl, 2.0); merlAlong(inner, H + .3, merl, 2.0);
+  // cantonali in pietra dove il muro fa un angolo
+  const corner = (r) => { for (let i = 1; i < r.length - 1; i++){ const a = r[i - 1], b = r[i], c = r[i + 1], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]];
+      const ca = (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v) || 1); if (ca > .7 || Math.hypot(...u) < 3 || Math.hypot(...v) < 3) continue;
+      const q = add(G, new T.BoxGeometry(1.4, H, 1.4), pietra, b[0], H / 2, -b[1]); q.rotation.y = Math.atan2(u[1], u[0]); } };
+  corner(outer);
+  // 2) le due torri del fronte sud (angoli del lato più a sud lungo l'asse del corpo)
+  const ax = CARC.axis * Math.PI / 180, ux = Math.cos(ax), uy = Math.sin(ax), nx = Math.sin(ax), ny = -Math.cos(ax);   // n = verso sud-sud-est
+  const proj = p => p[0] * nx + p[1] * ny, along = p => p[0] * ux + p[1] * uy, front = Math.max(...outer.map(proj));
+  const fr = outer.filter(p => proj(p) > front - 4);
+  if (fr.length >= 2){ const a = fr.reduce((m, p) => along(p) < along(m) ? p : m), b = fr.reduce((m, p) => along(p) > along(m) ? p : m);
+    [a, b].forEach((p, i) => { const s = i ? -1 : 1, cx = p[0] + ux * s * 4.6 - nx * 4.4, cy = p[1] + uy * s * 4.6 - ny * 4.4, K = new T.Group(); K.position.set(cx, 0, -cy); K.rotation.y = ax; G.add(K);
+      add(K, new T.BoxGeometry(9.4, H + 4, 9.4), sal, 0, (H + 4) / 2, 0).material = S(0xe07658);
+      add(K, new T.BoxGeometry(10, 1.1, 10), pietra, 0, H + 3.8, 0);
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i2, j]) => add(K, new T.BoxGeometry(1.4, H + 4, 1.4), pietra, i2 * 4.3, (H + 4) / 2, j * 4.3));
+      for (let k = 0; k < 4; k++) for (let m2 = -2; m2 <= 2; m2++){ const ang = k * Math.PI / 2, o = add(K, new T.BoxGeometry(1, 1.2, .5), pietra, Math.cos(ang) * 4.75 - Math.sin(ang) * m2 * 2, H + 4.9, Math.sin(ang) * 4.75 + Math.cos(ang) * m2 * 2); o.rotation.y = -ang; }
+      for (let k = 0; k < 4; k++){ const ang = k * Math.PI / 2; for (const m2 of [-2, 2]){ const w = add(K, new T.BoxGeometry(1.4, 2.2, .1), M.dark, Math.cos(ang) * 4.72 - Math.sin(ang) * m2, H - .5, Math.sin(ang) * 4.72 + Math.cos(ang) * m2); w.rotation.y = -ang + Math.PI / 2; } } }); }
+  // 3) muri di cinta in mattoni (7 m) con la copertina in pietra e i merli in mattoni
+  const ins = (r, x, y) => { let k = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++){ const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) k = !k; } return k; };
+  let south = null;
+  d.walls.forEach(w => { const r = w.map(q => L(q[0], q[1]));
+    for (let i = 1; i < r.length; i++){ const a = r[i - 1], b = r[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .5) continue; const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+      if (ins(outer, mx, my) && !ins(inner, mx, my)) continue;   // dentro il corpo principale
+      const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), wl = add(G, new T.BoxGeometry(l + .9, 7, .9), mat, mx, 3.5, -my); wl.rotation.y = ang;
+      const cp = add(G, new T.BoxGeometry(l + 1, .25, 1.1), pietra, mx, 7.1, -my); cp.rotation.y = ang;
+      if (!south || proj([mx, my]) > south.p) south = { p: proj([mx, my]), a, b }; }
+    merlAlong(r, 7.85, mattM, 1.7); });
+  // 4) torre in mattoni sul muro sud (cantonali bianchi, finestre ad arco, beccatelli bianchi, merli)
+  if (south){ const p = along(south.a) < along(south.b) ? south.a : south.b, K = new T.Group(); K.position.set(p[0], 0, -p[1]); K.rotation.y = ax; G.add(K);
+    add(K, new T.BoxGeometry(5.6, 12, 5.6), mat, 0, 6, 0);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i2, j]) => { for (let y = .6; y < 11; y += 1.4) add(K, new T.BoxGeometry(y % 2.8 < 1.4 ? 1.1 : .8, .65, y % 2.8 < 1.4 ? .8 : 1.1), pietra, i2 * 2.55, y, j * 2.55); });
+    add(K, new T.BoxGeometry(6.6, .7, 6.6), pietra, 0, 12.2, 0);
+    for (let k = 0; k < 4; k++) for (let m2 = -2; m2 <= 2; m2++){ const ang = k * Math.PI / 2, c = add(K, new T.BoxGeometry(.45, .9, .6), pietra, Math.cos(ang) * 3.15 - Math.sin(ang) * m2 * 1.2, 11.6, Math.sin(ang) * 3.15 + Math.cos(ang) * m2 * 1.2); c.rotation.y = -ang; }
+    add(K, new T.BoxGeometry(6.4, 1.8, 6.4), mat, 0, 13.4, 0);
+    for (let k = 0; k < 4; k++) for (let m2 = -1; m2 <= 1; m2++){ const ang = k * Math.PI / 2, o = add(K, new T.BoxGeometry(1.1, 1.2, .55), mat, Math.cos(ang) * 2.95 - Math.sin(ang) * m2 * 2.1, 14.9, Math.sin(ang) * 2.95 + Math.cos(ang) * m2 * 2.1); o.rotation.y = -ang; }
+    for (let k = 0; k < 4; k++){ const ang = k * Math.PI / 2, w = add(K, salArch(T, 1.1, 2.2, .25), M.dark, Math.cos(ang) * 2.82, 8.2, Math.sin(ang) * 2.82); w.rotation.y = -ang + Math.PI / 2;
+      const f = add(K, new T.BoxGeometry(1.5, 2.7, .12), pietra, Math.cos(ang) * 2.84, 9.2, Math.sin(ang) * 2.84); f.rotation.y = -ang + Math.PI / 2; f.scale.set(1, 1, .5); } }
+  // merli: due InstancedMesh
+  [[merl, pietra, [1.0, 1.15, .5]], [mattM, mat, [.95, 1.0, .5]]].forEach(([list, m, sz]) => { if (!list.length) return; const im = new T.InstancedMesh(new T.BoxGeometry(...sz), m, list.length), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), V = new T.Vector3(), Sc = new T.Vector3(1, 1, 1);
+    list.forEach(([x, y, n, a], i) => { Q.setFromAxisAngle(up, -a); Mx.compose(V.set(x, y, -n), Q, Sc); im.setMatrixAt(i, Mx); }); G.add(im); });
+  // si nascondono gli edifici della mappa dentro il recinto, tranne la chiesa di Santa Maria Maggiore
+  const area = d.area.map(q => L(q[0], q[1])), church = d.church.map(q => L(q[0], q[1])), hide = [];
+  pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (ins(area, c[0], c[1]) && !ins(church, c[0], c[1])) hide.push(salPole(p.rings)); });
+  SAL.dbg_carcere = { muri: d.walls.length, nascosti: hide.length, torre: !!south };
   return { group: G, hide };
 }
 /* ---------- Tullio Abbate Ritmo Mare (la barca di tropss, foto dicembre 2026) e Mercury 90 2 tempi ---------- */
