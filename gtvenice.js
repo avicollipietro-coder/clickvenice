@@ -693,6 +693,11 @@ function taxiTick(dt, now){
   }
 }
 /* ---------- scontri tra barche: sopra ~18 km/h la barca più leggera affonda; chi ha la più pesante può rubarle i soldi (5-200 schei) ---------- */
+/* gondola contro una barca a motore: affonda sempre la gondola (più fragile di tutte, dopo le patanelle che arriveranno: `B.patanella` la salverà) */
+function gondCrash(B, o){ const now = performance.now();
+  if (o.gond && !B.patanella){ if (o.sink) return; o.sink = { t0: now }; o.v = 0; NPC.loot = { b: o, amt: lootAmount(), until: now + 25000 }; hint("Hai affondato la gondola!", 2600); }
+  else if (B.gond){ if (B.sink) return; B.sink = { t0: now }; hint("Una barca ha affondato la tua gondola!", 3200); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 4000); }
+  if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
 function boatCrash(B, o, rel){
   // vince lo scafo più pesante (il motore non conta); stesso peso = nessuno affonda
   const kp = Math.round(hullKg(B)), ko = Math.round(hullKgOf(o.spec, (o.m && o.m.userData.drive) || {})), amt = lootAmount();
@@ -2600,13 +2605,16 @@ function npcAdopt(o, spec){ if (!o || !o.g) return; NPC.boats.push({ spec: Objec
    ~7 km/h (`GOND_DRIVE`). Le NPC girano come le altre barche NPC (piano, 1,2-1,8 m/s). */
 const GOND_DRIVE = { kg: 600, C: 196, hp: 1, trim: 5, oar: true };   // C·√(1/600) ≈ 8 km/h
 function gondModel(men){
-  const G = new THREE.Group(), col = {};
+  const G = new THREE.Group(), GM = new THREE.Group(), col = {};
+  // il gondoliere: i pezzi in più rispetto alla gondola vuota (stessa forma con men 0) vanno a parte, così si può colpire (pilota)
+  const base = new Set(); if (men){ try{ gondolaShape((P, b, t, c) => base.add(JSON.stringify([P, b, t, c])), { seats: true, men: 0 }); }catch(e){} }
   const add = (P, b, t, c) => { const sh = new THREE.Shape(P.map(([x, y]) => new THREE.Vector2(x, y))), h = Math.max(.02, t - b);
     const geo = new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2); geo.translate(0, b, 0);
-    const m = new THREE.Mesh(geo, col[c] || (col[c] = new THREE.MeshLambertMaterial({ color: c }))); G.add(m); };
+    const m = new THREE.Mesh(geo, col[c] || (col[c] = new THREE.MeshLambertMaterial({ color: c }))); (men && !base.has(JSON.stringify([P, b, t, c])) ? GM : G).add(m); };
   try{ gondolaShape(add, { seats: true, men }); }catch(e){ return null; }
-  G.rotation.y = -Math.PI / 2;   // nella forma la prua è verso −z: la giro verso +x come le barche del gioco
+  G.rotation.y = GM.rotation.y = -Math.PI / 2;   // nella forma la prua è verso −z: la giro verso +x come le barche del gioco
   const W = new THREE.Group(); W.add(G); const out = bake(W);
+  if (GM.children.length){ const W2 = new THREE.Group(); W2.add(GM); W2.updateMatrixWorld(true); const pb = new THREE.Box3().setFromObject(W2), pil = bake(W2); pil.name = "pilot"; pil.userData.box = pb; out.add(pil); }
   out.userData = { len: 10.8, beam: 1.4, hy: .5, drive: Object.assign({}, GOND_DRIVE), gondola: true };
   return out;
 }
@@ -3113,7 +3121,7 @@ function fpSet(on){
 }
 function fpCam(){
   const tr = map.transform, p = 85 * Math.PI / 180, lat = S.lat * Math.PI / 180;
-  const alt0 = (S.swim ? .35 : FP.eye * MAN_K) + S.fl + (S.y || 0) * MAN_K;
+  const alt0 = (S.swim ? WL + .35 : FP.eye * MAN_K) + S.fl + (S.y || 0) * MAN_K;
   const ppm = z => 512 * 2 ** z / (40075016.7 * Math.cos(lat)), D21 = (tr.cameraToCenterDistance || 700) / ppm(21);
   const z = Math.min(21, 21 + Math.log2(D21 / (alt0 / Math.cos(p))));
   const alt = (tr.cameraToCenterDistance || 700) / ppm(z) * Math.cos(p);
@@ -3264,13 +3272,13 @@ function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true;
 function tapAction(){ if (!playing || S.boat || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
 function shoot(){
   if (!playing) return;
-  if (S.boat || S.cl || S.swim || RESC.st === "ride") return;
+  if (S.boat || S.cl || RESC.st === "ride") return;
   if (!S.gun){ if (FP.on) hint("Ti serve una pistola: prendila a un vigile (un pugno)", 2400); return; }
   const now = performance.now(); if (now - GUN.shotT < 150 || GUN.rl > 0) return;
   if (GUN.inf) GUN.mag = GUN.cap; if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
   GUN.shotT = now; GUN.last = now; if (!GUN.inf) GUN.mag--; gunHud();
   shotSnd(); gunSnd("shell"); if (navigator.vibrate) try{ navigator.vibrate(28); }catch(e){}
-  const k = gmM(S.lat), base = S.fl + (S.y || 0) * MAN_K, yr = S.yaw * Math.PI / 180;
+  const k = gmM(S.lat), base = S.swim ? WL - .9 * MAN_K : S.fl + (S.y || 0) * MAN_K, yr = S.yaw * Math.PI / 180;   // a nuoto si spara dal pelo dell'acqua
   let o, d, mz;
   if (FP.on){ const ar = (FP.aim + (FP.rec || 0)) * Math.PI / 180, ca = Math.cos(ar);
     o = new THREE.Vector3(Math.sin(yr) * .12, FP.alt ?? base + FP.eye * MAN_K, -Math.cos(yr) * .12);
@@ -3313,7 +3321,7 @@ const BOAT_HP = 200;
 /* pilota delle barche NPC: 100 punti vita (corpo −40, testa −100); ucciso sparisce, la barca si ferma e si può rubare («Sali a bordo») */
 const pilotOf = B => B && B.m ? (B.pil !== undefined ? B.pil : (B.pil = B.m.getObjectByName("pilot") || null)) : null;
 function pilotKill(B){ const P = pilotOf(B); if (P) P.visible = false; B.dead = true; B.php = 0; B.vt = 0; B.want = 0;
-  hint("Pilota a terra: la barca si ferma, avvicinati e sali a bordo", 3000); }
+  hint(B.gond ? "Gondoliere a terra: la gondola va alla deriva" : "Pilota a terra: la barca si ferma, avvicinati e sali a bordo", 3000); }
 function pilotRevive(B){ const P = pilotOf(B); if (P) P.visible = true; B.dead = false; B.php = 100; }
 // salire su una barca NPC col pilota ucciso: diventa una barca da guidare (come col pugno al barcaiolo), quella NPC rinasce altrove dopo un po'
 function npcSteal(B){ const spec = Object.assign({}, B.spec, { noAvatar: true }), at = { lat: B.lat, lng: B.lng }, h = B.h;
@@ -3980,7 +3988,7 @@ function boardTick(){
     if (boardShown !== "off" + lab){ boardShown = "off" + lab; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   boardNear = null; let bd = 2;   // a 2 metri dalla barca compare il tasto
   if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in) boats.forEach(B => { if (B.sink || B.gone) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
+  if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink || B.gond) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
   const want = boardNear ? (boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
   if (want === boardShown) return; boardShown = want;
   BB.classList.remove("off"); BB.querySelector("span").textContent = "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
@@ -4178,7 +4186,8 @@ function boatDrive(B, dt, ix, iy){
   if (sv > .01){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
     const wet = q => { if (biaMouth(q)) return true; const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
     const nb = B === S.boat && !B.sink ? NPC.boats.find(o => o.placed && !o.sink && boatDistP(o, tip) < .3) : null;
-    if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
+    if (nb && (B.gond || nb.gond) && !(B.gond && nb.gond) && (sv + Math.abs(nb.v) * .6) * 3.6 > 4) gondCrash(B, nb);   // la gondola è la più fragile: qualsiasi barca la affonda
+    else if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
     else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } if (B === S.boat) hurt((sv * 3.6 - 12) / 45, "barca"); B.v *= -.15; } }
   // assetto: da fermo piatta, in partenza la prua si alza (scalino), planando l'angolo lo decide il trim
