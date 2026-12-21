@@ -47,6 +47,7 @@ const UI_CSS = `
   #saved{opacity:0;transition:opacity .5s;color:#7dffb0}
   #saved.on{opacity:1}
   #top{flex-direction:column;align-items:stretch;gap:6px;z-index:6}
+  #gs, #gsRes{display:none!important}   /* ricerca tolta (richiesta di Pietro): la destinazione si segna toccando la mappa grande */
   #gs{display:flex;align-items:center;gap:8px;height:46px;border-radius:23px;background:rgba(5,7,6,.62);border:2px solid rgba(255,255,255,.85);padding:0 6px 0 12px;backdrop-filter:blur(4px)}
   #gs svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2.4;stroke-linecap:round;flex:none}
   #gsIn{flex:1;min-width:0;border:0;background:none;color:#fff;font:700 15px/1 system-ui;outline:none}
@@ -1234,9 +1235,21 @@ function radioLoad(){
   if (RADIO.L) return Promise.resolve(); if (RADIO.loading) return RADIO.loading;
   return RADIO.loading = (async () => { let L = null;
     try{ L = typeof api === "function" ? await api("radio_brani?select=id,stazione,titolo,artista,url,durata_s&order=id.asc") : null; }catch(e){}
-    RADIO.L = Array.isArray(L) ? L : []; RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
+    if (Array.isArray(L) && L.length) store.set("ln_gtv_radioL", L); else L = store.get("ln_gtv_radioL", null);   // senza rete: l'ultimo elenco salvato
+    RADIO.L = Array.isArray(L) ? L : []; setTimeout(radioDownload, 6000); RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
     if (RADIO.cur == null || (RADIO.cur && !RADIO.st.includes(RADIO.cur))) RADIO.cur = RADIO.st[0] || ""; })();
 }
+/* radio offline: le canzoni si salvano sul telefono (cache «cv-radio-1», una alla volta, in sottofondo, non col risparmio dati)
+   e si suonano da lì (blob); quelle tolte dall'elenco si cancellano. Finché una canzone non è salvata si ascolta in streaming. */
+const RADIO_CACHE = "cv-radio-1";
+async function radioDownload(){
+  if (RADIO.dl || !("caches" in window) || !RADIO.L || !RADIO.L.length) return; const cn = navigator.connection; if (cn && cn.saveData) return;
+  RADIO.dl = true; try{ const c = await caches.open(RADIO_CACHE), want = new Set(RADIO.L.map(x => x.url));
+    for (const k of await c.keys()) if (!want.has(k.url)) await c.delete(k);
+    for (const x of RADIO.L){ if (await c.match(x.url)) continue; try{ const r = await fetch(x.url, { mode: "cors" }); if (r.ok) await c.put(x.url, r); }catch(e){ break; } }   // senza rete si riprova alla prossima partita
+  }catch(e){} RADIO.dl = false; }
+async function radioSrc(url){ try{ if (!("caches" in window)) return url; const r = await (await caches.open(RADIO_CACHE)).match(url); if (!r) return url;
+  const b = await r.blob(); if (RADIO.blob) URL.revokeObjectURL(RADIO.blob); return RADIO.blob = URL.createObjectURL(b); }catch(e){ return url; } }
 function radioEl(){
   if (RADIO.a) return RADIO.a; const a = new Audio(); a.crossOrigin = "anonymous"; a.preload = "auto";
   a.onended = () => { if (RADIO.a) RADIO.a.dataset.id = ""; radioPlay(); };
@@ -1254,8 +1267,11 @@ function radioPlay(skip){
   if (!S.boat || !RADIO.cur || !SND.on){ radioStop(); return; }
   const n = radioNow(RADIO.cur, skip); if (!n){ radioStop(); return; }
   const a = radioEl(), c = SND.ctx; if (c && c.state === "suspended") c.resume();
-  if (a.dataset.id !== String(n.x.id)){ a.dataset.id = n.x.id; const off = n.off; a.onloadedmetadata = () => { try{ if (off > 1 && isFinite(a.duration)) a.currentTime = Math.min(off, a.duration - 2); }catch(e){} }; a.src = n.x.url; }
-  a.play().then(() => { RADIO.err = 0; }).catch(() => {}); RADIO.track = n.x; mixSet(true); radioShow();
+  RADIO.track = n.x; mixSet(true); radioShow();
+  if (a.dataset.id !== String(n.x.id)){ a.dataset.id = n.x.id; const off = n.off, id = String(n.x.id), t0 = Date.now();
+    a.onloadedmetadata = () => { try{ const o = off + (Date.now() - t0) / 1000; if (o > 1 && isFinite(a.duration)) a.currentTime = Math.min(o, a.duration - 2); }catch(e){} };
+    radioSrc(n.x.url).then(src => { if (a.dataset.id !== id || !RADIO.track) return; a.src = src; a.play().then(() => { RADIO.err = 0; }).catch(() => {}); }); return; }
+  a.play().then(() => { RADIO.err = 0; }).catch(() => {});
 }
 function radioStop(){ if (RADIO.a && !RADIO.a.paused) RADIO.a.pause(); RADIO.track = null; mixSet(false); radioShow(); }
 function mixSet(on){ if (SND.bus && SND.ctx) SND.bus.gain.setTargetAtTime(on ? .5 : 1, SND.ctx.currentTime, .15); }
@@ -2436,7 +2452,7 @@ function misTick(dt, now){
   }
 }
 /* ---------- Soccorso: quando affondi, la barca NPC più vicina ti viene a prendere ----------
-   Ti carica a bordo (passeggero a poppa), ti chiede «Dove vuoi andare?» (la barra di ricerca in alto, con i risultati di clickVenice:
+   Ti carica a bordo (passeggero a poppa), ti chiede dove vuoi andare (si apre la mappa grande e la tocchi; prima era la barra di ricerca, tolta:
    `gsSearch`/`setDest`) e ti porta lì andando dritta verso la destinazione ed evitando le rive (niente calcolo del percorso).
    Durante il tragitto: «Pugno» butta in acqua il barcaiolo e la barca diventa tua da guidare; «Salta il tragitto» ti porta subito a destinazione. */
 const RESC = { st: null, B: null, dest: null, t: 0 };
@@ -2455,8 +2471,7 @@ function rescLand(at){   // scendi sulla riva più vicina al punto (tessere perm
   let to = null; for (let r = 1; r <= 40 && !to; r += 1) for (let a = 0; a < 360; a += 15){ const q = gmOff(at, a, r); if (bits(q) !== null && walkable(q) && !inWater(q)){ to = q; break; } }
   if (!to) to = at; S.lat = to.lat; S.lng = to.lng; S.fl = 0; S.y = S.vy = 0; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } return !!to; }
 function rescAsk(){ RESC.st = "ask"; rescUI(); misUI && misUI(null);
-  hint("A bordo! Dove vuoi andare? Scrivilo nella barra in alto", 4200);
-  try{ gsIn.value = ""; gsIn.focus(); gsF.classList.add("ask"); }catch(e){} }
+  try{ openBig(); }catch(e){} setTimeout(() => hint("A bordo! Tocca sulla mappa dove vuoi andare", 4200), 50); }
 function rescDest(p){ if (RESC.st !== "ask" && RESC.st !== "ride") return false; RESC.dest = { lat: p.lat, lng: p.lng, name: p.name || "" }; RESC.st = "ride"; RESC.best = 1e9; RESC.bestT = performance.now(); gsF.classList.remove("ask");
   hint("Il barcaiolo ti porta " + (p.name ? "a " + p.name : "lì") + " · puoi saltare il tragitto o… tirargli un pugno e prenderti la barca", 4600); rescUI(); return true; }
 function rescSkip(){ if (RESC.st !== "ride" || !RESC.dest) return; const d = RESC.dest; rescRelease(); S.lat = d.lat; S.lng = d.lng; S.fl = 0; S.y = S.vy = 0; S.swim = false;
@@ -4276,7 +4291,7 @@ const GS = { t: 0, seq: 0, list: [] };
 const gsIn = $("#gsIn"), gsRes = $("#gsRes"), gsF = $("#gs");
 const fmtM = m => m < 1000 ? Math.round(m) + " m" : (m / 1000).toFixed(1).replace(".", ",") + " km";
 const distTo = p => { const k = gmM(S.lat); return Math.hypot((p.lat - S.lat) * k.y, (p.lng - S.lng) * k.x); };
-async function gsSearch(q){
+async function gsSearch(q){ return;   // ricerca tolta: niente ricerche (pesanti) nel gioco
   const my = ++GS.seq, out = [], add = L => (L || []).forEach(r => { if (r && isFinite(r.lat) && !out.some(o => distTo(o) >= 0 && Math.abs(o.lat - r.lat) < 3e-4 && Math.abs(o.lng - r.lng) < 3e-4)) out.push(r); });
   try{ if (typeof civicoSearch === "function") add(await civicoSearch(q)); }catch(e){}
   try{ if (typeof localSearch === "function") add(localSearch(q)); }catch(e){}

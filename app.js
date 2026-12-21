@@ -7356,15 +7356,17 @@ function drawFuel(){ if (CV_GTV) return; /* in GTVenice non serve */
     return { type: "Feature", properties: { i, hk: s._hk, nome: s.nome || s.marca || "Distributore", img: fuelImg(pr ? pr.toFixed(3).replace(".", ",") : "—", k, s.terra) }, geometry: { type: "Point", coordinates: [s.lng, s.lat] } }; }) });
 }
 async function loadFuel(force){
-  try{ const o = await api("rpc/fuel_overrides", { method: "POST", body: {} }); if (Array.isArray(o)){ FUEL_OVR = o; store.set("ln_fuel_ovr", o); } }catch(e){}
-  const c = store.get("ln_fuel2", { at: 0 }); if (!force && Date.now() - c.at < 3600e3 && FUEL.length){ drawFuel(); return; }
+  if (!CV_GTV || force) try{ const o = await api("rpc/fuel_overrides", { method: "POST", body: {} }); if (Array.isArray(o)){ FUEL_OVR = o; store.set("ln_fuel_ovr", o); } }catch(e){}
+  // nel gioco i prezzi bastano una volta al mese (si aggiornano insieme alla mappa); in Naviga ogni ora
+  const c = store.get("ln_fuel2", { at: 0 }); if (CV_GTV && !FUEL.length && c.s && c.s.length) FUEL = c.s;
+  if (!force && Date.now() - c.at < (CV_GTV ? 30 * 864e5 : 3600e3) && FUEL.length){ drawFuel(); return; }
   try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/carburanti?v=" + Math.floor(Date.now() / 600000), { cache: "no-store" }, 60000), j = await r.json();
     if (j && Array.isArray(j.s)){ FUEL = j.s.filter(x => !/bunker/i.test(x.nome || "")); store.set("ln_fuel2", { at: Date.now(), s: FUEL, agg: j.at }); } }catch(e){}
   drawFuel();
 }
 // i prezzi si riprendono ogni mezz'ora e quando riapri l'app (non solo all'avvio)
-setInterval(() => { if (!document.hidden) loadFuel(); }, 30 * 60000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - (store.get("ln_fuel2", { at: 0 }).at || 0) > 3600e3) loadFuel(); });
+setInterval(() => { if (!document.hidden && !CV_GTV) loadFuel(); }, 30 * 60000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !CV_GTV && Date.now() - (store.get("ln_fuel2", { at: 0 }).at || 0) > 3600e3) loadFuel(); });
 function openFuel(s){
   { const E = typeof EDITS !== "undefined" && EDITS.get("benzinai|hk=" + s._hk); if (E) s = Object.assign({}, s, E.n ? { nome: E.n } : {}, E.lat != null ? { lat: E.lat, lng: E.lng } : {}); }   // nome e posto decisi da tropss
   const k = fuelKind(), b = (BOATS.find(x => x.id === boatId) || {}), eur = v => v ? v.toFixed(3).replace(".", ",") + " €/l" : "—";
@@ -12763,7 +12765,8 @@ async function offStart(manuale){
   const reg = await navigator.serviceWorker.ready; if (!reg.active) return;
   try{ if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
   OFF = { fatte: 0, tot: 0, attivo: true }; offPaint();
-  reg.active.postMessage({ t: "precache-data", urls: OFF_DATA });
+  reg.active.postMessage({ t: "precache-data", urls: OFF_DATA, force: true });   // dati che non cambiano: riscaricati solo qui, una volta al mese insieme alla mappa
+  if (CV_GTV) try{ loadFuel(true); }catch(e){}   // nel gioco i prezzi dei distributori si aggiornano insieme alla mappa
   reg.active.postMessage({ t: "precache", style: STYLE_VECTOR });
   if (manuale) toast("Scarico la mappa di Venezia e della laguna sul telefono…");
 }
@@ -12786,7 +12789,8 @@ setTimeout(async () => { try{
 // in automatico solo col Wi-Fi (per non consumare i giga), una volta al mese
 setTimeout(() => { const c = navigator.connection, wifi = c && (c.type === "wifi" || c.type === "ethernet") && !c.saveData;
   try{ if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); }catch(e){}
-  if (wifi && Date.now() - store.get("ln_offmap", 0) > 30 * 864e5) offStart(false); }, 20000);
+  // GTVenice: tutta la laguna anche senza Wi-Fi (il gioco ne ha bisogno), sempre una volta al mese e non col risparmio dati
+  if ((wifi || (CV_GTV && !(c && c.saveData))) && Date.now() - store.get("ln_offmap", 0) > 30 * 864e5) offStart(false); }, CV_GTV ? 8000 : 20000);
 (function(){ const b = document.getElementById("pfOff"); if (!b) return; setTimeout(offPaint, 1500);
   b.onclick = async () => { const mb = await offMB();
     openSheet(`<h3>📥 Mappa e dati sul telefono</h3>
