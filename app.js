@@ -17485,14 +17485,13 @@ function ptGeos(T, L, W){
   // pilastrini di pietra ai capi e in cima, sui due lati
   [-1, 1].forEach(sz => [-L / 2 + .2, 0, L / 2 - .2].forEach(x => { const y = top(x) + .06, z = sz * (W / 2 - .14);
     out.stone.push(box(x - .17, x + .17, y, y + 1.05, z - .17, z + .17, WHITE)); out.stone.push(box(x - .22, x + .22, y + 1.05, y + 1.16, z - .22, z + .22, CAP)); }));
-  // ringhiera: nastro verticale lungo il cordolo, tra un pilastrino e l'altro, alto 1 m
-  [-1, 1].forEach(sz => [[-L / 2 + .37, -.17], [.17, L / 2 - .37]].forEach(([x0, x1]) => { if (x1 - x0 < .3) return;
-    const m = 16, pos = [], uv = [], z = sz * (W / 2 - .14); let s = 0, px = x0, py = top(x0);
-    for (let i = 0; i <= m; i++){ const x = x0 + (x1 - x0) * i / m, yb = top(x) + .06; s += Math.hypot(x - px, yb - py); px = x; py = yb; pos.push([x, yb, s]); }
-    const P3 = [], U = []; for (let i = 0; i < m; i++){ const A = pos[i], B = pos[i + 1];
-      const q = [[A[0], A[1], A[2], 0], [B[0], B[1], B[2], 0], [B[0], B[1] + 1, B[2], 1], [A[0], A[1], A[2], 0], [B[0], B[1] + 1, B[2], 1], [A[0], A[1] + 1, A[2], 1]];
-      q.forEach(v => { P3.push(v[0], v[1], z); U.push(v[2] / 1.0, v[3]); }); }
-    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P3, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); out.rail.push(g); }));
+  // ringhiera in ferro battuto vera (non più texture: da lontano diventava righe bianche e nere): corrimano, traversi e sbarre ogni 20 cm
+  const IRON = new T.Color(0x171717), Mx = new T.Matrix4(), Qz = new T.Quaternion(), ZA = new T.Vector3(0, 0, 1), V1 = new T.Vector3(), S1 = new T.Vector3();
+  const bar = (ax, ay, bx, by, z, t) => { const len = Math.hypot(bx - ax, by - ay); if (len < .01) return; const g = new T.BoxGeometry(len + t, t, t).toNonIndexed();
+    Qz.setFromAxisAngle(ZA, Math.atan2(by - ay, bx - ax)); Mx.compose(V1.set((ax + bx) / 2, (ay + by) / 2, z), Qz, S1.set(1, 1, 1)); g.applyMatrix4(Mx); out.stone.push(col(g, IRON)); };
+  [-1, 1].forEach(sz => [[-L / 2 + .37, -.17], [.17, L / 2 - .37]].forEach(([x0, x1]) => { if (x1 - x0 < .3) return; const z = sz * (W / 2 - .14), m = 8;
+    [[.98, .05], [.3, .03], [.12, .035]].forEach(([dy, t]) => { for (let i = 0; i < m; i++){ const a = x0 + (x1 - x0) * i / m, b = x0 + (x1 - x0) * (i + 1) / m; bar(a, top(a) + .06 + dy, b, top(b) + .06 + dy, z, t); } });
+    const n = Math.max(1, Math.round((x1 - x0) / .2)); for (let i = 1; i < n; i++){ const x = x0 + (x1 - x0) * i / n, y = top(x) + .06; bar(x, y + .12, x, y + .98, z, .022); } }));
   return out;
 }
 // fonde geometrie (non indicizzate) con gli attributi in comune
@@ -17551,7 +17550,7 @@ function pontiTick(){
   const old = PONTI.g; const G = new T.Group(); G.name = "ponti";
   if (acc.brick.length){ G.add(new T.Mesh(ptMerge(T, acc.brick, [["position", 3], ["normal", 3], ["uv", 2]]), M.brick));
     G.add(new T.Mesh(ptMerge(T, acc.stone, [["position", 3], ["normal", 3], ["color", 3]]), M.stone));
-    G.add(new T.Mesh(ptMerge(T, acc.rail, [["position", 3], ["normal", 3], ["uv", 2]]), M.rail)); }
+    if (acc.rail.length) G.add(new T.Mesh(ptMerge(T, acc.rail, [["position", 3], ["normal", 3], ["uv", 2]]), M.rail)); }
   ["brick", "stone", "rail"].forEach(k => acc[k].forEach(g => g.dispose()));
   if (old){ SAL.scene.remove(old); old.children.forEach(m => m.geometry.dispose()); }
   PONTI.g = G; PONTI.n = list.length; SAL.scene.add(G); SAL.O = SAL.O || SAL_O; SAL.any = true;
