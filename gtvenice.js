@@ -380,7 +380,18 @@ const map = EMB ? EMB.map : new maplibregl.Map({ container: "map", style: STYLE_
 // orizzonte più lontano (richiesta di Pietro): MapLibre taglia la mappa all'85% della distanza dell'orizzonte vero, che con la telecamera
 // bassa del gioco è ~200 m; al 99,5% si vede fino a ~800 m a piedi e 1,2-3 km in barca. Vale per tutte le mappe della pagina (la mappa grande è dall'alto: non cambia niente)
 const HORIZ_K = .995;
-try{ const TP = Object.getPrototypeOf(map.transform); if (!TP.__gtvH){ TP.__gtvH = 1; TP.getHorizon = function(){ return Math.tan(Math.PI / 2 - this._pitch) * this.cameraToCenterDistance * HORIZ_K; }; } }catch(e){}
+try{ const TP = Object.getPrototypeOf(map.transform); if (!TP.__gtvH){ TP.__gtvH = 1;
+  // Con il centro prospettico spostato in su (padding sotto: prima persona che mira verso terra) MapLibre 4 sbaglia la distanza massima
+  // (`farZ` in `_calcMatrices`: 2·atan(h/C)·(0,5 + offset.y/2h) diventa piccolissimo o negativo) e taglia tutto il lontano: in alto
+  // restava una fascia grigia senza mappa. Durante `_calcMatrices`, se l'offset è verso l'alto, si dà un orizzonte che rende quel
+  // calcolo uguale a quello senza offset (la profondità del lontano non dipende dal centro prospettico).
+  const C0 = TP._calcMatrices; TP._calcMatrices = function(){ let oy = 0; try{ oy = this.centerOffset.y; }catch(e){} this.__oy = oy < -.5 ? oy : 0; try{ return C0.apply(this, arguments); } finally { this.__oy = 0; } };
+  TP.getHorizon = function(){ const C = this.cameraToCenterDistance, h0 = Math.tan(Math.PI / 2 - this._pitch) * C * HORIZ_K, oy = this.__oy;
+    if (!oy || !(h0 > 0)) return h0;
+    const want = Math.atan(h0 / C), g = h => 2 * Math.atan(h / C) * (.5 + oy / (2 * h));
+    let lo = -oy / 1 + 1e-6, hi = Math.max(-oy, h0) * 4 + 1e4; for (let i = 0; i < 40 && g(hi) < want; i++) hi *= 2;
+    for (let i = 0; i < 40; i++){ const m = (lo + hi) / 2; if (g(m) < want) lo = m; else hi = m; }
+    return hi; }; } }catch(e){}
 let styled = !!EMB;
 const fallback = EMB ? 0 : setTimeout(() => { if (!styled) map.setStyle(STYLE_RASTER); }, 9000);
 map.on("error", e => { if (!styled && e && e.error && /style|json/i.test(String(e.error.message || ""))){ clearTimeout(fallback); map.setStyle(STYLE_RASTER); } });
