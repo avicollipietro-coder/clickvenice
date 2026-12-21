@@ -2908,6 +2908,7 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
   setTimeout(() => { applyNight(true); applyLandColors(); applyWaterColor(); loadWaterColor(); }, 0);
   // foto satellitare (sotto a tutti i nostri strati)
@@ -17387,6 +17388,22 @@ function verdeTick(){
   tr.count = cr.count = L.length; VERDE.n = L.length;
   [tr, cr].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
   try{ map.triggerRepaint(); }catch(e){}
+}
+/* ---------- nave da crociera ormeggiata alla Stazione Marittima (modello «CruiseShip» del LowPoly Ship Pack di Quaternius, CC0, OpenGameArt) ----------
+   navi/crociera.glb: già in metri (250 × 36 m, alta 63 m), prua verso +z; si carica una volta, nel livello sal3d */
+const NAVE = { lat: 45.43593, lng: 12.30891, h: 30.9, draft: 7, g: null, loading: false };
+function naveTick(){
+  if (!map || !SAL.T || !SAL.scene) return;
+  if (NAVE.g){ if (NAVE.g.parent !== SAL.scene){ SAL.scene.add(NAVE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } return; }
+  if (NAVE.loading || map.getZoom() < 13.5) return; NAVE.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("navi/crociera.glb?v=1")).then(gl => {
+    const T = SAL.T, P = new T.Group(); P.name = "nave";
+    gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material, c = m0.color ? m0.color.clone() : new T.Color(1, 1, 1);
+      if (!m0.map && c.r > .5 && c.g > .5 && c.b > .5) c.setRGB(.96, .96, .95);   // il grigio chiaro del modello diventa il bianco delle navi
+      o.material = new T.MeshLambertMaterial({ color: c, map: m0.map || null }); });
+    P.add(gl.scene); P.position.set(vdE(NAVE.lng), -NAVE.draft, -vdN(NAVE.lat)); P.rotation.y = Math.PI - NAVE.h * Math.PI / 180;
+    NAVE.g = P; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
+  }).catch(e => { console.warn("nave", e); setTimeout(() => { NAVE.loading = false; }, 30000); });
 }
 /* ---------- Tullio Abbate Ritmo Mare (la barca di tropss, foto dicembre 2026) e Mercury 90 2 tempi ---------- */
 const mbIsRitmo = b => /abbate/i.test((b && b.bbBrand) || "") && /ritmo/i.test((b && b.model) || "");
