@@ -420,6 +420,8 @@ if (EMB){ setInterval(lite, 4000); EMB.pos = S; }
 
 /* ---------- personaggio (three.js nella mappa) ---------- */
 const scene = new THREE.Scene(), man = new THREE.Group(); man.scale.setScalar(MAN_K); scene.add(man);
+// livello dell'acqua 50 cm sotto la fondamenta (richiesta di Pietro): barche, scie, onde e chi nuota stanno nel gruppo abbassato `WGRP`
+const WL = -.5, WGRP = new THREE.Group(); WGRP.position.y = WL; scene.add(WGRP);
 scene.add(new THREE.HemisphereLight(0xfff4e6, 0x5a4a40, 1.6));
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-3, 6, 4); scene.add(sun);
 const blob = new THREE.Mesh(new THREE.CircleGeometry(.42, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false }));
@@ -867,7 +869,7 @@ function installEngine(B, m){
   B.dv = Object.assign({}, B.dv, { hp: m.hp, kg: kgBase + m.kg, snd: m.snd }); B.engKg = m.kg; B.engBuy = m.name; B.engBrand = m.brand || "Mercury"; saveGame();
 }
 function addBoat(spec, at, h, pier, extra){
-  const m = boatModel(spec); if (!m) return null; const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); scene.add(g);
+  const m = boatModel(spec); if (!m) return null; const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); WGRP.add(g);
   const dv = Object.assign({}, m.userData.drive || { kg: 700, C: 170, hp: 40, trim: 6 });
   const B = { g, m, lat: at.lat, lng: at.lng, h, ph: Math.random() * 6, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, name: spec.name, pier, deck: (m.userData.hy || .5) * BOAT_K,
     helm: m.userData.helm, eng: m.userData.eng, home: { lat: at.lat, lng: at.lng }, dv, vmax: dv.C * Math.sqrt(dv.hp / dv.kg) / 3.6, v: 0, thr: 0, steer: 0, trim: 0, pitch: 0, roll: 0, porp: 0, spec, owned: true };
@@ -1597,7 +1599,7 @@ function biaModel(){
     const g = new THREE.ShapeGeometry(fl); g.rotateX(Math.PI / 2); const p = g.attributes.position, uv = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++){ uv[i * 2] = p.getX(i) / 3; uv[i * 2 + 1] = p.getZ(i) / 3; } g.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
     const m = new THREE.Mesh(g, M.cem); m.position.y = .03; G.add(m); }
-  plane(3.5, 9.5, -1.5, 19, -.4, new THREE.MeshLambertMaterial({ color: 0x2f7177 }));   // acqua (anche appena fuori dalla bocca)
+  plane(3.5, 9.5, -1.5, 19, WL + .03, new THREE.MeshLambertMaterial({ color: 0x2f7177 }));   // acqua (anche appena fuori dalla bocca)
   // muri della darsena (pietra) giù fino all'acqua e bordo d'acciaio della banchina
   [[3.5, 0, 3.5, 19], [9.5, 0, 9.5, 19], [3.5, 19, 9.5, 19]].forEach(([a, b, c, d]) => { seg(a, b, c, d, -1.1, 1.13, .12, M.pietra); seg(a, b, c, d, -.02, .07, .2, 0x3c4146); });
   for (let d = 2; d < 19; d += 4){ [3.62, 9.38].forEach(x => { const f = new THREE.Mesh(new THREE.CylinderGeometry(.18, .18, .5, 10), cm(0x1b1b1b)); f.rotation.x = Math.PI / 2; f.position.set(x, -.2, -d); G.add(f); }); }   // parabordi
@@ -2079,7 +2081,7 @@ function takeGun(){ const G = NPC.gunDrop; if (!G) return;
 }
 /* barche NPC: girano da sole dove c'è acqua (sonde davanti a ventaglio), rallentano in curva, evitano rive, bricole e altre barche */
 function npcBoatsBuild(){ NPC.boats = []; if (/[?&]nonpc=1/.test(location.search)) return; (NPC.preBoats || []).forEach((m, i) => { if (!m) return;
-  const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); g.visible = false; scene.add(g);
+  const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); g.visible = false; WGRP.add(g);
   NPC.boats.push({ spec: (NPC.defs || (NPC.defs = npcBoatDefs()))[i], g, m, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 4, cruise: 3.5 + (i % 4) * 1.6, ph: i * 2.1, placed: false, dec: 0, want: 0, npc: true }); }); }
 function npcBoatSpawn(B){
   for (let t = 0; t < 40; t++){ const a = Math.random() * 360, r = 40 + Math.random() * 260, p = gmOff(S, a, r);
@@ -2386,10 +2388,10 @@ function misSetup(){
     try{ if (R && R.pts && R.pts.length > 1) store.set("ln_gtv_mispath", { k: ck, P: R.pts.map(q => Array.isArray(q) ? [+q[0].toFixed(6), +q[1].toFixed(6)] : [+q.lat.toFixed(6), +q.lng.toFixed(6)]) }); }catch(e){} }
   MIS.path = misPath(R); if (!MIS.path || MIS.path.len < 200){ misFail("Percorso per il Tronchetto non trovato"); return; }
   MIS.v = 0;
-  const mk = spec => { const m = boatModel(spec); const g = new THREE.Group(); if (m){ m.scale.setScalar(BOAT_K); g.add(m); } scene.add(g); return { g, m, L: m ? m.userData.len * BOAT_K : 5 }; };
+  const mk = spec => { const m = boatModel(spec); const g = new THREE.Group(); if (m){ m.scale.setScalar(BOAT_K); g.add(m); } WGRP.add(g); return { g, m, L: m ? m.userData.len * BOAT_K : 5 }; };
   MIS.pat = mk(SP.pat); MIS.cof = mk(SP.cof); MIS.cofSpec = SP.cof; MIS.patSpec = SP.pat;
   MIS.s = MIS.pat.L / 2 + MIS_ROPE + MIS.cof.L + .5;   // il Cofano parte proprio davanti al Tortuga, la patana poco avanti
-  MIS.rope = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 6), new THREE.MeshLambertMaterial({ color: 0xf2c21b })); scene.add(MIS.rope);
+  MIS.rope = new THREE.Mesh(new THREE.CylinderGeometry(.035, .035, 1, 6), new THREE.MeshLambertMaterial({ color: 0xf2c21b })); WGRP.add(MIS.rope);
   MIS.beam = new THREE.Mesh(new THREE.CylinderGeometry(.9, .9, 40, 12, 1, true), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: .35, depthWrite: false })); scene.add(MIS.beam);
   MIS.sign = misSign(); MIS.signAt = gmOff(exit, (toShore + 180) % 360, 1.2); scene.add(MIS.sign);
   S.hdg = S.yaw = toShore; MIS.st = "steal"; MIS.cut = false; MIS.tStart = performance.now();
@@ -2539,7 +2541,7 @@ function rescTick(dt, now){
 const COP_SPEC = () => Object.assign({}, (SELVA_BOATS.find(s => /Pilotin|Cruiser|Sun Deck/.test(s.spec.bbCat + " " + s.name)) || SELVA_BOATS[SELVA_BOATS.length - 1]).spec,
   { noAvatar: false, name: "Polizia Locale", colorHull: "#1c2b55", colorStripe: "#f4f4f4", engBrand: "Yamaha", engModel: "F200", hp: 200 });
 function copMake(i){
-  const m = boatModel(COP_SPEC()); if (!m) return null; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); scene.add(g);
+  const m = boatModel(COP_SPEC()); if (!m) return null; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); WGRP.add(g);
   const L = m.userData.len * BOAT_K, Bw = m.userData.beam * BOAT_K, top = (m.userData.hy || .6) * BOAT_K * 2.2;
   const bar = new THREE.Group(), red = new THREE.MeshBasicMaterial({ color: 0x0a2cff }), red2 = new THREE.MeshBasicMaterial({ color: 0x0a2cff });
   const a = new THREE.Mesh(new THREE.BoxGeometry(.22, .14, .5), red), b = new THREE.Mesh(new THREE.BoxGeometry(.22, .14, .5), red2); a.position.z = -.28; b.position.z = .28; bar.add(a, b);
@@ -2611,7 +2613,7 @@ function gondModel(men){
 const GOND_SPEC = { name: "Gondola", bbCat: "Gondola", oar: true };
 function gondNpcBuild(){
   if (/[?&]nonpc=1/.test(location.search)) return;
-  for (let i = 0; i < 10; i++){ const m = gondModel(1); if (!m) return; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g);
+  for (let i = 0; i < 10; i++){ const m = gondModel(1); if (!m) return; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
     NPC.boats.push({ spec: GOND_SPEC, g, m, L: 10.8 * BOAT_K, Bw: 1.4 * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 1.5, cruise: 1.2 + (i % 4) * .2, ph: i * 1.7, placed: false, dec: 0, want: 0, npc: true, gond: true }); }
 }
 // 5 gondole ormeggiate di fianco al pontile di bordo della darsena, lato laguna
@@ -2625,7 +2627,7 @@ function gondDarsena(){
   for (let i = 0; i < 5; i++){ let s = 4 + i * (L + 1.6); if (s + L > tot) break; let q = segs[0]; for (const z of segs){ if (s <= z.len){ q = z; break; } s -= z.len; }
     const mid = gmOff(q.a, q.out, Math.min(q.len, s + L / 2));
     const toBasin = bearOf(mid, c0), side = angDiff(q.out, toBasin) > 0 ? -90 : 90, at = gmOff(mid, (q.out + side + 360) % 360, 1.2 + Bw / 2 + .4);
-    const m = i ? tpl.clone(true) : tpl; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); scene.add(g);
+    const m = i ? tpl.clone(true) : tpl; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); WGRP.add(g);
     const dv = Object.assign({}, GOND_DRIVE);
     boats.push({ g, m, lat: at.lat, lng: at.lng, h: q.out, ph: i * 1.3, L, Bw, name: "Gondola", pier: mid, deck: .5 * BOAT_K, helm: null, eng: null, home: { lat: at.lat, lng: at.lng, h: q.out },
       spec: GOND_SPEC, spec0: GOND_SPEC, dv, dv0: Object.assign({}, dv), vmax: dv.C * Math.sqrt(dv.hp / dv.kg) / 3.6, v: 0, thr: 0, steer: 0, trim: 0, pitch: 0, roll: 0, porp: 0,
@@ -2668,7 +2670,7 @@ function aliPrepare(now){
 }
 function aliStart(P){
   if (ALI.list.length) return; ALI.path = misPath({ pts: P }); if (!ALI.path) return; const tpl = aliModel();
-  for (let i = 0; i < 10; i++){ const m = i ? tpl.clone(true) : tpl, g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g);
+  for (let i = 0; i < 10; i++){ const m = i ? tpl.clone(true) : tpl, g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
     ALI.list.push({ g, off: ALI.path.len * i / 10, dir: i % 2 ? -1 : 1, L: 16 * BOAT_K, Bw: 3.6 * BOAT_K, lat: 0, lng: 0, h: 0 }); }
 }
 function aliTick(dt, now){
@@ -3322,8 +3324,8 @@ function boatHitAt(ll, y, skip){ const k = gmM(S.lat);
   const test = B => { if (!B || B === S.boat || B === skip || B.sink || B.gone || B.placed === false || !B.lat || !B.L) return null;
     const e = (ll.lng - B.lng) * k.x, n = (ll.lat - B.lat) * k.y, r = B.h * Math.PI / 180, u = e * Math.sin(r) + n * Math.cos(r), w = e * Math.cos(r) - n * Math.sin(r);
     const L2 = B.L / 2, W2 = B.Bw / 2, inb = /taxi|vizianello|entro/i.test((B.name || "") + " " + ((B.spec && B.spec.engType) || ""));
-    if (Math.abs(u) <= L2 && Math.abs(w) <= W2 && y < 1.25 * BOAT_K + .3){ return { B, eng: inb && u < -L2 + 1.8 * BOAT_K && Math.abs(w) < .9 * BOAT_K }; }
-    if (!inb && !B.gond && u < -L2 && u > -L2 - .75 * BOAT_K && Math.abs(w) < .38 * BOAT_K && y < 1.35 * BOAT_K) return { B, eng: true };   // fuoribordo dietro lo specchio
+    if (Math.abs(u) <= L2 && Math.abs(w) <= W2 && y - WL < 1.25 * BOAT_K + .3){ return { B, eng: inb && u < -L2 + 1.8 * BOAT_K && Math.abs(w) < .9 * BOAT_K }; }
+    if (!inb && !B.gond && u < -L2 && u > -L2 - .75 * BOAT_K && Math.abs(w) < .38 * BOAT_K && y - WL < 1.35 * BOAT_K) return { B, eng: true };   // fuoribordo dietro lo specchio
     return null; };
   for (const B of boats){ const h = test(B); if (h) return h; }
   for (const B of NPC.boats){ const h = test(B); if (h) return h; }
@@ -3456,7 +3458,7 @@ function step(now){
   model.rotation.z = S.boat ? 0 : S.lean;
   rig.update(dt, S.cl ? 0 : S.y > 0 ? S.v * .5 : S.v, !S.cl && S.y > .05, SPD, S.swim, S.boat ? (S.boat.helm && S.boat.helm.type === "volante" ? "volante" : "manetta") : null, S.cl ? (S.cl.st === "vault" ? "vault" : "ik") : null);
   model.position.y = S.y + rig.lift;
-  S.swimY = (S.swimY || 0) + ((S.swim ? SWIM_Y : 0) - (S.swimY || 0)) * Math.min(1, dt * 6);
+  S.swimY = (S.swimY || 0) + ((S.swim ? WL + SWIM_Y : 0) - (S.swimY || 0)) * Math.min(1, dt * 6);
   if (!S.boat){ const gy = S.cl ? 0 : S.fl > .2 ? .04 : onPier(S) ? .1 : S.swimY + (S.swim ? Math.sin(now / 420) * .03 : 0); man.position.y = S.fl + gy;
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
   fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun);
@@ -3823,7 +3825,7 @@ function moorBoats_(){
       if (rnd() > .66) continue;
       const v = Math.floor(rnd() * tpls.length) % tpls.length, tpl = tpls[v] || TL, c = gmOff(ax, h, gap + L / 2);
       // il modello vero si clona solo quando la barca ti è vicina (`boatEnsure`): clonarle tutte all'avvio costava 3-15 s sul telefono
-      const g = new THREE.Group(); g.visible = false; scene.add(g);
+      const g = new THREE.Group(); g.visible = false; WGRP.add(g);
       const dv = Object.assign({}, tpl.userData.drive || { kg: 700, C: 159, hp: 40, trim: 6 });
       boats.push({ g, m: null, tpl, eng: null, lat: c.lat, lng: c.lng, h, ph: rnd() * 6, L, Bw, name: "Cofano MT 530", pier: ax, deck: (tpl.userData.hy || .5) * BOAT_K,
         helm: tpl.userData.helm, home: { lat: c.lat, lng: c.lng, h }, spec: FLEET[v], spec0: FLEET[v], dv, dv0: Object.assign({}, dv), vmax: dv.C * Math.sqrt(dv.hp / dv.kg) / 3.6,
@@ -3835,7 +3837,7 @@ function moorBoats_(){
     if (tt){ const a = { lat: DARS_EDGE[1][0], lng: DARS_EDGE[1][1] }, b = { lat: DARS_EDGE[2][0], lng: DARS_EDGE[2][1] }, out = bearOf(a, b), inn = (out + 270) % 360;
       const TL = tt.userData.len * BOAT_K, TB = tt.userData.beam * BOAT_K, dv0 = Object.assign({}, tt.userData.drive || driveOf(TAXI_SPEC));
       [22, 22 + TL + 6].forEach((s, i) => { const ax = gmOff(a, out, s + TL / 2), c = gmOff(ax, inn, 1.2 + TB / 2 + .35);
-        const m = i ? tt.clone(true) : tt; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; scene.add(g);
+        const m = i ? tt.clone(true) : tt; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
         const eng = m.getObjectByName("engPiv"), h = (out + 180) % 360;
         boats.push({ g, m, lat: c.lat, lng: c.lng, h, ph: rnd() * 6, L: TL, Bw: TB, name: "Taxi Vizianello", pier: gmOff(ax, inn, .3), deck: (tt.userData.hy || .5) * BOAT_K,
           helm: tt.userData.helm, eng, home: { lat: c.lat, lng: c.lng, h }, spec: TAXI_SPEC, spec0: TAXI_SPEC, dv: Object.assign({}, dv0), dv0, vmax: dv0.C * Math.sqrt(dv0.hp / dv0.kg) / 3.6,
@@ -3843,7 +3845,7 @@ function moorBoats_(){
   { const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(.09, .11, 4.4, 6), wm(0x3a2d22), poles.length), M = new THREE.Matrix4();
     poles.forEach((q, i) => { const [x, z] = loc(q); M.makeTranslation(x, .9, z); pm.setMatrixAt(i, M); }); pm.frustumCulled = false; dk.add(pm); }
   // copie leggere per colore
-  LOD.g = new THREE.Group(); scene.add(LOD.g); LOD.lists = tpls.map(() => []);
+  LOD.g = new THREE.Group(); WGRP.add(LOD.g); LOD.lists = tpls.map(() => []);
   boats.forEach(B => { if (B.lodV != null) LOD.lists[B.lodV].push(B); });   // i taxi non hanno copie leggere
   LOD.im = tpls.map((tpl, v) => { const geo = LOD.geo[v] || (tpl && lodGeo(tpl)); const n = LOD.lists[v].length; if (!geo || !n) return null;
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), n); im.frustumCulled = false; LOD.g.add(im); LOD.lists[v].forEach((B, i) => { B.lodI = i; }); return im; });
@@ -3871,8 +3873,11 @@ function lodTick(now){
   LOD.im.forEach(im => { if (im) im.instanceMatrix.needsUpdate = true; });
 }
 function lodPos(){ if (!LOD.g) return; const k = gmM(S.lat); LOD.g.position.set((DARS_O.lng - S.lng) * k.x, 0, -(DARS_O.lat - S.lat) * k.y); }
-const WATER = { g: null, lat: 0, lng: 0, mat: new THREE.MeshLambertMaterial({ color: 0x2f7d86, transparent: true, opacity: .93, depthWrite: false }) };
+const WATER = { g: null, lat: 0, lng: 0, mat: new THREE.MeshLambertMaterial({ color: 0x2f7d86, transparent: true, opacity: .93, depthWrite: false }),
+  occ: new THREE.MeshBasicMaterial({ colorWrite: false }), wall: new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }) };
 WATER.mat.polygonOffset = true; WATER.mat.polygonOffsetFactor = -1;
+// per i ponticelli di app.js: c'è acqua qui? (null = tessera non ancora pronta); i ponti contano come acqua
+window.GTV_WET = (lat, lng) => { const p = { lat, lng }, b = bits(p); if (b === null) return null; return !!(b & 1) || basinHas(p); };
 function waterBuild(){ const _t0 = performance.now(); try{ return waterBuild_(); }finally{ const ms = performance.now() - _t0; slowNote("gioco:waterBuild", ms); } }
 function waterBuild_(){
   const N = 100, C = 2, half = N * C / 2, k = gmM(S.lat), P = [];   // 200 × 200 m a celle di 2 m
@@ -3889,20 +3894,37 @@ function waterBuild_(){
   const SW = new Uint8Array(N * N);
   for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2){ const c = j * N + i; if (OPEN[c] && OPEN[c + 1] && OPEN[c + N] && OPEN[c + N + 1]) SW[c] = SW[c + 1] = SW[c + N] = SW[c + N + 1] = 1; }
   if (!LAG.off) lagBuild(N, C, half, OPEN, SW); else if (SW.fill) SW.fill(0);   // onde di laguna spente (Pietro: davano lampi neri)
+  // rive dritte: campo «acqua» ai vertici (media di 3 × 3 campioni a ±0,9 m, i ponti contano come acqua) e quadrati che marciano a quota 0,5
+  const V = N + 1, F = new Float32Array(V * V), q = { lat: 0, lng: 0 };
+  const wetAt = (e, n) => { q.lat = S.lat + n / k.y; q.lng = S.lng + e / k.x; const b = bits(q);
+    if (b !== null && (b & 1)) return 1; if (basinHas(q)) return 1;
+    if (BIA.A && BIA.g){ const Lb = biaLocal(q); if (Lb.x > 3.6 && Lb.x < 9.4 && Lb.d > -3 && Lb.d < 19.5) return 1; } return 0; };
+  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const e = -half + i * C, n = half - j * C; let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += wetAt(e + di * .9, n + dj * .9); F[j * V + i] = a / 9; }
+  const Wp = [], Lp = [], Sg = [], X = i => -half + i * C, Z = j => -(half - j * C);
   for (let j = 0; j < N; j++){
-    let run = -1;
+    let rw = -1, rl = -1;   // file di quadrati tutti acqua / tutti terra unite in un rettangolo
     for (let i = 0; i <= N; i++){
-      let w = false;
-      if (i < N){ w = !!WET[j * N + i] && !SW[j * N + i]; }
-      if (w && run < 0) run = i;
-      if (!w && run >= 0){ const x0 = -half + run * C, x1 = -half + i * C, z0 = -(half - j * C), z1 = -(half - (j + 1) * C);
-        P.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0); run = -1; any = true; }
+      let full = 0; if (i < N){ const c = [F[j * V + i], F[j * V + i + 1], F[(j + 1) * V + i + 1], F[(j + 1) * V + i]]; full = c.every(v => v >= .5) ? 1 : c.every(v => v < .5) ? -1 : 0;
+        if (!full){ const P4 = [[X(i), Z(j), c[0]], [X(i + 1), Z(j), c[1]], [X(i + 1), Z(j + 1), c[2]], [X(i), Z(j + 1), c[3]]], wp = [], lp = [], cut = [];
+          for (let t = 0; t < 4; t++){ const A = P4[t], B = P4[(t + 1) % 4]; (A[2] >= .5 ? wp : lp).push([A[0], A[1]]);
+            if ((A[2] >= .5) !== (B[2] >= .5)){ const f = (.5 - A[2]) / (B[2] - A[2]), m = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]; wp.push(m); lp.push(m); cut.push(m); } }
+          const fan = (pp, out) => { for (let t = 1; t + 1 < pp.length; t++) out.push(pp[0][0], 0, pp[0][1], pp[t][0], 0, pp[t][1], pp[t + 1][0], 0, pp[t + 1][1]); };
+          fan(wp, Wp); fan(lp, Lp); for (let t = 0; t + 1 < cut.length; t += 2) Sg.push(cut[t], cut[t + 1]); } }
+      if (full === 1 && rw < 0) rw = i; if (full !== 1 && rw >= 0){ Wp.push(X(rw), 0, Z(j), X(rw), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rw), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rw = -1; }
+      if (full === -1 && rl < 0) rl = i; if (full !== -1 && rl >= 0){ Lp.push(X(rl), 0, Z(j), X(rl), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rl), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rl = -1; }
     }
   }
-  if (WATER.g){ scene.remove(WATER.g); WATER.g.geometry.dispose(); WATER.g = null; }
-  WATER.lat = S.lat; WATER.lng = S.lng; if (!any) return;
-  const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); geo.computeVertexNormals();
-  WATER.g = new THREE.Mesh(geo, WATER.mat); WATER.g.frustumCulled = false; WATER.g.renderOrder = -1; scene.add(WATER.g);
+  if (WATER.g){ scene.remove(WATER.g); WATER.g.traverse(o => o.geometry && o.geometry.dispose()); WATER.g = null; }
+  WATER.lat = S.lat; WATER.lng = S.lng; if (!Wp.length) return;
+  const G = new THREE.Group(), mk = (arr, mat, ro, y) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.position.y = y; G.add(m); return m; };
+  mk(Lp, WATER.occ, -3, -.03);           // terra invisibile: nasconde l'acqua bassa che passerebbe sotto la fondamenta
+  mk(Wp, WATER.mat, -1, WL + .04);       // acqua
+  // muri delle rive: pietra d'Istria in cima, mattoni, alghe vicino all'acqua
+  if (Sg.length){ const P = [], Cc = [], band = [[.02, -.14, [.93, .91, .86]], [-.14, WL + .12, [.55, .36, .27]], [WL + .12, WL - .3, [.2, .26, .2]]];
+    for (let t = 0; t < Sg.length; t += 2){ const a = Sg[t], b = Sg[t + 1]; band.forEach(([y0, y1, c]) => { P.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y0, a[1], b[0], y1, b[1], a[0], y1, a[1]); for (let r = 0; r < 6; r++) Cc.push(c[0], c[1], c[2]); }); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, WATER.wall); m.frustumCulled = false; G.add(m); }
+  WATER.g = G; scene.add(G);
 }
 /* ---------- onde di laguna (moto ondoso di fondo, non delle barche): solo dove l'acqua è lontana dalle rive ----------
    apertura 0 entro ~45 m dalla riva (rii, Canal Grande), 1 da ~95 m; onde da bora (nord-est) di 14, 9 e 6 m, ~25 cm.
@@ -3941,7 +3963,7 @@ function waterTick(){
   if (!S.placed) return;
   const k = gmM(S.lat), e = (WATER.lng - S.lng) * k.x, n = (WATER.lat - S.lat) * k.y;
   if (!WATER.g && !WATER.tried || Math.hypot(e, n) > 35){ WATER.tried = true; waterBuild(); return; }
-  if (WATER.g) WATER.g.position.set((WATER.lng - S.lng) * k.x, .04, -(WATER.lat - S.lat) * k.y);
+  if (WATER.g) WATER.g.position.set((WATER.lng - S.lng) * k.x, 0, -(WATER.lat - S.lat) * k.y);
   lagTick();
 }
 setInterval(() => { WATER.tried = false; }, 3000);   // tessere arrivate dopo: si riprova
@@ -4225,7 +4247,7 @@ function rooInit(){
   const N = ROO.N; ROO.p = new Float32Array(N * 3); ROO.v = new Float32Array(N * 3); ROO.life = new Float32Array(N); ROO.max = new Float32Array(N);
   // gocce: piccole sfere bianche, tutte in un solo disegno (InstancedMesh); sbiadiscono rimpicciolendosi
   ROO.mesh = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(.16 * MAN_K, 0), new THREE.MeshBasicMaterial({ color: 0xeef8ff, transparent: true, opacity: .8, depthWrite: false }), N);
-  ROO.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ROO.mesh.frustumCulled = false; ROO.mesh.renderOrder = 3; ROO.mesh.count = N; ROO.m4 = new THREE.Matrix4(); for (let i = 0; i < N; i++){ ROO.max[i] = -1; ROO.mesh.setMatrixAt(i, ROO.m4.makeScale(0, 0, 0)); } scene.add(ROO.mesh);
+  ROO.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); ROO.mesh.frustumCulled = false; ROO.mesh.renderOrder = 3; ROO.mesh.count = N; ROO.m4 = new THREE.Matrix4(); for (let i = 0; i < N; i++){ ROO.max[i] = -1; ROO.mesh.setMatrixAt(i, ROO.m4.makeScale(0, 0, 0)); } WGRP.add(ROO.mesh);
 }
 function rooTick(dt){
   const B = S.boat;
@@ -4262,7 +4284,7 @@ function wakeInit(){
   for (let i = 0; i < N - 1; i++) for (let j = 0; j < 4; j++){ const a = i * 5 + j, b = a + 1, c = a + 5, d = c + 1; idx.push(a, c, b, b, c, d); }
   geo.setIndex(idx);
   WAKE.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-  WAKE.mesh.frustumCulled = false; WAKE.mesh.renderOrder = 1; scene.add(WAKE.mesh);
+  WAKE.mesh.frustumCulled = false; WAKE.mesh.renderOrder = 1; WGRP.add(WAKE.mesh);
 }
 const WAKE_PROF = [[-1, 0], [-.55, 1], [0, .55], [.55, 1], [1, 0]];   // da sinistra a destra: bordo, cresta, schiuma dell'elica, cresta, bordo
 function wakeTick(dt){
@@ -4395,7 +4417,7 @@ function waveDraw(){
     g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(M * 4), 4).setUsage(THREE.DynamicDrawUsage));
     g.setIndex(new THREE.BufferAttribute(new Uint32Array(M * 4), 1).setUsage(THREE.DynamicDrawUsage));
     WAVE.mesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
-    WAVE.mesh.frustumCulled = false; WAVE.mesh.renderOrder = 1; scene.add(WAVE.mesh); }
+    WAVE.mesh.frustumCulled = false; WAVE.mesh.renderOrder = 1; WGRP.add(WAVE.mesh); }
   const g = WAVE.mesh.geometry, P = g.attributes.position.array, C = g.attributes.color.array, I = g.index.array; let v = 0, ii = 0;
   for (const cr0 of cr){ let run = -1;
     for (let i = 0; i < cr0.L.length; i++){ const q = cr0.L[i], far = Math.abs(q.e) > 250 || Math.abs(q.n) > 250;
@@ -4638,7 +4660,7 @@ async function brPrep(){
 function brWater(p, rmax){ const ok = q => waterOk(q) && [0, 90, 180, 270].every(a => waterOk(gmOff(q, a, 2.2)));
   if (ok(p)) return p; for (let r = 2; r <= (rmax || 40); r += 2) for (let a = 0; a < 360; a += 20){ const q = gmOff(p, a, r); if (ok(q)) return q; } return p; }
 function brBoat(tpl, spec, v, p, h, kind){
-  const g = new THREE.Group(); g.visible = false; scene.add(g); const dv = Object.assign({}, tpl.userData.drive);
+  const g = new THREE.Group(); g.visible = false; WGRP.add(g); const dv = Object.assign({}, tpl.userData.drive);
   const B = { g, m: null, tpl, eng: null, lat: p.lat, lng: p.lng, h, ph: Math.random() * 6, L: tpl.userData.len * BOAT_K, Bw: tpl.userData.beam * BOAT_K, name: spec.name, pier: null,
     deck: (tpl.userData.hy || .5) * BOAT_K, helm: tpl.userData.helm, home: { lat: p.lat, lng: p.lng, h }, spec, spec0: spec, dv, dv0: Object.assign({}, dv), vmax: dv.C * Math.sqrt(dv.hp / dv.kg) / 3.6,
     v: 0, thr: 0, steer: 0, trim: dv.trim, pitch: 0, roll: 0, porp: 0, lodV: v, full: false, tank: 22, fuel: 22, br: kind, noSave: true };
@@ -4651,13 +4673,13 @@ function brPlace(){
   const P = BR.me.kind === "cof" ? brBoat(BR.cofT, BR_COF, 0, me, BR.me.h, "cof") : brBoat(BR.patT, BR_PAT, 1, me, BR.me.h, "pat");
   BR.cof = BR.cofAt.map(c => brBoat(BR.cofT, BR_COF, 0, brNode(c.i), c.h, "cof"));
   // copie leggere: 0 = cofani, 1 = patane libere (la tua + 120 posti per quelle che verranno lasciate)
-  LOD.g = new THREE.Group(); scene.add(LOD.g); LOD.lists = [[], []];
+  LOD.g = new THREE.Group(); WGRP.add(LOD.g); LOD.lists = [[], []];
   boats.forEach(B => { if (B.lodV != null) LOD.lists[B.lodV].push(B); });
   LOD.im = [BR.geo.cof, BR.geo.pat].map((geo, v) => { const n = LOD.lists[v].length; if (!geo || !n) return null;
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), n + (v ? 120 : 0)); im.frustumCulled = false; LOD.g.add(im);
     LOD.lists[v].forEach((B, i) => { B.lodI = i; }); im.count = n; return im; });
   // NPC: patane per colore, cofani, teste di chi nuota (un posto per NPC in ognuno, scala 0 = nascosto)
-  BR.ng = new THREE.Group(); scene.add(BR.ng); const N = BR.npcs.length;
+  BR.ng = new THREE.Group(); WGRP.add(BR.ng); const N = BR.npcs.length;
   BR.nim = BR.geo.npc.map(geo => brIM(geo, N)); BR.ncof = brIM(BR.geo.npcCof, N);
   { const hg = new THREE.SphereGeometry(.16, 8, 6), cols = new Float32Array(hg.attributes.position.count * 3); for (let i = 0; i < cols.length; i += 3){ cols[i] = 1; cols[i + 1] = .45; cols[i + 2] = .1; }
     hg.setAttribute("color", new THREE.BufferAttribute(cols, 3)); BR.nswim = brIM(hg, N); }
@@ -4665,7 +4687,7 @@ function brPlace(){
   BR.wall = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 160, 1, true), new THREE.MeshBasicMaterial({ color: 0x9fb3c6, transparent: true, opacity: .34, side: THREE.DoubleSide, depthWrite: false }));
   BR.wall.frustumCulled = false; BR.wall.renderOrder = 5; scene.add(BR.wall);
   BR.ring = new THREE.Mesh(new THREE.RingGeometry(.994, 1, 160), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .55, side: THREE.DoubleSide, depthWrite: false }));
-  BR.ring.rotation.x = -Math.PI / 2; BR.ring.frustumCulled = false; scene.add(BR.ring);
+  BR.ring.rotation.x = -Math.PI / 2; BR.ring.frustumCulled = false; WGRP.add(BR.ring);
   // a bordo della tua patana, assetto già giusto
   S.lat = P.lat; S.lng = P.lng; S.hdg = S.yaw = P.h; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
   boardNear = P; boardToggle(); P.trim = Math.min(P.dv.trim, TRIM_GO(P.dv.trim)); try{ trimShow(); }catch(e){}
@@ -4819,7 +4841,7 @@ function brTick(dt, now){
   if (now - (BR.nearT || 0) > 300){ BR.nearT = now;
     const near = BR.npcs.filter(o => o.alive && o.st === "boat").map(o => [Math.hypot((o.lng - S.lng) * k.x, (o.lat - S.lat) * k.y), o]).filter(x => x[0] < 140).sort((a, b) => a[0] - b[0]).slice(0, 6).map(x => x[1]);
     BR.npcs.forEach(o => { const f = near.includes(o); if (f && o.g && o.gk !== o.kind){ scene.remove(o.g); o.g = null; o.m = null; }
-      if (f && !o.g){ const tp = o.kind === "cof" ? BR.npcCofT || BR.cofT : BR.npcT[o.col] || BR.patT; o.m = tp.clone(true); o.m.scale.setScalar(BOAT_K); o.g = new THREE.Group(); o.g.add(o.m); scene.add(o.g); o.gk = o.kind; }
+      if (f && !o.g){ const tp = o.kind === "cof" ? BR.npcCofT || BR.cofT : BR.npcT[o.col] || BR.patT; o.m = tp.clone(true); o.m.scale.setScalar(BOAT_K); o.g = new THREE.Group(); o.g.add(o.m); WGRP.add(o.g); o.gk = o.kind; }
       if (!f && o.g){ scene.remove(o.g); o.g = null; o.m = null; } o.full = f; }); BR.near = near; }
   // disegno: modelli veri e copie leggere (posizioni rispetto a BR_C; il gruppo segue te)
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(BOAT_K, BOAT_K, BOAT_K), z0 = new THREE.Vector3(0, 0, 0), one = new THREE.Vector3(1, 1, 1), Pv = new THREE.Vector3();

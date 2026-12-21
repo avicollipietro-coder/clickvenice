@@ -17479,15 +17479,23 @@ function ptMerge(T, list, attrs){
 // ponti da fare: linee «bridge» delle tessere attorno, dritte e corte, fuori dalle zone già fatte e lontane dagli imbarcaderi
 function ptFind(c, R){
   let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation", filter: ["==", ["get", "brunnel"], "bridge"] }); }catch(e){ return null; }
-  const ce = vdE(c.lng), cn = vdN(c.lat), list = [];
+  const ce = vdE(c.lng), cn = vdN(c.lat), list = [], WET = window.CV_GTV && typeof window.GTV_WET === "function" ? window.GTV_WET : null;
   const skipBox = Object.keys(BR_DEFS).map(brBox).concat([SLU_BOX]);
   const stops = SAL_DYN.filter(z => /^actv_/.test(z.id)).map(z => [vdE((z.box[0] + z.box[2]) / 2), vdN((z.box[1] + z.box[3]) / 2)]);
   F.forEach(f => { const g = f.geometry; if (!g) return; const Ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
     const cl = f.properties && f.properties.class; if (/rail|motorway|trunk|primary|ferry|pier/.test(cl || "")) return;
     Ls.forEach(cs => { if (!cs || cs.length < 2) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]);
       let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-      const A = P[0], B = P[P.length - 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < PT_MIN || L > PT_MAX || len > L * 1.12) return;
-      const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; if (Math.hypot(m[0] - ce, m[1] - cn) > R) return;
+      const A = P[0], B = P[P.length - 1]; let L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2 || L > 30 || len > L * 1.12) return;
+      let m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; if (Math.hypot(m[0] - ce, m[1] - cn) > R) return;
+      // nel gioco: lunghezza = larghezza vera del canale sotto il ponte (acqua delle tessere) + 0,9 m di spalla per parte, centrato sul canale
+      if (WET){ const ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, at = t => WET(SAL_O.lat + (m[1] + uy * t) / VD_KY, SAL_O.lng + (m[0] + ux * t) / VD_KX);
+        let t0 = null; for (let d = 0; d <= L / 2 + 2 && t0 === null; d += .5) for (const sg of [1, -1]){ const w = at(sg * d); if (w === null) return; if (w){ t0 = sg * d; break; } }
+        if (t0 === null) return;   // sotto non c'è acqua: non è un ponte su un canale
+        let a = t0, b = t0; while (a > t0 - 25){ const w = at(a - .4); if (w === null) return; if (!w) break; a -= .4; } while (b < t0 + 25){ const w = at(b + .4); if (w === null) return; if (!w) break; b += .4; }
+        const wd = b - a + .4; if (wd < 1.5 || wd > PT_MAX - 2) return;
+        m = [m[0] + ux * (a + b) / 2, m[1] + uy * (a + b) / 2]; L = wd + 1.8; }
+      else if (L < PT_MIN || L > PT_MAX) return;
       const ll = [SAL_O.lng + m[0] / VD_KX, SAL_O.lat + m[1] / VD_KY];
       if (skipBox.some(b => ll[0] > b[0] && ll[0] < b[2] && ll[1] > b[1] && ll[1] < b[3])) return;
       if (stops.some(s => Math.hypot(s[0] - m[0], s[1] - m[1]) < 30)) return;
@@ -17509,7 +17517,7 @@ function pontiTick(){
   const key = list.map(p => Math.round(p.m[0]) + "," + Math.round(p.m[1])).sort().join(";");
   PONTI.at = [ce, cn]; if (key === PONTI.keys) return; PONTI.keys = key;
   const M = ptMats(T), acc = { brick: [], stone: [], rail: [] }, Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [];
-  list.forEach(p => { const L = p.L + .6, parts = ptGeos(T, L, PT_W);
+  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), parts = ptGeos(T, L, PT_W);
     Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1));
     ["brick", "stone", "rail"].forEach(k => parts[k].forEach(g => { g.applyMatrix4(Mx); acc[k].push(g); }));
     // lastre per camminarci sopra nel gioco (stessa curva del piano)
