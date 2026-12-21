@@ -180,6 +180,7 @@ const UI_CSS = `
   #bTalk.pump,html.gtvBoat #bTalk.pump{background:#d9822b}
   #shop .shH{margin:14px 4px 4px;font:800 11px/1.2 system-ui;letter-spacing:.08em;color:#8aa;opacity:.9}
   html.gtvBoat #btns{display:none}
+  html.gtvCar #btns, html.gtvCar #ammo, html.gtvCar #bAds, html.gtvCar #bReload{display:none!important}
   #trim .tb{height:40px;border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
   #trim .tb:active{background:rgba(255,255,255,.18)}
   #trimL{font:italic 900 9px/1.1 system-ui;letter-spacing:.06em;text-align:center;color:#fff;padding:3px 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:linear-gradient(0deg,rgba(18,163,97,.55) var(--tp,0%),transparent var(--tp,0%))}
@@ -324,7 +325,7 @@ const UI_HTML = `
   <div id="bar"><i></i></div>
   <button id="go">GIOCA</button>
   <button id="cred">CREDITI</button>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.</small>
 </div>
 
 <div id="info"><div>
@@ -335,7 +336,7 @@ const UI_HTML = `
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
   </ul>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.</small>
   <button id="bClose">Torna a giocare</button>
 </div></div>
 
@@ -686,6 +687,92 @@ function ambTick(dt, now){
     const pw = .4 + .6 * Math.log10(o.hp / 30 + 1), g = AMB_VOL.eng * pw * (.25 + .75 * rn) * Math.min(1, 6 / Math.max(6, o.d)) * Math.max(0, 1 - o.d / 90);
     V.g.gain.setTargetAtTime(v < .3 ? g * .3 : g, t, .15); }
 }
+/* ---------- strade del Lido per le macchine (dati/strade-lido.json, OpenStreetMap) e supercar da guidare ----------
+   Strade: vie per auto tra l'aeroporto Nicelli e Santa Maria Elisabetta (terziarie, residenziali, di servizio…) come nastri d'asfalto con le
+   righe bianche, disegnate entro ~450 m da te e rifatte ogni 80 m. Supercar: «Race Future» del Car Kit di Kenney (CC0), una davanti
+   all'aeroporto Nicelli e una a Santa Maria Elisabetta; si guida con la stessa levetta delle barche (su = gas, giù = freno/retro, lati = sterzo). */
+const ROAD = { d: null, segs: null, grid: null, g: null, lat: 0, lng: 0, O: { lat: 45.422, lng: 12.377 }, kx: 111320 * Math.cos(45.422 * Math.PI / 180), ky: 111320 };
+const ROAD_BOX = [12.362, 45.412, 12.392, 45.432];
+fetch("dati/strade-lido.json?v=1").then(r => r.json()).then(d => { ROAD.d = d; roadIndex(); }).catch(() => {});
+function roadIndex(){ const R = ROAD, segs = [], grid = new Map(), C = 20;
+  R.d.r.forEach(([w, br, ow, g]) => { for (let i = 1; i < g.length; i++){ const ax = (g[i - 1][1] - R.O.lng) * R.kx, ay = (g[i - 1][0] - R.O.lat) * R.ky, bx = (g[i][1] - R.O.lng) * R.kx, by = (g[i][0] - R.O.lat) * R.ky;
+    const s = segs.length; segs.push([ax, ay, bx, by, w / 2, ow, i === 1, i === g.length - 1]);
+    for (let x = Math.floor((Math.min(ax, bx) - 8) / C); x <= Math.floor((Math.max(ax, bx) + 8) / C); x++) for (let y = Math.floor((Math.min(ay, by) - 8) / C); y <= Math.floor((Math.max(ay, by) + 8) / C); y++){ const k = x + "," + y; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(s); } } });
+  R.segs = segs; R.grid = grid; }
+// sei su una strada? (distanza dal tratto più vicino minore della mezza larghezza + 0,4 m)
+function roadAt(p){ const R = ROAD; if (!R.grid) return false; const x = (p.lng - R.O.lng) * R.kx, y = (p.lat - R.O.lat) * R.ky, l = R.grid.get(Math.floor(x / 20) + "," + Math.floor(y / 20)); if (!l) return false;
+  for (const s of l){ const [ax, ay, bx, by, hw] = R.segs[s], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
+    if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < hw + .4) return true; } return false; }
+function roadNearBox(){ return S.lng > ROAD_BOX[0] - .005 && S.lng < ROAD_BOX[2] + .005 && S.lat > ROAD_BOX[1] - .004 && S.lat < ROAD_BOX[3] + .004; }
+function roadBuild(){
+  const R = ROAD; if (R.g){ scene.remove(R.g); R.g.traverse(o => o.geometry && o.geometry.dispose()); R.g = null; }
+  R.lat = S.lat; R.lng = S.lng; if (!roadNearBox()) return;
+  const ox = (S.lng - R.O.lng) * R.kx, oy = (S.lat - R.O.lat) * R.ky, A = [], Ln = [], quad = (arr, p, y) => { arr.push(p[0], y, -p[1], p[2], y, -p[3], p[4], y, -p[5], p[0], y, -p[1], p[4], y, -p[5], p[6], y, -p[7]); };
+  for (const [ax0, ay0, bx0, by0, hw, ow, st, en] of R.segs){ const ax = ax0 - ox, ay = ay0 - oy, bx = bx0 - ox, by = by0 - oy;
+    if (Math.min(Math.hypot(ax, ay), Math.hypot(bx, by)) > 470) continue;
+    const L = Math.hypot(bx - ax, by - ay); if (L < .05) continue; const ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
+    quad(A, [ax + nx * hw, ay + ny * hw, bx + nx * hw, by + ny * hw, bx - nx * hw, by - ny * hw, ax - nx * hw, ay - ny * hw], .02);
+    // giunto tondo sull'estremo (così le curve e gli incroci non hanno buchi)
+    for (let k = 0; k < 10; k++){ const a0 = k * Math.PI / 5, a1 = (k + 1) * Math.PI / 5; A.push(bx, .02, -by, bx + Math.cos(a1) * hw, .02, -(by + Math.sin(a1) * hw), bx + Math.cos(a0) * hw, .02, -(by + Math.sin(a0) * hw)); }
+    if (st) for (let k = 0; k < 10; k++){ const a0 = k * Math.PI / 5, a1 = (k + 1) * Math.PI / 5; A.push(ax, .02, -ay, ax + Math.cos(a1) * hw, .02, -(ay + Math.sin(a1) * hw), ax + Math.cos(a0) * hw, .02, -(ay + Math.sin(a0) * hw)); }
+    // righe: tratteggio in mezzo sulle strade a doppio senso larghe, righe continue ai bordi sulle strade grandi
+    const line = (off, w, dash) => { for (let s = 0; s < L; s += dash ? 6 : L){ const e = Math.min(L, s + (dash ? 3 : L)), p0x = ax + ux * s + nx * off, p0y = ay + uy * s + ny * off, p1x = ax + ux * e + nx * off, p1y = ay + uy * e + ny * off;
+      quad(Ln, [p0x + nx * w, p0y + ny * w, p1x + nx * w, p1y + ny * w, p1x - nx * w, p1y - ny * w, p0x - nx * w, p0y - ny * w], .03); } };
+    if (hw >= 2.9 && !ow) line(0, .07, true);
+    if (hw >= 3.4){ line(hw - .35, .06, false); line(-hw + .35, .06, false); } }
+  if (!A.length) return;
+  const G = new THREE.Group(), mk = (arr, mat, ro) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; G.add(m); };
+  if (!R.mat){ R.mat = new THREE.MeshLambertMaterial({ color: 0x3c3f43, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    R.lmat = new THREE.MeshLambertMaterial({ color: 0xeeeeea, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }); }
+  mk(A, R.mat, -2); if (Ln.length) mk(Ln, R.lmat, -2);
+  R.g = G; scene.add(G);
+}
+function roadTick(){ const R = ROAD; if (!R.segs) return; const k = gmM(S.lat), d = Math.hypot((S.lat - R.lat) * k.y, (S.lng - R.lng) * k.x);
+  if ((!R.g && roadNearBox() && d > 5) || d > 80){ roadBuild(); }
+  if (R.g) R.g.position.set((R.lng - S.lng) * k.x, 0, -(R.lat - S.lat) * k.y); }
+// supercar
+const CAR_K = 1.7 * MAN_K;
+const CARS = { glb: null, list: [], spawned: false };
+const CAR_SPOTS = [{ lat: 45.426538, lng: 12.381666, h: 52.8, at: "aeroporto Nicelli" }, { lat: 45.418052, lng: 12.369854, h: 81.2, at: "Santa Maria Elisabetta" }];
+const CAR_SND = { t: 4, cyl: 8, idle: 950, max: 8000, rough: .12, dark: .3 };
+new GLTFLoader().load("gtvenice/supercar.glb?v=1", g => { CARS.glb = g.scene; }, undefined, () => {});
+function carSpawn(){ if (CARS.spawned || !CARS.glb || BR.on) return; CARS.spawned = true;
+  CAR_SPOTS.forEach(sp => { const m = CARS.glb.clone(true), G = new THREE.Group(), inner = new THREE.Group(); inner.add(m); inner.rotation.y = Math.PI / 2; m.scale.setScalar(CAR_K); G.add(inner); G.visible = false; scene.add(G);
+    m.traverse(o => { if (o.isMesh){ o.castShadow = false; if (o.material && o.material.isMeshStandardMaterial){ o.material = o.material.clone(); o.material.metalness = .35; o.material.roughness = .35; } } });
+    const wh = {}; ["front-left", "front-right", "back-left", "back-right"].forEach(n => { const w = m.getObjectByName("wheel-" + n); if (w){ w.rotation.order = "YXZ"; wh[n] = w; } });
+    CARS.list.push({ car: true, name: "Supercar", lat: sp.lat, lng: sp.lng, h: sp.h, v: 0, thr: 0, steer: 0, vent: 0, g: G, inner, wh, L: 2.66 * CAR_K, Bw: 1.2 * CAR_K, vmax: 330 / 3.6, dv: { snd: CAR_SND, hp: 620 }, home: sp }); }); }
+function carTick(dt){
+  if (!CARS.spawned){ carSpawn(); return; } const k = gmM(S.lat);
+  for (const C of CARS.list){ const e = (C.lng - S.lng) * k.x, n = (C.lat - S.lat) * k.y, d = Math.hypot(e, n); C.g.visible = d < 400; if (!C.g.visible) continue;
+    C.g.position.set(e, 0, -n); C.g.rotation.y = (90 - C.h) * Math.PI / 180;
+    // assetto: si siede in accelerazione, si inclina in curva
+    C.inner.rotation.z = (C.inner.rotation.z || 0) + ((C.acc || 0) * -.004 - (C.inner.rotation.z || 0)) * Math.min(1, dt * 5);
+    C.inner.rotation.x = (C.inner.rotation.x || 0) + (C.steer * C.v * .004 - (C.inner.rotation.x || 0)) * Math.min(1, dt * 5);
+    const spin = C.v / (.3 * CAR_K) * dt; for (const n2 in C.wh){ const w = C.wh[n2]; w.rotation.x += spin; if (n2.startsWith("front")) w.rotation.y = C.steer; } } }
+function carBlocked(p){ const b = bits(p); if (roadAt(p)) return false; if (b === null) return true; if (b & 4) return false; return !!(b & 2) || !!(b & 1); }
+function carDrive(C, dt, ix, iy){
+  const onR = roadAt(C), vtop = onR ? C.vmax : 70 / 3.6; let a = 0;
+  if (iy > .05) a = C.v < -.3 ? 14 * iy : iy * (C.v < 28 ? 10 : 10 * 28 / C.v);   // 0-100 in ~3 s
+  else if (iy < -.05) a = C.v > .3 ? 14 * iy : 5 * iy;                               // freno, poi retromarcia
+  C.thr = Math.max(0, iy); C.acc = a;
+  C.v += a * dt; const drag = (iy > .05 ? 0 : .8) + .00045 * C.v * C.v + (onR ? 0 : 2.2); if (Math.abs(C.v) < drag * dt) C.v = 0; else C.v -= Math.sign(C.v) * drag * dt;
+  C.v = Math.max(-25 / 3.6, C.v); if (C.v > vtop) C.v = Math.max(vtop, C.v - 9 * dt);
+  const maxS = .6 / (1 + Math.abs(C.v) / 12); C.steer += (ix * maxS - C.steer) * Math.min(1, dt * 6);
+  C.h = (C.h + C.v / (1.52 * CAR_K) * Math.tan(C.steer) * dt * 180 / Math.PI + 360) % 360;
+  const nx = gmOff(C, C.h, C.v * dt), nose = gmOff(nx, C.h, Math.sign(C.v || 1) * C.L * .48);
+  if (!carBlocked(nx) && !carBlocked(nose)){ C.lat = nx.lat; C.lng = nx.lng; }
+  else { const sp = Math.abs(C.v); if (sp > 8){ try{ hurt((sp * 3.6 - 30) / 90, "auto"); }catch(e){} if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } C.v *= -.25; }
+  // investire i passanti
+  if (Math.abs(C.v) > 3){ const k = gmM(C.lat); for (const n of NPC.peds){ if (!n.placed || !n.alive) continue; if (Math.hypot((n.lat - C.lat) * k.y, (n.lng - C.lng) * k.x) < C.L * .5){ try{ npcDamage(n, 100); }catch(e){} } } }
+  S.lat = C.lat; S.lng = C.lng; S.hdg = C.h; S.v = 0;
+}
+function carEnter(C){ S.car = C; S.v = 0; S.y = S.vy = 0; S.swim = false; S.hdg = S.yaw = C.h; man.visible = false; if (S.cam){ S.cam.lat = C.lat; S.cam.lng = C.lng; }
+  document.documentElement.classList.add("gtvCar"); try{ SND.start(C).catch(() => {}); }catch(e){} hint("Al volante della supercar: levetta su per accelerare, giù per frenare, ai lati per sterzare", 3200); boardShown = ""; boardTick(); }
+function carExit(){ const C = S.car; if (!C || Math.abs(C.v) > 2) return; try{ SND.stop(); }catch(e){} S.car = null; C.v = 0; C.thr = 0; C.steer = 0; man.visible = true;
+  let to = null; for (const side of [-90, 90]) for (const r of [C.Bw / 2 + .8, C.Bw / 2 + 1.6]){ const q = gmOff(C, (C.h + side + 360) % 360, r); if (!to && bits(q) !== null && !blockedAt(q, 0) && !inWater(q)) to = q; }
+  if (!to) to = gmOff(C, (C.h + 270) % 360, C.Bw / 2 + .8);
+  S.lat = to.lat; S.lng = to.lng; S.hdg = S.yaw = C.h; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
+  document.documentElement.classList.remove("gtvCar"); hint("Sei sceso dalla macchina"); boardShown = ""; boardTick(); }
 /* ---------- schei: i soldi del giocatore (in alto a destra, accanto alla velocità; salvati sul telefono e, con l'account, sugli altri telefoni) ---------- */
 S.schei = Math.max(0, Math.round(+store.get("ln_gtv_schei", 50) || 0));
 function scheiShow(){ const el = $("#scheiV"); if (el) el.textContent = S.schei.toLocaleString("it-IT"); }
@@ -3202,6 +3289,7 @@ $("#misNo").addEventListener("click", e => { e.stopPropagation(); $("#misCard").
 function tpGo(to){
   if (MIS.on){ hint("Non durante la missione", 1800); return; } if (S.pass || RESC.st){ hint("Non mentre ti portano in barca", 1800); return; }
   try{ closeBig(); }catch(_){} S.cruise = null;
+  if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){ console.warn(e); } }
   if (S.boat){ S.boat.v = 0; try{ boardToggle(); }catch(e){ console.warn(e); } }
   if (HOUSE.in) try{ houseExit(); }catch(e){} if (BIA.in) try{ biaExit(); }catch(e){}
   S.swim = false; S.cl = null; S.fl = 0; S.y = S.vy = 0;
@@ -3240,7 +3328,7 @@ function hint(t, ms){ const h = $("#hint"); h.textContent = t; h.style.opacity =
    (al massimo zoom 21, oltre la mappa di base sul telefono non si disegna: su schermi bassi gli occhi stanno un po' più su).
    Il mirino sta sulla linea orizzontale degli occhi (5° sopra il centro dello schermo). Non vale in barca né arrampicandosi. */
 const FP = { fov: 60, eye: 1.62, shotT: 0, aim: -4, NPC_H: 1.76 };   // aim = mira in gradi sopra (+) o sotto (−) l'orizzonte; altezza degli NPC × MAN_K
-const fpActive = () => !!(VIEWS[S.view] && VIEWS[S.view].fp && !S.boat && !S.cl);
+const fpActive = () => !!(VIEWS[S.view] && VIEWS[S.view].fp && !S.boat && !S.car && !S.cl);
 function fpSet(on){
   if (on === FP.on) return; FP.on = on; document.documentElement.classList.toggle("gtvFP", on); if (!on){ GUN.adsOn = false; GUN.ads = 0; FP.fov = 60; }
   if (VIEWS[S.view] && VIEWS[S.view].fp){ S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; }   // in barca o arrampicandosi la prima persona lascia la visuale normale
@@ -3399,10 +3487,10 @@ function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true;
   if (hand){ man.updateMatrixWorld(true); const Pp = new THREE.Vector3(); hand.getWorldPosition(Pp); man.worldToLocal(Pp); m.position.set(Pp.x - .02, Pp.y - .03, Pp.z + .06); man.add(m); man.updateMatrixWorld(true); hand.attach(m); }
   GUN.hand = m; gunHud(); hint("Pistola di tropss: colpi infiniti", 2200); }
 /* tocco sullo schermo senza trascinare: spara (con la pistola) o pugno */
-function tapAction(){ if (!playing || S.boat || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
+function tapAction(){ if (!playing || S.boat || S.car || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
 function shoot(){
   if (!playing) return;
-  if (S.boat || S.cl || RESC.st === "ride") return;
+  if (S.boat || S.car || S.cl || RESC.st === "ride") return;
   if (!S.gun){ if (FP.on) hint("Ti serve una pistola: prendila a un vigile (un pugno)", 2400); return; }
   const now = performance.now(); if (now - GUN.shotT < 150 || GUN.rl > 0) return;
   if (GUN.inf) GUN.mag = GUN.cap; if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
@@ -3545,7 +3633,7 @@ function step(now){
       if (S.fwdT > .8 && !S.cruise){ S.cruise = { v: 1, rel: false }; if (navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(e){} } }
     else if (!S.cruise) S.fwdT = 0;
     const on = !!(S.cruise && S.cruise.rel); if (on !== S.cruiseOn){ S.cruiseOn = on; $("#cruise").classList.toggle("on", on); } }
-  const mag = playing && !S.boat && !S.pass ? Math.min(1, Math.hypot(ix, iy)) : 0, running = (S.runBtn || S.keys.run) && mag > .2;
+  const mag = playing && !S.boat && !S.car && !S.pass ? Math.min(1, Math.hypot(ix, iy)) : 0, running = (S.runBtn || S.keys.run) && mag > .2;
   // levetta poco spinta = cammina, tutta spinta = corsa, tasto Corri = scatto (tastiera: cammina, Maiusc = scatto)
   const keyb = S.keys.f || S.keys.b || S.keys.l || S.keys.r;
   let want = mag < .12 ? 0 : running ? rig.VS * 1.2 : keyb ? rig.VJ : mag < .6 ? rig.VW * Math.max(.5, mag / .6) : rig.VW + (rig.VJ - rig.VW) * Math.min(1, (mag - .6) / .3);
@@ -3573,12 +3661,12 @@ function step(now){
   }
   if (!S.cl && air && S.grabT > now) tryGrab(false);   // salto da fermo davanti al muro
   // il piano sotto i piedi (tetti, gru, bricole): se manca si cade, se è più su si sale
-  if (!S.cl && !S.boat && !S.pass){ const Z = feetZ(), f = floorAt(S, Z);
+  if (!S.cl && !S.boat && !S.car && !S.pass){ const Z = feetZ(), f = floorAt(S, Z);
     if (f !== undefined && Math.abs(f - S.fl) > 1e-3){ S.y = Math.max(0, (Z - f) / MAN_K); S.fl = f; } }
   // telecamera sempre alle spalle: segue la direzione del personaggio (più svelta quando ti muovi); se trascini la visuale, dopo 0,8 s torna dietro
   if (!FP.on && !T.look && now - (S.camT || 0) > 800) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
   // in acqua si nuota (non sulle passerelle, sui ponti o a bordo)
-  { const was = S.swim; S.swim = !S.boat && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
+  { const was = S.swim; S.swim = !S.boat && !S.car && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
     if (S.swim && !was){ S.swimY = S.swimY ?? 0; if (!S.swimHint){ S.swimHint = true; hint("Stai nuotando: avvicinati a una barca per salire a bordo", 3200); } if (navigator.vibrate) try{ navigator.vibrate(15); }catch(e){} } }
   // salto
   if (S.y > 0 || S.vy > 0){ S.vy -= GRAV * dt; S.y = Math.max(0, S.y + S.vy * dt); S.fallTop = Math.max(S.fallTop ?? -1e9, feetZ());
@@ -3586,12 +3674,14 @@ function step(now){
       if (drop > 4) hurt(S.fl < .2 && inWater(S) ? (drop - 12) / 30 : (drop - 4) / 14, "caduta"); } }
   else S.fallTop = null;
   if (S.boat){ boatDrive(S.boat, dt, ix, iy); S.v = 0; try{ SND.tick(dt, S.boat); }catch(e){} }
+  if (S.car){ carDrive(S.car, dt, ix, iy); try{ SND.tick(dt, S.car); }catch(e){} }
+  try{ roadTick(); carTick(dt); }catch(e){ console.warn("auto", e); }
   if (S.boat || WAKE.pts.length) wakeTick(dt);
   if (!BR.on){ try{ waveEmit(dt, now); if (S.boat) waveBoat(S.boat, dt, now); waveDraw(); }catch(e){ console.warn("onde", e); } }
   if (S.boat || ROO.mesh) rooTick(dt);
   routeTick(now);
   // personaggio: si inclina in curva come in un gioco vero
-  if (!S.boat) man.rotation.y = Math.PI - S.hdg * Math.PI / 180;
+  if (!S.boat && !S.car) man.rotation.y = Math.PI - S.hdg * Math.PI / 180;
   S.lean = (S.lean || 0) + (Math.max(-.22, Math.min(.22, S.turn * S.v * .00055)) - (S.lean || 0)) * Math.min(1, dt * 6);
   model.rotation.z = S.boat ? 0 : S.lean;
   rig.update(dt, S.cl ? 0 : S.y > 0 ? S.v * .5 : S.v, !S.cl && S.y > .05, SPD, S.swim, S.boat ? (S.boat.helm && S.boat.helm.type === "volante" ? "volante" : "manetta") : null, S.cl ? (S.cl.st === "vault" ? "vault" : "ik") : null);
@@ -3600,7 +3690,7 @@ function step(now){
   if (!S.boat){ const gy = S.cl ? 0 : S.fl > .2 ? .04 : onPier(S) ? .1 : S.swimY + (S.swim ? Math.sin(now / 420) * .03 : 0); man.position.y = S.fl + gy;
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
   fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun);
-  blob.visible = !FP.on && !S.boat && !S.swim && !(S.cl && S.cl.st !== "vault");
+  blob.visible = !FP.on && !S.boat && !S.car && !S.swim && !(S.cl && S.cl.st !== "vault");
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
@@ -3609,8 +3699,8 @@ function step(now){
   // telecamera a molla: segue con un filo di ritardo e si allarga quando corri
   if (!S.cam) S.cam = { lat: S.lat, lng: S.lng, z: 0 };
   const kc = Math.min(1, dt * 9); S.cam.lat += (S.lat - S.cam.lat) * kc; S.cam.lng += (S.lng - S.cam.lng) * kc;
-  S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
-  { const fz = feetZ(), falling = !S.boat && !S.cl && S.y * MAN_K > 2, tgt = S.boat ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
+  S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
+  { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
   { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;
     // in barca, visuale vicina (tasto occhio sopra il trim): telecamera al 30% della distanza (70% più vicina); lo zoom sale al massimo a 21
@@ -3636,8 +3726,9 @@ function step(now){
   // indicatori
   let kmh = Math.round(S.v * 3.6);
   if (S.boat) kmh = Math.round(Math.abs(S.boat.v) * 3.6);
+  if (S.car) kmh = Math.round(Math.abs(S.car.v) * 3.6);
   if (kmh !== S.kmh){ S.kmh = kmh; $("#sp").firstChild.nodeValue = kmh + " km/h"; }
-  { const md = S.boat ? "A BORDO" : S.cl ? CL_LBL[S.cl.st] : S.swim ? (kmh < 1 ? "A GALLA" : "NUOTA") : S.y > 0 ? (S.vy < -6 ? "CADUTA" : "SALTO") : kmh < 1 ? "FERMO" : S.v > rig.VS * SPD ? "SCATTO" : S.v > 3 ? "CORSA" : "CAMMINA"; if (md !== S.md){ S.md = md; $("#mode").textContent = md; } }
+  { const md = S.boat ? "A BORDO" : S.car ? "IN AUTO" : S.cl ? CL_LBL[S.cl.st] : S.swim ? (kmh < 1 ? "A GALLA" : "NUOTA") : S.y > 0 ? (S.vy < -6 ? "CADUTA" : "SALTO") : kmh < 1 ? "FERMO" : S.v > rig.VS * SPD ? "SCATTO" : S.v > 3 ? "CORSA" : "CAMMINA"; if (md !== S.md){ S.md = md; $("#mode").textContent = md; } }
   // fotogrammi al secondo (per misurare la fluidità)
   S.fpsN = (S.fpsN || 0) + 1; if (now - (S.fpsT || 0) > 1000){ const fps = Math.round(S.fpsN * 1000 / (now - (S.fpsT || now - 1000))), q = v => Math.round(v / Math.max(1, S.fpsN));
     $("#fps").textContent = fps + " fps"; $("#perf").textContent = `mappa ${q(PERF.map - PERF.me - PERF.d3)} · 3D ${q(PERF.d3)} · tu ${q(PERF.me)} · gioco ${q(PERF.js)} · app ${Math.round(PERF.long)} ms` + (SLOW.ms && now - SLOW.t < 10000 ? ` · lento: ${SLOW.n} ${Math.round(SLOW.ms)}` : "");
@@ -4127,17 +4218,21 @@ function boatDistP(B, p){ const k = gmM(p.lat), e = (p.lng - B.lng) * k.x, n = (
   return Math.hypot(Math.max(0, Math.abs(u) - B.L / 2), Math.max(0, Math.abs(w) - B.Bw / 2)); }
 let boardNear = null, boardShown = "";
 function boardTick(){
+  if (S.car){ const lab = Math.abs(S.car.v) < 2 ? "Scendi dalla macchina" : "";
+    if (boardShown !== "carOff" + lab){ boardShown = "carOff" + lab; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   if (S.boat){ const B = S.boat; S.lat = B.lat; S.lng = B.lng; S.hdg = B.h; S.v = 0;
     const lab = Math.abs(B.v) < 1.5 ? "Scendi dalla barca" : "";
     if (boardShown !== "off" + lab){ boardShown = "off" + lab; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   boardNear = null; let bd = 2;   // a 2 metri dalla barca compare il tasto
   if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in) boats.forEach(B => { if (B.sink || B.gone) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
   if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink || B.gond) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  const want = boardNear ? (boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
+  if (playing && !S.cl && S.fl < .5 && !BIA.in && !HOUSE.in) CARS.list.forEach(C => { if (!C.g.visible) return; const d = boatDist(C); if (d <= Math.max(bd, 1.5)){ bd = d; boardNear = C; } });
+  const want = boardNear ? (boardNear.car ? "car:" + CARS.list.indexOf(boardNear) : boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
   if (want === boardShown) return; boardShown = want;
-  BB.classList.remove("off"); BB.querySelector("span").textContent = "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
+  BB.classList.remove("off"); BB.querySelector("span").textContent = boardNear && boardNear.car ? "Sali in macchina" : "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
 }
-function boardToggle(){ S.cruise = null; if (boardNear && boardNear.npc && !S.boat){ const NB = npcSteal(boardNear); boardNear = NB; if (NB) hint("Barca rubata", 1800); }
+function boardToggle(){ S.cruise = null; if (S.car) return carExit(); if (boardNear && boardNear.car && !S.boat) return carEnter(boardNear);
+  if (boardNear && boardNear.npc && !S.boat){ const NB = npcSteal(boardNear); boardNear = NB; if (NB) hint("Barca rubata", 1800); }
   if (boardNear) boatEnsure(boardNear);
   if (S.boat){ const B = S.boat; if (Math.abs(B.v) >= 1.5) return;
     try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); liftHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.planed = false; if (!B.cap){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; } B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
@@ -4227,7 +4322,7 @@ const SND = { on: store.get("ln_gtv_audio", true) !== false, ctx: null, n: null,
   async start(B){
     const ctx = this.ensure(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); this.stop(true);
     if (B && (B.gond || (B.spec && B.spec.oar))) return;   // gondola: a remi, niente motore
-    const okW = await this.wk; if (S.boat !== B) return;
+    const okW = await this.wk; if (S.boat !== B && S.car !== B) return;
     const P = (B.dv && B.dv.snd) || { t: 4, cyl: 3, idle: 850, max: 6000, rough: .3, dark: .5 }, hp = (B.dv && B.dv.hp) || 40;
     const n = { P, vol: (.55 + .35 * Math.log10(hp / 30 + 1)) * .16 }, t = ctx.currentTime;
     // voce del motore: scoppi → passa-basso (smorzato dall'acqua, si apre coi giri) → corpo dello scarico (~120 Hz) → taglio dei bassissimi
