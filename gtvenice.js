@@ -97,7 +97,7 @@ const UI_CSS = `
   #misCard em{font:italic 900 12px/1 system-ui;letter-spacing:.12em;color:#ffc400} #misCard b{display:block;font:italic 900 26px/1.1 system-ui;margin:6px 0 8px;text-transform:uppercase}
   #misCard .mb{display:flex;gap:10px;margin-top:14px} #misCard button{flex:1;min-height:46px;border-radius:12px;border:0;font:italic 900 15px/1 system-ui;text-transform:uppercase}
   #misGo{background:#ffc400;color:#111} #misNo{background:#2a2c31;color:#fff}
-  #bShoot,#bPunch{display:none!important} html.gtvFP #bJump{display:none}
+  #bShoot,#bPunch{display:none!important} html.gtvFP #bJump{display:none} html.gtvSwim #bJump,html.gtvSwim #bWpn{display:none!important}
   #bAds,#bReload{display:none;position:fixed;z-index:4;width:58px;height:58px;font-size:10px}
   #bAds{right:calc(196px + var(--safe-r));bottom:calc(110px + var(--safe-b));background:rgba(20,60,120,.55)} html.gtvFP.gtvArmed #bAds{display:grid} html.gtvAds #bAds{background:#2f7bd9}
   #bReload{right:calc(196px + var(--safe-r));bottom:calc(36px + var(--safe-b))} html.gtvArmed #bReload{display:grid} #bReload.off{opacity:.35}
@@ -3418,14 +3418,16 @@ function fpSet(on){
 }
 function fpCam(){
   const tr = map.transform, p = 85 * Math.PI / 180, lat = S.lat * Math.PI / 180;
-  const alt0 = (S.swim ? WL + .35 : FP.eye * MAN_K) + S.fl + (S.y || 0) * MAN_K;
+  // a nuoto gli occhi (WL + 0,35 = −0,15 m) starebbero sotto il piano della mappa, dove MapLibre non può mettere la telecamera:
+  // l'altezza negativa dava zoom NaN (schermo grigio o immagine ferma). Si tengono 0,3 m sopra il piano (0,8 m sull'acqua del gioco).
+  const alt0 = S.swim ? .3 : FP.eye * MAN_K + S.fl + (S.y || 0) * MAN_K;
   // zoom del cannocchiale (e della mira) senza cambiare punto di vista: in MapLibre l'altezza della telecamera = distanza dal centro
   // (0,5·altezza schermo / tan(campo/2)) / pixel per metro × cos(inclinazione). Stringendo il campo la distanza cresce e, con lo zoom
   // fermo a 21, la telecamera saliva (a 6× ~6,6 volte più in alto: sembrava di guardare da un punto più alto). Ora lo zoom della mappa
   // sale insieme (+log2 del rapporto delle distanze), così la telecamera resta negli occhi e si stringe solo il campo, come un vero zoom.
   const Hc = map.getCanvas().clientHeight || innerHeight, C60 = Hc / 2 / Math.tan(Math.PI / 6), Cn = tr.cameraToCenterDistance || C60;
   const ppm = z => 512 * 2 ** z / (40075016.7 * Math.cos(lat)), D21 = C60 / ppm(21);
-  const z0 = Math.min(21, 21 + Math.log2(D21 / (alt0 / Math.cos(p)))), z = z0 + Math.max(0, Math.log2(Cn / C60));
+  const z0 = Math.min(S.swim ? 23.3 : 21, 21 + Math.log2(D21 / (alt0 / Math.cos(p)))), z = Math.min(24, z0 + Math.max(0, Math.log2(Cn / C60)));
   if (z > (tr.maxZoom || 22) - .01){ try{ map.setMaxZoom(24); }catch(e){} }
   const alt = Cn / ppm(z) * Math.cos(p);
   const eyeP = gmOff(S, S.yaw, .12), c = gmOff(eyeP, S.yaw, alt * Math.tan(p));
@@ -3578,7 +3580,9 @@ function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true;
    la scala si allarga con lo zoom). Respiro: la croce ondeggia, meno dopo un secondo fermo col cannocchiale, di più camminando. Otturatore a mano:
    un colpo ogni 1,25 s. Zoom 1,5×-6× (barra a destra, + e −, rotella): oltre ~6× MapLibre 4 non riesce a mostrare l'orizzonte (inclinazione max 85°). */
 const SNIPE = { own: false, zoom: Math.max(1.5, Math.min(6, +store.get("ln_gtv_snz", 4) || 4)), Z0: 1.5, Z1: 6, V0: 850, CYC: 1.25, shotT: -1e9, swX: 0, swY: 0, steady: 0, vm: null, hand: null, svgK: "" };
-const snipOn = () => S.wpn === "cecchino" && SNIPE.own && S.gun;
+const snipOn = () => S.wpn === "cecchino" && SNIPE.own && S.gun && !S.swim;   // a nuoto solo la pistola
+function wpnVis(){ const sn = snipOn(); document.documentElement.classList.toggle("gtvSnip", sn); document.documentElement.classList.toggle("gtvSwim", !!S.swim);
+  if (GUN.hand) GUN.hand.visible = !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !FP.on; }
 // fucile: origine sull'impugnatura, canna verso −z, asse della canna a y .04, asse del cannocchiale a y .105
 function rifleModel(){ const g = new THREE.Group();
   const poly = new THREE.MeshPhongMaterial({ color: 0x353b2c, specular: 0x1c1c1c, shininess: 18 }), metal = new THREE.MeshPhongMaterial({ color: 0x17181a, specular: 0x6a6a6a, shininess: 70 }),
@@ -3617,7 +3621,7 @@ function wpnSet(w, quiet){ if (w === "cecchino" && !SNIPE.own) w = "pistola"; S.
   const sn = w === "cecchino"; document.documentElement.classList.toggle("gtvSnip", sn); $("#bWpn").textContent = sn ? "Pistola" : "Cecchino";
   if (GUN.hand) GUN.hand.visible = !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
   if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; store.set("ln_gtv_view3", S.view); } }
-  if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
+  wpnVis(); if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
 function snipeZoom(z){ SNIPE.zoom = Math.max(SNIPE.Z0, Math.min(SNIPE.Z1, Math.round(z * 10) / 10)); store.set("ln_gtv_snz", SNIPE.zoom);
   $("#snLab").textContent = SNIPE.zoom.toFixed(1).replace(".", ",") + "×"; $("#snThumb").style.top = ((1 - (SNIPE.zoom - SNIPE.Z0) / (SNIPE.Z1 - SNIPE.Z0)) * 100).toFixed(1) + "%"; }
 setTimeout(() => snipeZoom(SNIPE.zoom), 0);   // la barra dello zoom si disegna dopo che l'interfaccia c'è
@@ -3916,6 +3920,7 @@ function step(now){
   if (!FP.on && !T.look && now - (S.camT || 0) > 800) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
   // in acqua si nuota (non sulle passerelle, sui ponti o a bordo)
   { const was = S.swim; S.swim = !S.boat && !S.car && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
+    if (S.swim !== was){ GUN.adsOn = false; try{ wpnVis(); }catch(e){} }
     if (S.swim && !was){ S.swimY = S.swimY ?? 0; if (!S.swimHint){ S.swimHint = true; hint("Stai nuotando: avvicinati a una barca per salire a bordo", 3200); } if (navigator.vibrate) try{ navigator.vibrate(15); }catch(e){} } }
   // salto
   if (S.y > 0 || S.vy > 0){ S.vy -= GRAV * dt; S.y = Math.max(0, S.y + S.vy * dt); S.fallTop = Math.max(S.fallTop ?? -1e9, feetZ());
