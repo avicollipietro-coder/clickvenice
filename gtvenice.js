@@ -15,7 +15,7 @@ const STYLE_RASTER = { version: 8, sources: { osm: { type: "raster", tileSize: 2
 const START = { lat: 45.44525, lng: 12.33516, hdg: 0 };   // darsena della Misericordia (Sacca della Misericordia): si parte sulla fondamenta più vicina, girati verso le barche
 const SWIM_V = 1.9, SWIM_FAST = 3.1, SWIM_Y = .02;   // nuoto: m/s di gioco e quanto si scende in acqua
 const JUMP = 4.6, GRAV = 11, SPD = 1.5;   // m/s; camminata, corsa e scatto vanno alla velocità naturale delle animazioni (rig.VW, rig.VJ, rig.VS)
-const VIEWS = [{ z: 21, p: 80, chase: true }, { z: 21, p: 85, fp: true }];   // a piedi: corpo intero alle spalle come Fortnite (`chaseCam`), prima persona (occhi del personaggio, si spara)
+const VIEWS = [{ z: 21, p: 81, chase: true }, { z: 21, p: 85, fp: true }];   // a piedi: corpo intero alle spalle come Fortnite (`chaseCam`), prima persona (occhi del personaggio, si spara)
 const MAN_K = .8, BOAT_K = MAN_K, CK = MAN_K / 1.6, BRIC_H = 5.4;   // personaggio e barche alla stessa scala; CK = misure dell'arrampicata rispetto al corpo; bricole alte 5,4 m
 // il personaggio un po' più grande del vero, così a zoom 21 si vede bene
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
@@ -3816,7 +3816,8 @@ const CAM_P0 = { top: 0, bottom: 0, left: 0, right: 0 };
    La telecamera gira attorno a un punto sopra il personaggio (th m) a R m di distanza, inclinata di S.pitch (trascinando in su/giù si cambia).
    La mappa non va oltre zoom 21: la distanza vera si ottiene col campo visivo (fov 40-75°); se servirebbe più stretto si scende di zoom,
    se servirebbe più largo di ~84° in orizzontale (max 95° in verticale) si allontana un po' tutto. Il centro della mappa è dove lo sguardo tocca terra, davanti al personaggio. */
-const CHASE = { foot: { th: 1.5, R: () => 4.4, p: 80 }, near: { th: 1.4, R: L => 3.4 + 1.1 * L, p: 78 }, far: { th: 2.4, R: L => 8 + 2.1 * L, p: 72 } };
+const CHASE = { foot: { th: 1.25, R: () => 2.8, p: 81 },   // a piedi come lo screenshot di Fortnite: testa a ~40% dall'alto, piedi al bordo in basso (in orizzontale)
+  near: { th: 1.4, R: L => 3.4 + 1.1 * L, p: 78 }, far: { th: 2.4, R: L => 8 + 2.1 * L, p: 72 } };
 function chaseCam(){
   const veh = S.boat || S.car, mode = veh || S.pass ? (S.bview ? "far" : "near") : "foot", C = CHASE[mode];
   if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
