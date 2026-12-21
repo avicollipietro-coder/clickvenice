@@ -209,13 +209,19 @@ const UI_CSS = `
     display:none;pointer-events:none}
   #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   #hint{left:50%;top:calc(170px + var(--safe-t));transform:translateX(-50%);text-align:center;font-weight:700;font-size:14px;transition:opacity .6s;max-width:86vw}
-  #load{position:fixed;inset:0;z-index:9;background:radial-gradient(120% 90% at 50% 20%,#4A1410,#050706 75%);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:24px;text-align:center}
-  #load h1{margin:0;font:italic 900 54px/1 Impact,"Arial Black",system-ui,sans-serif;-webkit-text-stroke:2px #000;paint-order:stroke fill}
-  #load h1 b{color:var(--acc)}
-  #load p{margin:0;color:#e7d6cc;max-width:340px}
+  #load{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:24px 24px calc(30px + env(safe-area-inset-bottom,0px));text-align:center;
+    background:linear-gradient(to bottom,rgba(26,6,5,0) 38%,rgba(26,6,5,.85) 56%,#1a0605 64%),url(gtvenice/menu-v.webp) top center/100% auto no-repeat,radial-gradient(120% 60% at 50% 100%,#4a1410,#120403 70%);background-color:#120403}
+  @media (orientation:landscape){#load{justify-content:center;align-items:flex-end;padding:24px max(6vw,32px) 24px 24px;
+    background:linear-gradient(to right,rgba(26,6,5,0) 40%,rgba(30,6,5,.8) 58%,#22070a 66%),url(gtvenice/menu-h.webp) left center/auto 100% no-repeat,radial-gradient(90% 120% at 100% 30%,#6a1214,#160404 70%);background-color:#160404}
+    #load>*{width:min(360px,38vw)} #load #bar{width:min(240px,30vw)} #load #go{width:auto}}
+  #load h1{margin:0;font:italic 900 clamp(48px,14vw,76px)/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:3px #6b0d0b;paint-order:stroke fill;filter:drop-shadow(0 3px 10px rgba(0,0,0,.55))}
+  #load h1 b{background:linear-gradient(#ffe08a,#f6b331 70%,#e8932a);-webkit-background-clip:text;background-clip:text;color:transparent}
+  #load p{margin:0;color:#f1e4dc;font-size:17px;font-weight:600;max-width:340px;text-shadow:0 1px 3px #000}
+  #load #cred{border:0;background:none;color:#f1e4dc;font:800 17px/1 system-ui;letter-spacing:.04em;padding:10px 18px;text-shadow:0 1px 3px #000}
+  #load small{display:none;background:rgba(0,0,0,.45);border-radius:12px;padding:10px 12px} #load.cred small{display:block}
   #bar{width:240px;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
   #bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-  #go{min-height:52px;padding:0 34px;border-radius:99px;border:0;background:var(--acc);color:#1a0806;font:italic 900 18px/1 system-ui;letter-spacing:.06em;display:none}
+  #go{min-width:min(250px,70vw);min-height:58px;padding:0 34px;border-radius:99px;border:0;background:linear-gradient(#ffd866,#f5b93a);color:#5a1d0a;font:800 22px/1 system-ui;letter-spacing:.04em;box-shadow:0 0 26px rgba(255,196,70,.55),0 4px 0 #b7791f;display:none}
   #load small,#info small{color:#bfa79a;font-size:12px;max-width:340px}
   #load a,#info a{color:#ffd59a}
   #info{position:fixed;inset:0;z-index:8;background:rgba(5,7,6,.82);display:none;align-items:center;justify-content:center;padding:20px}
@@ -317,6 +323,7 @@ const UI_HTML = `
   <p id="lt">Carico il personaggio…</p>
   <div id="bar"><i></i></div>
   <button id="go">GIOCA</button>
+  <button id="cred">CREDITI</button>
   <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0.</small>
 </div>
 
@@ -575,6 +582,7 @@ new GLTFLoader().load("gtvenice/avatar.glb?v=1", async g => {
 () => { $("#lt").textContent = "Non riesco a caricare il personaggio. Controlla la connessione e ricarica."; });
 
 let playing = false;
+$("#cred").onclick = () => $("#load").classList.toggle("cred");
 $("#go").onclick = () => { $("#load").style.display = "none"; playing = true; setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */

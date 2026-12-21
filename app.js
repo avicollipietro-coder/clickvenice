@@ -13844,6 +13844,7 @@ function gtvBoot(){
     $("#gmStoria").onclick = () => { haptic(); pick(false); };
     $("#gmBR").onclick = () => { haptic(); pick(true); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
+    $("#gmCred").onclick = () => { haptic(); $("#gtvMenu").classList.toggle("cred"); };
     return;
   }
   gtvStart();
