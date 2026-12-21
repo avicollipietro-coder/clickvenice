@@ -2093,9 +2093,12 @@ function npcBoatTick(dt, now){
   for (const B of NPC.boats){
     if (!B.placed){ if (now - (B.tryT || 0) > 2000){ B.tryT = now; npcBoatSpawn(B); } continue; }
     let e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y;
+    if (B.dead){ B.v = Math.max(0, B.v - 2.2 * dt); const nx = gmOff(B, B.h, B.v * dt); if (B.v > 0 && waterOk(gmOff(nx, B.h, B.L / 2))){ B.lat = nx.lat; B.lng = nx.lng; } else B.v = 0;
+      e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; if (Math.hypot(e, n) > 480){ B.placed = false; B.g.visible = false; pilotRevive(B); continue; }
+      B.g.position.set(e, Math.sin(t * 1.1 + B.ph) * .05, -n); B.g.rotation.set(Math.sin(t * .9 + B.ph) * .03, (90 - B.h) * Math.PI / 180, Math.sin(t * 1.3 + B.ph) * .03, "YXZ"); continue; }
     if (B.sink){ const st = (now - B.sink.t0) / 1000, sk = Math.min(1, st / 6); B.v = 0;
       B.g.position.set(e, -sk * 2.6, -n); B.g.rotation.set(sk * .55, (90 - B.h) * Math.PI / 180, sk * .25, "YXZ");
-      if (st > 12){ B.sink = null; B.placed = false; B.g.visible = false; } continue; }
+      if (st > 12){ B.sink = null; B.placed = false; B.g.visible = false; pilotRevive(B); } continue; }
     if (Math.hypot(e, n) > 480){ B.placed = false; B.g.visible = false; continue; }
     // ogni 0,25 s: dove andare (prima dritto, poi a ventaglio sempre più largo)
     if (!B.resc) B.dec -= dt; if (!B.resc && B.dec <= 0){ B.dec = .25;
@@ -3217,11 +3220,18 @@ function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K;
     const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, y = n.y || 0; if (Math.hypot(x - o.x, z - o.z) > bt + 1) continue;
     const th = sph(x, y + H * .925, z, .13 * MAN_K * 1.15); if (th !== null && th < bt){ bt = th; best = n; head = true; continue; }
     const tb = segHit(x, y + H * .08, z, y + H * .82, .24 * MAN_K); if (tb !== null && tb < bt){ bt = tb; best = n; head = false; } }
+  // piloti delle barche NPC: capsula del corpo seduto e sfera della testa (dal riquadro del pilota nel modello)
+  let pB = null; for (const B of NPC.boats){ const P = pilotOf(B); if (!P || !B.placed || B.sink || B.dead || B.resc || !B.g.visible) continue;
+    const x = (B.lng - S.lng) * k.x, z = -(B.lat - S.lat) * k.y; if (Math.hypot(x - o.x, z - o.z) > bt + 8) continue;
+    const bx = P.userData.box, c = { x: (bx.min.x + bx.max.x) / 2, z: (bx.min.z + bx.max.z) / 2 }; B.g.updateMatrixWorld(true); const lo = B.m.localToWorld(new THREE.Vector3(c.x, bx.min.y, c.z)), hi = B.m.localToWorld(new THREE.Vector3(c.x, bx.max.y, c.z));
+    const sz = (bx.max.y - bx.min.y) * BOAT_K, hr = Math.max(.1, sz * .13), cx = x + (lo.x - B.g.position.x), cz = z + (lo.z - B.g.position.z);
+    const th = sph(cx, hi.y - hr, cz, hr * 1.15); if (th !== null && th < bt){ bt = th; best = null; pB = B; head = true; continue; }
+    const tb = segHit(cx, lo.y, cz, hi.y - hr * 2, Math.max(.18, sz * .2)); if (tb !== null && tb < bt){ bt = tb; best = null; pB = B; head = false; } }
   // mondo: si avanza a passi di 30 cm (fino alla persona colpita o al massimo)
   let hit = null; const ll = { lat: 0, lng: 0 };
   for (let t = .25; t < bt; t += .3){ const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; ll.lat = S.lat - z / k.y; ll.lng = S.lng + x / k.x;
     if (HOUSE.in || BIA.in){ if (y < 3.2 && (HOUSE.in ? houseBlocked(ll) : biaBlocked(ll))){ hit = { t, kind: "muro" }; break; } if (y < 0){ hit = { t, kind: "terra" }; break; } continue; }
-    if (y < 1.6){ const bh = boatHitAt(ll, y); if (bh){ hit = { t, kind: "metallo", boat: bh.B, eng: bh.eng }; break; } }
+    if (y < 1.6){ const bh = boatHitAt(ll, y, pB); if (bh){ hit = { t, kind: "metallo", boat: bh.B, eng: bh.eng }; break; } }
     let solid = false; for (const s of slabAt(ll)) if (y >= s.bot && y <= s.top){ solid = true; break; }
     if (solid){ hit = { t, kind: "muro" }; break; }
     const b = bits(ll);
@@ -3229,6 +3239,7 @@ function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K;
     if (y < .02){ hit = { t, kind: inWater(ll) ? "acqua" : "terra" }; break; } }
   if (hit) return { t: hit.t, kind: hit.kind, boat: hit.boat, eng: hit.eng };
   if (best) return { t: bt, npc: best, head };
+  if (pB) return { t: bt, pilot: pB, head };
   return { t: maxD, kind: null };
 }
 // mira assistita in terza persona: chi è più vicino al centro davanti a te (entro 16° e 45 m)
@@ -3285,6 +3296,9 @@ function shoot(){
   if (r.npc){ const n = r.npc, far = r.t > 30 ? .7 : 1, dmg = r.head ? 100 : Math.round(40 * far), dead = npcDamage(n, dmg);
     gunBurst(P, "sangue", d.clone().negate()); hitMark(dead); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){}
     hint(r.head ? "Colpo alla testa!" : dead ? "A terra" : "Colpito · vita " + n.hp, 1100); }
+  else if (r.pilot){ const B = r.pilot; if (!(B.php > 0)) B.php = 100; B.php = Math.max(0, B.php - (r.head ? 100 : Math.round(40 * (r.t > 30 ? .7 : 1))));
+    gunBurst(P, "sangue", d.clone().negate()); hitMark(B.php <= 0); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){}
+    if (B.php <= 0) pilotKill(B); else hint((r.head ? "Colpo alla testa! " : "Pilota colpito · vita ") + B.php, 1100); }
   else if (r.kind){ gunBurst(P.addScaledVector(d, -.05), r.kind, d.clone().negate()); if (r.boat) boatShot(r.boat, r.eng); }
   // chi sente lo sparo scappa, i vigili ti puntano
   for (const n of NPC.peds){ if (!n.placed || !n.alive || n === r.npc) continue; const dd = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
@@ -3294,8 +3308,18 @@ function shoot(){
 /* barche colpite dalla pistola: 200 punti vita; −80 sullo scafo, −200 sul motore (a poppa: il fuoribordo dietro lo specchio, o il vano motore degli entrobordo).
    A zero affonda: le barche NPC lasciano i soldi da rubare come negli scontri; quelle della darsena tornano al posto dopo un po'; le tue vanno nel magazzino. */
 const BOAT_HP = 200;
-function boatHitAt(ll, y){ const k = gmM(S.lat);
-  const test = B => { if (!B || B === S.boat || B.sink || B.gone || B.placed === false || !B.lat || !B.L) return null;
+/* pilota delle barche NPC: 100 punti vita (corpo −40, testa −100); ucciso sparisce, la barca si ferma e si può rubare («Sali a bordo») */
+const pilotOf = B => B && B.m ? (B.pil !== undefined ? B.pil : (B.pil = B.m.getObjectByName("pilot") || null)) : null;
+function pilotKill(B){ const P = pilotOf(B); if (P) P.visible = false; B.dead = true; B.php = 0; B.vt = 0; B.want = 0;
+  hint("Pilota a terra: la barca si ferma, avvicinati e sali a bordo", 3000); }
+function pilotRevive(B){ const P = pilotOf(B); if (P) P.visible = true; B.dead = false; B.php = 100; }
+// salire su una barca NPC col pilota ucciso: diventa una barca da guidare (come col pugno al barcaiolo), quella NPC rinasce altrove dopo un po'
+function npcSteal(B){ const spec = Object.assign({}, B.spec, { noAvatar: true }), at = { lat: B.lat, lng: B.lng }, h = B.h;
+  B.placed = false; B.g.visible = false; B.tryT = performance.now() + 20000; pilotRevive(B);
+  const NB = addBoat(spec, at, h, null, { noSave: true }); if (!NB) return null;
+  NB.pier = gmOff(at, (h + 90) % 360, 3); NB.home = { lat: at.lat, lng: at.lng, h }; return NB; }
+function boatHitAt(ll, y, skip){ const k = gmM(S.lat);
+  const test = B => { if (!B || B === S.boat || B === skip || B.sink || B.gone || B.placed === false || !B.lat || !B.L) return null;
     const e = (ll.lng - B.lng) * k.x, n = (ll.lat - B.lat) * k.y, r = B.h * Math.PI / 180, u = e * Math.sin(r) + n * Math.cos(r), w = e * Math.cos(r) - n * Math.sin(r);
     const L2 = B.L / 2, W2 = B.Bw / 2, inb = /taxi|vizianello|entro/i.test((B.name || "") + " " + ((B.spec && B.spec.engType) || ""));
     if (Math.abs(u) <= L2 && Math.abs(w) <= W2 && y < 1.25 * BOAT_K + .3){ return { B, eng: inb && u < -L2 + 1.8 * BOAT_K && Math.abs(w) < .9 * BOAT_K }; }
@@ -3688,7 +3712,11 @@ function boatModel(b){
     if (E && E.parent){ const par = E.parent; m.updateMatrixWorld(true); const M0 = E.matrix.clone(); par.remove(E);
       piv = new THREE.Group(); piv.name = "engPiv"; piv.position.copy(E.position); piv.quaternion.copy(E.quaternion); E.position.set(0, 0, 0); E.quaternion.identity(); E.updateMatrixWorld(true);
       const eb = bake(E); piv.add(eb); piv.userData.grip = E.userData.grip ? E.userData.grip.clone() : null; }
-    const out = bake(m); if (piv) out.add(piv);
+    // il pilota (avatar di meBarca) si stacca e si fonde a parte: così si può colpire e, ucciso, sparisce dalla barca
+    let pil = null; { const av = []; m.traverse(o => { if (o.isMesh && o.userData && o.userData.part === "avatar") av.push(o); });
+      if (av.length){ m.updateMatrixWorld(true); const pg = new THREE.Group(); m.add(pg); av.forEach(o => pg.attach(o)); m.remove(pg); pg.updateMatrixWorld(true);
+        const pb = new THREE.Box3().setFromObject(pg); pil = bake(pg); pil.name = "pilot"; pil.userData.box = pb; } }
+    const out = bake(m); if (piv) out.add(piv); if (pil) out.add(pil);
     out.userData.len = box.max.x - box.min.x; out.userData.beam = box.max.z - box.min.z; out.userData.hy = Math.max(.35, box.min.y + (box.max.y - box.min.y) * .5);
     out.userData.helm = helm; out.userData.eng = piv; out.userData.drive = driveOf(b);
     return out;
@@ -3930,11 +3958,13 @@ function boardTick(){
     if (boardShown !== "off" + lab){ boardShown = "off" + lab; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   boardNear = null; let bd = 2;   // a 2 metri dalla barca compare il tasto
   if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in) boats.forEach(B => { if (B.sink || B.gone) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  const want = boardNear ? "on:" + boats.indexOf(boardNear) : "";
+  if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
+  const want = boardNear ? (boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
   if (want === boardShown) return; boardShown = want;
   BB.classList.remove("off"); BB.querySelector("span").textContent = "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
 }
-function boardToggle(){ S.cruise = null; if (boardNear) boatEnsure(boardNear);
+function boardToggle(){ S.cruise = null; if (boardNear && boardNear.npc && !S.boat){ const NB = npcSteal(boardNear); boardNear = NB; if (NB) hint("Barca rubata", 1800); }
+  if (boardNear) boatEnsure(boardNear);
   if (S.boat){ const B = S.boat; if (Math.abs(B.v) >= 1.5) return;
     try{ SND.stop(); }catch(e){} seatMan(null); S.boat = null; radioBoard(false); try{ engHome(B); liftHome(B); }catch(e){} B.thr = 0; B.v = 0; B.lift = 0; B.planed = false; if (!B.cap){ B.wy = B.wvy = B.wp = B.wwp = B.wr = B.wwr = 0; B.air = false; } B.pitch = 0; B.roll = 0; document.documentElement.classList.remove("gtvBoat");
     // all'ormeggio: sulla sua passerella; altrove: sulla riva più vicina (entro 25 m), se no in acqua di fianco alla barca
