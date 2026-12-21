@@ -3401,7 +3401,7 @@ pad.addEventListener("pointermove", e => {
   } else if (T.look && T.look.id === e.pointerId){
     const k = (e.pointerType === "mouse" ? .22 : .32) * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
-    if (!FP.on){ if (S.boat || S.car || S.pass || HOUSE.in || BIA.in) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12)); else S.tpA = Math.max(-34, Math.min(12, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12)); }
+    if (!FP.on){ if (S.boat || S.car || S.pass || HOUSE.in || BIA.in) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12)); else S.tpA = Math.max(-34, Math.min(20, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12)); }
     else FP.aim = Math.max(-28, Math.min(22, FP.aim - (e.clientY - T.look.y) * .12 * Math.max(.12, FP.fov / 60)));
     T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
@@ -3980,8 +3980,10 @@ function footCam(R, th, tpA){
   const H = map.transform.height || innerHeight, W = map.transform.width || innerWidth, cl = Math.cos(S.lat * Math.PI / 180), d2r = Math.PI / 180;
   const F = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * d2r) * H / W) / d2r)), ppm21 = 512 * 2 ** 21 / (40075016.7 * cl);
   { const e0 = 8 * d2r, Dc0 = (th + R * Math.sin(e0)) / Math.sin(e0), Dn = H / 2 / (Math.tan(F / 2 * d2r) * ppm21); if (Dc0 > Dn){ const k = Dn / Dc0; R *= k; th *= k; } }   // stessa inquadratura di prima a mira normale
-  const eC = Math.min(30, 8 + .4 * Math.max(0, -2 - tpA)) * d2r;   // la telecamera sale un poco mirando in basso, la distanza non cambia
-  const camH = th + R * Math.sin(eC), back = R * Math.cos(eC);
+  // mirando in basso la telecamera sale un poco; mirando in alto scende dietro il personaggio (come Fortnite), così lui resta tutto nell'inquadratura
+  // invece di scivolare in fondo allo schermo (Pietro: sopra l'altezza delle spalle sembrava che la visuale salisse). La distanza non cambia.
+  const eC = (tpA <= -2 ? Math.min(30, 8 + .4 * (-2 - tpA)) : Math.max(-22, 8 - 1.6 * (tpA + 2))) * d2r;
+  const camH = Math.max(.35 + (S.camE || 0), th + R * Math.sin(eC)), back = R * Math.cos(eC);
   const eA = Math.max(5, -tpA) * d2r, Dc = camH / Math.sin(eA);   // asse della mappa verso il mirino (MapLibre: inclinazione ≤ 85°)
   const z = Math.min(24, Math.log2(H / 2 / (Math.tan(F / 2 * d2r) * Dc) * 40075016.7 * cl / 512));
   if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
