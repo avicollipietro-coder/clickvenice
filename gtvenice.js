@@ -629,7 +629,7 @@ function stepTick(){
    Motori: fino a 3 voci per le barche a motore più vicine (NPC, Alilaguna, pattuglie, rimozione, Battle Royale) entro 90 m, volume con la distanza,
    giri con la velocità e effetto Doppler (più acuto quando si avvicina, più grave quando si allontana). */
 const AMB = { on: false, w: null, wet: 0, slapT: 0, scanT: 0, voices: [], t: 0 };
-const AMB_VOL = { wave: .055, eng: .32 };   // onde −75% (Pietro)
+const AMB_VOL = { wave: .055, eng: .17 };   // onde −75% (Pietro)
 function ambInit(){
   const c = SND.ensure(); if (!c || AMB.on) return !!c; AMB.on = true; const out = SND.bus || c.destination;
   // onde: due rumori (basso e sciacquio) con volumi mossi da ambTick
@@ -1432,7 +1432,7 @@ function radioEl(){
   if (RADIO.a) return RADIO.a; const a = new Audio(); a.crossOrigin = "anonymous"; a.preload = "auto";
   a.onended = () => { if (RADIO.a) RADIO.a.dataset.id = ""; radioPlay(); };
   a.onerror = () => { if (++RADIO.err < 4) setTimeout(() => { if (RADIO.a) RADIO.a.dataset.id = ""; radioPlay(1); }, 1200); };
-  const c = SND.ensure(); try{ if (!c) throw 0; const src = c.createMediaElementSource(a); RADIO.g = c.createGain(); RADIO.g.gain.value = .32; src.connect(RADIO.g); RADIO.g.connect(c.destination); }catch(e){ a.volume = .32; }
+  const c = SND.ensure(); try{ if (!c) throw 0; const src = c.createMediaElementSource(a); RADIO.g = c.createGain(); RADIO.g.gain.value = .32; src.connect(RADIO.g); RADIO.g.connect(SND.pre || c.destination); }catch(e){ a.volume = .32; }
   return RADIO.a = a;
 }
 function radioNow(st, skip){
@@ -4312,7 +4312,13 @@ registerProcessor("motore", Motore);`;
 const SND = { on: store.get("ln_gtv_audio", true) !== false, ctx: null, n: null, B: null, rpm: 0, t0: 0, state: "off", wk: null,
   ensure(){ if (this.ctx) return this.ctx; const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
     this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.gain.value = 0;
-    const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 4; this.bus = this.ctx.createGain(); this.bus.gain.value = 1; this.bus.connect(this.ctx.destination); this.master.connect(comp); comp.connect(this.bus);
+    const comp = this.ctx.createDynamicsCompressor(); comp.threshold.value = -20; comp.knee.value = 8; comp.ratio.value = 3; comp.attack.value = .005; comp.release.value = .2;
+    this.engOut = this.ctx.createGain(); this.engOut.gain.value = .95; this.master.connect(comp); comp.connect(this.engOut);   // il compressore alza da solo il volume: qui si riabbassa
+    this.bus = this.ctx.createGain(); this.bus.gain.value = 1; this.engOut.connect(this.bus);
+    // limitatore finale: tutto quello che suona (motore, onde, motori che passano, radio, passi, monete) passa di qui, così la somma non supera mai il massimo e non distorce
+    this.pre = this.ctx.createGain(); this.pre.gain.value = .8;
+    this.lim = this.ctx.createDynamicsCompressor(); this.lim.threshold.value = -4; this.lim.knee.value = 0; this.lim.ratio.value = 20; this.lim.attack.value = .001; this.lim.release.value = .12;
+    this.out = this.ctx.createGain(); this.out.gain.value = .95; this.bus.connect(this.pre); this.pre.connect(this.lim); this.lim.connect(this.out); this.out.connect(this.ctx.destination);
     const len = this.ctx.sampleRate * 2, buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate), d = buf.getChannelData(0); let b = 0;
     for (let i = 0; i < len; i++){ const w = Math.random() * 2 - 1; b = (b + .02 * w) / 1.02; d[i] = w * .6 + b * 3; } this.noise = buf;
     // il generatore degli scoppi gira nel canale audio (AudioWorklet); se il browser non lo ha, si usa il suono semplice
@@ -4321,8 +4327,9 @@ const SND = { on: store.get("ln_gtv_audio", true) !== false, ctx: null, n: null,
   mute(m){ if (this.master) this.master.gain.setTargetAtTime(m ? 0 : (this.go || 0), this.ctx.currentTime, .05); },
   async start(B){
     const ctx = this.ensure(); if (!ctx) return; if (ctx.state === "suspended") ctx.resume(); this.stop(true);
+    const tok = this.tok = (this.tok || 0) + 1;   // ogni avvio annulla quelli ancora in attesa: mai due motori insieme
     if (B && (B.gond || (B.spec && B.spec.oar))) return;   // gondola: a remi, niente motore
-    const okW = await this.wk; if (S.boat !== B && S.car !== B) return;
+    const okW = await this.wk; if (tok !== this.tok || (S.boat !== B && S.car !== B)) return; this.stop(true);
     const P = (B.dv && B.dv.snd) || { t: 4, cyl: 3, idle: 850, max: 6000, rough: .3, dark: .5 }, hp = (B.dv && B.dv.hp) || 40;
     const n = { P, vol: (.55 + .35 * Math.log10(hp / 30 + 1)) * .16 }, t = ctx.currentTime;
     // voce del motore: scoppi → passa-basso (smorzato dall'acqua, si apre coi giri) → corpo dello scarico (~120 Hz) → taglio dei bassissimi
@@ -4348,7 +4355,7 @@ const SND = { on: store.get("ln_gtv_audio", true) !== false, ctx: null, n: null,
     n.st.start(); n.stl.start(); n.stg.gain.setValueAtTime(0, t); n.stg.gain.linearRampToValueAtTime(.08, t + .06);
     this.n = n; this.B = B; this.rpm = 0; this.t0 = t; this.state = "crank";
   },
-  stop(now){ const n = this.n; if (!n) return; this.n = null; this.state = "off"; const ctx = this.ctx, t = ctx.currentTime, d = now ? .05 : 1.1;
+  stop(now){ if (!now) this.tok = (this.tok || 0) + 1; const n = this.n; if (!n) return; this.n = null; this.state = "off"; const ctx = this.ctx, t = ctx.currentTime, d = now ? .05 : 1.1;
     [n.eng, n.wg, n.stg, n.dryG].filter(Boolean).forEach(a => { try{ a.gain.cancelScheduledValues(t); a.gain.setTargetAtTime(0, t, d / 4); }catch(e){} });
     if (n.w && !now){ const fp = n.w.parameters.get("fire"); fp.setTargetAtTime(4, t, .35); }   // spegnendo gli ultimi scoppi rallentano
     setTimeout(() => { [n.o, n.st, n.stl, n.ws].forEach(o => { try{ o && o.stop(); }catch(e){} }); [n.w, n.o, n.og, n.st, n.stl, n.ws, n.eng].forEach(o => { try{ o && o.disconnect(); }catch(e){} }); }, d * 1000 + 400); },
