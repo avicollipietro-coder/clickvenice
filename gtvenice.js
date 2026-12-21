@@ -1536,18 +1536,28 @@ function fnOrient(P){ let best = null;
   for (let a = best.out - 40; a <= best.out + 40; a += 5){ for (let d = 1; d <= best.d + 2; d++){ const b = bits(gmOff(P, a, d)); if (b !== null && (b & 1) && !(b & 4)){ if (d <= best.d + 1.5){ sx += Math.sin(a * Math.PI / 180); sy += Math.cos(a * Math.PI / 180); n++; } break; } } }
   return { out: n ? (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360 : best.out, dq: Math.max(1, best.d - .6) }; }
 function fnTex(kind){ const c = document.createElement("canvas"), x = c.getContext("2d");
-  if (kind === "mas"){ c.width = c.height = 256; x.fillStyle = "#56585b"; x.fillRect(0, 0, 256, 256); let s = 3; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
-    for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++){ const ox = (j % 2) * 21; const l = 30 + r() * 12; x.fillStyle = "hsl(210,4%," + l + "%)"; x.fillRect(i * 43 + ox - 21 + 2, j * 32 + 2, 39, 28); } }
+  if (kind === "mas"){   // 512 px = 2,4 m (UV / 2,4): masegni di trachite chiara in file da 30 cm, lunghi 40-70 cm, fughe di ~1,4 cm, usura leggera e uniforme; si ripete senza giunte
+    const Z = 512, RW = 64; c.width = c.height = Z; x.fillStyle = "#7d7973"; x.fillRect(0, 0, Z, Z); let s = 7; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let j = 0; j < Z / RW; j++){ const L = []; let tot = 0; while (tot < Z - 60){ const l = 85 + r() * 65; L.push(l); tot += l; } const k = Z / tot; let px = r() * Z;
+      for (const l0 of L){ const l = l0 * k, hue = 34 + r() * 10, sat = 5 + r() * 4, lig = 60 + r() * 7;
+        for (const ox of [0, -Z]){ const x0 = px + ox + 1.5, y0 = j * RW + 1.5, w = l - 3, h = RW - 3; if (x0 + w < 0 || x0 > Z) continue;
+          x.fillStyle = `hsl(${hue},${sat}%,${lig}%)`; x.fillRect(x0, y0, w, h);
+          const gr = x.createLinearGradient(0, y0, 0, y0 + h); gr.addColorStop(0, "rgba(255,255,255,.07)"); gr.addColorStop(.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,.07)"); x.fillStyle = gr; x.fillRect(x0, y0, w, h);
+          x.strokeStyle = "rgba(0,0,0,.08)"; x.lineWidth = 2; x.strokeRect(x0 + 1, y0 + 1, w - 2, h - 2); }
+        px = (px + l) % Z; } }
+    for (let i = 0; i < 9000; i++){ const v = r(); x.fillStyle = v < .5 ? "rgba(0,0,0,.05)" : "rgba(255,255,255,.05)"; x.fillRect(r() * Z, r() * Z, 1 + r() * 1.6, 1 + r() * 1.6); }   // grana della pietra
+    for (let i = 0; i < 70; i++){ const g = x.createRadialGradient(0, 0, 0, 0, 0, 1), cx = r() * Z, cy = r() * Z, rr = 10 + r() * 30;   // usura: macchie lievi, uguali dappertutto
+      x.save(); x.translate(cx, cy); x.scale(rr, rr * (.5 + r() * .5)); g.addColorStop(0, r() < .6 ? "rgba(70,62,52,.06)" : "rgba(255,255,255,.05)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.beginPath(); x.arc(0, 0, 1, 0, 6.3); x.fill(); x.restore(); } }
   else if (kind === "legno"){ c.width = 128; c.height = 256; x.fillStyle = "#7a4a26"; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 16; i++){ x.fillStyle = i % 2 ? "#6c3f1f" : "#84522b"; x.fillRect(0, i * 16, 128, 15); x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, i * 16 + 15, 128, 1); } }
   else if (kind === "cubo"){ c.width = c.height = 128; x.fillStyle = "#f4f4f2"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#111"; x.lineWidth = 6;
     [[20, 26], [70, 26]].forEach(([ox, oy]) => { x.strokeRect(ox, oy, 32, 70); x.strokeRect(ox + 7, oy + 8, 18, 18); x.beginPath(); x.moveTo(ox + 32, oy + 20); x.quadraticCurveTo(ox + 44, oy + 24, ox + 40, oy + 50); x.stroke(); }); }
   else if (kind === "colonna"){ c.width = 128; c.height = 256; x.fillStyle = "#eef0ef"; x.fillRect(0, 0, 128, 256); x.fillStyle = "#9aa0a3"; x.fillRect(0, 0, 128, 110); x.fillStyle = "#1c2126"; x.fillRect(14, 14, 100, 36); x.fillStyle = "#c8102e"; x.beginPath(); x.arc(64, 140, 14, 0, 6.3); x.fill(); x.fillStyle = "#1d8a3e"; [24, 52, 80].forEach(xx => x.fillRect(xx, 62, 22, 34)); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; }   // three la limita al massimo della scheda
 function fnModel(o){
   const g = new THREE.Group(), cm = c => new THREE.MeshLambertMaterial({ color: c }), dq = o.dq;
   const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(b); return b; };
   // pavimento in masegni (trachite) e fascia bianca di pietra d'Istria lungo la riva
-  const mas = fnTex("mas"); mas.repeat.set(14 / 1.4, (dq + 6) / 1.4);
+  const mas = fnTex("mas"); mas.repeat.set(14 / 2.4, (dq + 6) / 2.4);
   const fl = new THREE.Mesh(new THREE.PlaneGeometry(14, dq + 6), new THREE.MeshLambertMaterial({ map: mas })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, .012, (dq - 6) / 2 - .3); g.add(fl);
   box(-7, 7, 0, .03, dq - .55, dq, cm(0xe8e3d8));
   // pontile di legno sull'acqua (a quota della riva, un po' più basso) con la cornice scura
@@ -4300,43 +4310,86 @@ function waterBuild_(){
     if (b !== null && (b & 1)) return 1; if (basinHas(q)) return 1;
     if (BIA.A && BIA.g){ const Lb = biaLocal(q); if (Lb.x > 3.6 && Lb.x < 9.4 && Lb.d > -3 && Lb.d < 19.5) return 1; } return 0; };
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const e = -half + i * C, n = half - j * C; let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += wetAt(e + di * .9, n + dj * .9); F[j * V + i] = a / 9; }
-  const Wp = [], Lp = [], Gp = [], Sg = [], X = i => -half + i * C, Z = j => -(half - j * C);
+  const Wp = [], Lp = [], Gp = [], SG = [], X = i => -half + i * C, Z = j => -(half - j * C);
   // prati (aree verdi di app.js): lì niente masegni, resta l'erba della mappa
-  const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(S.lat, S.lng, half + 20) : null, GR = new Uint8Array(N * N);
+  const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(S.lat, S.lng, half + 20) : null, GR = new Uint8Array(N * N), BL = new Uint8Array(N * N);
   // e niente masegni sopra gli edifici (né dove la tessera non c'è ancora): lì si vede quello che disegna la mappa, così il pavimento non copre mai una casa
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, la = S.lat + n / k.y, lo = S.lng + e / k.x;
-    q.lat = la; q.lng = lo; const b = bits(q);
-    GR[j * N + i] = (b === null || ((b & 2) && !(b & 5)) || (GT && GT(la, lo))) ? 1 : 0; }
+    q.lat = la; q.lng = lo; const b = bits(q), bld = b !== null && (b & 2) && !(b & 5); BL[j * N + i] = bld ? 1 : 0;
+    GR[j * N + i] = GT && GT(la, lo) ? 2 : (b === null || bld) ? 1 : 0; }   // 2 = prato, 1 = edificio o tessera non pronta
+  const fan = (pp, out) => { for (let t = 1; t + 1 < pp.length; t++){ const A = pp[0], B = pp[t], D = pp[t + 1];
+    // sempre con la faccia in su (come i rettangoli pieni): prima i triangoli delle celle sulla riva giravano al contrario, non si disegnavano e restava il fondo scuro della mappa
+            if ((B[1] - A[1]) * (D[0] - A[0]) - (B[0] - A[0]) * (D[1] - A[1]) >= 0) out.push(A[0], 0, A[1], B[0], 0, B[1], D[0], 0, D[1]); else out.push(A[0], 0, A[1], D[0], 0, D[1], B[0], 0, B[1]); } };
   for (let j = 0; j < N; j++){
-    let rw = -1, rl = -1, rg = -1;   // file di quadrati tutti acqua / tutti terra / tutti prato unite in un rettangolo
+    let rw = -1, rg = -1;   // file di quadrati tutti acqua / tutti prato unite in un rettangolo; la terra va a quadrati (servono i vertici per l'ombra di contatto)
     for (let i = 0; i <= N; i++){
       let full = 0; if (i < N){ const c = [F[j * V + i], F[j * V + i + 1], F[(j + 1) * V + i + 1], F[(j + 1) * V + i]]; full = c.every(v => v >= .5) ? 1 : c.every(v => v < .5) ? -1 : 0;
         if (!full){ const P4 = [[X(i), Z(j), c[0]], [X(i + 1), Z(j), c[1]], [X(i + 1), Z(j + 1), c[2]], [X(i), Z(j + 1), c[3]]], wp = [], lp = [], cut = [];
           for (let t = 0; t < 4; t++){ const A = P4[t], B = P4[(t + 1) % 4]; (A[2] >= .5 ? wp : lp).push([A[0], A[1]]);
             if ((A[2] >= .5) !== (B[2] >= .5)){ const f = (.5 - A[2]) / (B[2] - A[2]), m = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]; wp.push(m); lp.push(m); cut.push(m); } }
-          const fan = (pp, out) => { for (let t = 1; t + 1 < pp.length; t++) out.push(pp[0][0], 0, pp[0][1], pp[t][0], 0, pp[t][1], pp[t + 1][0], 0, pp[t + 1][1]); };
-          fan(wp, Wp); fan(lp, GR[j * N + i] ? Gp : Lp); for (let t = 0; t + 1 < cut.length; t += 2) Sg.push(cut[t], cut[t + 1]); } }
+          // a filo d'acqua sempre pavimento (solo i prati restano erba): prima le celle «edificio» del bordo lasciavano triangoli scuri tra pavimento e cordolo
+          fan(wp, Wp); fan(lp, GR[j * N + i] === 2 ? Gp : Lp);
+          const fb = (px, pz) => { const u = Math.max(0, Math.min(1, (px - X(i)) / C)), v = Math.max(0, Math.min(1, (pz - Z(j)) / C)); return (c[0] * (1 - u) + c[1] * u) * (1 - v) + (c[3] * (1 - u) + c[2] * u) * v; };
+          for (let t = 0; t + 1 < cut.length; t += 2){ const a = cut[t], b = cut[t + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, px = -dz / L, pz = dx / L, mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+            const land = fb(mx + px * .3, mz + pz * .3) < fb(mx - px * .3, mz - pz * .3) ? 1 : -1; SG.push({ a, b, lx: px * land, lz: pz * land }); } }
+        else if (full === -1 && !GR[j * N + i]) fan([[X(i), Z(j)], [X(i + 1), Z(j)], [X(i + 1), Z(j + 1)], [X(i), Z(j + 1)]], Lp); }
       if (full === 1 && rw < 0) rw = i; if (full !== 1 && rw >= 0){ Wp.push(X(rw), 0, Z(j), X(rw), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rw), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rw = -1; }
-      const g = i < N && GR[j * N + i], fl = full === -1 && !g, fg = full === -1 && g;
+      const g = i < N && GR[j * N + i], fg = full === -1 && g;
       if (fg && rg < 0) rg = i; if (!fg && rg >= 0){ Gp.push(X(rg), 0, Z(j), X(rg), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rg), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rg = -1; }
-      if (fl && rl < 0) rl = i; if (!fl && rl >= 0){ Lp.push(X(rl), 0, Z(j), X(rl), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rl), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rl = -1; }
     }
   }
+  // riva lisciata: i punti del taglio seguono la griglia di 2 m e fanno zig-zag; due passate di media coi vicini (0,5 sé + 0,25 per vicino),
+  // applicate allo stesso punto in pavimento, acqua, prati, muro e cordolo, così non si aprono fessure
+  const KEY = (x, z) => Math.round((x + half + 10) * 1000) * 1e6 + Math.round((z + half + 10) * 1000), PT = new Map();
+  for (const sg of SG){ sg.ka = KEY(sg.a[0], sg.a[1]); sg.kb = KEY(sg.b[0], sg.b[1]); if (sg.ka === sg.kb) continue;
+    let A = PT.get(sg.ka); if (!A) PT.set(sg.ka, A = { x: sg.a[0], z: sg.a[1], nb: [], nx: 0, nz: 0 }); let B = PT.get(sg.kb); if (!B) PT.set(sg.kb, B = { x: sg.b[0], z: sg.b[1], nb: [], nx: 0, nz: 0 });
+    A.nb.push(sg.kb); B.nb.push(sg.ka); }
+  for (let it = 0; it < 2; it++){ const nx = []; for (const P of PT.values()){ if (P.nb.length !== 2){ nx.push(P, P.x, P.z); continue; } const A = PT.get(P.nb[0]), B = PT.get(P.nb[1]); nx.push(P, P.x * .5 + (A.x + B.x) * .25, P.z * .5 + (A.z + B.z) * .25); }
+    for (let t = 0; t < nx.length; t += 3){ nx[t].x = nx[t + 1]; nx[t].z = nx[t + 2]; } }
+  if (PT.size) for (const arr of [Lp, Wp, Gp]) for (let t = 0; t < arr.length; t += 3){ const P = PT.get(KEY(arr[t], arr[t + 2])); if (P){ arr[t] = P.x; arr[t + 2] = P.z; } }
   if (WATER.g){ scene.remove(WATER.g); WATER.g.traverse(o => o.geometry && o.geometry.dispose()); WATER.g = null; }
   WATER.lat = S.lat; WATER.lng = S.lng; if (!Wp.length) return;
   const G = new THREE.Group(), mk = (arr, mat, ro, y) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(arr, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ro; m.position.y = y; G.add(m); return m; };
   // terra: pavimento in masegni (la stessa trachite del distributore delle Fondamente Nove) su fondamenta, campi e calli; nasconde anche l'acqua bassa
   // che passerebbe sotto la fondamenta. UV in metri assoluti (da 12,33/45,43), così rifacendo la maglia il disegno non salta
-  { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t }); }
-    const lm = mk(Lp, WATER.pav, -3, .005), ox = (S.lng - 12.33) * k.x, oz = -(S.lat - 45.43) * k.y, uv = new Float32Array(Lp.length / 3 * 2);
-    for (let i = 0, j = 0; i < Lp.length; i += 3, j += 2){ uv[j] = (Lp[i] + ox) / 1.4; uv[j + 1] = (Lp[i + 2] + oz) / 1.4; }
-    lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
+  { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t, vertexColors: true }); }
+    // ombra di contatto: ai vertici della griglia la quota di celle-edificio attorno, poi interpolata (sfuma su ~2 m dal muro)
+    const AO = new Float32Array(V * V);
+    for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ let a = 0, n = 0; for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; n++; a += BL[jj * N + ii]; } AO[j * V + i] = n ? a / n : 0; }
+    { const T = new Float32Array(V * V);   // sfumatura (due passate di 1-2-1 per riga e per colonna): niente gradini a triangoli della griglia di 2 m
+      for (let pass = 0; pass < 2; pass++){
+        for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const l = AO[j * V + Math.max(0, i - 1)], r = AO[j * V + Math.min(V - 1, i + 1)]; T[j * V + i] = (l + 2 * AO[j * V + i] + r) / 4; }
+        for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const u = T[Math.max(0, j - 1) * V + i], d = T[Math.min(V - 1, j + 1) * V + i]; AO[j * V + i] = (u + 2 * T[j * V + i] + d) / 4; } } }
+    const aoAt = (x, z) => { const fi = Math.max(0, Math.min(N - 1e-6, (x + half) / C)), fj = Math.max(0, Math.min(N - 1e-6, (z + half) / C)), i = fi | 0, j = fj | 0, u = fi - i, v = fj - j;
+      return (AO[j * V + i] * (1 - u) + AO[j * V + i + 1] * u) * (1 - v) + (AO[(j + 1) * V + i] * (1 - u) + AO[(j + 1) * V + i + 1] * u) * v; };
+    const lm = mk(Lp, WATER.pav, -3, .005), ox = (S.lng - 12.33) * k.x, oz = -(S.lat - 45.43) * k.y, nv = Lp.length / 3, uv = new Float32Array(nv * 2), col = new Float32Array(nv * 3);
+    for (let i = 0, j = 0, c = 0; i < Lp.length; i += 3, j += 2, c += 3){ uv[j] = (Lp[i] + ox) / 2.4; uv[j + 1] = (Lp[i + 2] + oz) / 2.4;
+      const ao = Math.min(1, aoAt(Lp[i], Lp[i + 2]) * 2.2), sh = 1 - .26 * ao * ao * (3 - 2 * ao); col[c] = col[c + 1] = col[c + 2] = sh; }   // ombra morbida, al massimo −26% contro il muro
+    lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); lm.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); }
   if (Gp.length) mk(Gp, WATER.occ, -3, -.03);   // prati: invisibili (si vede l'erba della mappa), nascondono solo l'acqua bassa
   mk(Wp, WATER.mat, -1, WL + .04);       // acqua
-  // muri delle rive: pietra d'Istria in cima, mattoni, alghe vicino all'acqua
-  if (Sg.length){ const P = [], Cc = [], band = [[.02, -.14, [.93, .91, .86]], [-.14, WL + .12, [.55, .36, .27]], [WL + .12, WL - .3, [.2, .26, .2]]];
-    for (let t = 0; t < Sg.length; t += 2){ const a = Sg[t], b = Sg[t + 1]; band.forEach(([y0, y1, c]) => { P.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y0, a[1], b[0], y1, b[1], a[0], y1, a[1]); for (let r = 0; r < 6; r++) Cc.push(c[0], c[1], c[2]); }); }
-    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(Cc, 3)); g.computeVertexNormals();
+  // muro della riva: una sola parete continua (vertici condivisi tra i tratti, ombreggiatura liscia), pietra chiara che scurisce poco verso il basso,
+  // fascia umida sottile e continua a filo d'acqua (12 cm), alghe sotto; sopra il cordolo di pietra d'Istria largo 30 cm sul pavimento
+  if (PT.size){ const ROWS = [[.02, [.9, .88, .83]], [-.06, [.84, .82, .77]], [WL + .17, [.72, .7, .65]], [WL + .155, [.42, .42, .37]], [WL + .04, [.3, .32, .27]], [WL - .3, [.17, .22, .18]]];
+    const pos = [], col = [], idx = [], base = new Map(); let nv = 0;
+    const segs = SG.filter(sg => sg.ka !== sg.kb && PT.has(sg.ka) && PT.has(sg.kb));
+    for (const sg of segs){ const A = PT.get(sg.ka), B = PT.get(sg.kb), dx = B.x - A.x, dz = B.z - A.z, L = Math.hypot(dx, dz) || 1;
+      let lx = -dz / L, lz = dx / L; if (lx * sg.lx + lz * sg.lz < 0){ lx = -lx; lz = -lz; } sg.nx = lx; sg.nz = lz;
+      A.nx += lx; A.nz += lz; B.nx += lx; B.nz += lz; }
+    const colOf = P => { let b = base.get(P); if (b === undefined){ b = nv; base.set(P, b); for (const [y, c] of ROWS){ pos.push(P.x, y, P.z); col.push(c[0], c[1], c[2]); nv++; } } return b; };
+    for (const sg of segs){ let A = PT.get(sg.ka), B = PT.get(sg.kb);
+      // la faccia guarda l'acqua: (B − A) × su = verso della terra → si scambiano i capi
+      if ((-(B.z - A.z)) * sg.nx + (B.x - A.x) * sg.nz > 0){ const T = A; A = B; B = T; }
+      const a = colOf(A), b = colOf(B); for (let r = 0; r + 1 < ROWS.length; r++) idx.push(a + r, a + r + 1, b + r + 1, a + r, b + r + 1, b + r); }
+    const wallN = nv;
+    // cordolo: dal filo della riva verso terra, con la giunzione a mitra nei vertici (niente fessure né sovrapposizioni a dente di sega)
+    const CW = .3, cb = new Map(), cIdx = P => { let b = cb.get(P); if (b !== undefined) return b;
+      const l = Math.hypot(P.nx, P.nz) || 1, ux = P.nx / l, uz = P.nz / l; let m = 1; for (const kb of P.nb){ const Q = PT.get(kb); if (!Q) continue; const sx = Q.x - P.x, sz = Q.z - P.z, sl = Math.hypot(sx, sz) || 1; m = Math.min(m, Math.sqrt(Math.max(.25, 1 - Math.pow((ux * sx + uz * sz) / sl, 2)))); }
+      const w = CW / m; b = nv; cb.set(P, b); pos.push(P.x, .02, P.z, P.x + ux * w, .02, P.z + uz * w); col.push(.93, .91, .87, .9, .88, .84); nv += 2; return b; };
+    for (const sg of segs){ let A = PT.get(sg.ka), B = PT.get(sg.kb); if (sg.nz * (B.x - A.x) - sg.nx * (B.z - A.z) < 0){ const T = A; A = B; B = T; }   // faccia in su
+      const a = cIdx(A), b = cIdx(B); idx.push(a, a + 1, b + 1, a, b + 1, b); }
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.computeVertexNormals();
+    { const nn = g.attributes.normal.array; for (let v = wallN; v < nv; v++){ nn[v * 3] = 0; nn[v * 3 + 1] = 1; nn[v * 3 + 2] = 0; } }   // cordolo: piano, illuminato dall'alto
     const m = new THREE.Mesh(g, WATER.wall); m.frustumCulled = false; G.add(m); }
   WATER.g = G; scene.add(G);
 }
