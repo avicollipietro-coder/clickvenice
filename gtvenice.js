@@ -757,7 +757,7 @@ function shopSign(sh){ const c = document.createElement("canvas"); c.width = 512
   scene.add(g); return g; }
 function shopTick(dt, now){
   // lastre dei 3D di Naviga da poter calpestare (gradini della stazione di Santa Lucia, `SAL_SLABS` di app.js)
-  if (window.SAL_SLABS && SLABS.salN !== window.SAL_SLABS.length){ for (let i = SLABS.length - 1; i >= 0; i--) if (SLABS[i].sal) SLABS.splice(i, 1);
+  if (window.SAL_SLABS && (SLABS.salN !== window.SAL_SLABS.length || SLABS.salV !== window.SAL_SLABS_V)){ SLABS.salV = window.SAL_SLABS_V; for (let i = SLABS.length - 1; i >= 0; i--) if (SLABS[i].sal) SLABS.splice(i, 1);
     window.SAL_SLABS.forEach(x => SLABS.push(Object.assign({ sal: 1 }, x))); SLABS.salN = window.SAL_SLABS.length; }
   const k = gmM(S.lat); let near = null;
   for (const sh of SHOPS){ const e0 = (sh.lng - S.lng) * k.x, n0 = (sh.lat - S.lat) * k.y, d0 = Math.hypot(e0, n0);

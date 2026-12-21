@@ -2909,6 +2909,7 @@ function addLayers(){
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
   if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
+  if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
@@ -17392,6 +17393,137 @@ function verdeTick(){
     M.compose(V.set(t.e, cy, -t.n), Q, Sc.set(cw, ch, cw)); cr.setMatrixAt(i, M); cr.setColorAt(i, C); });
   tr.count = cr.count = L.length; VERDE.n = L.length;
   [tr, cr].forEach(m => { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; });
+  try{ map.triggerRepaint(); }catch(e){}
+}
+/* ---------- Ponti veneziani in 3D per tutti i ponticelli (dalla foto di Pietro) ----------
+   Un modello unico, adattato a ogni ponte della mappa ancora piatto (linee `transportation` con brunnel = bridge, 4-20 m, quasi dritte):
+   arco in mattoni con la fascia di pietra d'Istria lungo l'arco e lungo il bordo, gradini in pietra (trachite con l'alzata bianca),
+   ringhiera in ferro battuto nera con gli archetti in basso, pilastrini bianchi ai capi e in cima. Esclusi i ponti grandi (fatti uno per uno),
+   quelli delle zone 3D (BR_DEFS, stazione) e i pontili ACTV. Tutti i ponti vicini fusi in 3 disegni (mattoni, pietra a colori, ringhiera). */
+const PONTI = { g: null, at: null, keys: "", mats: null, t: 0 };
+const PT_MIN = 4, PT_MAX = 20, PT_W = 3.0;
+function ptMats(T){
+  if (PONTI.mats) return PONTI.mats;
+  // mattoni (1 m × 1 m di muro per ripetizione)
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d");
+  x.fillStyle = "#cfc4b6"; x.fillRect(0, 0, 256, 256);
+  const rows = 16, rh = 256 / rows; let s = 7;
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  for (let r = 0; r < rows; r++){ const off = r % 2 ? 0 : 32; for (let k = -1; k < 5; k++){ const bx = k * 64 + off;
+    const h = 8 + rnd() * 10, l = 34 + rnd() * 12; x.fillStyle = "hsl(" + h + ",48%," + l + "%)"; x.fillRect(bx + 2, r * rh + 2, 60, rh - 3); } }
+  const brick = new T.CanvasTexture(c); brick.wrapS = brick.wrapT = T.RepeatWrapping; brick.colorSpace = T.SRGBColorSpace;
+  // ringhiera in ferro battuto (1 m per ripetizione): corrimano, traverso, sbarre e archetti in basso
+  const r2 = document.createElement("canvas"); r2.width = 256; r2.height = 256; const y = r2.getContext("2d");
+  y.clearRect(0, 0, 256, 256); y.strokeStyle = y.fillStyle = "#141516"; y.lineCap = "round";
+  y.fillRect(0, 0, 256, 16);              // corrimano
+  y.fillRect(0, 188, 256, 9);             // traverso basso
+  y.fillRect(0, 246, 256, 10);            // zoccolo
+  y.lineWidth = 6; for (let i = 0; i < 8; i++){ const bx = 16 + i * 32; y.beginPath(); y.moveTo(bx, 10); y.lineTo(bx, 250); y.stroke(); }
+  y.lineWidth = 5; for (let i = 0; i < 8; i++){ const bx = 16 + i * 32; y.beginPath(); y.arc(bx + 16, 250, 16, Math.PI, 0); y.stroke();   // archetti tra le sbarre
+    y.beginPath(); y.arc(bx + 16, 192, 8, 0, Math.PI); y.stroke(); }
+  const rail = new T.CanvasTexture(r2); rail.wrapS = T.RepeatWrapping; rail.colorSpace = T.SRGBColorSpace; rail.anisotropy = 4;
+  PONTI.mats = {
+    brick: new T.MeshLambertMaterial({ map: brick }),
+    stone: new T.MeshLambertMaterial({ vertexColors: true, flatShading: true }),
+    rail: new T.MeshLambertMaterial({ map: rail, transparent: true, alphaTest: .5, side: T.DoubleSide, depthWrite: true }) };
+  return PONTI.mats;
+}
+// misure del ponte di lunghezza L: piano curvo, arco, gradini
+function ptShape(L){
+  const H = Math.max(1.2, Math.min(2.6, .2 * L)), h0 = .12, p = 1.25, S = .82 * L, Hb = H - .5;
+  const top = x => h0 + H * (1 - Math.pow(Math.min(1, Math.abs(x) / (L / 2)), p));
+  const bot = x => Math.abs(x) < S / 2 ? -.3 + (Hb + .3) * Math.sqrt(Math.max(0, 1 - Math.pow(2 * x / S, 2))) : -1.2;
+  return { H, h0, p, S, Hb, top, bot, n: Math.max(6, Math.round(H / .15)) };
+}
+function ptGeos(T, L, W){
+  const P = ptShape(L), { top, bot, H, h0, n } = P, out = { brick: [], stone: [], rail: [] };
+  const WHITE = new T.Color(0xece6da), GREY = new T.Color(0x8f8b85), CAP = new T.Color(0xf4f0e8);
+  const col = (g, c) => { const nv = g.attributes.position.count, a = new Float32Array(nv * 3); for (let i = 0; i < nv; i++){ a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute("color", new T.BufferAttribute(a, 3)); return g; };
+  const box = (x0, x1, y0, y1, z0, z1, c) => { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return col(g, c); };
+  const N = 28, xs = []; for (let i = 0; i <= N; i++) xs.push(-L / 2 + L * i / N);
+  // corpo in mattoni: dal piano (un po' sotto i gradini) all'arco
+  { const sh = new T.Shape(); sh.moveTo(xs[0], bot(xs[0])); xs.forEach(x => sh.lineTo(x, top(x) - .16)); for (let i = N; i >= 0; i--){ const x = xs[i]; sh.lineTo(x, bot(x)); }
+    const sx = []; for (let i = 0; i <= 40; i++) sx.push(-P.S / 2 + P.S * i / 40);
+    const g = new T.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false, curveSegments: 2 }); g.translate(0, 0, -W / 2); out.brick.push(g.toNonIndexed ? g : g); }
+  // fasce di pietra sui due fianchi: lungo il bordo del piano e lungo l'arco
+  const band = (f0, f1, x0, x1, z, t, c) => { const m = 24, sh = new T.Shape(), pts = []; for (let i = 0; i <= m; i++){ const x = x0 + (x1 - x0) * i / m; pts.push([x, f0(x), f1(x)]); }
+    sh.moveTo(pts[0][0], pts[0][1]); pts.forEach(q => sh.lineTo(q[0], q[1])); for (let i = m; i >= 0; i--) sh.lineTo(pts[i][0], pts[i][2]);
+    const g = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 1 }); g.translate(0, 0, z - t / 2); out.stone.push(col(g, c)); };
+  [-1, 1].forEach(sz => {
+    band(x => top(x) - .5, x => top(x) + .06, -L / 2, L / 2, sz * (W / 2 - .14), .32, WHITE);                   // cordolo del parapetto (fascia bianca)
+    band(x => bot(x) - .02, x => Math.min(top(x) - .3, bot(x) + .32), -P.S / 2 + .05, P.S / 2 - .05, sz * (W / 2 + .015), .05, WHITE);   // ghiera dell'arco
+  });
+  // gradini: lastre una sull'altra (piramide), larghe fino ai cordoli; alzata bianca, pedata grigia
+  const r = H / n, a = x => (L / 2) * Math.pow(1 - x, 1 / P.p);   // distanza dal centro dove il piano arriva alla quota x·H
+  const wi = W / 2 - .3;
+  for (let j = 1; j <= n; j++){ const s = j === n ? Math.max(.55, a((j - .5) / n)) : a((j - .5) / n), y1 = h0 + j * r;
+    out.stone.push(box(-s, s, y1 - r, y1 - .035, -wi, wi, WHITE)); out.stone.push(box(-s + .03, s - .03, y1 - .035, y1, -wi, wi, GREY)); }
+  // pilastrini di pietra ai capi e in cima, sui due lati
+  [-1, 1].forEach(sz => [-L / 2 + .2, 0, L / 2 - .2].forEach(x => { const y = top(x) + .06, z = sz * (W / 2 - .14);
+    out.stone.push(box(x - .17, x + .17, y, y + 1.05, z - .17, z + .17, WHITE)); out.stone.push(box(x - .22, x + .22, y + 1.05, y + 1.16, z - .22, z + .22, CAP)); }));
+  // ringhiera: nastro verticale lungo il cordolo, tra un pilastrino e l'altro, alto 1 m
+  [-1, 1].forEach(sz => [[-L / 2 + .37, -.17], [.17, L / 2 - .37]].forEach(([x0, x1]) => { if (x1 - x0 < .3) return;
+    const m = 16, pos = [], uv = [], z = sz * (W / 2 - .14); let s = 0, px = x0, py = top(x0);
+    for (let i = 0; i <= m; i++){ const x = x0 + (x1 - x0) * i / m, yb = top(x) + .06; s += Math.hypot(x - px, yb - py); px = x; py = yb; pos.push([x, yb, s]); }
+    const P3 = [], U = []; for (let i = 0; i < m; i++){ const A = pos[i], B = pos[i + 1];
+      const q = [[A[0], A[1], A[2], 0], [B[0], B[1], B[2], 0], [B[0], B[1] + 1, B[2], 1], [A[0], A[1], A[2], 0], [B[0], B[1] + 1, B[2], 1], [A[0], A[1] + 1, A[2], 1]];
+      q.forEach(v => { P3.push(v[0], v[1], z); U.push(v[2] / 1.0, v[3]); }); }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P3, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); out.rail.push(g); }));
+  return out;
+}
+// fonde geometrie (non indicizzate) con gli attributi in comune
+function ptMerge(T, list, attrs){
+  let n = 0; list.forEach(g => n += g.attributes.position.count); const G = new T.BufferGeometry();
+  attrs.forEach(([k, sz]) => { const a = new Float32Array(n * sz); let o = 0; list.forEach(g => { const s = g.attributes[k]; if (s) a.set(s.array.subarray(0, s.count * sz), o); o += g.attributes.position.count * sz; }); G.setAttribute(k, new T.BufferAttribute(a, sz)); });
+  return G; }
+// ponti da fare: linee «bridge» delle tessere attorno, dritte e corte, fuori dalle zone già fatte e lontane dagli imbarcaderi
+function ptFind(c, R){
+  let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation", filter: ["==", ["get", "brunnel"], "bridge"] }); }catch(e){ return null; }
+  const ce = vdE(c.lng), cn = vdN(c.lat), list = [];
+  const skipBox = Object.keys(BR_DEFS).map(brBox).concat([SLU_BOX]);
+  const stops = SAL_DYN.filter(z => /^actv_/.test(z.id)).map(z => [vdE((z.box[0] + z.box[2]) / 2), vdN((z.box[1] + z.box[3]) / 2)]);
+  F.forEach(f => { const g = f.geometry; if (!g) return; const Ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+    const cl = f.properties && f.properties.class; if (/rail|motorway|trunk|primary|ferry|pier/.test(cl || "")) return;
+    Ls.forEach(cs => { if (!cs || cs.length < 2) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]);
+      let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
+      const A = P[0], B = P[P.length - 1], L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < PT_MIN || L > PT_MAX || len > L * 1.12) return;
+      const m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; if (Math.hypot(m[0] - ce, m[1] - cn) > R) return;
+      const ll = [SAL_O.lng + m[0] / VD_KX, SAL_O.lat + m[1] / VD_KY];
+      if (skipBox.some(b => ll[0] > b[0] && ll[0] < b[2] && ll[1] > b[1] && ll[1] < b[3])) return;
+      if (stops.some(s => Math.hypot(s[0] - m[0], s[1] - m[1]) < 30)) return;
+      list.push({ A, B, m, L, b: (Math.atan2(B[0] - A[0], B[1] - A[1]) * 180 / Math.PI + 360) % 360 }); }); });
+  // doppioni (lo stesso ponte in due tessere, o spezzato): tiene il più lungo
+  list.sort((x, y) => y.L - x.L); const ok = [];
+  list.forEach(p => { if (ok.some(q => { const dx = q.B[0] - q.A[0], dy = q.B[1] - q.A[1], LL = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.m[0] - q.A[0]) * dx + (p.m[1] - q.A[1]) * dy) / LL));
+    return Math.hypot(p.m[0] - q.A[0] - t * dx, p.m[1] - q.A[1] - t * dy) < 2.5; })) return; ok.push(p); });
+  return ok;
+}
+function pontiTick(){
+  if (!map || !SAL.T || !SAL.scene) return; const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
+  if (!gtv && map.getZoom() < 15.5){ if (PONTI.g) PONTI.g.visible = false; return; }
+  if (PONTI.g){ PONTI.g.visible = true; if (PONTI.g.parent !== SAL.scene){ SAL.scene.add(PONTI.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } }
+  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? 320 : 600, now = Date.now();
+  // si rifà dopo 70 m, o ogni 5 s finché arrivano tessere nuove
+  if (PONTI.at && Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) < 70 && now - PONTI.t < 5000) return;
+  PONTI.t = now; const list = ptFind(c, R); if (!list) return;
+  const key = list.map(p => Math.round(p.m[0]) + "," + Math.round(p.m[1])).sort().join(";");
+  PONTI.at = [ce, cn]; if (key === PONTI.keys) return; PONTI.keys = key;
+  const M = ptMats(T), acc = { brick: [], stone: [], rail: [] }, Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [];
+  list.forEach(p => { const L = p.L + .6, parts = ptGeos(T, L, PT_W);
+    Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1));
+    ["brick", "stone", "rail"].forEach(k => parts[k].forEach(g => { g.applyMatrix4(Mx); acc[k].push(g); }));
+    // lastre per camminarci sopra nel gioco (stessa curva del piano)
+    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const S = ptShape(L), u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / .6), dx = L / n;
+      for (let i = 0; i < n; i++){ const x = -L / 2 + (i + .5) * dx, e = p.m[0] + u[0] * x, nn = p.m[1] + u[1] * x;
+        slabs.push({ lat: SAL_O.lat + nn / VD_KY, lng: SAL_O.lng + e / VD_KX, out: p.b, hl: dx / 2 + .03, hw: PT_W / 2 - .35, bot: S.top(x) - .6, top: S.top(x), br: "p" }); } } });
+  const old = PONTI.g; const G = new T.Group(); G.name = "ponti";
+  if (acc.brick.length){ G.add(new T.Mesh(ptMerge(T, acc.brick, [["position", 3], ["normal", 3], ["uv", 2]]), M.brick));
+    G.add(new T.Mesh(ptMerge(T, acc.stone, [["position", 3], ["normal", 3], ["color", 3]]), M.stone));
+    G.add(new T.Mesh(ptMerge(T, acc.rail, [["position", 3], ["normal", 3], ["uv", 2]]), M.rail)); }
+  ["brick", "stone", "rail"].forEach(k => acc[k].forEach(g => g.dispose()));
+  if (old){ SAL.scene.remove(old); old.children.forEach(m => m.geometry.dispose()); }
+  PONTI.g = G; PONTI.n = list.length; SAL.scene.add(G); SAL.O = SAL.O || SAL_O; SAL.any = true;
+  if (gtv) try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== "p").concat(slabs); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
   try{ map.triggerRepaint(); }catch(e){}
 }
 /* ---------- nave da crociera ormeggiata alla Stazione Marittima (modello «CruiseShip» del LowPoly Ship Pack di Quaternius, CC0, OpenGameArt) ----------
