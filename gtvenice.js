@@ -266,6 +266,41 @@ const UI_CSS = `
   #rwpx{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.18);font-size:16px;line-height:1}
   .maplibregl-ctrl-attrib{font-size:10px}
   .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{z-index:4}
+
+  /* ---------- comandi come Fortnite (richiesta di Pietro, dallo screenshot) ---------- */
+  #stick{width:96px;height:96px;margin:-48px 0 0 -48px;border-width:2px;background:rgba(5,7,6,.18)}
+  #stick i{width:40px;height:40px;margin:-20px 0 0 -20px;background:rgba(255,255,255,.7)}
+  #btns{position:fixed;right:0;bottom:0;width:0;height:0;display:block}
+  .ab.ic{display:grid;place-items:center;padding:0;border:2px solid rgba(255,255,255,.55);background:rgba(5,7,6,.42);color:#fff}
+  .ab.ic svg{width:54%;height:54%;fill:#fff;stroke:#fff;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .ab.ic.on{background:rgba(255,255,255,.85)} .ab.ic.on svg{fill:#111;stroke:#111}
+  #bJump{position:absolute;right:calc(22px + var(--safe-r));bottom:calc(24px + var(--safe-b));width:86px;height:86px}
+  #bRun{position:absolute;right:calc(124px + var(--safe-r));bottom:calc(34px + var(--safe-b));width:62px;height:62px}
+  #cam{position:absolute;right:calc(34px + var(--safe-r));bottom:calc(128px + var(--safe-b));top:auto;width:46px;height:46px}
+  #bAds{right:calc(112px + var(--safe-r));bottom:calc(118px + var(--safe-b));width:64px;height:64px;background:rgba(5,7,6,.42)}
+  html.gtvAds #bAds{background:rgba(255,255,255,.85)} html.gtvAds #bAds svg{fill:#111;stroke:#111}
+  #bReload{right:calc(200px + var(--safe-r));bottom:calc(30px + var(--safe-b));width:50px;height:50px}
+  #bWpn{display:none!important}
+  /* scelta delle armi: riquadri in basso al centro, come l'inventario di Fortnite */
+  #wbar{left:50%;bottom:calc(14px + var(--safe-b));transform:translateX(-50%);display:none;gap:6px;pointer-events:auto}
+  html.gtvHasGun #wbar{display:flex}
+  html.gtvBoat #wbar, html.gtvCar #wbar, html.gtvPass #wbar, html.gtvBig #wbar{display:none!important}
+  .ws{width:56px;height:56px;border-radius:8px;border:2px solid rgba(255,255,255,.35);background:rgba(10,14,22,.58);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;color:#fff;touch-action:none}
+  .ws svg{width:30px;height:24px;fill:#e8edf5;stroke:#e8edf5;stroke-width:1.1;stroke-linejoin:round}
+  .ws[data-w="pugni"] svg{fill:none;stroke-width:1.6;stroke-linecap:round}
+  .ws small{font:italic 900 8px/1 system-ui;letter-spacing:.06em;opacity:.85}
+  .ws.sel{border-color:#fff;background:linear-gradient(#2f6fd6,#1b3f86);transform:translateY(-4px);box-shadow:0 4px 12px rgba(0,0,0,.45)}
+  .ws.no{display:none}
+  #ammo{right:auto;left:calc(50% + 100px);bottom:calc(20px + var(--safe-b));font-size:26px}
+  /* mappa rettangolare (più lontana), angoli tondi */
+  #radar{width:172px;height:118px;border-radius:12px;border:2px solid rgba(255,255,255,.85)}
+  #rcv{inset:auto;left:0;top:50%;width:100%;height:auto;aspect-ratio:1;transform:translateY(-50%)}
+  #wpbox{top:calc(138px + var(--safe-t))}
+  @media (orientation:portrait){
+    #radar{width:150px;height:100px} #wpbox{top:calc(120px + var(--safe-t))}
+    #wbar{left:calc(12px + var(--safe-l));transform:none} #ammo{left:calc(14px + var(--safe-l));bottom:calc(86px + var(--safe-b))}
+    #bReload{right:calc(200px + var(--safe-r));bottom:calc(112px + var(--safe-b))}
+  }
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 const UI_HTML = `
@@ -312,11 +347,12 @@ const UI_HTML = `
 <div id="xhair"><i></i><i></i><i></i><i></i><b></b></div>
 <div id="hitm"><i></i><i></i><i></i><i></i></div>
 <div id="ammo" class="hud"><b>12</b><span>/ 36</span></div>
-<button class="ab" id="bAds">Mira</button>
+<button class="ab ic" id="bAds" aria-label="Mira"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" fill="none"/><circle cx="12" cy="12" r="1.3"/></svg></button>
 <button class="ab" id="bWpn">Cecchino</button>
+<div id="wbar" class="hud"><button class="ws" data-w="pugni" aria-label="Pugni"><svg viewBox="0 0 24 24"><path d="M7 10V7.5a1.5 1.5 0 0 1 3 0V10M10 9.5V6.5a1.5 1.5 0 0 1 3 0v3M13 9.5V7a1.5 1.5 0 0 1 3 0v3.5M16 10.5V9a1.5 1.5 0 0 1 3 0v4.5c0 4-2.5 6.5-6.5 6.5H12c-3 0-5-2-5.5-4.5L5.5 12A1.6 1.6 0 0 1 8 10.5l1 1.5"/></svg><small>PUGNI</small></button><button class="ws" data-w="pistola" aria-label="Pistola"><svg viewBox="0 0 24 24"><path d="M3 7.5h16.5l.8 3H14l-1 2h-2.6l-1.2 5.5H5.8L7 12.5H3z"/></svg><small>PISTOLA</small></button><button class="ws" data-w="cecchino" aria-label="Cecchino"><svg viewBox="0 0 24 24"><path d="M1.5 13.5h4l1.5-2h9.5l6-1v2l-6 .8-2 1.7h-3l-1 3.5H8l.8-3.5H1.5z"/><path d="M9 9.5h5v2H9z"/></svg><small>CECCHINO</small></button></div>
 <div id="scope"><svg id="scopeSvg"></svg></div>
 <div id="snZ"><button id="snIn" aria-label="Più zoom">+</button><div id="snTrack"><i id="snThumb"></i></div><button id="snOut" aria-label="Meno zoom">−</button><span id="snLab">4,0×</span></div>
-<button class="ab" id="bReload">Ricarica</button>
+<button class="ab ic" id="bReload" aria-label="Ricarica"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 6" fill="none"/><path d="M20 3v5h-5"/></svg></button>
 <div id="fpGun"><svg viewBox="0 0 200 170"><defs><linearGradient id="fpg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4d52"/><stop offset="1" stop-color="#15171a"/></linearGradient>
 <linearGradient id="fps" x1="0" x2="1"><stop offset="0" stop-color="#c79a76"/><stop offset="1" stop-color="#8e6246"/></linearGradient></defs>
 <path d="M58 40 L150 38 L156 46 L156 70 L60 72 Z" fill="url(#fpg)" stroke="#000" stroke-width="2"/>
@@ -332,8 +368,8 @@ const UI_HTML = `
   <button class="rb" id="cam" aria-label="Cambia visuale"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="ab sm" id="bPunch">Pugno</button>
   <button class="ab" id="bShoot">Spara</button>
-  <button class="ab" id="bJump">Salta</button>
-  <button class="ab big" id="bRun">Corri</button>
+  <button class="ab ic" id="bJump" aria-label="Salta"><svg viewBox="0 0 24 24"><path d="M12 3l6 7h-3.6v4.5h-4.8V10H6z"/><path d="M8 18h8M9.5 21h5" fill="none"/></svg></button>
+  <button class="ab ic" id="bRun" aria-label="Corri"><svg viewBox="0 0 24 24"><circle cx="14.5" cy="4" r="2"/><path d="M8 21l3-6 3 2v5M5 12l3-3 4-1 3 3 3 1M11 15l1-5" fill="none"/><path d="M2 9h3M1 13h3" fill="none"/></svg></button>
 </div>
 
 <div id="load">
@@ -2348,8 +2384,8 @@ function npcKill(n){
     m.scale.set(1, 1, 1); const p = gmOff(n, (n.hdg + 70) % 360, .6); NPC.gunDrop = { lat: p.lat, lng: p.lng, m: g, gun: m, from: n }; }
 }
 function takeGun(){ const G = NPC.gunDrop; if (!G) return;
-  if (S.gun){ scene.remove(G.m); NPC.gunDrop = null; GUN.res += 24; gunHud(); $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso due caricatori (+24 colpi)", 2000); return; }
-  scene.remove(G.m); NPC.gunDrop = null; S.gun = true; GUN.mag = GUN.cap; GUN.res = 36; GUN.rl = 0; setTimeout(gunHud, 0);
+  if (S.gun || S.gunOwn){ scene.remove(G.m); NPC.gunDrop = null; GUN.res += 24; gunHud(); $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso due caricatori (+24 colpi)", 2000); return; }
+  scene.remove(G.m); NPC.gunDrop = null; S.gun = S.gunOwn = true; GUN.mag = GUN.cap; GUN.res = 36; GUN.rl = 0; setTimeout(gunHud, 0);
   const hand = npcBone(model, /CC_Base_R_Hand_?\d*$/), m = G.gun; G.from.gun = pistolMesh();
   if (hand){ man.updateMatrixWorld(true); const P = new THREE.Vector3(); hand.getWorldPosition(P); man.worldToLocal(P); m.position.set(P.x - .02, P.y - .03, P.z + .06); m.rotation.set(0, 0, 0); man.add(m); man.updateMatrixWorld(true); hand.attach(m); }
   GUN.hand = m; $("#bGun").style.display = "none"; NPC.gunShown = false; hint("Hai preso la pistola del vigile: 12 colpi + 36", 2400); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){}
@@ -3353,7 +3389,7 @@ pad.addEventListener("pointerdown", e => {
 pad.addEventListener("pointermove", e => {
   const p = P.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
   if (T.move && T.move.id === e.pointerId){
-    let dx = e.clientX - T.move.x, dy = e.clientY - T.move.y; const d = Math.hypot(dx, dy), R = 56;
+    let dx = e.clientX - T.move.x, dy = e.clientY - T.move.y; const d = Math.hypot(dx, dy), R = 42;
     if (d > R){ dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px,${dy}px)`; S.jx = dx / R; S.jy = -dy / R; if (d > 12) T.move.far = true;
   } else if (T.look && T.look.id === e.pointerId){
@@ -3388,6 +3424,7 @@ addEventListener("mouseup", e => { if (e.button === 2) GUN.adsOn = false; });
 addEventListener("contextmenu", e => { if (FP.on && e.target && e.target.tagName === "CANVAS") e.preventDefault(); });
 $("#bReload").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); gunReload(); });
 $("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); GUN.adsOn = !GUN.adsOn; });
+document.querySelectorAll("#wbar .ws").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); wslot(b.dataset.w); }));
 $("#bWpn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); wpnSet(S.wpn === "cecchino" ? "pistola" : "cecchino"); });
 $("#snIn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); snipeZoom(SNIPE.zoom + .5); });
 $("#snOut").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); snipeZoom(SNIPE.zoom - .5); });
@@ -3623,8 +3660,8 @@ function gunScreenRay(fx, fy){ try{ const inv = cam.projectionMatrixInverse, nx 
   return { o, d: d.normalize() }; }catch(e){ return null; } }
 /* tropss: pistola con colpi infiniti fin dall'inizio */
 const isTropss = () => { try{ const p = store.get("ln_profile", null); return !!(p && /^tropss$/i.test(p.clickname || "")); }catch(e){ return false; } };
-function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true; if (S.gun) return gunHud();
-  const hand = npcBone(model, /CC_Base_R_Hand_?\d*$/), m = pistolMesh(); S.gun = true;
+function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true; if (S.gun || S.gunOwn) return gunHud();
+  const hand = npcBone(model, /CC_Base_R_Hand_?\d*$/), m = pistolMesh(); S.gun = S.gunOwn = true;
   if (hand){ man.updateMatrixWorld(true); const Pp = new THREE.Vector3(); hand.getWorldPosition(Pp); man.worldToLocal(Pp); m.position.set(Pp.x - .02, Pp.y - .03, Pp.z + .06); man.add(m); man.updateMatrixWorld(true); hand.attach(m); }
   GUN.hand = m; gunHud(); snipeGive(); hint("Pistola e cecchino di tropss: colpi infiniti", 2400); }
 /* ---------- cecchino di tropss: fucile a otturatore girevole, colpi infiniti, cannocchiale con zoom regolabile ----------
@@ -3635,7 +3672,16 @@ function adminGun(){ if (!isTropss() || !model || BR.on) return; GUN.inf = true;
 const SNIPE = { own: false, zoom: Math.max(1.5, Math.min(6, +store.get("ln_gtv_snz", 4) || 4)), Z0: 1.5, Z1: 6, V0: 850, CYC: 1.25, shotT: -1e9, swX: 0, swY: 0, steady: 0, vm: null, hand: null, svgK: "" };
 const snipOn = () => S.wpn === "cecchino" && SNIPE.own && S.gun && !S.swim;   // a nuoto solo la pistola
 function wpnVis(){ const sn = snipOn(); document.documentElement.classList.toggle("gtvSnip", sn); document.documentElement.classList.toggle("gtvSwim", !!S.swim);
-  if (GUN.hand) GUN.hand.visible = !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !FP.on; }
+  if (GUN.hand) GUN.hand.visible = !!S.gun && !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !FP.on; wbarUpd(); }
+/* scelta delle armi in basso al centro (come Fortnite): pugni = arma in tasca (S.gun falso, S.gunOwn resta vero) */
+let WBK = "";
+function wbarUpd(){ const own = !!(S.gun || S.gunOwn), sel = !S.gun ? "pugni" : snipOn() || (S.wpn === "cecchino" && SNIPE.own) ? "cecchino" : "pistola", k = own + sel + !!SNIPE.own + !!S.swim;
+  if (k === WBK) return; WBK = k; document.documentElement.classList.toggle("gtvHasGun", own);
+  document.querySelectorAll("#wbar .ws").forEach(b => { const w = b.dataset.w; b.classList.toggle("sel", w === sel); b.classList.toggle("no", w === "cecchino" && (!SNIPE.own || S.swim)); }); }
+function wslot(w){ if (!(S.gun || S.gunOwn) || S.boat || S.car || S.pass) return;
+  if (w === "pugni"){ if (!S.gun) return; S.gun = false; S.gunOwn = true; GUN.adsOn = false; wpnVis(); hint("Pugni", 900); return; }
+  if (w === "cecchino" && (!SNIPE.own || S.swim)) return;
+  const was = S.gun; S.gun = true; S.gunOwn = true; if (!was || w !== S.wpn) wpnSet(w, was && w === S.wpn); else wpnVis(); }
 // fucile: origine sull'impugnatura, canna verso −z, asse della canna a y .04, asse del cannocchiale a y .105
 function rifleModel(){ const g = new THREE.Group();
   const poly = new THREE.MeshPhongMaterial({ color: 0x353b2c, specular: 0x1c1c1c, shininess: 18 }), metal = new THREE.MeshPhongMaterial({ color: 0x17181a, specular: 0x6a6a6a, shininess: 70 }),
@@ -3672,7 +3718,7 @@ function snipeGive(){ if (!isTropss() || BR.on) return; SNIPE.own = true; docume
   wpnSet(store.get("ln_gtv_wpn", "pistola") === "cecchino" ? "cecchino" : "pistola", true); }
 function wpnSet(w, quiet){ if (w === "cecchino" && !SNIPE.own) w = "pistola"; S.wpn = w; store.set("ln_gtv_wpn", w);
   const sn = w === "cecchino"; document.documentElement.classList.toggle("gtvSnip", sn); $("#bWpn").textContent = sn ? "Pistola" : "Cecchino";
-  if (GUN.hand) GUN.hand.visible = !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
+  if (GUN.hand) GUN.hand.visible = !!S.gun && !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
   if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; store.set("ln_gtv_view3", S.view); } }
   wpnVis(); if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
 function snipeZoom(z){ SNIPE.zoom = Math.max(SNIPE.Z0, Math.min(SNIPE.Z1, Math.round(z * 10) / 10)); store.set("ln_gtv_snz", SNIPE.zoom);
@@ -3999,7 +4045,7 @@ function step(now){
   S.swimY = (S.swimY || 0) + ((S.swim ? WL + SWIM_Y : 0) - (S.swimY || 0)) * Math.min(1, dt * 6);
   if (!S.boat){ const gy = S.cl ? 0 : S.fl > .2 ? .04 : onPier(S) ? .1 : S.swimY + (S.swim ? Math.sin(now / 420) * .03 : 0); man.position.y = S.fl + gy;
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
-  fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun);
+  fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun); wbarUpd();
   blob.visible = !FP.on && !S.boat && !S.car && !S.swim && !(S.cl && S.cl.st !== "vault");
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
@@ -4050,7 +4096,11 @@ window.GTV = { S, map, walkable, bits };   // per le prove
 /* ---------- radar e mappa grande (come GTA) ----------
    Il radar piccolo è disegnato a mano su un canvas con le stesse tessere delle collisioni (acqua, case, ponti): costa quasi niente.
    La mappa grande (MapLibre) si crea solo la prima volta che la apri e quando è chiusa non disegna. */
-const RAD = $("#radar"), RCV = $("#rcv"), RG = RCV.getContext("2d", { willReadFrequently: true }), RN = 72, RR = 130;   // 72×72 campioni, raggio 130 m
+const RAD = $("#radar"), RCV = $("#rcv"), RG = RCV.getContext("2d", { willReadFrequently: true }), RN = 96, RR = 210;   // 96×96 campioni, raggio 210 m (richiesta di Pietro: mappa più lontana, come Fortnite)
+// il radar è un rettangolo (come la mappa di Fortnite): si disegna il quadrato e se ne vede la fascia centrale (altezza/larghezza = RV)
+const RV = () => Math.min(1, (RAD.clientHeight || 1) / (RAD.clientWidth || 1));
+const rOut = (u, v) => Math.abs(u) > .9 || Math.abs(v) > .9 * RV();
+function rClamp(u, v){ const f = Math.min(1, .9 / Math.max(1e-6, Math.abs(u)), .9 * RV() / Math.max(1e-6, Math.abs(v))); return [u * f, v * f]; }
 const RIMG = RG.createImageData(RN, RN), RTMP = document.createElement("canvas"); RTMP.width = RTMP.height = RN; const RTG = RTMP.getContext("2d", { willReadFrequently: true });
 let RLAST = null;
 const RCOL = { u: [44, 47, 52], g: [61, 65, 72], b: [108, 114, 124], w: [59, 111, 166], p: [154, 160, 168] };
@@ -4087,21 +4137,21 @@ function drawRadar_(){
   if (BR.on) brRadar(s, k, cy, sy);
   // destinazione: dentro il radar la bandierina, fuori una freccia sul bordo (come GTA)
   if (S.wp){ const e = (S.wp.lng - S.lng) * k.x, n = (S.wp.lat - S.lat) * k.y;
-    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v), edge = r > .86; if (edge){ u *= .86 / r; v *= .86 / r; }
+    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const edge = rOut(u, v); if (edge) [u, v] = rClamp(u, v);
     const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s; RG.fillStyle = "#c13cff"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 60;
     RG.beginPath(); RG.arc(x, y, s / (edge ? 22 : 18), 0, 7); RG.fill(); RG.stroke(); }
   // cantieri: quadratino giallo con la C (sul bordo se lontani)
   for (const sh of SHOPS){ const e = (sh.lng - S.lng) * k.x, n = (sh.lat - S.lat) * k.y; if (Math.hypot(e, n) > 3000) continue;
-    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v); if (r > .86){ u *= .86 / r; v *= .86 / r; }
+    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
     const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 14; RG.fillStyle = "#ffc400"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.fillRect(x - z, y - z, 2 * z, 2 * z); RG.strokeRect(x - z, y - z, 2 * z, 2 * z);
     RG.fillStyle = "#111"; RG.font = `900 ${Math.round(z * 1.5)}px system-ui`; RG.textAlign = "center"; RG.textBaseline = "middle"; RG.fillText("C", x, y + z * .1); }
   // distributori: goccia verde con la pompa (solo entro 1,5 km; sul bordo se fuori dal radar)
   for (const P of (PUMP.L || [])){ const e = (P.lng - S.lng) * k.x, n = (P.lat - S.lat) * k.y; if (Math.hypot(e, n) > 1500) continue;
-    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v); if (r > .86){ u *= .86 / r; v *= .86 / r; }
+    let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
     const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 16; RG.fillStyle = "#12A361"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.arc(x, y, z, 0, 7); RG.fill(); RG.stroke();
     RG.fillStyle = "#111"; RG.fillRect(x - z * .38, y - z * .45, z * .5, z * .9); RG.fillRect(x + z * .12, y - z * .2, z * .32, z * .12); }
   // casa (livello 2): casetta bianca
-  { const e = (HOME.lng - S.lng) * k.x, n = (HOME.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v); if (r > .86){ u *= .86 / r; v *= .86 / r; }
+  { const e = (HOME.lng - S.lng) * k.x, n = (HOME.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
     const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 15; RG.fillStyle = "#fff"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.moveTo(x, y - z); RG.lineTo(x + z, y); RG.lineTo(x + z * .7, y); RG.lineTo(x + z * .7, y + z); RG.lineTo(x - z * .7, y + z); RG.lineTo(x - z * .7, y); RG.lineTo(x - z, y); RG.closePath(); RG.fill(); RG.stroke(); }
   // io al centro: freccia bianca nella direzione del personaggio rispetto alla visuale
   RG.save(); RG.translate(s / 2, s / 2); RG.rotate((S.hdg - S.yaw) * Math.PI / 180); const a = s / 13;
@@ -5688,6 +5738,9 @@ function brUI(){
   #brHp u{display:block;width:110px;height:8px;border-radius:4px;background:rgba(255,255,255,.22);overflow:hidden}
   #brHp u s{display:block;height:100%;width:100%;background:#12A361;transition:width .4s,background .4s}
   #brHp em{font:italic 900 12px/1 system-ui;color:#fff;min-width:26px}
+  /* salute in basso al centro, come Fortnite */
+  #brHp{position:fixed;left:50%;bottom:calc(16px + var(--safe-b));transform:translateX(-50%);padding:6px 12px 6px 9px;background:rgba(10,14,22,.6);border:1px solid rgba(255,255,255,.25)}
+  #brHp u{width:190px;height:12px;border-radius:3px} #brHp svg{width:17px;height:17px} #brHp em{font-size:14px}
   #brZone{padding:4px 10px;border-radius:99px;background:rgba(5,7,6,.6);color:#cfe3f3;font:italic 800 11px/1 system-ui;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
   #brZone.shr{color:#ffd54a} #brZone.out{background:#c81e1e;color:#fff}
   #brFog{position:fixed;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .8s;background:radial-gradient(ellipse at center,rgba(180,195,210,.25) 0%,rgba(150,168,186,.75) 70%,rgba(120,140,160,.9) 100%)}
@@ -5736,12 +5789,12 @@ function brEnd(win, pos){
 // patane NPC rosse, cofani NPC arancioni, chi nuota bianco
 function brRadar(s, k, cy, sy){
   const toR = p => { const e = (p.lng - S.lng) * k.x, n = (p.lat - S.lat) * k.y; return [(e * cy - n * sy) / RR, (e * sy + n * cy) / RR]; }, px = ([u, v]) => [(u + 1) / 2 * s, (1 - v) / 2 * s];
-  const Z = BR.Z; if (Z){ RG.save(); RG.beginPath(); RG.arc(s / 2, s / 2, s / 2, 0, 7); RG.clip();
+  const Z = BR.Z; if (Z){ RG.save(); RG.beginPath(); RG.rect(0, 0, s, s); RG.clip();
     const [cx, cyy] = px(toR(Z.c)); RG.strokeStyle = "#7fd0ff"; RG.lineWidth = s / 40; RG.beginPath(); RG.arc(cx, cyy, Z.R / RR * s / 2, 0, 7); RG.stroke();
     if (!Z.end){ const [nx, ny] = px(toR(Z.nc)); RG.strokeStyle = "rgba(255,255,255,.9)"; RG.lineWidth = s / 70; RG.setLineDash([s / 30, s / 40]); RG.beginPath(); RG.arc(nx, ny, Z.nR / RR * s / 2, 0, 7); RG.stroke(); RG.setLineDash([]); }
     RG.restore(); }
   const dot = (p, col, r, edge) => { let [u, v] = toR(p); const rr = Math.hypot(u, v);
-    if (rr > .9){ if (!edge) return; u *= .86 / rr; v *= .86 / rr; } const [x, y] = px([u, v]); RG.fillStyle = col; RG.strokeStyle = "#111"; RG.lineWidth = s / 110; RG.beginPath(); RG.arc(x, y, r, 0, 7); RG.fill(); RG.stroke(); };
+    if (rOut(u, v)){ if (!edge) return; [u, v] = rClamp(u, v); } const [x, y] = px([u, v]); RG.fillStyle = col; RG.strokeStyle = "#111"; RG.lineWidth = s / 110; RG.beginPath(); RG.arc(x, y, r, 0, 7); RG.fill(); RG.stroke(); };
   for (const o of BR.npcs) if (o.alive) dot(o, o.st === "swim" ? "#ffffff" : o.kind === "cof" ? "#ff9500" : "#ff3b30", s / (o.st === "swim" ? 44 : 34), false);
   let best = null, bd = 1e9;
   for (const B of boats){ if (!brFree(B)) continue; const d = distOf(S, B); dot(B, B.br === "cof" ? "#ffc400" : "#5bc0eb", s / 26, false); if (B.br === "cof" && d < bd){ bd = d; best = B; } }
