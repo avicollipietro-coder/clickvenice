@@ -16,11 +16,11 @@ function rng(seed){ let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 |
 function tone(hex, k, r){ const c = new THREE.Color(hex); if (r) k *= 1 + (r() - .5) * .14; c.r = Math.min(1, c.r * k); c.g = Math.min(1, c.g * k); c.b = Math.min(1, c.b * k); return "#" + c.getHexString(); }
 
 /* ---------- disegno delle facciate (in metri, y verso l'alto) ---------- */
-function painter(W, R){
+function painter(W, R, top = H, bot = WL, px = PX){
   const c = document.createElement("canvas");
-  c.width = Math.ceil(W * PX); c.height = Math.ceil((H - WL) * PX);
+  c.width = Math.ceil(W * px); c.height = Math.ceil((top - bot) * px);
   const x = c.getContext("2d");
-  x.setTransform(PX, 0, 0, -PX, W / 2 * PX, H * PX);
+  x.setTransform(px, 0, 0, -px, W / 2 * px, top * px);
   const L = -W / 2, Rr = W / 2;
   const D = { c, x, W, R, L, Rr };
   D.rect = (x0, y0, w, h, col) => { x.fillStyle = col; x.fillRect(x0, y0, w, h); };
@@ -45,16 +45,16 @@ function painter(W, R){
     x.restore();
   };
   D.algae = () => {
-    const g = x.createLinearGradient(0, WL, 0, .45); g.addColorStop(0, "rgba(38,52,32,.95)"); g.addColorStop(.55, "rgba(60,72,46,.6)"); g.addColorStop(1, "rgba(60,72,46,0)");
-    x.fillStyle = g; x.fillRect(L, WL, W, .95);
+    const g = x.createLinearGradient(0, bot, 0, bot + .95); g.addColorStop(0, "rgba(38,52,32,.95)"); g.addColorStop(.55, "rgba(60,72,46,.6)"); g.addColorStop(1, "rgba(60,72,46,0)");
+    x.fillStyle = g; x.fillRect(L, bot, W, .95);
   };
   // intonaco consumato: macchie, colature dall'alto, sporco in basso, buchi che lasciano vedere i mattoni
-  D.plaster = (col, wear = .5, y0 = WL, y1 = H) => {
+  D.plaster = (col, wear = .5, y0 = bot, y1 = top, dirt = true) => {
     D.rect(L, y0, W, y1 - y0, col);
     for (let i = 0; i < W * (y1 - y0) * 6; i++){ x.fillStyle = R() < .5 ? "rgba(255,250,240,.06)" : "rgba(60,40,30,.06)"; D.blob(L + R() * W, y0 + R() * (y1 - y0), .1 + R() * .5, .1 + R() * .4); x.fill(); }
     for (let i = 0; i < W * 1.6; i++){ const sx = L + R() * W, len = 1 + R() * 5 * (.4 + wear), sw = .08 + R() * .35;
       const g = x.createLinearGradient(0, y1, 0, y1 - len); g.addColorStop(0, `rgba(70,55,45,${.08 + wear * .1})`); g.addColorStop(1, "rgba(70,55,45,0)"); x.fillStyle = g; x.fillRect(sx, y1 - len, sw, len); }
-    const g = x.createLinearGradient(0, 0, 0, 1.6); g.addColorStop(0, `rgba(55,60,45,${.25 + wear * .25})`); g.addColorStop(1, "rgba(55,60,45,0)"); x.fillStyle = g; x.fillRect(L, Math.max(y0, -0.1), W, 1.7);
+    const g = x.createLinearGradient(0, 0, 0, 1.6); g.addColorStop(0, `rgba(55,60,45,${.25 + wear * .25})`); g.addColorStop(1, "rgba(55,60,45,0)"); if (dirt){ x.fillStyle = g; x.fillRect(L, Math.max(y0, -0.1), W, 1.7); }
     const n = Math.round(wear * W * 1.4);
     for (let i = 0; i < n; i++){
       const low = R() < .6, cx = L + R() * W, cy = low ? y0 + .2 + R() * 1.8 : y0 + R() * (y1 - y0), rx = .25 + R() * .8 * wear + .1, ry = .2 + R() * .5;
@@ -62,7 +62,7 @@ function painter(W, R){
       D.blob(cx, cy, rx, ry); x.lineWidth = .03; x.strokeStyle = tone(col, 1.08); x.stroke();
     }
   };
-  D.plasterPatches = (col, n) => { for (let i = 0; i < n; i++){ x.fillStyle = col; x.globalAlpha = .75 + R() * .25; D.blob(L + R() * W, R() * H, .3 + R() * 1.2, .2 + R() * .8); x.fill(); } x.globalAlpha = 1; };
+  D.plasterPatches = (col, n) => { for (let i = 0; i < n; i++){ x.fillStyle = col; x.globalAlpha = .75 + R() * .25; D.blob(L + R() * W, bot + R() * (top - bot), .3 + R() * 1.2, .2 + R() * .8); x.fill(); } x.globalAlpha = 1; };
   D.shape = (type, cx, y, w, h) => {
     const xl = cx - w / 2, xr = cx + w / 2; x.beginPath(); x.moveTo(xl, y);
     if (type === "arch"){ const ys = y + h - w / 2; x.lineTo(xl, ys); x.arc(cx, ys, w / 2, Math.PI, 0, true); }
@@ -74,7 +74,7 @@ function painter(W, R){
     D.rect(L, y, W, h, col); D.rect(L, y, W, .025, tone(col, .7));
     if (dent) for (let xx = L; xx < Rr; xx += .12) D.rect(xx, y + h * .2, .06, h * .45, tone(col, .72));
   };
-  D.pipe = (px, col = "#6b4a36") => { D.rect(px, 0, .09, H - .3, col); D.rect(px + .06, 0, .02, H - .3, "rgba(255,255,255,.18)"); for (let y = 1; y < H; y += 2.2) D.rect(px - .02, y, .13, .05, tone(col, .7)); };
+  D.pipe = (px, col = "#6b4a36") => { D.rect(px, 0, .09, top - .3, col); D.rect(px + .06, 0, .02, top - .3, "rgba(255,255,255,.18)"); for (let y = 1; y < top; y += 2.2) D.rect(px - .02, y, .13, .05, tone(col, .7)); };
   // finestra: tipo rect/arch/ogee, cornice, vetro, montanti, scuri aperti o chiusi, inferriata
   D.win = (o) => {
     const { cx, y, w, h, type = "rect", frame = "#eeeae2", fw = .12, shut = null, closed = false, grate = false, mull = "#4a3c30", dent = false, sill = true } = o;
@@ -99,7 +99,7 @@ function painter(W, R){
     const g = x.createLinearGradient(0, y, 0, y + .9); g.addColorStop(0, "rgba(30,40,25,.75)"); g.addColorStop(1, "rgba(30,40,25,0)"); x.fillStyle = g; x.fillRect(cx - w, y, w * 2, .9);
     x.restore();
   };
-  D.cornice = (col = "#ece6da", corbels = true) => { D.rect(L, H - .35, W, .35, col); D.rect(L, H - .36, W, .03, tone(col, .7)); if (corbels) for (let xx = L + .2; xx < Rr; xx += .55) D.rect(xx, H - .6, .14, .26, tone(col, .85)); };
+  D.cornice = (col = "#ece6da", corbels = true) => { D.rect(L, top - .35, W, .35, col); D.rect(L, top - .36, W, .03, tone(col, .7)); if (corbels) for (let xx = L + .2; xx < Rr; xx += .55) D.rect(xx, top - .6, .14, .26, tone(col, .85)); };
   return D;
 }
 
@@ -303,3 +303,55 @@ export function casaModel(nome, opt = {}){
   G.userData = { stile: nome, w: W, d: Dd, h: H };
   return G;
 }
+
+/* ---------- atlante per le case della mappa (GTVenice) ----------
+   Un riquadro = un'arcata di 2,6 m per un piano di 3,2 m, disegnato con gli stessi pennelli delle facciate.
+   Per ogni stile 11 riquadri: G piano terra con finestra a grata, D porta di terra, W porta d'acqua, F/F2 finestra con le
+   persiane nei due colori dello stile, FC/FC2 persiane chiuse, B porta-finestra del balcone, T ultimo piano col cornicione,
+   P muro liscio, PG muro liscio del piano terra. Il colore dell'intonaco si varia dopo, coi colori nei vertici. */
+export const CASA_BAY = 2.6, CASA_FL = 3.2;
+export const STILI_IDS = ["casaStretta", "palazzettoCanale", "mattoniGotico", "rioStretto", "casaSemplice"];
+export const CELLE = ["G", "D", "W", "F", "F2", "FC", "FC2", "B", "T", "P", "PG"];
+const CP = {
+  casaStretta: { col: "#c98d86", wear: .7, frame: "#efe9df", shut: ["#3d6e57", "#4b8f88"], win: { w: .8, h: 1.4 }, bal: { type: "arch", w: 1.05, h: 2.25, mull: "#3d8a84" },
+    door: { w: 1.2, h: 2.3, col: "#3f7a63" }, wdoor: { w: 1.25, h: 2.4, col: "#3f7a63" }, fascia: "#6f7f74", cornice: ["#e6e0d6", true], balW: 1.5, balD: .45 },
+  palazzettoCanale: { col: "#e8b79a", wear: .3, stone: 3.2, frame: "#f5f2ec", fw: .16, shut: ["#8a3326", "#3f6650"], win: { type: "arch", w: .95, h: 2.0 }, top: { w: .8, h: 1.3 }, bal: { type: "arch", w: 1.0, h: 2.4 },
+    gwin: { type: "arch", w: .8, h: 1.5 }, door: { type: "arch", w: 1.3, h: 2.5, col: "#5a3a2a" }, wdoor: { type: "arch", w: 1.9, h: 2.75, col: "#5a3a2a" }, band: ["#f1ede5", false], cornice: ["#f1ede5", true], balW: 1.5, balD: .55 },
+  mattoniGotico: { brick: "#b8835d", patch: "#d8b590", frame: "#eee8dc", fw: .15, shut: ["#36574a", "#5b4a3a"], win: { type: "ogee", w: 1.0, h: 2.0, dent: true }, top: { w: .62, h: .7, y: 1.2 }, bifora: true,
+    door: { w: 1.4, h: 2.4, col: "#4a3a2c" }, wdoor: { w: 1.6, h: 2.4, col: "#4a3a2c" }, band: ["#ece6da", true], cornice: ["#e8e1d4", false], balW: 2.3, balD: .45 },
+  rioStretto: { col: "#df8a48", wear: .55, patch: "rgba(226,166,72,.6)", brickBase: .9, frame: "#e7dfd0", fw: .07, shut: ["#3d6a4c", "#6b4a32"], win: { w: .85, h: 1.5 }, bal: { w: .9, h: 2.2 },
+    door: { w: 1.0, h: 2.2, col: "#5b4a38" }, wdoor: { w: 1.1, h: 2.3, col: "#5b4a38" }, cornice: ["#d9cdb8", false], noBal: true },
+  casaSemplice: { col: "#ebc45f", wear: .15, stone: .75, frame: "#f4f1ea", fw: .13, shut: ["#7a2f24", "#4f6b52"], win: { w: .9, h: 1.65 }, bal: { w: .95, h: 2.3 },
+    door: { w: 1.3, h: 2.5, col: "#5b4636" }, wdoor: { w: 1.3, h: 2.5, col: "#5b4636" }, band: ["#f1ede5", false], cornice: ["#f1ede5", true], balW: 1.5, balD: .5 },
+};
+export const CASA_STILE = CP;
+function cellDraw(D, p, k){
+  const ground = k === "G" || k === "D" || k === "W" || k === "PG", fl = CASA_FL;
+  if (p.brick){ D.bricks(D.L, 0, D.Rr, fl, p.brick); D.plasterPatches(p.patch, 2); }
+  else { D.plaster(p.col, p.wear, 0, fl, ground); if (p.patch) D.plasterPatches(p.patch, 1); }
+  if (ground && p.stone) D.stone(D.L, 0, D.Rr, Math.min(fl, p.stone), "#e1dbcf");
+  if (ground && p.brickBase) D.bricks(D.L, 0, D.Rr, p.brickBase, "#a3573c");
+  if (!ground && p.band) D.band(0, .15, p.band[0], p.band[1]);
+  const fr = p.frame, fw = p.fw || .12, w = p.win;
+  if (k === "G") D.win({ cx: 0, y: .85, w: (p.gwin || {}).w || .8, h: (p.gwin || {}).h || 1.1, type: (p.gwin || {}).type || "rect", grate: true, frame: fr, fw });
+  if (k === "D" || k === "W"){ const d = k === "W" ? p.wdoor : p.door; if (p.fascia) D.rect(-1.3, 2.62, 2.6, .28, p.fascia);
+    D.door({ cx: 0, w: d.w, h: d.h, type: d.type || "rect", col: d.col, frame: fr });
+    if (k === "W"){ D.rect(-d.w / 2 - .25, 0, d.w + .5, .12, "#cfcabd"); const g = D.x.createLinearGradient(0, 0, 0, .7); g.addColorStop(0, "rgba(35,50,30,.85)"); g.addColorStop(1, "rgba(35,50,30,0)"); D.x.fillStyle = g; D.x.fillRect(-1.3, 0, 2.6, .7); } }
+  if (k === "F" || k === "F2" || k === "FC" || k === "FC2"){ const s = p.shut[k === "F2" || k === "FC2" ? 1 : 0], cl = k === "FC" || k === "FC2";
+    D.win({ cx: 0, y: (fl - w.h) / 2 + .05, w: w.w, h: w.h, type: w.type || "rect", frame: fr, fw, shut: s, closed: cl, dent: w.dent }); }
+  if (k === "B"){
+    if (p.bifora){ const y = .12, hb = 2.3; D.rect(-1.12, y - .1, 2.24, hb + .2, fr); for (const cx of [-.52, .52]) D.win({ cx, y, w: .9, h: hb, fw: 0, sill: false, shut: p.shut[0], closed: true }); D.rect(-.08, y, .16, hb, "#f3efe6"); }
+    else { const b = p.bal; D.win({ cx: 0, y: .12, w: b.w, h: b.h, type: b.type || "rect", frame: fr, fw, shut: b.mull ? null : p.shut[0], mull: b.mull || "#4a3c30", sill: false }); } }
+  if (k === "T"){ const t = p.top || w; D.win({ cx: 0, y: t.y || .55, w: t.w, h: t.h, type: "rect", frame: fr, fw: Math.min(fw, .12), shut: p.top ? null : p.shut[0] }); D.cornice(p.cornice[0], p.cornice[1]); }
+}
+let ATL = null;
+export function caseAtlante(){
+  if (ATL) return ATL;
+  const px = 64, cw = Math.ceil(CASA_BAY * px), ch = Math.ceil(CASA_FL * px), cols = 8, n = STILI_IDS.length * CELLE.length, rows = Math.ceil(n / cols);
+  const c = document.createElement("canvas"); c.width = cols * cw; c.height = rows * ch; const x = c.getContext("2d");
+  const idx = {}; let i = 0;
+  STILI_IDS.forEach((s, si) => { idx[s] = {}; CELLE.forEach(k => { const D = painter(CASA_BAY, rng(1000 + i * 7), CASA_FL, 0, px); cellDraw(D, CP[s], k);
+    x.drawImage(D.c, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); idx[s][k] = i++; }); });
+  return ATL = { canvas: c, idx, cols, rows, cw, ch };
+}
+export function coppiCanvas(){ return roofMat().map.image; }

@@ -5,6 +5,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/BufferGeometryUtils.js";
 import { MeshoptSimplifier } from "./vendor/meshopt_simplifier.js";
+import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL } from "./stili-case.js?v=2";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -435,9 +436,13 @@ function lite(){
     // l'acqua della mappa con lo stesso colore di quella disegnata dal gioco: niente linea dove finisce l'acqua del gioco, anche lontano in barca
     if (!off){ const sl = l.sourceLayer || l["source-layer"];
       try{ if (sl === "water" && l.type === "fill" && map.getPaintProperty(id, "fill-color") !== WATER_HEX){ map.setPaintProperty(id, "fill-color", WATER_HEX); map.setPaintProperty(id, "fill-opacity", 1); } }catch(e){}
-      try{ if (sl === "waterway" && l.type === "line" && map.getPaintProperty(id, "line-color") !== WATER_HEX) map.setPaintProperty(id, "line-color", WATER_HEX); }catch(e){} }
+      try{ if (sl === "waterway" && l.type === "line" && map.getPaintProperty(id, "line-color") !== WATER_HEX) map.setPaintProperty(id, "line-color", WATER_HEX); }catch(e){}
+      try{ if (sl === "building" && l.type === "fill-extrusion" && !CASE_HX.has(id)){ CASE_HX.add(id); map.setPaintProperty(id, "fill-extrusion-height", CASE_HEXPR); } }catch(e){} }
   });
 }
+// altezza degli edifici della mappa con la stessa regola dei piani delle case (bldFloors): così non spuntano sopra i tetti delle case
+const CASE_RH = ["coalesce", ["get", "render_height"], 0], CASE_N = ["round", ["/", CASE_RH, 3.66]], CASE_HX = new Set();
+const CASE_HEXPR = ["case", ["<=", CASE_RH, 5.5], 3.2, ["all", [">=", CASE_N, 1], ["<", CASE_RH, 45], ["<", ["abs", ["-", CASE_RH, ["*", CASE_N, 3.66]]], .6]], ["*", CASE_N, 3.2], CASE_RH];
 const WATER_HEX = "#378288";   // il colore con cui si vede l'acqua del gioco (verde laguna illuminato)
 if (EMB){ setInterval(lite, 4000); EMB.pos = S; }
 
@@ -2393,10 +2398,26 @@ function bldScan(){ const t0 = performance.now();
       let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const [x, y] of RR[0]){ if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
       if (x1 < -R || x0 > R || y1 < -R || y0 > R) continue;
       const key = Math.round(x0 * 5) + "," + Math.round(y0 * 5) + "," + Math.round(x1 * 5) + "," + Math.round(y1 * 5) + "," + h; if (seen.has(key)) continue; seen.add(key);
-      const i = list.push({ R: RR, h: Math.max(3, h || 10), bb: [x0, y0, x1, y1] }) - 1;
+      const i = list.push({ R: RR, h: Math.max(3, h || 10), rh: h, bb: [x0, y0, x1, y1] }) - 1;
       for (let gx = Math.floor(x0 / BG); gx <= Math.floor(x1 / BG); gx++) for (let gy = Math.floor(y0 / BG); gy <= Math.floor(y1 / BG); gy++){ const kk = gx + "," + gy; let a = grid.get(kk); if (!a) grid.set(kk, a = []); a.push(i); } } }
+  bldFloors(list, grid);
   if (list.length || !BLD.O){ BLD.O = O; BLD.k = k; BLD.list = list; BLD.grid = grid; }
   BLD.t = performance.now(); slowNote("gioco:bldScan", BLD.t - t0);
+}
+/* piani veri degli edifici (case con gli STILI_CASE): l'altezza della mappa (render_height di OpenMapTiles) viene da height o da
+   building:levels × 3,66 m (5 m se non c'è niente). Livelli → piani da 3,2 m; height esplicita → si tiene; niente dati → 3-4 piani
+   dalla sagoma, mai più dei vicini noti entro 30 m. La mappa disegna gli stessi edifici con la stessa regola (`CASE_HEXPR` in lite). */
+function bldFloors(list, grid){
+  for (const b of list){ const rh = b.rh || 0, n = Math.round(rh / 3.66);
+    if (rh > 5.5 && n >= 1 && Math.abs(rh - n * 3.66) < .6 && rh < 45){ b.fl = n; b.h = n * CASA_FL; }
+    else if (rh > 5.5){ b.fl = Math.max(1, Math.round(rh / CASA_FL)); b.h = rh; }
+    else b.fl = 0; }
+  for (const b of list) if (!b.fl){ const r = b.R[0]; let A = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) A += r[j][0] * r[i][1] - r[i][0] * r[j][1]; A = Math.abs(A / 2);
+    let est = A < 90 ? 3 : 4, nmax = 0; const [x0, y0, x1, y1] = b.bb;
+    for (let gx = Math.floor((x0 - 30) / BG); gx <= Math.floor((x1 + 30) / BG); gx++) for (let gy = Math.floor((y0 - 30) / BG); gy <= Math.floor((y1 + 30) / BG); gy++)
+      for (const j of grid.get(gx + "," + gy) || []){ const o = list[j]; if (o !== b && o.fl && o.rh > 5.5 && o.h > nmax) nmax = o.h; }
+    if (nmax) est = Math.max(1, Math.min(est, Math.floor(nmax / CASA_FL + .01)));
+    b.fl = est; b.h = est * CASA_FL; }
 }
 const bldLoc = p => [(p.lng - BLD.O.lng) * BLD.k.x, (p.lat - BLD.O.lat) * BLD.k.y];
 const bldReady = p => BLD.O && BLD.list.length && Math.abs((p.lat - BLD.O.lat) * 111320) < 120 && Math.abs((p.lng - BLD.O.lng) * BLD.k.x) < 120;
@@ -2416,148 +2437,155 @@ function bldEdge(p, rmax, only){ if (!bldReady(p)) return null; const [x, y] = b
   return { C: { lat: BLD.O.lat + best.cy / BLD.k.y, lng: BLD.O.lng + best.cx / BLD.k.x }, nb: (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, b: best.b, d: best.d };
 }
 // altezza dell'edificio in un punto della mappa delle collisioni (undefined = edifici non ancora letti)
-/* ---------- case comuni in 3D: facciata di palazzo veneziano (foto di Pietro) ----------
-   Tutti gli edifici della mappa attorno al personaggio (le piante di `BLD`, 160 m) si rivestono con la facciata della foto: piano terra
-   in bugnato di pietra con finestre a inferriata e portone rosso-bruno, mezzanino con gli scuri chiusi color malva, piano nobile con
-   balcone a balaustra su mensole, finestre con le tende arancioni e finestre ad arco con le inferriate, piani sopra con gli scuri verdi
-   aperti e cornicione a dentelli; marmo bianco sporcato dal tempo, comignoli in mattoni. Un atlante (`caseTex`, 4×4 riquadri = un'arcata
-   di 2,6 m per un piano) e una sola geometria per muri e una per tetti/balconi/comignoli; i muri stanno 6 cm fuori da quelli della mappa,
-   i tetti 4 cm sopra, così coprono gli edifici della mappa senza filtri. Esclusi: zone 3D di Naviga (`salAll()`), Cantiere Selva e casa (`GTVH`).
-   Gli edifici nascosti dalla visuale (`OCC`) spariscono anche qui (indici rifatti senza i loro triangoli). */
-const CASE = { O: null, walls: null, roofs: null, rng: [], key: "", tex: null, t: 0 };
-const CASE_BAY = 2.6;
-function caseTex(){
-  const W = 1024, c = document.createElement("canvas"); c.width = c.height = W; const x = c.getContext("2d"), C = 256;
-  let sd = 77; const r = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-  const cell = (i, fn) => { const cx = (i % 4) * C, cy = Math.floor(i / 4) * C; x.save(); x.translate(cx, cy); x.beginPath(); x.rect(0, 0, C, C); x.clip(); x.scale(C / 260, C / 320); fn(); x.restore(); };
-  // disegno in un riquadro logico 260 × 320 (2,6 m × 3,2 m: 100 px = 1 m)
-  const marble = (y0, y1, base) => { x.fillStyle = base || "#ebe8e1"; x.fillRect(0, y0, 260, y1 - y0);
-    for (let i = 0; i < 60; i++){ x.fillStyle = `rgba(${120 + r() * 40},${120 + r() * 40},${115 + r() * 40},${.05 + r() * .08})`; x.fillRect(r() * 260, y0 + r() * (y1 - y0), 6 + r() * 40, 4 + r() * 30); }
-    for (let i = 0; i < 7; i++){ const sx = r() * 260, g = x.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, "rgba(70,70,65,.18)"); g.addColorStop(1, "rgba(70,70,65,0)"); x.fillStyle = g; x.fillRect(sx, y0, 3 + r() * 9, (y1 - y0) * (.4 + r() * .6)); } };   // colature di sporco
-  const panel = (px, py, pw, ph) => { x.strokeStyle = "rgba(255,255,255,.7)"; x.lineWidth = 3; x.strokeRect(px, py, pw, ph); x.strokeStyle = "rgba(90,90,85,.35)"; x.lineWidth = 2; x.strokeRect(px + 3, py + 3, pw - 6, ph - 6); };
-  const bugnato = () => { x.fillStyle = "#d9d7d1"; x.fillRect(0, 0, 260, 320);
-    for (let row = 0, y = 0; y < 320; row++, y += 34){ let xx = row % 2 ? -40 : 0; while (xx < 260){ const w = 70 + r() * 50, t = 205 + r() * 30;
-      x.fillStyle = `rgb(${t},${t - 2},${t - 8})`; x.fillRect(xx + 2, y + 2, w - 4, 30); x.fillStyle = "rgba(0,0,0,.08)"; x.fillRect(xx + 2, y + 26, w - 4, 6); xx += w; } }
-    x.fillStyle = "rgba(60,58,52,.25)"; x.fillRect(0, 300, 260, 20);   // umido alla base
-  };
-  const grate = (gx, gy, gw, gh, n, m) => { x.strokeStyle = "#1a1a1a"; x.lineWidth = 3; for (let i = 1; i < n; i++){ const xx = gx + gw * i / n; x.beginPath(); x.moveTo(xx, gy); x.lineTo(xx, gy + gh); x.stroke(); }
-    for (let j = 1; j < m; j++){ const yy = gy + gh * j / m; x.beginPath(); x.moveTo(gx, yy); x.lineTo(gx + gw, yy); x.stroke(); } };
-  const glass = (gx, gy, gw, gh) => { const g = x.createLinearGradient(gx, gy, gx + gw, gy + gh); g.addColorStop(0, "#2c3a44"); g.addColorStop(.5, "#56707e"); g.addColorStop(1, "#1e282f"); x.fillStyle = g; x.fillRect(gx, gy, gw, gh); };
-  const frame = (fx, fy, fw, fh, t) => { x.fillStyle = "#f4f2ec"; x.fillRect(fx - t, fy - t, fw + 2 * t, fh + 2 * t); x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(fx - t, fy + fh + t - 3, fw + 2 * t, 5); };
-  const shutters = (sx, sy, sw, sh, col, open) => { const leaf = (lx, lw) => { x.fillStyle = col; x.fillRect(lx, sy, lw, sh); x.strokeStyle = "rgba(0,0,0,.35)"; x.lineWidth = 1.5;
-      for (let yy = sy + 6; yy < sy + sh - 4; yy += 7){ x.beginPath(); x.moveTo(lx + 4, yy); x.lineTo(lx + lw - 4, yy); x.stroke(); } x.strokeRect(lx + 1, sy + 1, lw - 2, sh - 2); };
-    if (open){ leaf(sx - sw / 2 - 4, sw / 2); leaf(sx + sw + 4, sw / 2); } else { leaf(sx, sw / 2); leaf(sx + sw / 2, sw / 2); x.fillStyle = "rgba(0,0,0,.4)"; x.fillRect(sx + sw / 2 - 1, sy, 2, sh); } };
-  // 0: piano terra con finestra a inferriata
-  cell(0, () => { bugnato(); frame(75, 120, 110, 120, 9); x.fillStyle = "#3a3633"; x.fillRect(75, 120, 110, 120); glass(82, 126, 96, 108); grate(75, 120, 110, 120, 5, 4); });
-  // 1: piano terra col portone rosso-bruno
-  cell(1, () => { bugnato(); x.fillStyle = "#d4d1c9"; x.fillRect(40, 20, 180, 300); frame(60, 50, 140, 270, 10);
-    x.fillStyle = "#6a2216"; x.fillRect(60, 50, 140, 270); x.fillStyle = "#7d2a1b"; x.fillRect(64, 92, 64, 224); x.fillRect(132, 92, 64, 224);
-    x.fillStyle = "#4e180f"; x.fillRect(60, 50, 140, 40); grate(62, 52, 136, 36, 9, 2);   // sopraluce con grata
-    glass(74, 104, 42, 70); glass(144, 104, 42, 70); grate(74, 104, 42, 70, 3, 4); grate(144, 104, 42, 70, 3, 4);
-    x.strokeStyle = "#4e180f"; x.lineWidth = 3; x.strokeRect(74, 190, 42, 110); x.strokeRect(144, 190, 42, 110);
-    x.fillStyle = "#c9a24a"; x.fillRect(122, 200, 5, 14); x.fillRect(133, 200, 5, 14);   // maniglie
-    x.fillStyle = "#e9e6de"; x.font = "bold 12px serif"; x.fillText(String(1000 + Math.floor(r() * 4000)), 205, 300); });
-  // 2: mezzanino: fascia di pietra scura, scuri chiusi malva, mensole del balcone in alto
-  cell(2, () => { marble(0, 320, "#cfccc4"); x.fillStyle = "rgba(60,58,55,.22)"; x.fillRect(0, 0, 260, 320); panel(14, 40, 40, 240); panel(206, 40, 40, 240);
-    frame(72, 70, 116, 210, 8); shutters(72, 70, 116, 210, "#a6838a", false);
-    x.fillStyle = "#e4e1d9"; x.fillRect(0, 0, 260, 26); for (const mx of [20, 130, 240]){ x.fillStyle = "#d8d4ca"; x.fillRect(mx - 9, 0, 18, 46); x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(mx - 9, 40, 18, 6); } });
-  // 3: piano nobile: balaustra, finestra con tenda arancione e finestra ad arco con inferriata sopra
-  cell(3, () => { marble(0, 320); x.fillStyle = "#f3f1ec"; x.fillRect(0, 0, 16, 320); x.fillRect(244, 0, 16, 320);   // lesene
-    frame(66, 24, 128, 150, 7); x.fillStyle = "#26323a"; x.beginPath(); x.moveTo(66, 174); x.lineTo(66, 88); x.arc(130, 88, 64, Math.PI, 0); x.lineTo(194, 174); x.closePath(); x.fill();
-    x.save(); x.clip(); x.strokeStyle = "#111"; x.lineWidth = 3; for (let i = -6; i < 12; i++){ x.beginPath(); x.moveTo(66 + i * 22, 24); x.lineTo(66 + i * 22 + 130, 174); x.stroke(); x.beginPath(); x.moveTo(66 + i * 22 + 130, 24); x.lineTo(66 + i * 22, 174); x.stroke(); } x.restore();   // inferriata a rombi
-    x.fillStyle = "#f4f2ec"; x.fillRect(60, 170, 140, 10);
-    glass(70, 182, 120, 88); const g = x.createLinearGradient(0, 200, 0, 270); g.addColorStop(0, "#f39a3a"); g.addColorStop(1, "#d8711c"); x.fillStyle = g; x.fillRect(74, 202, 112, 68);   // tenda arancione
-    x.strokeStyle = "rgba(120,60,10,.5)"; x.lineWidth = 2; for (let xx = 80; xx < 186; xx += 9){ x.beginPath(); x.moveTo(xx, 202); x.lineTo(xx, 270); x.stroke(); }
-    x.fillStyle = "#f4f2ec"; x.fillRect(66, 178, 6, 96); x.fillRect(188, 178, 6, 96); x.fillRect(127, 178, 6, 96);
-    // balaustra
-    x.fillStyle = "#f2f0ea"; x.fillRect(0, 248, 260, 12); x.fillRect(0, 306, 260, 14);
-    for (let bx = 8; bx < 260; bx += 20){ x.fillStyle = "#f4f2ec"; x.beginPath(); x.ellipse(bx + 6, 283, 7, 18, 0, 0, 7); x.fill(); x.fillRect(bx + 2, 260, 8, 46); x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(bx + 10, 262, 4, 44); } });
-  // 4: piano superiore con gli scuri verdi aperti
-  cell(4, () => { marble(0, 320); panel(70, 250, 120, 50); frame(82, 70, 96, 170, 8); glass(82, 70, 96, 170); x.fillStyle = "#e9e6dd"; x.fillRect(128, 70, 4, 170); x.fillRect(82, 150, 96, 4);
-    shutters(82, 70, 96, 170, "#2f6b48", true); x.fillStyle = "#f4f2ec"; x.fillRect(74, 240, 112, 9); });
-  // 5: ultimo piano con cornicione a dentelli
-  cell(5, () => { marble(0, 320); frame(82, 110, 96, 160, 8); glass(82, 110, 96, 160); x.fillStyle = "#e9e6dd"; x.fillRect(128, 110, 4, 160);
-    shutters(82, 110, 96, 160, "#2f6b48", true); x.fillStyle = "#f4f2ec"; x.fillRect(74, 270, 112, 9);
-    x.fillStyle = "#f2f0ea"; x.fillRect(0, 0, 260, 44); x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 44, 260, 10);
-    for (let dx = 0; dx < 260; dx += 13){ x.fillStyle = "#fbfaf6"; x.fillRect(dx + 2, 30, 8, 12); x.fillStyle = "rgba(0,0,0,.2)"; x.fillRect(dx + 10, 30, 3, 12); }
-    x.fillStyle = "rgba(255,255,255,.6)"; x.fillRect(0, 0, 260, 6); });
-  // 6: muro liscio (spigoli stretti) · 7: bugnato senza finestre
-  cell(6, () => { marble(0, 320); panel(30, 40, 200, 240); });
-  cell(7, () => { bugnato(); });
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; t.generateMipmaps = true;
-  return t;
-}
+/* ---------- case comuni in 3D con gli STILI_CASE (stili-case.js, dalle foto di Pietro) ----------
+   Gli edifici della mappa attorno al personaggio (piante di `BLD`, 160 m) si rivestono senza cambiarne pianta, posizione e altezza
+   (piani veri da `bldFloors`): muri 6 cm fuori da quelli della mappa, a arcate di 2,6 m per piano di 3,2 m dell'atlante (`caseAtlante`),
+   centrate su ogni lato con l'avanzo ai capi in muro liscio (niente finestre stirate). Lo stile si sceglie dal fronte: lato che tocca
+   l'acqua (campioni a 2 m fuori dal muro) largo su canale (acqua ≥ 16 m) → palazzettoCanale o mattoniGotico; stretto o su rio →
+   casaStretta (fronte < 6,5 m) o rioStretto; niente acqua → casaSemplice. Porta d'acqua solo a metà del lato più lungo sull'acqua,
+   porte di terra sui lati lunghi senz'acqua. Seme fisso dalla posizione: tinta dell'intonaco e dei coppi (colori nei vertici), colore
+   delle persiane, alcune chiuse, altana su ~1 casa su 3. Tetto a due falde in coppi sulle piante quasi rettangolari, piano altrove;
+   balconi in pietra con balaustri sul fronte, cornicione, camino veneziano. 3 disegni in tutto: muri, tetti, dettagli.
+   Esclusi: zone 3D di Naviga (`salAll()`), Cantiere Selva e casa (`GTVH`). Gli edifici nascosti dalla visuale (`OCC`) spariscono anche qui. */
+const CASE = { O: null, walls: null, roofs: null, dets: null, rng: [], key: "", tex: null, t: 0 };
 function caseExcluded(cx, cy){   // centro in metri da BLD.O
   const lng = BLD.O.lng + cx / BLD.k.x, lat = BLD.O.lat + cy / BLD.k.y;
   try{ if (typeof salAll === "function") for (const z of salAll()){ const b = z.box; if (b && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3]) return true; } }catch(e){}
   for (const k in GTVH){ const L = GTVH[k]; if (!L) continue; for (const gj of L){ const R = gj.coordinates && gj.coordinates[0]; if (R && pip([R], lng, lat)) return true; } }
   return false;
 }
+function caseRnd(lat, lng){ let a = (Math.round(lat * 2e4) * 73856093) ^ (Math.round(lng * 2e4) * 19349663); a = Math.imul(a ^ (a >>> 13), 0x5bd1e995) | 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const caseWet = (x, y) => { const b = bits({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }); return b !== null && !!(b & 1) && !(b & 4); };
+const hexRGB = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
 function caseBuild(){
   if (!BLD.O || !BLD.list.length) return; const t0 = performance.now();
-  if (!CASE.tex) CASE.tex = caseTex();
-  const P = [], N = [], U = [], RP = [], RC = [], rng = [], cols = 4, rows = 4, pad = 3 / 1024;
-  const uv = (cellI) => { const c = cellI % cols, rr = Math.floor(cellI / cols); return [c / cols + pad, (c + 1) / cols - pad, 1 - (rr + 1) / rows + pad, 1 - rr / rows - pad]; };
-  const quad = (ax, az, bx, bz, y0, y1, nx, nz, ci) => { const [u0, u1, v0, v1] = uv(ci);
-    P.push(ax, y0, az, bx, y0, bz, bx, y1, bz, ax, y0, az, bx, y1, bz, ax, y1, az); for (let i = 0; i < 6; i++) N.push(nx, 0, nz);
-    U.push(u0, v0, u1, v0, u1, v1, u0, v0, u1, v1, u0, v1); };
-  const rtri = (a, b, c, col) => { RP.push(...a, ...b, ...c); for (let i = 0; i < 3; i++) RC.push(col[0], col[1], col[2]); };
-  const rbox = (cx, y0, cz, w, d, h, col, ang) => { const ca = Math.cos(ang || 0), sa = Math.sin(ang || 0), V = [];
-    for (const [dx, dz] of [[-w, -d], [w, -d], [w, d], [-w, d]]) V.push([cx + dx * ca - dz * sa, cz + dx * sa + dz * ca]);
-    const top = V.map(([px, pz]) => [px, y0 + h, pz]), bot = V.map(([px, pz]) => [px, y0, pz]);
-    rtri(top[0], top[2], top[1], col); rtri(top[0], top[3], top[2], col);
-    for (let i = 0; i < 4; i++){ const j = (i + 1) % 4, sh = col.map(v => v * (.78 + .1 * (i % 2))); rtri(bot[i], bot[j], top[j], sh); rtri(bot[i], top[j], top[i], sh); } };
+  if (!CASE.tex){ const A = caseAtlante(), t = new THREE.CanvasTexture(A.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; CASE.tex = t; CASE.A = A;
+    const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r; }
+  const A = CASE.A, AW = A.cols * A.cw, AH = A.rows * A.ch, PAD = 2;
+  const P = [], N = [], U = [], C = [], RP = [], RU = [], RC = [], DP = [], DC = [], rng = [];
+  const uvOf = i => { const c = i % A.cols, r = Math.floor(i / A.cols); return [(c * A.cw + PAD) / AW, ((c + 1) * A.cw - PAD) / AW, 1 - ((r + 1) * A.ch - PAD) / AH, 1 - (r * A.ch + PAD) / AH]; };
+  let tint = [1, 1, 1], rtint = [1, 1, 1];
+  // muro: da (ax,ay) a (bx,by) in metri (x est, y nord), scena z = −nord; f0..f1 = parte del riquadro in larghezza
+  const quad = (ax, ay, bx, by, y0, y1, nx, ny, ci, f0 = 0, f1 = 1) => { const [u0, u1, v0, v1] = uvOf(ci), ua = u0 + (u1 - u0) * f0, ub = u0 + (u1 - u0) * f1;
+    P.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y0, -ay, bx, y1, -by, ax, y1, -ay); for (let i = 0; i < 6; i++){ N.push(nx, 0, -ny); C.push(tint[0], tint[1], tint[2]); }
+    U.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1); };
+  const rtri = (a, b, c, ua, ub, uc) => { RP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); RU.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); const t = rtint; RC.push(t[0], t[1], t[2], t[0], t[1], t[2], t[0], t[1], t[2]); };
+  const dtri = (a, b, c, col) => { DP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); DC.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]); };
+  const W3 = (x, y, h) => [x, h, -y];
+  // scatola in un riferimento (o + u·s + v·d), s0..s1, d0..d1, quota y0..y1
+  const fbox = (ox, oy, ux, uy, vx, vy, s0, s1, d0, d1, y0, y1, col) => { const pt = (s, d) => [ox + ux * s + vx * d, oy + uy * s + vy * d];
+    const c = [pt(s0, d0), pt(s1, d0), pt(s1, d1), pt(s0, d1)], bt = c.map(p => W3(p[0], p[1], y0)), tp = c.map(p => W3(p[0], p[1], y1));
+    dtri(tp[0], tp[1], tp[2], col); dtri(tp[0], tp[2], tp[3], col); const cb = col.map(v => v * .72); dtri(bt[0], bt[2], bt[1], cb); dtri(bt[0], bt[3], bt[2], cb);
+    for (let i = 0; i < 4; i++){ const j = (i + 1) % 4, cs = col.map(v => v * (.8 + .08 * (i % 2))); dtri(bt[i], bt[j], tp[j], cs); dtri(bt[i], tp[j], tp[i], cs); } };
+  const frust = (cx, cy, y0, y1, r0, r1, col, n = 6) => { for (let i = 0; i < n; i++){ const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, cs = col.map(v => v * (.78 + .22 * Math.abs(Math.cos(a0 + .6))));
+    const p0 = W3(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0, y0), p1 = W3(cx + Math.cos(a1) * r0, cy + Math.sin(a1) * r0, y0), q0 = W3(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1, y1), q1 = W3(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1, y1);
+    dtri(p0, p1, q1, cs); dtri(p0, q1, q0, cs); dtri(W3(cx, cy, y1), q0, q1, col); } };
+  const STONE = [.9, .88, .84], WOOD = [.46, .34, .23], BRICK = [.6, .31, .21], BELL = [.9, .87, .82];
+  const chimney = (cx, cy, yb, yt) => { fbox(cx, cy, 1, 0, 0, 1, -.22, .22, -.22, .22, yb, yt, BRICK); frust(cx, cy, yt, yt + .75, .26, .5, BELL); frust(cx, cy, yt + .75, yt + .85, .52, .52, BELL.map(v => v * .92)); frust(cx, cy, yt + .85, yt + 1.12, .3, .02, [.55, .3, .2]); };
+  const altana = (ox, oy, ux, uy, aw, ad, yp, ybot) => { const vx = -uy, vy = ux;
+    for (const s of [-1, 1]) for (const d of [-1, 1]){ const s0 = s * (aw / 2 - .15), d0 = d * (ad / 2 - .15), y = ybot(s0, d0); fbox(ox, oy, ux, uy, vx, vy, s0 - .12, s0 + .12, d0 - .12, d0 + .12, y - .1, yp, BRICK); }
+    fbox(ox, oy, ux, uy, vx, vy, -aw / 2, aw / 2, -ad / 2, ad / 2, yp, yp + .12, WOOD);
+    const rail = WOOD.map(v => v * .85);
+    for (const d of [-1, 1]){ const dd = d * (ad / 2 - .04); fbox(ox, oy, ux, uy, vx, vy, -aw / 2, aw / 2, dd - .04, dd + .04, yp + 1.05, yp + 1.12, rail); fbox(ox, oy, ux, uy, vx, vy, -aw / 2, aw / 2, dd - .03, dd + .03, yp + .3, yp + .35, rail);
+      for (let s = -aw / 2 + .04; s <= aw / 2; s += aw / 6) fbox(ox, oy, ux, uy, vx, vy, s - .03, s + .03, dd - .03, dd + .03, yp + .12, yp + 1.05, rail); }
+    for (const s of [-1, 1]){ const ss = s * (aw / 2 - .04); fbox(ox, oy, ux, uy, vx, vy, ss - .04, ss + .04, -ad / 2, ad / 2, yp + 1.05, yp + 1.12, rail); fbox(ox, oy, ux, uy, vx, vy, ss - .03, ss + .03, -ad / 2, ad / 2, yp + .3, yp + .35, rail); } };
   const hx = HOME ? (() => { const q = gmOff(HOME, (HOME.out + 180) % 360, 1.5); return [(q.lng - BLD.O.lng) * BLD.k.x, (q.lat - BLD.O.lat) * BLD.k.y]; })() : null;
-  let sd = 1;
-  BLD.list.forEach((b, bi) => {
+  BLD.list.forEach(b => {
     const r0 = b.R[0]; let cx = 0, cy = 0; for (const [px, py] of r0){ cx += px; cy += py; } cx /= r0.length; cy /= r0.length;
     if (caseExcluded(cx, cy) || (hx && pip(b.R, hx[0], hx[1]))){ rng.push(null); return; }
-    const w0 = P.length / 3, r0i = RP.length / 3, H = b.h, n = Math.max(1, Math.min(9, Math.round(H / 3.3))), fh = H / n;
-    // piani dal basso: terra, (mezzanino), (nobile), superiori, ultimo
-    const plan = n === 1 ? ["g"] : n === 2 ? ["g", "t"] : n === 3 ? ["g", "n", "t"] : ["g", "m", "n"].concat(Array(n - 4).fill("u"), ["t"]);
-    const cellOf = { m: 2, n: 3, u: 4, t: 5 };
-    sd = (bi * 9301 + 49297) % 233280;
-    for (let ri = 0; ri < b.R.length; ri++){ const ring = b.R[ri]; let A = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) A += (ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]); A /= 2;
-      const outRight = ri === 0 ? A > 0 : A < 0;
-      for (let i = 0; i < ring.length - 1; i++){ const [ax, ay] = ring[i], [bx, by] = ring[i + 1], dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy); if (L < .4) continue;
-        let nx = dy / L, ny = -dx / L; if (!outRight){ nx = -nx; ny = -ny; }   // normale verso fuori (x est, y nord)
-        // il muro si vede solo da fuori: se il giro della pianta va al contrario (fuori a sinistra) si scambiano gli estremi, così il triangolo guarda fuori
-        const o = .06; let Ax = ax + nx * o, Ay = ay + ny * o, Bx = bx + nx * o, By = by + ny * o; const nz = -ny;   // scena: z = −nord
-        if (!outRight){ [Ax, Bx] = [Bx, Ax]; [Ay, By] = [By, Ay]; }
-        const nb = L < 1.3 ? 1 : Math.max(1, Math.round(L / CASE_BAY)), door = L > 5 && nb >= 2 ? Math.floor(nb / 2) : -1;
-        for (let k2 = 0; k2 < nb; k2++){ const t0b = k2 / nb, t1b = (k2 + 1) / nb, x0 = Ax + (Bx - Ax) * t0b, y0 = Ay + (By - Ay) * t0b, x1 = Ax + (Bx - Ax) * t1b, y1 = Ay + (By - Ay) * t1b;
-          for (let f = 0; f < n; f++){ const fl = plan[f], ci = L < 1.3 ? (f === 0 ? 7 : 6) : fl === "g" ? (k2 === door ? 1 : 0) : cellOf[fl];
-            quad(x0, -y0, x1, -y1, f * fh, (f + 1) * fh, nx, nz, ci); } }
-        // balcone del piano nobile lungo la facciata (lastra su mensole)
-        if (n >= 3 && L > 3){ const fN = plan.indexOf("n"), yb = fN * fh, d = .32, e0 = [Ax + nx * d, Ay + ny * d], e1 = [Bx + nx * d, By + ny * d], cS = [.93, .92, .89], cU = [.62, .61, .58];
-          const a0 = [Ax, yb + .14, -Ay], a1 = [Bx, yb + .14, -By], b0 = [e0[0], yb + .14, -e0[1]], b1 = [e1[0], yb + .14, -e1[1]];
-          rtri(a0, b1, a1, cS); rtri(a0, b0, b1, cS);
-          const c0 = [e0[0], yb, -e0[1]], c1 = [e1[0], yb, -e1[1]]; rtri(c0, c1, b1, cU); rtri(c0, b1, b0, cU);
-          const g0 = [Ax, yb, -Ay], g1 = [Bx, yb, -By]; rtri(g0, g1, c1, [.5, .49, .47]); rtri(g0, c1, c0, [.5, .49, .47]); } } }
-    // tetto: coppi rosso-bruni, a falde basse simulate con due toni; comignoli in mattoni a imbuto
-    try{ const sh = new THREE.Shape(r0.map(([px, py]) => new THREE.Vector2(px, py))); b.R.slice(1).forEach(rr => sh.holes.push(new THREE.Path(rr.map(([px, py]) => new THREE.Vector2(px, py)))));
-      const g = new THREE.ShapeGeometry(sh).toNonIndexed(), p = g.attributes.position.array, tone = .86 + ((sd % 100) / 100) * .14, col = [.70 * tone, .40 * tone, .30 * tone];
-      for (let i = 0; i < p.length; i += 9){ const a = [p[i], H + .04, -p[i + 1]], bb = [p[i + 3], H + .04, -p[i + 4]], cc = [p[i + 6], H + .04, -p[i + 7]]; rtri(a, cc, bb, col); } g.dispose(); }catch(e){}
+    const w0 = P.length / 3, rr0 = RP.length / 3, d0i = DP.length / 3, H = b.h, fl = Math.max(1, b.fl || Math.round(H / CASA_FL)), fh = H / fl;
+    const R = caseRnd(BLD.O.lat + cy / BLD.k.y, BLD.O.lng + cx / BLD.k.x);
+    // lati: lunghezza, direzione, normale verso fuori, acqua davanti
+    const E = [];
+    for (let ri = 0; ri < b.R.length; ri++){ const ring = b.R[ri]; let Ar = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) Ar += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+      const outRight = ri === 0 ? Ar > 0 : Ar < 0;
+      for (let i = 0; i < ring.length - 1; i++){ const [ax, ay] = ring[i], [bx, by] = ring[i + 1], L = Math.hypot(bx - ax, by - ay); if (L < .4) continue;
+        let nx = (by - ay) / L, ny = -(bx - ax) / L; if (!outRight){ nx = -nx; ny = -ny; }
+        const o = .06; let Ax = ax + nx * o, Ay = ay + ny * o, Bx = bx + nx * o, By = by + ny * o; if (!outRight){ [Ax, Bx] = [Bx, Ax]; [Ay, By] = [By, Ay]; }
+        const e = { Ax, Ay, Bx, By, L, nx, ny, tx: (Bx - Ax) / L, ty: (By - Ay) / L, wet: false, wid: 0, inner: ri > 0 };
+        if (L >= 2 && ri === 0){ let w = 0; for (const t of [.25, .5, .75]) if (caseWet(Ax + (Bx - Ax) * t + nx * 2, Ay + (By - Ay) * t + ny * 2)) w++;
+          if (w >= 2){ e.wet = true; const mx = (Ax + Bx) / 2, my = (Ay + By) / 2; let d = 2; while (d < 60 && caseWet(mx + nx * (d + 2), my + ny * (d + 2))) d += 2; e.wid = d; } }
+        E.push(e); } }
+    const wetE = E.filter(e => e.wet).sort((a, c) => c.L - a.L), front = wetE[0] || E.filter(e => !e.inner).sort((a, c) => c.L - a.L)[0];
+    let st = "casaSemplice";
+    if (wetE.length){ const f = wetE[0]; st = f.wid >= 16 && f.L >= 8 ? (R() < .55 ? "palazzettoCanale" : "mattoniGotico") : f.L < 6.5 ? "casaStretta" : "rioStretto"; }
+    b.stile = st;
+    const sp = CASA_STILE[st], cid = A.idx[st], shV = R() < .5 ? 0 : 1, brick = !!sp.brick;
+    const k = (brick ? .05 : .1), lum = brick ? .95 + R() * .1 : .92 + R() * .13; tint = [lum * (1 + (R() - .5) * k), lum * (1 + (R() - .5) * k), lum * (1 + (R() - .5) * k)];
+    const rl = .84 + R() * .26; rtint = [rl, rl * (.94 + R() * .1), rl * (.9 + R() * .14)];
+    const balFl = sp.noBal || fl < 3 ? [] : (st === "palazzettoCanale" || st === "mattoniGotico") && fl >= 4 ? [1, 2] : [1];
+    for (const e of E){
+      const nb = Math.floor(e.L / CASA_BAY), m = (e.L - nb * CASA_BAY) / 2, mid = Math.floor((nb - 1) / 2);
+      const door = e.wet ? (e === wetE[0] && nb >= 1 ? "W" : null) : (!e.inner && e.L > 5 && nb >= 2 ? "D" : null);
+      const at = s => [e.Ax + e.tx * s, e.Ay + e.ty * s];
+      for (let f = 0; f < fl; f++){ const y0 = f * fh, y1 = y0 + fh, plain = f === 0 ? cid.PG : cid.P;
+        if (nb === 0){ const [p0x, p0y] = at(0), [p1x, p1y] = at(e.L); quad(p0x, p0y, p1x, p1y, y0, y1, e.nx, e.ny, plain, 0, Math.min(1, e.L / CASA_BAY)); continue; }
+        if (m > .03){ const [a1, a2] = at(0), [b1, b2] = at(m), [c1, c2] = at(e.L - m), [d1, d2] = at(e.L), fr = m / CASA_BAY;
+          quad(a1, a2, b1, b2, y0, y1, e.nx, e.ny, plain, 1 - fr, 1); quad(c1, c2, d1, d2, y0, y1, e.nx, e.ny, plain, 0, fr); }
+        for (let q = 0; q < nb; q++){ const s0 = m + q * CASA_BAY, [a1, a2] = at(s0), [b1, b2] = at(s0 + CASA_BAY); let ci;
+          if (f === 0) ci = door && q === mid ? cid[door] : cid.G;
+          else if (e === front && q === mid && balFl.includes(f)) ci = cid.B;
+          else if (f === fl - 1 && fl >= 2) ci = cid.T;
+          else ci = R() < .18 ? (shV ? cid.FC2 : cid.FC) : (shV ? cid.F2 : cid.F);
+          quad(a1, a2, b1, b2, y0, y1, e.nx, e.ny, ci);
+          if (ci === cid.B){   // balcone in pietra con balaustri
+            const sc = s0 + CASA_BAY / 2, bw = sp.balW || 1.4, dep = sp.balD || .5, yb = y0 + .12, ox = e.Ax, oy = e.Ay;
+            fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc - bw / 2 - .05, sc + bw / 2 + .05, 0, dep, yb - .14, yb, STONE);
+            for (const sd of [-1, 1]) fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc + sd * (bw / 2 - .12) - .06, sc + sd * (bw / 2 - .12) + .06, 0, dep - .06, yb - .4, yb - .14, STONE.map(v => v * .92));
+            fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc - bw / 2, sc + bw / 2, dep - .16, dep - .02, yb + .58, yb + .66, STONE);
+            for (const sd of [-1, 1]) fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc + sd * bw / 2 - .07, sc + sd * bw / 2 + .07, 0, dep - .02, yb, yb + .66, STONE);
+            for (let s = sc - bw / 2 + .2; s < sc + bw / 2 - .1; s += .19) fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, s - .035, s + .035, dep - .12, dep - .05, yb, yb + .58, STONE); } } }
+      if (!e.inner && e.L > 1) fbox(e.Ax, e.Ay, e.tx, e.ty, e.nx, e.ny, -.05, e.L + .05, -.02, .2, H - .24, H, STONE);   // cornicione
+    }
+    // tetto: a due falde sulle piante quasi rettangolari (colmo sul lato lungo), piano altrove
+    const ring = r0, n = ring.length; let lg = null; for (let i = 0; i < n - 1; i++){ const L = Math.hypot(ring[i + 1][0] - ring[i][0], ring[i + 1][1] - ring[i][1]); if (!lg || L > lg.L) lg = { L, ux: (ring[i + 1][0] - ring[i][0]) / L, uy: (ring[i + 1][1] - ring[i][1]) / L }; }
+    let gab = null;
+    if (b.R.length === 1 && n <= 12 && lg){ let ux = lg.ux, uy = lg.uy, s0 = 1e9, s1 = -1e9, q0 = 1e9, q1 = -1e9; for (const [px, py] of ring){ const s = px * ux + py * uy, q = -px * uy + py * ux; s0 = Math.min(s0, s); s1 = Math.max(s1, s); q0 = Math.min(q0, q); q1 = Math.max(q1, q); }
+      let Ap = 0; for (let i = 0, j = n - 1; i < n; j = i++) Ap += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1]; Ap = Math.abs(Ap / 2);
+      if (Ap / ((s1 - s0) * (q1 - q0)) > .9){ if (s1 - s0 < q1 - q0){ [ux, uy] = [-uy, ux]; [s0, s1, q0, q1] = [q0, q1, -s1, -s0]; }
+        if (q1 - q0 >= 3 && q1 - q0 <= 14) gab = { ux, uy, vx: -uy, vy: ux, s0, s1, q0, q1 }; } }
+    const tp = Math.tan(22 * Math.PI / 180); let roofY = () => H + .04, ridge = H;
+    if (gab){ const { ux, uy, vx, vy, s0, s1, q0, q1 } = gab, o = .22, qm = (q0 + q1) / 2, hw = (q1 - q0) / 2, rh = hw * tp; ridge = H + rh;
+      const pt = (s, q, y) => W3(ux * s + vx * q, uy * s + vy * q, y), yE = H - o * tp, sl = (hw + o) / Math.cos(22 * Math.PI / 180) / 1.6;
+      const S0 = s0 - .15, S1 = s1 + .15;
+      for (const sd of [1, -1]){ const qe = sd > 0 ? q1 + o : q0 - o, a = pt(S0, qe, yE), c = pt(S1, qe, yE), d = pt(S1, qm, ridge), e2 = pt(S0, qm, ridge), uA = [S0 / 1.6, 0], uC = [S1 / 1.6, 0], uD = [S1 / 1.6, sl], uE = [S0 / 1.6, sl];
+        if (sd > 0){ rtri(a, d, c, uA, uD, uC); rtri(a, e2, d, uA, uE, uD); } else { rtri(a, c, d, uA, uC, uD); rtri(a, d, e2, uA, uD, uE); } }
+      const gcol = (brick ? hexRGB(sp.brick) : hexRGB(sp.col)).map((v, i) => v * tint[i] * .92);
+      for (const s of [s0 - .06, s1 + .06]){ const a = pt(s, q0, H), c = pt(s, q1, H), d = pt(s, qm, ridge); dtri(a, c, d, gcol); }
+      roofY = (s, q) => H + Math.max(0, hw - Math.abs(q - qm)) * tp; }
+    else try{ const sh = new THREE.Shape(r0.map(([px, py]) => new THREE.Vector2(px, py))); b.R.slice(1).forEach(rr => sh.holes.push(new THREE.Path(rr.map(([px, py]) => new THREE.Vector2(px, py)))));
+      const g = new THREE.ShapeGeometry(sh).toNonIndexed(), p = g.attributes.position.array;
+      for (let i = 0; i < p.length; i += 9){ const a = [p[i], H + .04, -p[i + 1]], bb = [p[i + 3], H + .04, -p[i + 4]], cc = [p[i + 6], H + .04, -p[i + 7]]; rtri(a, cc, bb, [p[i] / 1.6, p[i + 1] / 1.6], [p[i + 6] / 1.6, p[i + 7] / 1.6], [p[i + 3] / 1.6, p[i + 4] / 1.6]); } g.dispose(); }catch(e){}
+    // camino veneziano e altana (circa 1 casa su 3)
     const area = (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]);
-    if (area > 60 && pip(b.R, cx, cy)){ const brick = [.62, .27, .2], nC = area > 300 ? 2 : 1;
-      for (let c2 = 0; c2 < nC; c2++){ const ox = c2 ? (b.bb[2] - b.bb[0]) * .25 : 0, px = cx + ox, py = cy; if (!pip(b.R, px, py)) continue;
-        rbox(px, H, -py, .28, .28, 1.3, brick, bi); rbox(px, H + 1.3, -py, .42, .42, .45, brick.map(v => v * .9), bi); rbox(px, H + 1.75, -py, .48, .48, .08, [.85, .83, .8], bi); } }
-    rng.push([w0, P.length / 3 - w0, r0i, RP.length / 3 - r0i]);
+    if (area > 40){ let px, py, yb;
+      if (gab){ const s = gab.s0 + (gab.s1 - gab.s0) * (.2 + R() * .15), q = (gab.q0 + gab.q1) / 2 + (gab.q1 - gab.q0) * .22; px = gab.ux * s + gab.vx * q; py = gab.uy * s + gab.vy * q; yb = roofY(s, q) - .25; }
+      else { px = cx + (R() - .5) * 2; py = cy + (R() - .5) * 2; yb = H; }
+      if (pip(b.R, px, py)) chimney(px, py, yb, Math.max(yb + 1.1, ridge + .9)); }
+    if (fl >= 2 && area > 35 && R() < .34){ const aw = 2.6, ad = 2.1;
+      if (gab){ const s = gab.s0 + (gab.s1 - gab.s0) * .7, q = (gab.q0 + gab.q1) / 2, ox = gab.ux * s + gab.vx * q, oy = gab.uy * s + gab.vy * q;
+        if (gab.s1 - gab.s0 > aw + 1 && gab.q1 - gab.q0 > ad + .4) altana(ox, oy, gab.ux, gab.uy, aw, ad, ridge + .8, (sd, dd) => roofY(s + sd, q + dd)); }
+      else if (lg){ const vx = -lg.uy, vy = lg.ux, ok = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, c]) => pip(b.R, cx + lg.ux * a * aw / 2 + vx * c * ad / 2, cy + lg.uy * a * aw / 2 + vy * c * ad / 2));
+        if (ok) altana(cx, cy, lg.ux, lg.uy, aw, ad, H + 1.0, () => H); } }
+    rng.push([w0, P.length / 3 - w0, rr0, RP.length / 3 - rr0, d0i, DP.length / 3 - d0i]);
   });
   const mk = (pos, ex, mat, old) => { if (old){ scene.remove(old); old.geometry.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ex(g);
     const idx = new Uint32Array(pos.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1));
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m; };
-  CASE.wmat = CASE.wmat || new THREE.MeshLambertMaterial({ map: CASE.tex });
-  CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  CASE.walls = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); }, CASE.wmat, CASE.walls);
-  CASE.roofs = mk(RP, g => { g.setAttribute("color", new THREE.Float32BufferAttribute(RC, 3)); g.computeVertexNormals(); }, CASE.rmat, CASE.roofs);
+  CASE.wmat = CASE.wmat || new THREE.MeshLambertMaterial({ map: CASE.tex, vertexColors: true });
+  CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
+  CASE.dmat = CASE.dmat || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  CASE.walls = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); }, CASE.wmat, CASE.walls);
+  CASE.roofs = mk(RP, g => { g.setAttribute("uv", new THREE.Float32BufferAttribute(RU, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(RC, 3)); g.computeVertexNormals(); }, CASE.rmat, CASE.roofs);
+  CASE.dets = mk(DP, g => { g.setAttribute("color", new THREE.Float32BufferAttribute(DC, 3)); g.computeVertexNormals(); }, CASE.dmat, CASE.dets);
   CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
   slowNote("gioco:caseBuild", performance.now() - t0);
 }
 // edifici nascosti dalla visuale (OCC) o dentro casa: si tolgono i loro triangoli dagli indici
 function caseHide(set){
   const key = [...set].sort((a, b) => a - b).join(","); if (key === CASE.key || !CASE.walls) return; CASE.key = key;
-  for (const [mesh, ai, ci] of [[CASE.walls, 0, 1], [CASE.roofs, 2, 3]]){ const tot = mesh.geometry.attributes.position.count, idx = mesh.geometry.index.array; let w = 0;
+  for (const [mesh, ai, ci] of [[CASE.walls, 0, 1], [CASE.roofs, 2, 3], [CASE.dets, 4, 5]]){ const tot = mesh.geometry.attributes.position.count, idx = mesh.geometry.index.array; let w = 0;
     const cut = []; set.forEach(i => { const r = CASE.rng[i]; if (r) cut.push([r[ai], r[ai] + r[ci]]); }); cut.sort((a, b) => a[0] - b[0]);
     let c = 0; for (let v = 0; v < tot; v++){ while (c < cut.length && v >= cut[c][1]) c++; if (c < cut.length && v >= cut[c][0]) continue; idx[w++] = v; }
     mesh.geometry.setDrawRange(0, w); mesh.geometry.index.needsUpdate = true; }
@@ -2566,8 +2594,8 @@ function caseTick(){
   if (/[?&]nocase=1/.test(location.search)) return;
   if (BLD.O && BLD.t !== CASE.bldT && performance.now() - CASE.t > 600){ CASE.t = performance.now(); caseBuild(); }
   if (!CASE.walls || !CASE.O) return; const k = gmM(S.lat), x = (CASE.O.lng - S.lng) * k.x, z = -(CASE.O.lat - S.lat) * k.y;
-  CASE.walls.position.set(x, 0, z); CASE.roofs.position.set(x, 0, z);
-  const vis = !HOUSE.in; CASE.walls.visible = CASE.roofs.visible = vis;
+  for (const m of [CASE.walls, CASE.roofs, CASE.dets]) m.position.set(x, 0, z);
+  const vis = !HOUSE.in; CASE.walls.visible = CASE.roofs.visible = CASE.dets.visible = vis;
   const set = new Set(); if (OCC.key && OCC.key.split("@")[1] === (CASE.O.lat).toFixed(5)) OCC.key.split("@")[0].split(",").forEach(s => { if (s !== "") set.add(+s); });
   caseHide(set);
 }
