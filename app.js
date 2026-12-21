@@ -17477,8 +17477,8 @@ function sgmBuild(T, pieces){
     add(C, new T.SphereGeometry(.35, 8, 6), M.gold, 0, 45.5, 0); add(C, new T.BoxGeometry(.12, 1.6, .12), M.gold, 0, 46.4, 0); }
   // 4) campanile (come nelle foto): fusto in mattoni, cella campanaria bianca con le arcate, attico coi pinnacoli, tamburo, cono verde, angelo
   { const c = L(SGM.camp[0], SGM.camp[1]), K = new T.Group(); K.position.set(c[0], 0, -c[1]); K.rotation.y = rotY; G.add(K); const s = 9.6, h = s / 2;
-    add(K, new T.BoxGeometry(s + .8, 1.6, s + .8), marmoF, 0, .8, 0); add(K, new T.BoxGeometry(s, 43.4, s), M.brick, 0, 1.6 + 21.7, 0);
-    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2; for (const u of [-h + .5, h - .5]){ const m = add(K, new T.BoxGeometry(.9, 41, .35), M.brick2, Math.sin(a) * (h + .15) + Math.cos(a) * u, 23, Math.cos(a) * (h + .15) - Math.sin(a) * u); m.rotation.y = a; } }
+    add(K, new T.BoxGeometry(s + .8, 1.6, s + .8), marmoF, 0, .8, 0); const mat1 = S(0xbd6544, { flatShading: true }), mat2 = S(0xc97352); add(K, new T.BoxGeometry(s, 43.4, s), mat1, 0, 1.6 + 21.7, 0);
+    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2; for (const u of [-h + .5, h - .5]){ const m = add(K, new T.BoxGeometry(.9, 41, .35), mat2, Math.sin(a) * (h + .15) + Math.cos(a) * u, 23, Math.cos(a) * (h + .15) - Math.sin(a) * u); m.rotation.y = a; } }
     add(K, new T.BoxGeometry(s + .6, 1, s + .6), marmoF, 0, 45.5, 0);
     add(K, new T.BoxGeometry(s - .2, 7.4, s - .2), marmo, 0, 49.7, 0);
     for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2; for (const u of [-2.9, 0, 2.9]){ const m = add(K, salArch(T, 2.1, 5.6, .3), scuro, Math.sin(a) * (h - .05) + Math.cos(a) * u, 46.6, Math.cos(a) * (h - .05) - Math.sin(a) * u); m.rotation.y = a; } }
