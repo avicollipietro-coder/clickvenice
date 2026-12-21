@@ -3978,7 +3978,10 @@ function waterBuild_(){
   const Wp = [], Lp = [], Gp = [], Sg = [], X = i => -half + i * C, Z = j => -(half - j * C);
   // prati (aree verdi di app.js): lì niente masegni, resta l'erba della mappa
   const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(S.lat, S.lng, half + 20) : null, GR = new Uint8Array(N * N);
-  if (GT) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C; GR[j * N + i] = GT(S.lat + n / k.y, S.lng + e / k.x) ? 1 : 0; }
+  // e niente masegni sopra gli edifici (né dove la tessera non c'è ancora): lì si vede quello che disegna la mappa, così il pavimento non copre mai una casa
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C, la = S.lat + n / k.y, lo = S.lng + e / k.x;
+    q.lat = la; q.lng = lo; const b = bits(q);
+    GR[j * N + i] = (b === null || ((b & 2) && !(b & 5)) || (GT && GT(la, lo))) ? 1 : 0; }
   for (let j = 0; j < N; j++){
     let rw = -1, rl = -1, rg = -1;   // file di quadrati tutti acqua / tutti terra / tutti prato unite in un rettangolo
     for (let i = 0; i <= N; i++){
