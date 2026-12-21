@@ -279,8 +279,8 @@ const UI_HTML = `
 <button id="bTalk" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg></i><span>Parla con il dipendente</span></button>
 <div id="shop"><div class="shBox"><div class="shHead"><div><b id="shopT"></b><small id="shopS"></small></div><button id="shopX" aria-label="Chiudi">✕</button></div><div id="shopTabs"></div><div id="shopB"></div></div></div>
 <button id="bBoard" class="hud"><i><svg viewBox="0 0 24 24"><path d="M3 17l2 3h14l2-3zM12 3v11M12 4l6 8h-6"/></svg></i><span>Sali a bordo</span></button>
-<div id="trim" class="hud"><button class="tb" id="trimUp" aria-label="Trim su">+</button><div id="trimL" class="out">TRIM<b id="trimV">0</b></div><button class="tb" id="trimDn" aria-label="Trim giù">−</button></div>
-<div id="lift" class="hud"><button class="tb" id="liftUp" aria-label="Power lift su">+</button><div id="liftL" class="out">LIFT<b id="liftV">0</b></div><button class="tb" id="liftDn" aria-label="Power lift giù">−</button></div>
+<div id="trim" class="hud"><button class="tb" id="trimUp" aria-label="Trim su">+</button><div id="trimL" class="out">TRIM<b id="trimV" style="display:none">0</b></div><button class="tb" id="trimDn" aria-label="Trim giù">−</button></div>
+<div id="lift" class="hud"><button class="tb" id="liftUp" aria-label="Power lift su">+</button><div id="liftL" class="out">LIFT<b id="liftV" style="display:none">0</b></div><button class="tb" id="liftDn" aria-label="Power lift giù">−</button></div>
 <button id="radio" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l10-5"/><circle cx="9" cy="14.5" r="2.4"/><path d="M14 13h4M14 16h4"/></svg></i><span><b>RADIO</b><small></small></span></button><div id="radioBig"><b></b><small></small></div>
 <div id="cruise" class="hud">AVANTI DA SOLO · TOCCA LA LEVETTA PER FERMARE</div>
 <div id="assetto"></div>
@@ -1350,13 +1350,72 @@ function pumpModel(P){
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .06, 3.2, 6), cm(0xcccccc)); pole.position.set(-2.4, 1.6, -.05); g.add(pole);
   const out = bake(g); scene.add(out); return out;
 }
+/* ---------- distributore delle Fondamente Nove (Vulcano, imbocco della Sacca della Misericordia), dalle 2 foto di Pietro ----------
+   Riva in masegni con la fascia di pietra d'Istria, colonnina multipla grigia e bianca con le pistole verdi, colonnina alta bianca, gabbiotto di legno
+   verniciato con le vetrate e il tetto a padiglione, pontile di legno sull'acqua con la fila di pali, corrimano, lampione col cubo bianco delle pompe,
+   ombrellone verde, tubi neri per terra. Locale: x lungo la riva, z verso l'acqua (+z), riva a z = dq. */
+const FN_PUMP = { lat: 45.445038, lng: 12.336954 };
+const isFN = P => /vulcano/i.test(P.nome || "") || Math.hypot((P.lat - FN_PUMP.lat) * 111320, (P.lng - FN_PUMP.lng) * 78100) < 60;
+// verso dell'acqua dal punto del distributore: la direzione con l'acqua più vicina (null = tessere non pronte)
+function fnOrient(P){ let best = null;
+  for (let a = 0; a < 360; a += 5) for (let d = 1; d <= 30; d += 1){ const q = gmOff(P, a, d), b = bits(q); if (b === null) return null; if ((b & 1) && !(b & 4)){ if (!best || d < best.d) best = { out: a, d }; break; } }
+  if (!best) return null; let n = 0, sx = 0, sy = 0;   // media delle direzioni quasi alla stessa distanza (riva dritta)
+  for (let a = best.out - 40; a <= best.out + 40; a += 5){ for (let d = 1; d <= best.d + 2; d++){ const b = bits(gmOff(P, a, d)); if (b !== null && (b & 1) && !(b & 4)){ if (d <= best.d + 1.5){ sx += Math.sin(a * Math.PI / 180); sy += Math.cos(a * Math.PI / 180); n++; } break; } } }
+  return { out: n ? (Math.atan2(sx, sy) * 180 / Math.PI + 360) % 360 : best.out, dq: Math.max(1, best.d - .6) }; }
+function fnTex(kind){ const c = document.createElement("canvas"), x = c.getContext("2d");
+  if (kind === "mas"){ c.width = c.height = 256; x.fillStyle = "#56585b"; x.fillRect(0, 0, 256, 256); let s = 3; const r = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 6; i++){ const ox = (j % 2) * 21; const l = 30 + r() * 12; x.fillStyle = "hsl(210,4%," + l + "%)"; x.fillRect(i * 43 + ox - 21 + 2, j * 32 + 2, 39, 28); } }
+  else if (kind === "legno"){ c.width = 128; c.height = 256; x.fillStyle = "#7a4a26"; x.fillRect(0, 0, 128, 256); for (let i = 0; i < 16; i++){ x.fillStyle = i % 2 ? "#6c3f1f" : "#84522b"; x.fillRect(0, i * 16, 128, 15); x.fillStyle = "rgba(0,0,0,.25)"; x.fillRect(0, i * 16 + 15, 128, 1); } }
+  else if (kind === "cubo"){ c.width = c.height = 128; x.fillStyle = "#f4f4f2"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#111"; x.lineWidth = 6;
+    [[20, 26], [70, 26]].forEach(([ox, oy]) => { x.strokeRect(ox, oy, 32, 70); x.strokeRect(ox + 7, oy + 8, 18, 18); x.beginPath(); x.moveTo(ox + 32, oy + 20); x.quadraticCurveTo(ox + 44, oy + 24, ox + 40, oy + 50); x.stroke(); }); }
+  else if (kind === "colonna"){ c.width = 128; c.height = 256; x.fillStyle = "#eef0ef"; x.fillRect(0, 0, 128, 256); x.fillStyle = "#9aa0a3"; x.fillRect(0, 0, 128, 110); x.fillStyle = "#1c2126"; x.fillRect(14, 14, 100, 36); x.fillStyle = "#c8102e"; x.beginPath(); x.arc(64, 140, 14, 0, 6.3); x.fill(); x.fillStyle = "#1d8a3e"; [24, 52, 80].forEach(xx => x.fillRect(xx, 62, 22, 34)); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
+function fnModel(o){
+  const g = new THREE.Group(), cm = c => new THREE.MeshLambertMaterial({ color: c }), dq = o.dq;
+  const box = (x0, x1, y0, y1, z0, z1, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); b.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); g.add(b); return b; };
+  // pavimento in masegni (trachite) e fascia bianca di pietra d'Istria lungo la riva
+  const mas = fnTex("mas"); mas.repeat.set(14 / 1.4, (dq + 6) / 1.4);
+  const fl = new THREE.Mesh(new THREE.PlaneGeometry(14, dq + 6), new THREE.MeshLambertMaterial({ map: mas })); fl.rotation.x = -Math.PI / 2; fl.position.set(0, .012, (dq - 6) / 2 - .3); g.add(fl);
+  box(-7, 7, 0, .03, dq - .55, dq, cm(0xe8e3d8));
+  // pontile di legno sull'acqua (a quota della riva, un po' più basso) con la cornice scura
+  const wood = cm(0x8a6a4a), dark = cm(0x4a3422); box(-1.2, 7, -.12, -.04, dq, dq + 1.6, wood); box(-1.2, 7, -.3, -.12, dq + 1.5, dq + 1.65, dark); box(-1.2, 7, -.3, -.12, dq, dq + .1, dark);
+  // fila di pali di legno oltre il pontile, altezze diverse
+  const pm = cm(0x9b7b57), pm2 = cm(0x7d5f40); for (let i = 0; i < 12; i++){ const x = -.8 + i * .62, h = 1.1 + ((i * 37) % 7) * .12, p = new THREE.Mesh(new THREE.CylinderGeometry(.15, .17, h + 1.6, 8), i % 3 ? pm : pm2); p.position.set(x, (h + 1.6) / 2 + WL - 1.4 + .3, dq + 1.85); g.add(p); }
+  // corrimano tubolare
+  const steel = cm(0xb9bcbe); [1.6, 2.4].forEach(x => box(x - .025, x + .025, 0, .95, dq + .4, dq + .45, steel)); box(1.6, 2.4, .93, .97, dq + .4, dq + .45, steel);
+  // gabbiotto di legno verniciato: zoccolo pieno, vetrate in alto coi montanti, tetto a padiglione con la gronda larga
+  const legno = new THREE.MeshLambertMaterial({ map: fnTex("legno") }), cx = 0, cz = dq - 1.2, W = 2, D = 1.6;
+  box(cx - W / 2, cx + W / 2, 0, 1.05, cz - D / 2, cz + D / 2, legno);
+  const glass = new THREE.MeshLambertMaterial({ color: 0x5c6a72, transparent: true, opacity: .7 }); box(cx - W / 2 + .04, cx + W / 2 - .04, 1.05, 2.25, cz - D / 2 + .04, cz + D / 2 - .04, glass);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]].forEach(([sx, sz]) => box(cx + sx * W / 2 - .05, cx + sx * W / 2 + .05, 1.05, 2.25, cz + sz * D / 2 - .05, cz + sz * D / 2 + .05, dark));
+  [-1, 1].forEach(sx => box(cx + sx * W / 2 - .05, cx + sx * W / 2 + .05, 1.05, 2.25, cz - .05, cz + .05, dark));
+  box(cx - W / 2 - .02, cx + W / 2 + .02, 1.02, 1.1, cz - D / 2 - .02, cz + D / 2 + .02, dark); box(cx - W / 2 - .08, cx + W / 2 + .08, 2.25, 2.45, cz - D / 2 - .08, cz + D / 2 + .08, cm(0x5a3a22));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(1.75, .55, 4, 1), cm(0x4c3322)); roof.rotation.y = Math.PI / 4; roof.scale.set(1.12, 1, .92); roof.position.set(cx, 2.72, cz); g.add(roof);
+  box(cx - .08, cx + .08, 2.95, 3.15, cz - .08, cz + .08, cm(0x333333));   // lampeggiante sul tetto
+  box(cx + W / 2 + .05, cx + W / 2 + .1, 1.4, 2.0, cz - .3, cz + .3, cm(0xd9e2e8));   // cartello bianco di lato
+  // lampione grigio col cubo bianco delle pompe e il braccio della luce
+  const lx = 4.2, lz = dq - .25, pole = new THREE.Mesh(new THREE.CylinderGeometry(.06, .08, 4.6, 8), cm(0x8f9396)); pole.position.set(lx, 2.3, lz); g.add(pole);
+  const cubo = new THREE.Mesh(new THREE.BoxGeometry(.8, .7, .8), new THREE.MeshLambertMaterial({ map: fnTex("cubo") })); cubo.position.set(lx, 4.9, lz); g.add(cubo);
+  box(lx, lx + 1.1, 4.0, 4.06, lz - .03, lz + .03, cm(0x8f9396)); box(lx + .7, lx + 1.25, 3.94, 4.04, lz - .12, lz + .12, cm(0xe8e8e2));
+  // colonnina multipla (grigia sopra, bianca sotto, pistole verdi) e colonnina alta bianca
+  const col = new THREE.MeshLambertMaterial({ map: fnTex("colonna") }); box(-4.2, -2.8, 0, 1.55, dq - 3.2, dq - 2.6, col);
+  box(-4.25, -2.75, 1.55, 1.62, dq - 3.25, dq - 2.55, cm(0x7c8285));
+  box(-1.9, -1.35, 0, 1.75, dq - 2.4, dq - 1.9, cm(0xf2f2f0)); box(-1.88, -1.37, 1.3, 1.62, dq - 2.41, dq - 1.89, cm(0x3a3f44));
+  // ombrellone verde
+  const um = new THREE.Mesh(new THREE.ConeGeometry(1.9, .55, 8, 1, true), new THREE.MeshLambertMaterial({ color: 0x1f6b3d, side: THREE.DoubleSide })); um.position.set(-3.2, 2.5, dq - 4.3); g.add(um);
+  const up = new THREE.Mesh(new THREE.CylinderGeometry(.03, .03, 2.5, 6), steel); up.position.set(-3.2, 1.25, dq - 4.3); g.add(up);
+  // tubi neri per terra
+  const hm = cm(0x161616); [[-2.6, dq - 2.2, 1.1, .4], [-.8, dq - .8, .9, 2.2], [1.2, dq - .3, .7, 4]].forEach(([x, z, r, a]) => { const t = new THREE.Mesh(new THREE.TorusGeometry(r, .035, 5, 20, Math.PI * 1.2), hm); t.rotation.set(-Math.PI / 2, 0, a); t.position.set(x, .04, z); g.add(t); });
+  const out = bake(g); scene.add(out); return out;
+}
 // ogni 0,5 s: modelli dei distributori entro 350 m, e quello a cui puoi fare rifornimento (barca ferma entro 16 m)
 function pumpTick(now){
   // i distributori si riposizionano a ogni fotogramma (la scena è centrata su di te): solo così stanno fermi
   if (now - (PUMP.t2 || 0) < 500){ if (PUMP.L){ const k = gmM(S.lat); for (const P of PUMP.L) if (P.g) P.g.position.set((P.lng - S.lng) * k.x, 0, -(P.lat - S.lat) * k.y); } return PUMP.near; } PUMP.t2 = now;
   const L = pumpList(), k = gmM(S.lat); let best = null, bd = 1e9;
   for (const P of L){ const e = (P.lng - S.lng) * k.x, n = (P.lat - S.lat) * k.y, d = Math.hypot(e, n); P.d = d;
-    if (d < 350 && !P.g){ try{ P.g = pumpModel(P); P.g.rotation.y = Math.random() * 6.28; }catch(err){} }
+    if (d < 350 && !P.g){ try{ if (isFN(P)){ const o = fnOrient(P); if (o){ P.g = fnModel(o); P.g.rotation.y = Math.PI - o.out * Math.PI / 180; } }   // Fondamente Nove: girato verso l'acqua
+        else { P.g = pumpModel(P); P.g.rotation.y = Math.random() * 6.28; } }catch(err){ console.warn("distributore", err); } }
     if (P.g){ P.g.visible = d < 400; P.g.position.set(e, 0, -n); if (d > 900){ scene.remove(P.g); P.g.traverse(o => o.geometry && o.geometry.dispose()); P.g = null; } }
     const ref = S.boat ? S.boat : S; const dd = Math.hypot((P.lat - ref.lat) * k.y, (P.lng - ref.lng) * k.x);
     if (dd < bd){ bd = dd; best = P; } }
