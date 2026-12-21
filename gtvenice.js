@@ -148,11 +148,12 @@ const UI_CSS = `
   .shBuy{border:0;border-radius:99px;background:#ffd54a;color:#111;font:italic 900 13px system-ui;padding:9px 12px;white-space:nowrap}
   .shBuy:disabled{opacity:.35}
   .shCol{display:flex;gap:6px;margin-top:6px}.shCol i{width:20px;height:20px;border-radius:50%;border:3px solid;display:block}.shCol i.on{outline:2px solid #fff}
-  .shopMk{display:flex;align-items:center;gap:4px;font:800 11px system-ui;color:#fff;text-shadow:0 1px 2px #000;cursor:pointer}
-  .homeMk b{background:#fff!important;font-size:14px}
+  .shopMk{width:16px;height:16px;cursor:pointer;padding:6px;margin:-6px}   /* solo il pallino, centrato sul punto (6 px di bordo invisibile per toccarlo) */
+  .shopMk span{display:none}
+  .homeMk b{background:#fff!important}
   #lvl{font:italic 900 10px/1 system-ui;margin-left:4px;padding:3px 6px;border-radius:99px;background:#111;color:#ffc400;letter-spacing:.04em}
-  .pumpMk b{background:#d9822b!important;font-size:12px}
-  .shopMk b{width:20px;height:20px;border-radius:5px;background:#ffc400;color:#111;display:grid;place-items:center;border:2px solid #111}
+  .pumpMk b{background:#12A361!important}
+  .shopMk b{display:block;width:16px;height:16px;border-radius:50%;background:#ffc400;border:2px solid #111;box-sizing:border-box;font-size:0;color:transparent;box-shadow:0 1px 3px rgba(0,0,0,.6)}   /* cantieri gialli, distributori verdi, casa bianca */
   #bBoard{position:fixed;z-index:4;left:50%;bottom:calc(150px + var(--safe-b));transform:translateX(-50%);display:none;align-items:center;gap:10px;min-height:52px;padding:0 22px 0 8px;
     border-radius:99px;border:3px solid #fff;background:#12A361;color:#fff;font:italic 900 16px/1 system-ui;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.4);touch-action:none}
   #bBoard i{width:36px;height:36px;border-radius:50%;background:rgba(255,255,255,.22);display:grid;place-items:center;font-style:normal}
@@ -3496,7 +3497,7 @@ function drawRadar_(){
   // distributori: goccia verde con la pompa (solo entro 1,5 km; sul bordo se fuori dal radar)
   for (const P of (PUMP.L || [])){ const e = (P.lng - S.lng) * k.x, n = (P.lat - S.lat) * k.y; if (Math.hypot(e, n) > 1500) continue;
     let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v); if (r > .86){ u *= .86 / r; v *= .86 / r; }
-    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 16; RG.fillStyle = "#d9822b"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.arc(x, y, z, 0, 7); RG.fill(); RG.stroke();
+    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 16; RG.fillStyle = "#12A361"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.arc(x, y, z, 0, 7); RG.fill(); RG.stroke();
     RG.fillStyle = "#111"; RG.fillRect(x - z * .38, y - z * .45, z * .5, z * .9); RG.fillRect(x + z * .12, y - z * .2, z * .32, z * .12); }
   // casa (livello 2): casetta bianca
   { const e = (HOME.lng - S.lng) * k.x, n = (HOME.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const r = Math.hypot(u, v); if (r > .86){ u *= .86 / r; v *= .86 / r; }
