@@ -3400,6 +3400,7 @@ function fpSet(on){
   if (on === FP.on) return; FP.on = on; document.documentElement.classList.toggle("gtvFP", on); if (!on){ GUN.adsOn = false; GUN.ads = 0; FP.fov = 60; }
   if (VIEWS[S.view] && VIEWS[S.view].fp){ S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; }   // in barca o arrampicandosi la prima persona lascia la visuale normale
   try{ map.transform.fov = on ? FP.fov : 36.87; }catch(e){}
+  S.chF = null; S.chMode = null;   // la telecamera alle spalle rimette il suo campo visivo (altrimenti restava 36,87° = visuale vecchia, lontana)
   if (model) model.visible = !on;
   if (on){ const tr = map.transform; FP.y0 = Math.tan(5 * Math.PI / 180) / Math.tan(FP.fov / 2 * Math.PI / 180) * .5;
     $("#xhair").style.top = (50 - FP.y0 * 100) + "%"; }
