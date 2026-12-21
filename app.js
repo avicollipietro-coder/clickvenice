@@ -2526,6 +2526,7 @@ function initMap(){
     if (addMode === "pick2"){ if (window._pk2Click) window._pk2Click(e.lngLat); return; }   // scelta di ritiro e consegna di un servizio
     if ($("#sheet") && !$("#sheet").classList.contains("hidden")) return;   // appena dopo il tocco lungo si apre la scheda: il rilascio non conta
     if (HIDEMODE && isTropss()) return hideAtPoint(e);
+    if (!addMode && !EDITMODE && actvTap(e)) return;   // tropss tocca un imbarcadero ACTV 3D: lo può girare
     if (!GM && lastPos && map.getLayer("meman") && !addMode){   // tocco sulla tua barca: scegli con quale barca vai
       const pp = map.project([lastPos.lng, lastPos.lat]), near = Math.hypot(pp.x - e.point.x, pp.y - e.point.y) < 34;
       if (near || map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ["meman"] }).length) return bbChooser(); }
@@ -17122,8 +17123,29 @@ const salAll = () => SAL_SITES.concat(SAL_DYN);
    dell'imbarcadero (edificio piccolo vicino al punto, che si nasconde), altrimenti dal pontile (strato transportation, classe pier),
    altrimenti parallelo al bordo della casa più vicina. */
 let ACTV_ZONES = false;
+/* rotazione degli imbarcaderi scelta da tropss (tabella actv_rot: id fermata → rotta in gradi; RPC actv_rot_list / actv_rot_set) */
+let ACTV_ROT = store.get("ln_actv_rot", {}) || {}; const ACTV_P = {};
+function actvRotApply(id){ const o = ACTV_P[id]; if (!o) return; const b = ACTV_ROT[id] != null ? ACTV_ROT[id] : o.auto; o.P.rotation.y = (90 - b) * Math.PI / 180; try{ map.triggerRepaint(); }catch(e){} }
+async function actvRotLoad(){ try{ const j = await api("rpc/actv_rot_list", { method: "POST", ret: true, body: {} }); if (j && typeof j === "object" && !Array.isArray(j)){ ACTV_ROT = j; store.set("ln_actv_rot", j); Object.keys(ACTV_P).forEach(actvRotApply); } }catch(e){} }
+// tocco di tropss vicino a un imbarcadero 3D: foglio con la barra per girarlo
+function actvTap(e){
+  if (!isTropss() || !map || map.getZoom() < 16) return false;
+  let best = null, bd = 40; Object.keys(ACTV_P).forEach(id => { const o = ACTV_P[id], ll = salLL(SAL_O, o.c[0], o.c[1]), p = map.project(ll), d = Math.hypot(p.x - e.point.x, p.y - e.point.y); if (d < bd){ bd = d; best = id; } });
+  if (!best) return false; const o = ACTV_P[best], b0 = Math.round(ACTV_ROT[best] != null ? ACTV_ROT[best] : o.auto);
+  openSheet('<h3>Ruota l\'imbarcadero</h3><div class="sub">' + esc(o.f.n) + '</div>' +
+    '<div style="display:flex;align-items:center;gap:10px;margin:14px 0"><button class="btn small ghost" id="arM">−1°</button><input id="arR" type="range" min="0" max="359" step="1" value="' + b0 + '" style="flex:1"><button class="btn small ghost" id="arP">+1°</button></div>' +
+    '<div style="text-align:center;font-weight:800;font-size:20px" id="arV">' + b0 + '°</div>' +
+    '<div style="display:flex;gap:8px;margin-top:14px"><button class="btn ghost" id="arA" style="flex:1">Automatica</button><button class="btn" id="arS" style="flex:1">Salva</button></div>');
+  const r = $("#arR"), set = v => { v = ((Math.round(v) % 360) + 360) % 360; r.value = v; $("#arV").textContent = v + "°"; o.P.rotation.y = (90 - v) * Math.PI / 180; try{ map.triggerRepaint(); }catch(err){} };
+  r.oninput = () => set(+r.value); $("#arM").onclick = () => set(+r.value - 1); $("#arP").onclick = () => set(+r.value + 1);
+  $("#arS").onclick = async () => { const v = +r.value, j = await rpc("actv_rot_set", { p_id: best, p_rotta: v }).catch(() => null);
+    if (j && j.ok){ ACTV_ROT[best] = v; store.set("ln_actv_rot", ACTV_ROT); toast("Imbarcadero girato: " + v + "°"); closeSheet(); } else toast("Non salvato"); };
+  $("#arA").onclick = async () => { const j = await rpc("actv_rot_set", { p_id: best, p_rotta: null }).catch(() => null);
+    if (j && j.ok){ delete ACTV_ROT[best]; store.set("ln_actv_rot", ACTV_ROT); actvRotApply(best); toast("Direzione automatica"); closeSheet(); } else toast("Non salvato"); };
+  const cl = $("#sheet"), obs = new MutationObserver(() => { if (cl.classList.contains("hidden")){ obs.disconnect(); actvRotApply(best); } }); obs.observe(cl, { attributes: true, attributeFilter: ["class"] });
+  return true; }
 async function actvSites(){
-  if (ACTV_ZONES) return; ACTV_ZONES = true;
+  if (ACTV_ZONES) return; ACTV_ZONES = true; actvRotLoad();
   let L = []; try{ const r = await fetch("fermate.json"); L = (await r.json()).p || []; }catch(e){ ACTV_ZONES = false; return; }
   L.forEach(([id, n, lat, lng]) => { if (!/^5/.test(id) || /^Ferrovia "[AB]"$/.test(n)) return;
     SAL_DYN.push({ id: "actv_" + id, box: [lng - 0.00035, lat - 0.00025, lng + 0.00035, lat + 0.00025], piers: true, build: (T, P, Ls) => actvBuild({ id, n, lat, lng }, T, P, Ls) }); });
@@ -17154,8 +17176,10 @@ function actvBuild(f, T, pieces, lines){
   if (!ax){ let best = null, bd = 60; pieces.forEach(p => { const r = p.rings[0] || []; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((s[0] - u[0]) * dx + (s[1] - u[1]) * dy) / LL)), dd = Math.hypot(s[0] - u[0] - t * dx, s[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
     ax = { c: s, b: best ? (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360 : 0, L: 13 }; }
+  const auto = ax.b; if (ACTV_ROT[f.id] != null) ax.b = ACTV_ROT[f.id];   // rotta scelta da tropss
   const lw = Math.max(10, Math.min(18, ax.L || 13)), lab = f.n.replace(/\s*"([A-Z])"\s*$/, "  $1");
   const G = new T.Group(), P = new T.Group(); G.add(P); P.position.set(ax.c[0], 0, -ax.c[1]); P.rotation.y = (90 - ax.b) * Math.PI / 180;
+  ACTV_P[f.id] = { P, c: ax.c, auto, f };
   const MC = {}, cm = c => MC[c] || (MC[c] = new T.MeshLambertMaterial({ color: c }));
   const box = (x0, x1, y0, y1, z0, z1, c) => { const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cm(c)); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); P.add(m); };
   box(-lw / 2, lw / 2, -.6, .35, -2.7, 2.7, 0x55595c);                                                     // pontone
