@@ -3413,19 +3413,14 @@ function fpCam(){
   const alt = (tr.cameraToCenterDistance || 700) / ppm(z) * Math.cos(p);
   const eyeP = gmOff(S, S.yaw, .12), c = gmOff(eyeP, S.yaw, alt * Math.tan(p));
   FP.alt = alt;
-  // mirino sull'orizzonte vero (dove va il colpo, dritto all'altezza degli occhi): punto a 3 km davanti proiettato sullo schermo
-  const now = performance.now(); if (now - (FP.xT || 0) > 500){ FP.xT = now; try{ const far = gmOff(S, S.yaw, 3000), pt = map.project([far.lng, far.lat]), H = map.getCanvas().clientHeight || innerHeight;
-    if (isFinite(pt.y) && pt.y > 0 && pt.y < H) FP.hy = pt.y / H; }catch(e){} }
-  // il mirino si sposta in su e in giù (trascinando la visuale): orizzonte + angolo di mira
-  { const H = 1, f = 1 / Math.tan(FP.fov / 2 * Math.PI / 180), y0 = .5 - .5 * f * Math.tan(5 * Math.PI / 180), ya = .5 - .5 * f * Math.tan((5 + FP.aim + (FP.rec || 0)) * Math.PI / 180);
-    const y = (FP.hy ?? y0) + (ya - y0); if (Math.abs(y - (FP.yS || 0)) > .001){ FP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; } }
-  // cannocchiale del cecchino: MapLibre 4 non va oltre 85° di inclinazione (asse 5° sotto l'orizzonte); per vedere lontano col campo stretto
-  // si sposta il centro prospettico in basso (padding) finché il punto mirato arriva al centro dello schermo (al massimo fino al bordo: ~6×)
-  if (snipOn() && GUN.ads > .02){ const H = map.getCanvas().clientHeight || innerHeight, f = H / 2 / Math.tan(FP.fov / 2 * Math.PI / 180);
-    const th = (5 + FP.aim + (FP.rec || 0) + SNIPE.swY) * Math.PI / 180, off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, f * Math.tan(th)));
-    FP.yS = (H / 2 + off - f * Math.tan(th)) / H; $("#xhair").style.top = (FP.yS * 100).toFixed(2) + "%";
-    return { center: [c.lng, c.lat], bearing: (S.yaw + SNIPE.swX + 360) % 360, pitch: 85, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
-  return { center: [c.lng, c.lat], bearing: S.yaw, pitch: 85, zoom: z };
+  // la visuale segue la mira anche in su e in giù, col mirino sempre al centro dello schermo. MapLibre 4 non va oltre 85° di inclinazione
+  // (asse 5° sotto l'orizzonte) e abbassando l'inclinazione la telecamera salirebbe (zoom massimo 21): si sposta il centro prospettico
+  // (padding) finché la direzione mirata arriva al centro (con campo 60° si arriva a ~30° dall'asse: mira da −35° a +25°). Col cannocchiale
+  // del cecchino si aggiunge il respiro.
+  { const H = map.getCanvas().clientHeight || innerHeight, f = H / 2 / Math.tan(FP.fov / 2 * Math.PI / 180), sc = snipOn() && GUN.ads > .02;
+    const th = (5 + FP.aim + (FP.rec || 0) + (sc ? SNIPE.swY : 0)) * Math.PI / 180, off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, f * Math.tan(th)));
+    const y = (H / 2 + off - f * Math.tan(th)) / H; if (Math.abs(y - (FP.yS ?? -1)) > .001){ FP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
+    return { center: [c.lng, c.lat], bearing: sc ? (S.yaw + SNIPE.swX + 360) % 360 : S.yaw, pitch: 85, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
 }
 function shotSnd(){ const c = SND.ensure(); if (!c || !SND.on) return; const out = stepFx(), t = c.currentTime, n = Math.floor(c.sampleRate * .35);
   const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * .045));
