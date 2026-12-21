@@ -628,7 +628,7 @@ function stepTick(){
    Motori: fino a 3 voci per le barche a motore più vicine (NPC, Alilaguna, pattuglie, rimozione, Battle Royale) entro 90 m, volume con la distanza,
    giri con la velocità e effetto Doppler (più acuto quando si avvicina, più grave quando si allontana). */
 const AMB = { on: false, w: null, wet: 0, slapT: 0, scanT: 0, voices: [], t: 0 };
-const AMB_VOL = { wave: .22, eng: .32 };
+const AMB_VOL = { wave: .055, eng: .32 };   // onde −75% (Pietro)
 function ambInit(){
   const c = SND.ensure(); if (!c || AMB.on) return !!c; AMB.on = true; const out = SND.bus || c.destination;
   // onde: due rumori (basso e sciacquio) con volumi mossi da ambTick
@@ -670,7 +670,7 @@ function ambTick(dt, now){
   AMB.w.lo.g.gain.setTargetAtTime(base * sw * (S.boat ? .7 : 1), t, .3);
   AMB.w.hi.g.gain.setTargetAtTime(base * .45 * Math.max(0, sw - .3) * (1 - .5 * vb), t, .25);
   AMB.w.hi.fl.frequency.setTargetAtTime(700 + 500 * sw, t, .3);
-  if (on && AMB.wet > .2 && now > AMB.slapT){ AMB.slapT = now + 350 + Math.random() * (S.boat ? 900 : 1800); if (!S.boat || Math.abs(S.boat.v || 0) < 4) ambSlap(.07 * AMB.wet * (S.swim ? 1.4 : 1)); }
+  if (on && AMB.wet > .2 && now > AMB.slapT){ AMB.slapT = now + 350 + Math.random() * (S.boat ? 900 : 1800); if (!S.boat || Math.abs(S.boat.v || 0) < 4) ambSlap(.0175 * AMB.wet * (S.swim ? 1.4 : 1)); }
   // motori vicini: le 3 barche più vicine entro 90 m
   const L = ambBoats().map(([B, hp]) => { const e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y; return { B, hp, e, n, d: Math.hypot(e, n) }; }).filter(o => o.d < 90).sort((a, b) => a.d - b.d).slice(0, 3);
   const used = new Set();
