@@ -17368,6 +17368,10 @@ function vdTree(e, n, t, r){
   const h = t === "C" ? 8 + r * 6 : t === "P" ? 9 + r * 5 : t === "S" ? 1.2 + r * 1.3 : 6 + r * 6;
   return { e, n, t, h, r };
 }
+// per GTVenice: prova «c'è un prato qui?» limitata alle aree verdi entro R metri (i masegni del gioco lasciano l'erba dov'è)
+window.VERDE_TEST = (lat, lng, R) => { if (!VERDE.polys) return null; const ce = vdE(lng), cn = vdN(lat);
+  const L = VERDE.polys.filter(P => P.k !== "t" && !(P.b[2] < ce - R || P.b[0] > ce + R || P.b[3] < cn - R || P.b[1] > cn + R));
+  return (la, lo) => { const x = vdE(lo), y = vdN(la); for (const P of L){ const b = P.b; if (x < b[0] || x > b[2] || y < b[1] || y > b[3]) continue; if (vdInside(P.rings, x, y)) return true; } return false; }; };
 function vdInside(rings, x, y){ let ins = false; for (const R of rings) for (let i = 0, j = R.length - 1; i < R.length; j = i++){ const a = R[i], b = R[j];
   if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
 function verdeGen(P){

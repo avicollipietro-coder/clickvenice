@@ -3967,18 +3967,23 @@ function waterBuild_(){
     if (b !== null && (b & 1)) return 1; if (basinHas(q)) return 1;
     if (BIA.A && BIA.g){ const Lb = biaLocal(q); if (Lb.x > 3.6 && Lb.x < 9.4 && Lb.d > -3 && Lb.d < 19.5) return 1; } return 0; };
   for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const e = -half + i * C, n = half - j * C; let a = 0; for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) a += wetAt(e + di * .9, n + dj * .9); F[j * V + i] = a / 9; }
-  const Wp = [], Lp = [], Sg = [], X = i => -half + i * C, Z = j => -(half - j * C);
+  const Wp = [], Lp = [], Gp = [], Sg = [], X = i => -half + i * C, Z = j => -(half - j * C);
+  // prati (aree verdi di app.js): lì niente masegni, resta l'erba della mappa
+  const GT = typeof window.VERDE_TEST === "function" ? window.VERDE_TEST(S.lat, S.lng, half + 20) : null, GR = new Uint8Array(N * N);
+  if (GT) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ const e = -half + (i + .5) * C, n = half - (j + .5) * C; GR[j * N + i] = GT(S.lat + n / k.y, S.lng + e / k.x) ? 1 : 0; }
   for (let j = 0; j < N; j++){
-    let rw = -1, rl = -1;   // file di quadrati tutti acqua / tutti terra unite in un rettangolo
+    let rw = -1, rl = -1, rg = -1;   // file di quadrati tutti acqua / tutti terra / tutti prato unite in un rettangolo
     for (let i = 0; i <= N; i++){
       let full = 0; if (i < N){ const c = [F[j * V + i], F[j * V + i + 1], F[(j + 1) * V + i + 1], F[(j + 1) * V + i]]; full = c.every(v => v >= .5) ? 1 : c.every(v => v < .5) ? -1 : 0;
         if (!full){ const P4 = [[X(i), Z(j), c[0]], [X(i + 1), Z(j), c[1]], [X(i + 1), Z(j + 1), c[2]], [X(i), Z(j + 1), c[3]]], wp = [], lp = [], cut = [];
           for (let t = 0; t < 4; t++){ const A = P4[t], B = P4[(t + 1) % 4]; (A[2] >= .5 ? wp : lp).push([A[0], A[1]]);
             if ((A[2] >= .5) !== (B[2] >= .5)){ const f = (.5 - A[2]) / (B[2] - A[2]), m = [A[0] + (B[0] - A[0]) * f, A[1] + (B[1] - A[1]) * f]; wp.push(m); lp.push(m); cut.push(m); } }
           const fan = (pp, out) => { for (let t = 1; t + 1 < pp.length; t++) out.push(pp[0][0], 0, pp[0][1], pp[t][0], 0, pp[t][1], pp[t + 1][0], 0, pp[t + 1][1]); };
-          fan(wp, Wp); fan(lp, Lp); for (let t = 0; t + 1 < cut.length; t += 2) Sg.push(cut[t], cut[t + 1]); } }
+          fan(wp, Wp); fan(lp, GR[j * N + i] ? Gp : Lp); for (let t = 0; t + 1 < cut.length; t += 2) Sg.push(cut[t], cut[t + 1]); } }
       if (full === 1 && rw < 0) rw = i; if (full !== 1 && rw >= 0){ Wp.push(X(rw), 0, Z(j), X(rw), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rw), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rw = -1; }
-      if (full === -1 && rl < 0) rl = i; if (full !== -1 && rl >= 0){ Lp.push(X(rl), 0, Z(j), X(rl), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rl), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rl = -1; }
+      const g = i < N && GR[j * N + i], fl = full === -1 && !g, fg = full === -1 && g;
+      if (fg && rg < 0) rg = i; if (!fg && rg >= 0){ Gp.push(X(rg), 0, Z(j), X(rg), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rg), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rg = -1; }
+      if (fl && rl < 0) rl = i; if (!fl && rl >= 0){ Lp.push(X(rl), 0, Z(j), X(rl), 0, Z(j + 1), X(i), 0, Z(j + 1), X(rl), 0, Z(j), X(i), 0, Z(j + 1), X(i), 0, Z(j)); rl = -1; }
     }
   }
   if (WATER.g){ scene.remove(WATER.g); WATER.g.traverse(o => o.geometry && o.geometry.dispose()); WATER.g = null; }
@@ -3990,6 +3995,7 @@ function waterBuild_(){
     const lm = mk(Lp, WATER.pav, -3, .005), ox = (S.lng - 12.33) * k.x, oz = -(S.lat - 45.43) * k.y, uv = new Float32Array(Lp.length / 3 * 2);
     for (let i = 0, j = 0; i < Lp.length; i += 3, j += 2){ uv[j] = (Lp[i] + ox) / 1.4; uv[j + 1] = (Lp[i + 2] + oz) / 1.4; }
     lm.geometry.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); }
+  if (Gp.length) mk(Gp, WATER.occ, -3, -.03);   // prati: invisibili (si vede l'erba della mappa), nascondono solo l'acqua bassa
   mk(Wp, WATER.mat, -1, WL + .04);       // acqua
   // muri delle rive: pietra d'Istria in cima, mattoni, alghe vicino all'acqua
   if (Sg.length){ const P = [], Cc = [], band = [[.02, -.14, [.93, .91, .86]], [-.14, WL + .12, [.55, .36, .27]], [WL + .12, WL - .3, [.2, .26, .2]]];
