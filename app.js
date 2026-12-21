@@ -2909,6 +2909,7 @@ function addLayers(){
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
   if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
+  try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   BASE_LAYERS = map.getStyle().layers.map(l => ({ id: l.id, type: l.type, vis: (l.layout && l.layout.visibility) || "visible" }));
   setTimeout(() => { applyNight(true); applyLandColors(); applyWaterColor(); loadWaterColor(); }, 0);
   // foto satellitare (sotto a tutti i nostri strati)
@@ -17403,7 +17404,122 @@ function naveTick(){
       o.material = new T.MeshLambertMaterial({ color: c, map: m0.map || null }); });
     P.add(gl.scene); P.position.set(vdE(NAVE.lng), -NAVE.draft, -vdN(NAVE.lat)); P.rotation.y = Math.PI - NAVE.h * Math.PI / 180;
     NAVE.g = P; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
+    // nel gioco è solida: un rettangolo (lastra «hard») che blocca barche, chi nuota e chi cammina; ci si può arrampicare sulla fiancata
+    try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave).concat([{ lat: NAVE.lat, lng: NAVE.lng, out: NAVE.h, hl: 121, hw: 17, bot: -NAVE.draft, top: 13, hard: 1, nave: 1 }]); }catch(e){}
   }).catch(e => { console.warn("nave", e); setTimeout(() => { NAVE.loading = false; }, 30000); });
+}
+/* ---------- Isola di San Giorgio Maggiore in 3D (dalle 4 foto di Pietro + piante e altezze di OpenStreetMap) ----------
+   dati/sgiorgio.json: b = [colore, altezza, base, tetto, anello lat/lng] (parti degli edifici OSM con altezze vere: chiesa c, monastero m,
+   ala bianca sulla darsena w, edifici rossi della marina r, Teatro Verde e dintorni g), moor = barche a vela [lat, lng, rotta, colore, lunghezza],
+   molo = diga della darsena. A mano: facciata di Palladio, cupola, campanile, i due campanili piccoli, i due fari della darsena. */
+const SGM = { box: [12.3418, 45.4259, 12.3467, 45.4304], d: null, loading: false,
+  camp: [45.429481, 12.343812], dome: [45.429409, 12.343202], t1: [45.42938, 12.343595], t2: [45.429261, 12.34353],
+  lh: [[45.430153, 12.343199], [45.42937, 12.346216]], fac: [45.429511, 12.342788], facB: 18.4 };
+function sgmLoad(){ if (SGM.d || SGM.loading) return; SGM.loading = true;
+  fetch("dati/sgiorgio.json?v=1").then(r => r.json()).then(d => { SGM.d = d; if (!SAL_SITES.some(z => z.id === "sgiorgio")) SAL_SITES.push({ id: "sgiorgio", box: SGM.box, min: 1, build: (T, P) => sgmBuild(T, P) }); try{ salTryBuild(); }catch(e){} })
+    .catch(() => { setTimeout(() => { SGM.loading = false; }, 30000); }); }
+function sgmBuild(T, pieces){
+  const O = SAL_O, G = new T.Group(), M = zoneMats(T), L = (la, lo) => salEN(O, lo, la), S = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.85 }, o || {}));
+  const into = M.palazzi[0].map, wall = c => { const m = S(c, { map: into }); m.userData = { fl: 3.6, bay: 3.6 }; return m; };
+  const W = { c: wall(0xe6bb8f), m: wall(0xe9a76c), w: wall(0xf2efe8), r: wall(0xc9775c), g: wall(0xdcd7cb) };
+  const coppi = S(0xb4563c, { roughness: 0.95, side: T.DoubleSide, flatShading: true }), piombo = S(0x9aa1a5, { roughness: 0.6, metalness: 0.25, side: T.DoubleSide, flatShading: true });
+  const marmo = S(0xf7f5ef, { roughness: 0.7 }), marmoF = S(0xf1eee6, { roughness: 0.7, flatShading: true }), scuro = M.dark, verderame = S(0x6fa38f, { roughness: 0.5, metalness: 0.3, flatShading: true });
+  const add = (P, geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); P.add(m); return m; };
+  const rotY = (90 - SGM.facB) * Math.PI / 180;
+  // 1) edifici e parti di edifici con le altezze di OSM, tetti a falde/padiglione/piramide/cupola
+  SGM.d.b.forEach(([col, H, mh, roof, ring]) => {
+    const r = ring.map(q => L(q[0], q[1])); if (r.length < 4) return;
+    const roofMat = col === "c" ? piombo : coppi;
+    salBlock(T, G, [r], H, "_z", Object.assign({}, M, { _z: W[col] || W.m, roof: roofMat }));
+    const c = salCtrR(r), A = salAreaR(r);
+    if (roof === "dome"){ const rr = Math.sqrt(A / Math.PI); const d = add(G, new T.SphereGeometry(rr, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), piombo, c[0], H, -c[1]); d.scale.y = .8; return; }
+    if (roof === "pyramidal"){ const rr = Math.sqrt(A / 2), h = Math.min(6, rr * .8); let Lm = 0, ang = 0; for (let i = 1; i < r.length; i++){ const dx = r[i][0] - r[i - 1][0], dy = r[i][1] - r[i - 1][1], l = Math.hypot(dx, dy); if (l > Lm){ Lm = l; ang = Math.atan2(dy, dx); } }
+      const p = add(G, new T.ConeGeometry(rr, h, 4), roofMat, c[0], H + h / 2, -c[1]); p.rotation.y = ang + Math.PI / 4; return; }
+    if ((roof === "gabled" || roof === "hipped") && r.length === 5){
+      // rettangolo: lato lungo = colmo; altezza del colmo ~ 30% della larghezza (max 5 m)
+      const q = r.slice(0, 4), l01 = Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]), l12 = Math.hypot(q[2][0] - q[1][0], q[2][1] - q[1][1]);
+      const [a, b, cc, d] = l01 >= l12 ? q : [q[1], q[2], q[3], q[0]], w = Math.min(l01, l12), Lg = Math.max(l01, l12), rh = Math.min(5, w * .3);
+      const m0 = [(a[0] + d[0]) / 2, (a[1] + d[1]) / 2], m1 = [(b[0] + cc[0]) / 2, (b[1] + cc[1]) / 2], ux = (m1[0] - m0[0]) / Lg, uy = (m1[1] - m0[1]) / Lg, ins = roof === "hipped" ? Math.min(w / 2, Lg / 2 - .1) : 0;
+      const r0 = [m0[0] + ux * ins, m0[1] + uy * ins], r1 = [m1[0] - ux * ins, m1[1] - uy * ins], y0 = H + .05, y1 = H + rh;
+      const v = [a, b, cc, d].map(p => [p[0], y0, -p[1]]).concat([[r0[0], y1, -r0[1]], [r1[0], y1, -r1[1]]]);
+      const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(v.flat(), 3)); g.setIndex([0, 1, 5, 0, 5, 4, 2, 3, 4, 2, 4, 5, 1, 2, 5, 3, 0, 4]); g.computeVertexNormals();
+      G.add(new T.Mesh(g, roofMat)); }
+  });
+  // 2) facciata di Palladio (marmo bianco): tempio centrale con 4 colonne giganti e timpano, ali basse con mezzi timpani; davanti = -z locale
+  { const F = new T.Group(), f = L(SGM.fac[0], SGM.fac[1]); F.position.set(f[0], 0, -f[1]); F.rotation.y = rotY; G.add(F);
+    const tri = (w, h, d, mat, x, y, z, half) => { const sh = new T.Shape(); if (half === 1){ sh.moveTo(0, 0); sh.lineTo(w, 0); sh.lineTo(0, h); } else if (half === -1){ sh.moveTo(-w, 0); sh.lineTo(0, 0); sh.lineTo(0, h); } else { sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); } sh.closePath();
+      const m = add(F, new T.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }), mat, x, y, z); return m; };
+    const statue = (x, y, z, s) => { add(F, new T.CylinderGeometry(.3 * s, .45 * s, 1.6 * s, 8), marmoF, x, y + .8 * s, z); add(F, new T.SphereGeometry(.28 * s, 8, 6), marmoF, x, y + 1.85 * s, z); };
+    add(F, new T.BoxGeometry(18.6, 22.6, 1.4), marmo, 0, 11.3, 0);                               // corpo centrale
+    add(F, new T.BoxGeometry(20.2, 2.0, 2.6), marmoF, 0, 21.6, -1.0);                              // trabeazione
+    tri(20.6, 7.6, 2.0, marmoF, 0, 22.6, -1.6);                                                    // timpano
+    tri(16.4, 5.6, .3, scuro, 0, 23.4, -1.75).material = S(0xe4e0d6);                               // campo del timpano un po' più scuro
+    [-7.9, -3.8, 3.8, 7.9].forEach(x => { add(F, new T.BoxGeometry(2.3, 4.8, 2.3), marmoF, x, 2.4, -1.3); add(F, new T.CylinderGeometry(.78, .88, 15.6, 14), marmo, x, 4.8 + 7.8, -1.4);
+      add(F, new T.BoxGeometry(2.1, .8, 2.1), marmoF, x, 20.2, -1.4); });
+    add(F, new T.BoxGeometry(4.4, 8.6, .3), scuro, 0, 4.3, -.75); tri(5.6, 1.6, .6, marmoF, 0, 8.7, -1.0);      // portale e timpanetto
+    [-5.85, 5.85].forEach(x => { add(F, salArch(T, 1.7, 3.6, .3), scuro, x, 8.2, -.75); statue(x, 8.3, -.95, 1); add(F, new T.CylinderGeometry(.9, .9, .25, 16), scuro, x, 15.2, -.75).rotation.x = Math.PI / 2; });
+    [-1, 1].forEach(sd => { const x0 = sd * 9.3, x1 = sd * 17;                                    // ali laterali
+      add(F, new T.BoxGeometry(7.8, 13.8, 1.1), marmo, (x0 + x1) / 2, 6.9, .2);
+      [x0 + sd * 1.1, x1 - sd * .5].forEach(x => add(F, new T.CylinderGeometry(.42, .46, 11.3, 10), marmo, x, 1.5 + 5.65, -.5));
+      add(F, new T.BoxGeometry(7.9, 1.2, 1.7), marmoF, (x0 + x1) / 2, 13.4, -.2);
+      tri(7.9, 3.6, 1.4, marmoF, x0, 14.0, -.6, sd > 0 ? 1 : -1);                                 // mezzo timpano, alto verso il centro
+      add(F, salArch(T, 1.6, 3.4, .3), scuro, (x0 + x1) / 2, 4.5, -.4); statue((x0 + x1) / 2, 4.6, -.6, .9);
+      statue(x1 - sd * .5, 14.0, -.2, .9); });
+    statue(0, 30.2, -.6, 1.2); statue(-10.1, 22.6, -.6, 1.1); statue(10.1, 22.6, -.6, 1.1);
+    for (let i = 0; i < 3; i++) add(F, new T.BoxGeometry(22 - i * .6, .2, 2.4 - i * .7), marmoF, 0, .1 + i * .2, -2.6 + i * .35);   // gradini
+  }
+  // 3) cupola: tamburo con le finestre, calotta di piombo chiaro, lanterna
+  { const d = L(SGM.dome[0], SGM.dome[1]), C = new T.Group(); C.position.set(d[0], 0, -d[1]); G.add(C);
+    add(C, new T.CylinderGeometry(8.4, 8.4, 6.5, 24), W.c, 0, 26 + 3.25, 0); add(C, new T.CylinderGeometry(8.8, 8.8, .7, 24), marmoF, 0, 32.6, 0);
+    for (let i = 0; i < 8; i++){ const a = i * Math.PI / 4, w = add(C, salArch(T, 1.4, 3, .3), scuro, Math.sin(a) * 8.45, 27.6, Math.cos(a) * 8.45); w.rotation.y = a; }
+    const cap = add(C, new T.SphereGeometry(8.3, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), S(0xc9cdcf, { roughness: .55, metalness: .2 }), 0, 32.9, 0); cap.scale.y = .95;
+    add(C, new T.CylinderGeometry(1.5, 1.6, 3.4, 10), marmo, 0, 32.9 + 7.9 + 1.7, 0); add(C, new T.ConeGeometry(1.8, 2.2, 10), piombo, 0, 44.1, 0);
+    add(C, new T.SphereGeometry(.35, 8, 6), M.gold, 0, 45.5, 0); add(C, new T.BoxGeometry(.12, 1.6, .12), M.gold, 0, 46.4, 0); }
+  // 4) campanile (come nelle foto): fusto in mattoni, cella campanaria bianca con le arcate, attico coi pinnacoli, tamburo, cono verde, angelo
+  { const c = L(SGM.camp[0], SGM.camp[1]), K = new T.Group(); K.position.set(c[0], 0, -c[1]); K.rotation.y = rotY; G.add(K); const s = 9.6, h = s / 2;
+    add(K, new T.BoxGeometry(s + .8, 1.6, s + .8), marmoF, 0, .8, 0); add(K, new T.BoxGeometry(s, 43.4, s), M.brick, 0, 1.6 + 21.7, 0);
+    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2; for (const u of [-h + .5, h - .5]){ const m = add(K, new T.BoxGeometry(.9, 41, .35), M.brick2, Math.sin(a) * (h + .15) + Math.cos(a) * u, 23, Math.cos(a) * (h + .15) - Math.sin(a) * u); m.rotation.y = a; } }
+    add(K, new T.BoxGeometry(s + .6, 1, s + .6), marmoF, 0, 45.5, 0);
+    add(K, new T.BoxGeometry(s - .2, 7.4, s - .2), marmo, 0, 49.7, 0);
+    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2; for (const u of [-2.9, 0, 2.9]){ const m = add(K, salArch(T, 2.1, 5.6, .3), scuro, Math.sin(a) * (h - .05) + Math.cos(a) * u, 46.6, Math.cos(a) * (h - .05) - Math.sin(a) * u); m.rotation.y = a; } }
+    add(K, new T.BoxGeometry(s + .6, .9, s + .6), marmoF, 0, 53.8, 0); add(K, new T.BoxGeometry(s - 1, 2.4, s - 1), marmo, 0, 55.4, 0);
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([i, j]) => add(K, new T.ConeGeometry(.45, 2.4, 6), marmoF, i * (h - .3), 55.5, j * (h - .3)));
+    add(K, new T.CylinderGeometry(3.4, 3.6, 3.6, 8), marmo, 0, 58.4, 0); add(K, new T.CylinderGeometry(3.8, 3.8, .5, 8), marmoF, 0, 60.4, 0);
+    add(K, new T.ConeGeometry(3.6, 11, 8), verderame, 0, 60.6 + 5.5, 0);
+    add(K, new T.SphereGeometry(.45, 8, 6), M.gold, 0, 72.3, 0); add(K, new T.CylinderGeometry(.22, .32, 1.8, 8), M.gold, 0, 73.6, 0); add(K, new T.SphereGeometry(.24, 8, 6), M.gold, 0, 74.7, 0);
+    const wing = add(K, new T.BoxGeometry(1.6, .5, .08), M.gold, 0, 74, 0); wing.rotation.z = .25; }
+  // 5) i due campanili piccoli dietro la cupola (mattoni, cella bianca, cuspide)
+  [SGM.t1, SGM.t2].forEach(t => { const c = L(t[0], t[1]), K = new T.Group(); K.position.set(c[0], 0, -c[1]); K.rotation.y = rotY; G.add(K);
+    add(K, new T.BoxGeometry(2.9, 26, 2.9), W.c, 0, 13, 0); add(K, new T.BoxGeometry(3.2, .5, 3.2), marmoF, 0, 26.2, 0);
+    add(K, new T.BoxGeometry(2.6, 3.6, 2.6), marmo, 0, 28.2, 0);
+    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2, m = add(K, salArch(T, 1.1, 2.6, .2), scuro, Math.sin(a) * 1.31, 27, Math.cos(a) * 1.31); m.rotation.y = a; }
+    add(K, new T.SphereGeometry(1.4, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), piombo, 0, 30, 0); add(K, new T.ConeGeometry(.6, 2.6, 8), piombo, 0, 32.4, 0); add(K, new T.SphereGeometry(.2, 6, 5), M.gold, 0, 33.8, 0); });
+  // 6) i due fari bianchi della darsena (torre quadra, cornice, lanterna, cupoletta)
+  SGM.lh.forEach(t => { const c = L(t[0], t[1]), K = new T.Group(); K.position.set(c[0], 0, -c[1]); K.rotation.y = rotY; G.add(K);
+    add(K, new T.BoxGeometry(5, 1.6, 5), marmoF, 0, .8, 0); add(K, new T.BoxGeometry(3.6, 8.4, 3.6), marmo, 0, 1.6 + 4.2, 0);
+    for (let f = 0; f < 4; f++){ const a = f * Math.PI / 2, m = add(K, salArch(T, .9, 2.2, .15), scuro, Math.sin(a) * 1.81, 5.2, Math.cos(a) * 1.81); m.rotation.y = a; }
+    add(K, new T.BoxGeometry(4.3, .6, 4.3), marmoF, 0, 10.3, 0);
+    for (let i = 0; i < 6; i++){ const a = i * Math.PI / 3; add(K, new T.CylinderGeometry(.13, .13, 2.2, 6), marmo, Math.sin(a) * 1.3, 11.7, Math.cos(a) * 1.3); }
+    add(K, new T.CylinderGeometry(1.1, 1.1, 2.0, 12), S(0x3d4a52, { roughness: .2, metalness: .3, emissive: 0x332200 }), 0, 11.6, 0);
+    add(K, new T.SphereGeometry(1.55, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), marmo, 0, 12.8, 0); add(K, new T.SphereGeometry(.22, 6, 5), M.gold, 0, 14.5, 0); });
+  // 7) diga della darsena in pietra d'Istria
+  { const r = SGM.d.molo.map(q => L(q[0], q[1])), sh = new T.Shape(r.map(p => new T.Vector2(p[0], p[1])));
+    const m = new T.Mesh(new T.ExtrudeGeometry(sh, { depth: 1.9, bevelEnabled: false }), S(0xd9d5cb, { roughness: .95 })); m.rotation.x = -Math.PI / 2; m.position.y = -.8; G.add(m); }
+  // 8) barche a vela ormeggiate (tre disegni in tutto: scafi, tughe, alberi)
+  { const N = SGM.d.moor.length, hs = new T.Shape([[-5, -1.75], [2.6, -1.75], [5, 0], [2.6, 1.75], [-5, 1.75]].map(p => new T.Vector2(p[0], p[1])));
+    const hg = new T.ExtrudeGeometry(hs, { depth: 1.35, bevelEnabled: false }); hg.rotateX(-Math.PI / 2); hg.translate(0, -.45, 0);
+    const cg = new T.BoxGeometry(3.4, .7, 2.2); cg.translate(-.6, 1.25, 0);
+    const mg = new T.CylinderGeometry(.07, .1, 15, 5); mg.translate(.6, .9 + 7.5, 0);
+    const mk = (g, mat) => { const im = new T.InstancedMesh(g, mat, N); im.frustumCulled = false; G.add(im); return im; };
+    const IH = mk(hg, S(0xffffff, { roughness: .5 })), IC = mk(cg, S(0xf2f2f0, { roughness: .5 })), IM = mk(mg, S(0xd8dadc, { metalness: .5, roughness: .4 }));
+    const HC = [0xf6f6f4, 0x1f2f55, 0x23463b].map(c => new T.Color(c)), Mx = new T.Matrix4(), Q = new T.Quaternion(), V = new T.Vector3(), Sc = new T.Vector3(), up = new T.Vector3(0, 1, 0);
+    SGM.d.moor.forEach(([la, lo, hd, ci, Lb], i) => { const p = L(la, lo), k = Lb / 10; Q.setFromAxisAngle(up, (90 - hd) * Math.PI / 180);
+      Mx.compose(V.set(p[0], 0, -p[1]), Q, Sc.set(k, k, k)); IH.setMatrixAt(i, Mx); IC.setMatrixAt(i, Mx); IM.setMatrixAt(i, Mx); IH.setColorAt(i, HC[ci] || HC[0]); }); }
+  // gli edifici della mappa sull'isola si nascondono (li sostituiscono quelli di qui)
+  const [x0, y0] = salEN(O, SGM.box[0], SGM.box[1]), [x1, y1] = salEN(O, SGM.box[2], SGM.box[3]), hide = [];
+  pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1) hide.push(salPole(p.rings)); });
+  SAL.dbg_sgiorgio = { edifici: SGM.d.b.length, barche: SGM.d.moor.length, nascosti: hide.length };
+  return { group: G, hide };
 }
 /* ---------- Tullio Abbate Ritmo Mare (la barca di tropss, foto dicembre 2026) e Mercury 90 2 tempi ---------- */
 const mbIsRitmo = b => /abbate/i.test((b && b.bbBrand) || "") && /ritmo/i.test((b && b.model) || "");

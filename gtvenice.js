@@ -2106,7 +2106,7 @@ function npcBoatTick(dt, now){
     const turn = Math.max(-1, Math.min(1, B.want / 30)) * (22 + 20 * Math.min(1, B.v / 3)) * dt; B.h = (B.h + turn + 360) % 360; B.want -= turn;
     B.v += Math.max(-2.5 * dt, Math.min(1.82 * dt, B.vt - B.v));
     const nx = gmOff(B, B.h, B.v * dt), tip = gmOff(nx, B.h, B.L / 2);
-    const hit = !waterOk(tip) || others(B).some(o => boatDistP(o, tip) < .1) || SLABS.some(s => s.climb === "pole" && inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
+    const hit = !waterOk(tip) || others(B).some(o => boatDistP(o, tip) < .1) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
     if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else { B.v = 0; B.want = 150; }
     e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; const vis = Math.hypot(e, n) < 420; B.g.visible = vis; if (!vis) continue;
     const pl = Math.min(1, Math.max(0, (B.v - 4) / 4));
@@ -4074,7 +4074,7 @@ function boatDrive(B, dt, ix, iy){
   B.h = (B.h + rate * dt + 360) % 360;
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
   if (sv > .01){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
-    const wet = q => { const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || (BR.on && brHit(q)) || SLABS.some(s => s.climb === "pole" && inRect(s, q));
+    const wet = q => { const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
     const nb = B === S.boat && !B.sink ? NPC.boats.find(o => o.placed && !o.sink && boatDistP(o, tip) < .3) : null;
     if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
