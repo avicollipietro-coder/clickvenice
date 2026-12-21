@@ -17146,7 +17146,10 @@ function actvBuild(f, T, pieces, lines){
   if (cab){ ax = actvAxis(cab); hide.push(cen(cab)); }
   // 2) il pontile (linea o area «pier»)
   if (!ax && lines && lines.length){ const pl = lines.filter(l => l.length > 1 && l.some(p => d2(p) < 20)).sort((x, y) => Math.min(...x.map(d2)) - Math.min(...y.map(d2)))[0]; if (pl) ax = actvAxis(pl); }
-  // 3) parallelo al bordo della casa più vicina
+  // 3) sempre parallelo alla riva più vicina (il bordo di casa più vicino al punto dell'imbarcadero, esclusa la cabina): richiesta di Pietro, prima erano storti
+  { const c0 = ax ? ax.c : s; let best = null, bd = 80; pieces.forEach(p => { const r = p.rings[0] || []; if (r === cab || (r.length > 3 && area(r) < 300 && pip(r))) return; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((c0[0] - u[0]) * dx + (c0[1] - u[1]) * dy) / LL)), dd = Math.hypot(c0[0] - u[0] - t * dx, c0[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
+    if (best){ const bb = (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360; if (ax) ax.b = bb; else ax = { c: s, b: bb, L: 13 }; } }
   if (!ax){ let best = null, bd = 60; pieces.forEach(p => { const r = p.rings[0] || []; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((s[0] - u[0]) * dx + (s[1] - u[1]) * dy) / LL)), dd = Math.hypot(s[0] - u[0] - t * dx, s[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
     ax = { c: s, b: best ? (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360 : 0, L: 13 }; }
