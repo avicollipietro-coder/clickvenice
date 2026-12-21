@@ -3888,7 +3888,7 @@ function waterBuild_(){
   // le onde stanno su quadrati di 4 m (2 × 2 celle) tutti aperti; quelle celle escono dal piano piatto
   const SW = new Uint8Array(N * N);
   for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2){ const c = j * N + i; if (OPEN[c] && OPEN[c + 1] && OPEN[c + N] && OPEN[c + N + 1]) SW[c] = SW[c + 1] = SW[c + N] = SW[c + N + 1] = 1; }
-  lagBuild(N, C, half, OPEN, SW);
+  if (!LAG.off) lagBuild(N, C, half, OPEN, SW); else if (SW.fill) SW.fill(0);   // onde di laguna spente (Pietro: davano lampi neri)
   for (let j = 0; j < N; j++){
     let run = -1;
     for (let i = 0; i <= N; i++){
@@ -3907,13 +3907,13 @@ function waterBuild_(){
 /* ---------- onde di laguna (moto ondoso di fondo, non delle barche): solo dove l'acqua è lontana dalle rive ----------
    apertura 0 entro ~45 m dalla riva (rii, Canal Grande), 1 da ~95 m; onde da bora (nord-est) di 14, 9 e 6 m, ~25 cm.
    Disegno: maglia di 2 m sulle celle aperte (vertici mossi a ogni fotogramma, cresta più chiara); le barche le sentono con waveAt. */
-const LAG = { d0: 45, d1: 50, A: .24, g: null, geo: null, amp: null, t0: performance.now(),
+const LAG = { off: true, d0: 45, d1: 50, A: .24, g: null, geo: null, amp: null, t0: performance.now(),
   W: [[.6, 34, 225], [.28, 22, 250], [.12, 15, 200]].map(([a, L, dir]) => { const k = 2 * Math.PI / L, r = dir * Math.PI / 180; return { a, kx: k * Math.sin(r), kn: k * Math.cos(r), w: Math.sqrt(9.81 * k) }; }) };
 const LAG_KX = 78150, LAG_KY = 111320;
 function lagSwell(E, Nn, t){ let h = 0; for (const W of LAG.W) h += W.a * Math.sin(W.kx * E + W.kn * Nn - W.w * t); return h; }
 function lagOpenAt(lat, lng){ const O = WATER.open; if (!O) return 0; const k = gmM(WATER.lat), N = WATER.N, C = WATER.C, half = N * C / 2;
   const i = Math.floor(((lng - WATER.lng) * k.x + half) / C), j = Math.floor((half - (lat - WATER.lat) * k.y) / C); return i < 0 || j < 0 || i >= N || j >= N ? 0 : O[j * N + i]; }
-function lagAt(lat, lng){ if (BR.on) return 0; const o = lagOpenAt(lat, lng); if (!o) return 0; return LAG.A * o * lagSwell((lng - 12.33) * LAG_KX, (lat - 45.43) * LAG_KY, (performance.now() - LAG.t0) / 1000); }
+function lagAt(lat, lng){ if (BR.on || LAG.off) return 0; const o = lagOpenAt(lat, lng); if (!o) return 0; return LAG.A * o * lagSwell((lng - 12.33) * LAG_KX, (lat - 45.43) * LAG_KY, (performance.now() - LAG.t0) / 1000); }
 function lagBuild(N, C, half, OPEN, SW){
   if (LAG.g){ scene.remove(LAG.g); LAG.g.geometry.dispose(); LAG.g = null; }
   const M = N / 2, V = M + 1, C2 = C * 2, pos = new Float32Array(V * V * 3), amp = new Float32Array(V * V), col = new Float32Array(V * V * 3), idx = []; let any = false;   // maglia di 4 m
@@ -4364,7 +4364,11 @@ function waveBoat(B, dt, now){
       const zc = B.wy + x * Math.sin(B.wp) - z * Math.sin(B.wr), vz = B.wvy + x * Math.cos(B.wp) * B.wwp - z * Math.cos(B.wr) * B.wwr, sub = hs + s0 - zc;
       if (sub <= 0) continue; wet++; const rv = dhs - vz, F = Math.max(0, WAVE_K * sub + WAVE_C * rv + (rv > 0 ? WAVE_Q * rv * rv : 0)) / 4; Fy += F; Tp += F * x; Tr -= F * z + (rv > 0 ? WAVE_T * Math.abs(B.v) * rv * z / 4 : 0); }   // + spinta da impatto della carena planante (col quadrato della velocità relativa)
     B.wvy += (Fy - WAVE_G) * h; B.wwp += (Tp / Ip - (wet ? 5 * B.wwp : 0)) * h;   /* in acqua lo scafo lungo frena il beccheggio */ B.wwr += (Tr / Ir - (B.wr * 2.5) * (wet ? 1 : 0)) * h;   // stabilità di forma: lo scafo raddrizza in acqua
-    if (!wet){ B.wwp *= 1 - 1.5 * h; B.wwr *= 1 - .15 * h; }
+    if (!wet){ B.wwp *= 1 - 1.5 * h; B.wwr *= 1 - .15 * h;
+      // in volo la levetta raddrizza la barca: di lato fa rollare (contro lo sbandamento), indietro alza la prua, avanti l'abbassa solo se è alta
+      if (B === S.boat){ const st = B.steer || 0, th = B.thr || 0;
+        B.wwr += st * 7 * h; if (st * B.wr < 0) B.wwr *= 1 - 2.5 * Math.abs(st) * h;
+        if (th < 0) B.wwp += -th * 4 * h; else if (B.wp > .05) B.wwp -= th * 4 * h; } }
     if (wet) B.wwp = Math.max(-2.2, Math.min(2.2, B.wwp));   // l'urto sulla cresta alza la prua ma non fa fare il giro della morte
     if (wet && B.wvy > Math.max(vCap, vy0)) B.wvy = Math.max(vCap, vy0);   // le spinte della carena non lanciano più in alto della rampa (in volo niente limiti)
     B.wy += B.wvy * h; B.wp += B.wwp * h; B.wr += B.wwr * h; minVy = Math.min(minVy, B.wvy); }
