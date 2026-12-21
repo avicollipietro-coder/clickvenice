@@ -324,7 +324,18 @@ const CP = {
   casaSemplice: { col: "#ebc45f", wear: .15, stone: .75, frame: "#f4f1ea", fw: .13, shut: ["#7a2f24", "#4f6b52"], win: { w: .9, h: 1.65 }, bal: { w: .95, h: 2.3 },
     door: { w: 1.3, h: 2.5, col: "#5b4636" }, wdoor: { w: 1.3, h: 2.5, col: "#5b4636" }, band: ["#f1ede5", false], cornice: ["#f1ede5", true], balW: 1.5, balD: .5 },
 };
+// variante a mattoni a vista della casa semplice (le case gialle tutte uguali stancavano: richiesta di Pietro)
+CP.casaSempliceMattoni = Object.assign({}, CP.casaSemplice, { brick: "#a95c3e", patch: "rgba(196,150,112,.35)", stone: .75 });
 export const CASA_STILE = CP;
+/* Colori veri degli intonaci veneziani, per stile: la casa ne prende uno dal suo seme (gtvenice.js, `CASA_PAL`).
+   Giallo ocra, paglierino, bianco/avorio, rosso veneziano, rosa antico, arancio, grigio beige, terracotta, salmone. */
+export const CASA_PAL = {
+  casaSemplice: ["#e6c15f", "#ead7a6", "#ece6d8", "#b65c43", "#d9a08b", "#dfa15c", "#d6cdbb", "#c9785a", "#e8e0cc"],
+  rioStretto: ["#df8a48", "#d9a85a", "#a94a38", "#dc9e86", "#e6c26a", "#e9e1d0", "#c66e4c", "#d2b48c"],
+  casaStretta: ["#c98d86", "#b5543e", "#e1a98e", "#e6ddcc", "#d9ab63", "#cf8a6e", "#e3c99a"],
+  palazzettoCanale: ["#e8b79a", "#efe9de", "#ddae9c", "#a94b3a", "#e9d29e", "#d8cfc0", "#c98a6c"],
+};
+export const CASA_NEUTRO = "#d8d8d8";
 function cellDraw(D, p, k){
   const ground = k === "G" || k === "D" || k === "W" || k === "PG", fl = CASA_FL;
   if (p.brick){ D.bricks(D.L, 0, D.Rr, fl, p.brick); D.plasterPatches(p.patch, 2); }
@@ -345,13 +356,25 @@ function cellDraw(D, p, k){
   if (k === "T"){ const t = p.top || w; D.win({ cx: 0, y: t.y || .55, w: t.w, h: t.h, type: "rect", frame: fr, fw: Math.min(fw, .12), shut: p.top ? null : p.shut[0] }); D.cornice(p.cornice[0], p.cornice[1]); }
 }
 let ATL = null;
+/* L'intonaco si disegna grigio neutro (CASA_NEUTRO) e una seconda tela, la maschera, dice dove c'è intonaco: il gioco lo colora
+   per ogni casa coi colori nei vertici (gtvenice.js), mentre cornici, persiane, pietra e mattoni restano del loro colore.
+   La maschera viene dalla differenza tra due disegni identici con l'intonaco chiaro e scuro (le macchie e lo sporco restano). */
+export const ATL_IDS = [...STILI_IDS, "casaSempliceMattoni"];
 export function caseAtlante(){
   if (ATL) return ATL;
-  const px = 64, cw = Math.ceil(CASA_BAY * px), ch = Math.ceil(CASA_FL * px), cols = 8, n = STILI_IDS.length * CELLE.length, rows = Math.ceil(n / cols);
+  const px = 64, cw = Math.ceil(CASA_BAY * px), ch = Math.ceil(CASA_FL * px), cols = 8, n = ATL_IDS.length * CELLE.length, rows = Math.ceil(n / cols);
   const c = document.createElement("canvas"); c.width = cols * cw; c.height = rows * ch; const x = c.getContext("2d");
-  const idx = {}; let i = 0;
-  STILI_IDS.forEach((s, si) => { idx[s] = {}; CELLE.forEach(k => { const D = painter(CASA_BAY, rng(1000 + i * 7), CASA_FL, 0, px); cellDraw(D, CP[s], k);
-    x.drawImage(D.c, (i % cols) * cw, Math.floor(i / cols) * ch, cw, ch); idx[s][k] = i++; }); });
-  return ATL = { canvas: c, idx, cols, rows, cw, ch };
+  const mc = document.createElement("canvas"); mc.width = c.width; mc.height = c.height; const mx = mc.getContext("2d"); mx.fillStyle = "#000"; mx.fillRect(0, 0, mc.width, mc.height);
+  const NV = parseInt(CASA_NEUTRO.slice(1, 3), 16), DK = 0x20, idx = {}; let i = 0;
+  ATL_IDS.forEach(s => { idx[s] = {}; const p0 = CP[s], plast = !p0.brick;
+    const pN = plast ? Object.assign({}, p0, { col: CASA_NEUTRO, patch: p0.patch ? "rgba(236,236,236,.5)" : null }) : p0;
+    CELLE.forEach(k => { const seed = 1000 + i * 7, D = painter(CASA_BAY, rng(seed), CASA_FL, 0, px); cellDraw(D, pN, k);
+      const ox = (i % cols) * cw, oy = Math.floor(i / cols) * ch; x.drawImage(D.c, ox, oy, cw, ch);
+      if (plast){ const D2 = painter(CASA_BAY, rng(seed), CASA_FL, 0, px); cellDraw(D2, Object.assign({}, pN, { col: "#202020" }), k);
+        const W = D.c.width, Hh = D.c.height, a = D.x.getImageData(0, 0, W, Hh).data, b = D2.x.getImageData(0, 0, W, Hh).data, out = mx.createImageData(W, Hh), o = out.data;
+        for (let j = 0; j < a.length; j += 4){ const m = Math.max(0, Math.min(255, Math.round((a[j] - b[j]) / (NV - DK) * 255))); o[j] = o[j + 1] = o[j + 2] = m; o[j + 3] = 255; }
+        const t = document.createElement("canvas"); t.width = W; t.height = Hh; t.getContext("2d").putImageData(out, 0, 0); mx.drawImage(t, ox, oy, cw, ch); }
+      idx[s][k] = i++; }); });
+  return ATL = { canvas: c, mask: mc, idx, cols, rows, cw, ch };
 }
 export function coppiCanvas(){ return roofMat().map.image; }

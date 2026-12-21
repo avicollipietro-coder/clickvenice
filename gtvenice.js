@@ -5,7 +5,7 @@ import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/BufferGeometryUtils.js";
 import { MeshoptSimplifier } from "./vendor/meshopt_simplifier.js";
-import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL } from "./stili-case.js?v=2";
+import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=3";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -2473,9 +2473,11 @@ function caseRnd(lat, lng){ let a = (Math.round(lat * 2e4) * 73856093) ^ (Math.r
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const caseWet = (x, y) => { const b = bits({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }); return b !== null && !!(b & 1) && !(b & 4); };
 const hexRGB = h => { const c = new THREE.Color(h); return [c.r, c.g, c.b]; };
+const CASA_NEU = hexRGB(CASA_NEUTRO);
 function caseBuild(){
   if (!BLD.O || !BLD.list.length) return; const t0 = performance.now();
   if (!CASE.tex){ const A = caseAtlante(), t = new THREE.CanvasTexture(A.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; CASE.tex = t; CASE.A = A;
+    const mt = new THREE.CanvasTexture(A.mask); mt.anisotropy = t.anisotropy; CASE.mtex = mt;
     const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r; }
   const A = CASE.A, AW = A.cols * A.cw, AH = A.rows * A.ch, PAD = 2;
   const P = [], N = [], U = [], C = [], RP = [], RU = [], RC = [], DP = [], DC = [], rng = [];
@@ -2526,8 +2528,11 @@ function caseBuild(){
     let st = "casaSemplice";
     if (wetE.length){ const f = wetE[0]; st = f.wid >= 16 && f.L >= 8 ? (R() < .55 ? "palazzettoCanale" : "mattoniGotico") : f.L < 6.5 ? "casaStretta" : "rioStretto"; }
     b.stile = st;
+    // colore dell'intonaco: uno dei colori veneziani dello stile (seme fisso della casa), le case semplici a volte a mattoni a vista
+    if (st === "casaSemplice" && R() < .2) st = "casaSempliceMattoni";
     const sp = CASA_STILE[st], cid = A.idx[st], shV = R() < .5 ? 0 : 1, brick = !!sp.brick;
-    const k = (brick ? .05 : .1), lum = brick ? .95 + R() * .1 : .92 + R() * .13; tint = [lum * (1 + (R() - .5) * k), lum * (1 + (R() - .5) * k), lum * (1 + (R() - .5) * k)];
+    const pal = CASA_PAL[st], pcol = pal ? pal[Math.floor(R() * pal.length) % pal.length] : null, lum = .95 + R() * .1;
+    if (pcol){ const t = hexRGB(pcol); tint = t.map((v, i) => v / CASA_NEU[i] * lum); } else tint = [1, 1, 1];
     const rl = .84 + R() * .26; rtint = [rl, rl * (.94 + R() * .1), rl * (.9 + R() * .14)];
     const balFl = sp.noBal || fl < 3 ? [] : (st === "palazzettoCanale" || st === "mattoniGotico") && fl >= 4 ? [1, 2] : [1];
     for (const e of E){
@@ -2566,7 +2571,7 @@ function caseBuild(){
       const S0 = s0 - .15, S1 = s1 + .15;
       for (const sd of [1, -1]){ const qe = sd > 0 ? q1 + o : q0 - o, a = pt(S0, qe, yE), c = pt(S1, qe, yE), d = pt(S1, qm, ridge), e2 = pt(S0, qm, ridge), uA = [S0 / 1.6, 0], uC = [S1 / 1.6, 0], uD = [S1 / 1.6, sl], uE = [S0 / 1.6, sl];
         if (sd > 0){ rtri(a, d, c, uA, uD, uC); rtri(a, e2, d, uA, uE, uD); } else { rtri(a, c, d, uA, uC, uD); rtri(a, d, e2, uA, uD, uE); } }
-      const gcol = (brick ? hexRGB(sp.brick) : hexRGB(sp.col)).map((v, i) => v * tint[i] * .92);
+      const gcol = (brick ? hexRGB(sp.brick) : hexRGB(pcol || sp.col)).map(v => v * lum * .92);
       for (const s of [s0 - .06, s1 + .06]){ const a = pt(s, q0, H), c = pt(s, q1, H), d = pt(s, qm, ridge); dtri(a, c, d, gcol); }
       roofY = (s, q) => H + Math.max(0, hw - Math.abs(q - qm)) * tp; }
     else try{ const sh = new THREE.Shape(r0.map(([px, py]) => new THREE.Vector2(px, py))); b.R.slice(1).forEach(rr => sh.holes.push(new THREE.Path(rr.map(([px, py]) => new THREE.Vector2(px, py)))));
@@ -2588,7 +2593,11 @@ function caseBuild(){
   const mk = (pos, ex, mat, old) => { if (old){ scene.remove(old); old.geometry.dispose(); } const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ex(g);
     const idx = new Uint32Array(pos.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1));
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return m; };
-  CASE.wmat = CASE.wmat || new THREE.MeshLambertMaterial({ map: CASE.tex, vertexColors: true });
+  // muri: l'intonaco (maschera CASE.mtex) prende il colore della casa dai vertici, il resto del disegno resta com'è
+  if (!CASE.wmat){ const m = new THREE.MeshLambertMaterial({ map: CASE.tex, vertexColors: true });
+    m.onBeforeCompile = sh => { sh.uniforms.plMask = { value: CASE.mtex };
+      sh.fragmentShader = "uniform sampler2D plMask;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#ifdef USE_COLOR\n  diffuseColor.rgb *= mix(vec3(1.0), vColor, texture2D(plMask, vMapUv).r);\n#endif"); };
+    m.customProgramCacheKey = () => "casePlaster"; CASE.wmat = m; }
   CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
   CASE.dmat = CASE.dmat || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
   CASE.walls = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); }, CASE.wmat, CASE.walls);
