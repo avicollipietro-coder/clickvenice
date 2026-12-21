@@ -13841,7 +13841,7 @@ function gtvBoot(){
   document.documentElement.classList.add("gtv"); gtvPrecache();
   const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
   if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
-    const pick = br => { try{ screen.orientation && screen.orientation.lock && screen.orientation.lock("landscape").catch(() => {}); }catch(e){} if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
+    const pick = br => { gtvLand(); if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
     $("#gmStoria").onclick = () => { haptic(); pick(false); };
     $("#gmBR").onclick = () => { haptic(); pick(true); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
@@ -13850,6 +13850,12 @@ function gtvBoot(){
   }
   gtvStart();
 }
+/* GTVenice sempre in orizzontale: schermo intero + blocco dell'orientamento (Android; serve un tocco, quindi si riprova al primo tocco se il telefono è in verticale).
+   iPhone/iPad non permettono di bloccare l'orientamento da una pagina web. */
+function gtvLand(){ try{ const lock = () => { try{ const o = screen.orientation; if (o && o.lock) o.lock("landscape").catch(() => {}); }catch(e){} };
+  const d = document.documentElement; if (!document.fullscreenElement && d.requestFullscreen) d.requestFullscreen({ navigationUI: "hide" }).then(lock, lock); else lock(); }catch(e){} }
+document.addEventListener("pointerdown", e => { if (e.pointerType !== "touch" || !document.documentElement.classList.contains("gtv")) return; let p = false; try{ p = /portrait/.test(screen.orientation.type); }catch(e){ p = innerHeight > innerWidth; }
+  if (p || !document.fullscreenElement) gtvLand(); }, true);
 function gtvStart(){
   // il menu resta sopra finché la schermata di caricamento del gioco (#load) non c'è, così la mappa di clickVenice non si vede mai
   const mw = setInterval(() => { if (document.getElementById("load")){ clearInterval(mw); document.documentElement.classList.remove("gtvMenu"); } }, 100);
@@ -13859,7 +13865,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=142").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=143").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 

@@ -130,6 +130,11 @@ const UI_CSS = `
   #xhair b{position:absolute;left:15px;top:15px;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 2px #000}
   #xhair.hit i{background:#ff3b30} #xhair.hit{transform:scale(1.25)}
   html.gtvFP #xhair{display:block}
+  /* mirino come Fortnite: quattro archi attorno al centro, sempre al centro dello schermo nella visuale alle spalle */
+  html.gtvTP #xhair{display:block} #xhair{width:40px;height:40px;margin:-20px 0 0 -20px;transition:transform .08s}
+  #xhair svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke:#fff;stroke-width:2.6;stroke-linecap:round;filter:drop-shadow(0 0 1.5px rgba(0,0,0,.85))}
+  #xhair b{left:18.5px;top:18.5px;width:3px;height:3px;opacity:.9} #xhair.hit svg{stroke:#ff3b30}
+  html.gtvTP.gtvAimTP #xhair{transform:scale(.72)} html.gtvAimTP #bAds{background:rgba(255,255,255,.85)} html.gtvAimTP #bAds svg{fill:#111;stroke:#111}
   #fpGun{position:fixed;z-index:2;right:12%;bottom:-6px;width:min(46vw,260px);display:none;pointer-events:none;transform-origin:70% 100%;transition:transform .09s ease-out}
   html.gtvFP.gtvArmed #fpGun{display:none}
   #fpGun.kick{transform:translateY(16px) rotate(-7deg);transition:none}
@@ -345,7 +350,7 @@ const UI_HTML = `
 <div id="rescBar"><button id="rescPunch">Pugno al barcaiolo</button><button id="rescSkip">Salta il tragitto</button></div>
 <div id="misCard"><div><em>NUOVA MISSIONE</em><b>La rimozione</b><p>Esci dal Tortuga in Campo dei Gesuiti: una patana si sta portando via il tuo Cofano MT a rimorchio verso il Tronchetto. Ruba una barchetta, raggiungila e passa sopra la corda del traino.</p>
 <div class="mb"><button id="misGo">Inizia</button><button id="misNo">Dopo</button></div></div></div>
-<div id="xhair"><i></i><i></i><i></i><i></i><b></b></div>
+<div id="xhair"><svg viewBox="0 0 40 40"><path d="M7.5 15A13 13 0 0 1 15 7.5M25 7.5A13 13 0 0 1 32.5 15M32.5 25A13 13 0 0 1 25 32.5M15 32.5A13 13 0 0 1 7.5 25"/></svg><b></b></div>
 <div id="hitm"><i></i><i></i><i></i><i></i></div>
 <div id="ammo" class="hud"><b>12</b><span>/ 36</span></div>
 <button class="ab ic" id="bAds" aria-label="Mira"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" fill="none"/><circle cx="12" cy="12" r="1.3"/></svg></button>
@@ -3396,7 +3401,7 @@ pad.addEventListener("pointermove", e => {
   } else if (T.look && T.look.id === e.pointerId){
     const k = (e.pointerType === "mouse" ? .22 : .32) * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
-    if (!FP.on) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12));
+    if (!FP.on){ if (S.boat || S.car || S.pass || HOUSE.in || BIA.in) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12)); else S.tpA = Math.max(-34, Math.min(12, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12)); }
     else FP.aim = Math.max(-28, Math.min(22, FP.aim - (e.clientY - T.look.y) * .12 * Math.max(.12, FP.fov / 60)));
     T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
@@ -3419,7 +3424,7 @@ $("#bJump").addEventListener("pointerdown", e => { e.preventDefault(); jump(); }
 const punchNow = () => { if (playing && rig && S.y <= 0 && !S.cl){ rig.dancing = false; rig.doPunch(); setTimeout(npcPunch, 260); } };
 $("#bPunch").addEventListener("pointerdown", e => { e.preventDefault(); if (FP.on) S.hdg = S.yaw; punchNow(); });
 $("#bShoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); shoot(); });
-addEventListener("keydown", e => { if (e.code === "KeyX" || e.code === "Enter" && FP.on) shoot(); if (e.code === "KeyR" && !S.boat) gunReload(); if (e.code === "KeyZ" && FP.on && S.gun) GUN.adsOn = !GUN.adsOn; });
+addEventListener("keydown", e => { if (e.code === "KeyX" || e.code === "Enter" && FP.on) shoot(); if (e.code === "KeyR" && !S.boat) gunReload(); if (e.code === "KeyZ" && S.gun) aimToggle(); });
 addEventListener("mousedown", e => { if (FP.on && S.gun && e.button === 2 && e.target && e.target.tagName === "CANVAS"){ GUN.adsOn = true; e.preventDefault(); } });
 addEventListener("mouseup", e => { if (e.button === 2) GUN.adsOn = false; });
 addEventListener("contextmenu", e => { if (FP.on && e.target && e.target.tagName === "CANVAS") e.preventDefault(); });
@@ -3427,6 +3432,7 @@ $("#bReload").addEventListener("pointerdown", e => { e.preventDefault(); e.stopP
 $("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); aimToggle(); });
 /* Mira (al posto del vecchio tasto visuale): dalla terza persona passa in prima persona e mira; di nuovo = torna alla visuale alle spalle */
 function aimToggle(){ if (!S.gun || S.boat || S.car || S.cl || S.pass) return; const fi = VIEWS.findIndex(v => v.fp);
+  if (!snipOn() && !FP.on){ GUN.adsOn = !GUN.adsOn; return; }   // pistola: mira dalla spalla, la visuale resta quella alle spalle
   if (!FP.on){ S.aimPrev = S.view; S.view = fi; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; GUN.adsOn = true; return; }
   if (GUN.adsOn){ GUN.adsOn = false; const p = S.aimPrev != null && VIEWS[S.aimPrev] && !VIEWS[S.aimPrev].fp ? S.aimPrev : 0; S.view = p; S.zoom = VIEWS[p].z; S.pitch = VIEWS[p].p; S.aimPrev = null; }
   else GUN.adsOn = true; }
@@ -3490,7 +3496,7 @@ const KEYMAP = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", 
 addEventListener("keydown", e => { if (KEYMAP[e.code]){ S.keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
   if (e.key === "Shift") S.keys.run = 1; if (e.code === "Space"){ jump(); e.preventDefault(); }
   if (e.code === "KeyQ") S.yaw = (S.yaw - 6 + 360) % 360; if (e.code === "KeyE") S.yaw = (S.yaw + 6) % 360;
-  if (e.code === "KeyC") $("#cam").click(); });
+});
 addEventListener("keyup", e => { if (KEYMAP[e.code]) S.keys[KEYMAP[e.code]] = 0; if (e.key === "Shift") S.keys.run = 0; });
 addEventListener("blur", () => { S.keys = {}; S.jx = S.jy = 0; runOn(false); });
 
@@ -3596,7 +3602,7 @@ function gunHud(){ const a = $("#ammo"); if (!a) return; a.querySelector("b").te
   a.classList.toggle("low", GUN.mag <= 3); $("#bReload").classList.toggle("off", GUN.mag >= GUN.cap || !GUN.res || GUN.rl > 0); }
 function gunReload(){ if (!S.gun || GUN.inf || GUN.rl > 0 || GUN.mag >= GUN.cap) return; if (!GUN.res){ hint("Niente caricatori: prendili alla pistola di un altro vigile", 2200); return; }
   GUN.rl = GUN.RL; GUN.adsOn = false; gunSnd("out"); setTimeout(() => gunSnd("in"), 700); setTimeout(() => gunSnd("rack"), 1150); gunHud(); }
-function hitMark(kill){ const h = $("#hitm"); if (!h) return; h.className = kill ? "on kill" : "on"; h.style.top = FP.on ? ((FP.yS ?? .45) * 100).toFixed(2) + "%" : "45%";
+function hitMark(kill){ const h = $("#hitm"); if (!h) return; h.className = kill ? "on kill" : "on"; h.style.top = ((FP.on ? FP.yS ?? .45 : TP.yS ?? .5) * 100).toFixed(2) + "%";
   clearTimeout(hitMark.t); hitMark.t = setTimeout(() => h.className = "", kill ? 320 : 170); }
 /* schegge: tipo «muro» (polvere di intonaco), «metallo» (scintille), «sangue», «acqua» (spruzzo) */
 function gunBurst(at, kind, nrm){ const k = gmM(S.lat), A = { lat: S.lat, lng: S.lng };
@@ -3659,6 +3665,12 @@ function gunAssist(o){ const k = gmM(S.lat); let best = null, bs = 1e9;
   for (const n of NPC.peds){ if (!n.placed || !n.alive || !n.root || !n.root.visible) continue; const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, dd = Math.hypot(x, z);
     if (dd > 45 || dd < .3) continue; const a = Math.abs(angDiff(S.yaw, Math.atan2(x, -z) * 180 / Math.PI)); if (a > 16) continue; const s = a * 2 + dd; if (s < bs){ bs = s; best = { n, x, z }; } }
   if (!best) return null; const y = (best.n.y || 0) + FP.NPC_H * MAN_K * .62, v = new THREE.Vector3(best.x - o.x, y - o.y, best.z - o.z); return { n: best.n, d: v.normalize() }; }
+/* terza persona (come Fortnite): il colpo va dove sta il mirino al centro dello schermo. Raggio dalla telecamera attraverso il mirino,
+   saltando il tratto fino al personaggio; poi il colpo parte dal petto verso il punto trovato (così i muri tra te e il bersaglio fermano il colpo). */
+function tpAimDir(o){ const r = gunScreenRay(.5, TP.yS ?? .5); if (!r) return null;
+  const skip = Math.max(0, o.clone().sub(r.o).dot(r.d)) + .5, o0 = r.o.clone().addScaledVector(r.d, skip), t = gunTrace(o0, r.d, 400).t;
+  const P = o0.addScaledVector(r.d, Math.max(2, Math.min(400, t || 400))), d = P.sub(o); if (!(d.lengthSq() > 1e-6)) return null; d.normalize();
+  S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; return d; }
 function gunScreenRay(fx, fy){ try{ const inv = cam.projectionMatrixInverse, nx = fx * 2 - 1, ny = 1 - fy * 2;
   const a = new THREE.Vector4(nx, ny, -1, 1).applyMatrix4(inv), b = new THREE.Vector4(nx, ny, .5, 1).applyMatrix4(inv);
   if (!a.w || !b.w) return null; a.divideScalar(a.w); b.divideScalar(b.w);
@@ -3725,7 +3737,6 @@ function snipeGive(){ if (!isTropss() || BR.on) return; SNIPE.own = true; docume
 function wpnSet(w, quiet){ if (w === "cecchino" && !SNIPE.own) w = "pistola"; S.wpn = w; store.set("ln_gtv_wpn", w);
   const sn = w === "cecchino"; document.documentElement.classList.toggle("gtvSnip", sn); $("#bWpn").textContent = sn ? "Pistola" : "Cecchino";
   if (GUN.hand) GUN.hand.visible = !!S.gun && !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
-  if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; } }
   wpnVis(); if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
 function snipeZoom(z){ SNIPE.zoom = Math.max(SNIPE.Z0, Math.min(SNIPE.Z1, Math.round(z * 10) / 10)); store.set("ln_gtv_snz", SNIPE.zoom);
   $("#snLab").textContent = SNIPE.zoom.toFixed(1).replace(".", ",") + "×"; $("#snThumb").style.top = ((1 - (SNIPE.zoom - SNIPE.Z0) / (SNIPE.Z1 - SNIPE.Z0)) * 100).toFixed(1) + "%"; }
@@ -3747,7 +3758,7 @@ function snipeShoot(){ const now = performance.now();
   let o, d, mz;
   if (FP.on){ const r = gunScreenRay(.5, FP.yS ?? .45); if (r){ o = r.o; d = r.d; } else { const ar = FP.aim * Math.PI / 180; o = new THREE.Vector3(0, FP.alt ?? base + FP.eye * MAN_K, 0); d = new THREE.Vector3(Math.sin(yr) * Math.cos(ar), Math.sin(ar), -Math.cos(yr) * Math.cos(ar)); }
     mz = o.clone().addScaledVector(d, scoped ? .9 : .8).add(new THREE.Vector3(0, scoped ? -.06 : -.14, 0)); }
-  else { o = new THREE.Vector3(0, base + 1.35 * MAN_K, 0); const as = gunAssist(o); if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; } else d = new THREE.Vector3(Math.sin(yr), 0, -Math.cos(yr));
+  else { o = new THREE.Vector3(0, base + 1.35 * MAN_K, 0); const ta = tpAimDir(o), as = ta ? null : gunAssist(o); if (ta) d = ta; else if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; } else d = new THREE.Vector3(Math.sin(yr), 0, -Math.cos(yr));
     mz = o.clone().addScaledVector(d, 1); gunWFlash.position.copy(mz); gunWFlash.visible = true; GUN.aimT = now; }
   // dispersione: minima col cannocchiale, larga dal fianco e camminando
   { const sp = (scoped ? .015 : FP.on ? 1.2 : .6) * (1 + Math.min(2, S.v * .5)) * Math.PI / 180, ax = new THREE.Vector3(Math.cos(yr), 0, Math.sin(yr));
@@ -3843,9 +3854,9 @@ function shoot(){
     if (GUN.vm){ GUN.vm.fl.visible = true; GUN.vm.fl.material.rotation = Math.random() * 6; VM.flashL.intensity = 3; const sh = GUN.vm.shell; sh.visible = true; GUN.vm.sh = { t: 0 }; }
   } else {
     o = new THREE.Vector3(0, base + 1.3 * MAN_K, 0);
-    const as = gunAssist(o); if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; }
+    const ta = tpAimDir(o), as = ta ? null : gunAssist(o); if (ta) d = ta; else if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; }
     else d = new THREE.Vector3(Math.sin(yr), 0, -Math.cos(yr));
-    const sp = (as ? .6 : 1.5) * Math.PI / 180; d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp); d.y += (Math.random() - .5) * sp; d.normalize();
+    const sp = (ta ? (GUN.adsOn ? .25 : .7 + Math.min(1.2, S.v * .3)) : as ? .6 : 1.5) * Math.PI / 180; d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp); d.y += (Math.random() - .5) * sp; d.normalize();
     mz = null; const m = GUN.hand && GUN.hand.getObjectByName && GUN.hand.getObjectByName("muzzle"); if (m){ man.updateMatrixWorld(true); mz = new THREE.Vector3(); m.getWorldPosition(mz); }
     if (!mz) mz = o.clone().addScaledVector(d, .6);
     gunWFlash.position.copy(mz); gunWFlash.visible = true; GUN.aimT = now; }
@@ -3933,7 +3944,7 @@ function gunTick(dt, now){
    e a 60 fotogrammi al secondo teneva il processore sempre pieno, anche da fermi. Qui si sposta la telecamera senza eventi
    e solo ogni 1,5 s (se ci si è mossi) si fa un jumpTo vero, così Naviga costruisce lo stesso i 3D dove arrivi. */
 let camEvT = 0, camEvAt = null;
-const CAM_P0 = { top: 0, bottom: 0, left: 0, right: 0 };
+const CAM_P0 = { top: 0, bottom: 0, left: 0, right: 0 }, TP = { yS: .5 };
 /* telecamera alle spalle (richiesta di Pietro): a piedi corpo intero come Fortnite, in barca/macchina vicina come GTA o più lontana (tasto occhio).
    La telecamera gira attorno a un punto sopra il personaggio (th m) a R m di distanza, inclinata di S.pitch (trascinando in su/giù si cambia).
    La mappa non va oltre zoom 21: la distanza vera si ottiene col campo visivo (fov 40-75°); se servirebbe più stretto si scende di zoom,
@@ -3945,7 +3956,9 @@ function chaseCam(){
   if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
   const L = Math.max(3, Math.min(12, (veh && veh.L) || (S.pass ? 6 : 5)));
   let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? 0 : S.camE || 0);
-  const e = Math.max(5.2, 90 - S.pitch) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
+  const foot = mode === "foot", tpA = S.tpA ?? -2;   // a piedi: la telecamera segue la mira (tpA = gradi sopra l'orizzonte del mirino)
+  if (foot && GUN.adsOn && S.gun) R *= .62;   // Mira con la pistola: la telecamera si avvicina alla spalla
+  const e = (foot ? Math.max(5, 6 - tpA) : Math.max(5.2, 90 - S.pitch)) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
   const ppm = zz => 512 * 2 ** zz / (40075016.7 * cl);
   let hc = th + R * Math.sin(e), Dc = hc / Math.sin(e), z = 21, fov = 2 * Math.atan(H / 2 / (Dc * ppm(21))) * 180 / Math.PI;
   const W = map.transform.width || innerWidth, fMax = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * Math.PI / 180) * H / W) * 180 / Math.PI));   // in verticale si allarga di più (campo orizzontale ≤ ~84°)
@@ -3953,7 +3966,12 @@ function chaseCam(){
   else if (fov < 40){ fov = 40; z = Math.log2(H / 2 / (Math.tan(20 * Math.PI / 180) * Dc) * 40075016.7 * cl / 512); }
   if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * Math.PI / 180; tr._calcMatrices(); }catch(e2){} }   // MapLibre ferma `fov` a 60°: si scrive quello interno
   const q = gmOff(S.cam, S.yaw, hc / Math.tan(e) - R * Math.cos(e));
-  return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e * 180 / Math.PI, zoom: z };
+  const o = { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e * 180 / Math.PI, zoom: z };
+  if (foot){ // il mirino sta al centro dello schermo: si sposta il centro prospettico (come in prima persona) così il centro guarda tpA gradi sopra l'orizzonte
+    const f = H / 2 / Math.tan(fov / 2 * Math.PI / 180), th = (e * 180 / Math.PI + tpA) * Math.PI / 180, off = Math.max(-(H / 2 - 1), Math.min(H / 2 - 1, f * Math.tan(th)));
+    o.padding = off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 };
+    const y = (H / 2 + off - f * Math.tan(th)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; } }
+  return o;
 }
 function camSet(o, now){
   const tr = map.transform;
@@ -4064,6 +4082,8 @@ function step(now){
   S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
+  { const tp = !FP.on && !HOUSE.in && !BIA.in && !S.boat && !S.car && !S.pass && !S.cl; { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
+    if (tp !== !!S.tpOn){ S.tpOn = tp; document.documentElement.classList.toggle("gtvTP", tp); if (tp) $("#xhair").style.top = ((TP.yS ?? .5) * 100).toFixed(2) + "%"; } }
   if (FP.on) camSet(fpCam(), now);
   else if (!HOUSE.in && !BIA.in) camSet(chaseCam(), now);
   else { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;   // dentro casa e nel Biasin: visuale dall'alto di prima
