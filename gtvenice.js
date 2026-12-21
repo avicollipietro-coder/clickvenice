@@ -65,6 +65,10 @@ const UI_CSS = `
   #rbar .rb svg{width:18px;height:18px}
   #rbar .rb.txt{width:auto;height:32px;padding:0 10px;color:#fff;font:italic 800 11px/1 system-ui;text-decoration:none;letter-spacing:.03em;white-space:nowrap}
   #rbar .rbBr{display:none}
+  #tpMenu{display:none;position:absolute;z-index:6;flex-direction:column;gap:6px;padding:6px;border-radius:14px;background:rgba(10,12,12,.92);box-shadow:0 6px 18px rgba(0,0,0,.5)}
+  #tpMenu.on{display:flex}
+  #tpMenu button{min-width:116px;height:36px;border-radius:99px;border:2px solid rgba(255,255,255,.85);background:rgba(255,255,255,.08);color:#fff;font:italic 800 12px/1 system-ui;letter-spacing:.04em}
+  #bNew{-webkit-touch-callout:none;user-select:none}
   #bAud.off{border-color:rgba(255,255,255,.45);opacity:.75}
   @media (orientation:portrait){   /* in verticale: tasti tondi in alto, tasti scritti tutti su una seconda riga */
     #rbar{flex-wrap:wrap;row-gap:8px;gap:8px;padding:calc(10px + var(--safe-t)) 10px 12px}
@@ -262,8 +266,7 @@ const UI_HTML = `
   <button class="rb" id="bInfo" aria-label="Comandi e crediti"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg></button>
   <button class="rb" id="bAud" aria-label="Suoni"></button><i class="rbBr"></i>
   <button class="rb txt" id="bMag" aria-label="Magazzino">MAGAZZINO</button>
-  <button class="rb txt" id="bMis" aria-label="Missione">MISSIONE</button>
-  <button class="rb txt" id="bNew" aria-label="Nuova partita dalla darsena">DARSENA</button>
+  <button class="rb txt" id="bNew" aria-label="Vai in darsena (tieni premuto per casa)">DARSENA</button>
   <a class="rb txt" id="bExit" href="./" aria-label="Esci dal gioco">ESCI</a>
   <button class="rb" id="rme" aria-label="Centra su di me"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div></div>
 <div id="wpbox"><i></i><span id="wpd">–</span><button id="rwpx" aria-label="Togli la destinazione">✕</button></div>
@@ -587,7 +590,7 @@ function inWater(p){ if (HOUSE.in || BIA.in) return false; if (onPier(p)) return
 // passerelle della darsena: rettangoli percorribili sopra l'acqua (c = centro, out = direzione verso il largo, hl = mezza lunghezza, hw = mezza larghezza)
 const PIERS = [];
 // specchio d'acqua della darsena: nel gioco qui c'è sempre acqua (in Naviga è stata tolta perché è privata e non deve dare indicazioni)
-let BASIN = null, DARS = null, PRE_TAXI = null;
+let BASIN = null, DARS = null, PRE_TAXI = null, DARS_P = null;
 const TM = { n: 0, npc: 0, nb: 0, occ: 0 };
 /* ---------- passi: suono sintetizzato a ogni appoggio del piede (masegni; legno sulle passerelle), più forte e secco correndo ---------- */
 const STEPS = { ph: null, fx: null };
@@ -3043,12 +3046,35 @@ const audLab = () => { const b = $("#bAud"); b.classList.toggle("off", !SND.on);
 $("#bAud").addEventListener("click", e => { e.stopPropagation(); SND.on = !SND.on; store.set("ln_gtv_audio", SND.on); SND.mute(!SND.on); audLab(); });
 setTimeout(audLab, 0);
 $("#bMag").addEventListener("click", e => { e.stopPropagation(); try{ closeBig(); }catch(_){} magOpen(); });
-$("#bMis").addEventListener("click", e => { e.stopPropagation(); try{ closeBig(); }catch(_){} if (MIS.done.rimozione) hint("Missione «La rimozione» già completata", 2200); else if (MIS.on) hint("Missione in corso", 1600); else { MIS.offered = false; misOffer(); } });
+$("#bMis") && $("#bMis").addEventListener("click", e => { e.stopPropagation(); try{ closeBig(); }catch(_){} if (MIS.done.rimozione) hint("Missione «La rimozione» già completata", 2200); else if (MIS.on) hint("Missione in corso", 1600); else { MIS.offered = false; misOffer(); } });
 $("#rescPunch").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); rescPunch(); });
 $("#rescSkip").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); rescSkip(); });
 $("#misGo").addEventListener("click", e => { e.stopPropagation(); misStart(); });
 $("#misNo").addEventListener("click", e => { e.stopPropagation(); $("#misCard").style.display = "none"; hint("La missione è nella mappa grande: MISSIONE", 2400); });
-$("#bNew").addEventListener("click", e => { e.stopPropagation(); if (!confirm("Ricominciare dalla darsena con le barche al loro posto?")) return; store.set("ln_gtv_save", null); try{ sessionStorage.setItem("gtv_dars", "1"); }catch(_){} NOSAVE = true; location.reload(); });
+// DARSENA: ti porta subito sul pontile centrale della darsena (senza uscire dal gioco); tenendo premuto compare anche «Casa»
+function tpGo(to){
+  if (MIS.on){ hint("Non durante la missione", 1800); return; } if (S.pass || RESC.st){ hint("Non mentre ti portano in barca", 1800); return; }
+  try{ closeBig(); }catch(_){} S.cruise = null;
+  if (S.boat){ S.boat.v = 0; try{ boardToggle(); }catch(e){ console.warn(e); } }
+  if (HOUSE.in) try{ houseExit(); }catch(e){} if (BIA.in) try{ biaExit(); }catch(e){}
+  S.swim = false; S.cl = null; S.fl = 0; S.y = S.vy = 0;
+  if (to === "casa"){ homeStart(); saveGame(); return; }
+  const P = DARS_P || { lat: START.lat, lng: START.lng, h: S.hdg };
+  S.lat = P.lat; S.lng = P.lng; S.hdg = S.yaw = P.h; if (!DARS_P) try{ unstick(); }catch(e){}
+  if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } WATER.lat = 1e3; WATER.tried = false; RLAST = null;
+  try{ map.jumpTo({ center: [S.lng, S.lat], zoom: S.zoom, pitch: S.pitch, bearing: S.yaw }); }catch(e){}
+  hint("Sei in darsena", 1600); saveGame();
+}
+{ const b = $("#bNew"); let lt = null, long = false;
+  const menu = document.createElement("div"); menu.id = "tpMenu"; menu.innerHTML = '<button data-to="darsena">DARSENA</button><button data-to="casa">CASA</button>'; $("#radar").appendChild(menu);
+  const hideM = () => menu.classList.remove("on");
+  menu.addEventListener("click", e => { e.stopPropagation(); const t = e.target.closest("button"); if (!t) return; hideM(); tpGo(t.dataset.to); });
+  b.addEventListener("pointerdown", e => { long = false; clearTimeout(lt); lt = setTimeout(() => { long = true; const r = b.getBoundingClientRect(), R0 = $("#radar").getBoundingClientRect();
+    menu.style.left = Math.max(8, Math.min(R0.width - 130, r.left - R0.left)) + "px"; menu.style.top = (r.bottom - R0.top + 6) + "px"; menu.classList.add("on"); try{ navigator.vibrate && navigator.vibrate(20); }catch(_){} }, 500); });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(ev => b.addEventListener(ev, () => clearTimeout(lt)));
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  b.addEventListener("click", e => { e.stopPropagation(); if (long){ long = false; return; } hideM(); tpGo("darsena"); });
+  $("#radar").addEventListener("pointerdown", e => { if (!menu.contains(e.target) && e.target !== b) hideM(); }); }
 $("#bClose").addEventListener("click", () => { $("#info").style.display = "none"; });
 
 const KEYMAP = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
@@ -3790,7 +3816,8 @@ function moorBoats_(){
   LOD.im = tpls.map((tpl, v) => { const geo = LOD.geo[v] || (tpl && lodGeo(tpl)); const n = LOD.lists[v].length; if (!geo || !n) return null;
     const im = new THREE.InstancedMesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true }), n); im.frustumCulled = false; LOD.g.add(im); LOD.lists[v].forEach((B, i) => { B.lodI = i; }); return im; });
   DARS = { lat: DARS_SHORE[2][0], lng: DARS_SHORE[2][1], out: fingers[1].out };
-  // partita nuova: si parte sul pontile centrale, guardando lungo il pontile
+  // partita nuova: si parte sul pontile centrale, guardando lungo il pontile (anche punto d'arrivo del tasto DARSENA)
+  { const F = fingers[1], p = gmOff(F.pa, F.out, 14); DARS_P = { lat: p.lat, lng: p.lng, h: F.out }; }
   if (!SAVE0){ const F = fingers[1], p = gmOff(F.pa, F.out, 14); S.lat = p.lat; S.lng = p.lng; S.hdg = S.yaw = F.out; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } }
   try{ gondDarsena(); }catch(e){ console.warn(e); }
   return true;
@@ -4837,7 +4864,7 @@ function brClaimTick(){ const B = S.boat; if (!B || !B.claim) return; const o = 
 function brUI(){
   if ($("#brHud")) return;
   const st = document.createElement("style"); st.textContent = `
-  html.gtvBR #gs, html.gtvBR #gsRes, html.gtvBR #schei, html.gtvBR #lvl, html.gtvBR #fuel, html.gtvBR #bMis{display:none!important}
+  html.gtvBR #gs, html.gtvBR #gsRes, html.gtvBR #schei, html.gtvBR #lvl, html.gtvBR #fuel, html.gtvBR #bMis, html.gtvBR #bNew{display:none!important}
   #brHud{position:fixed;z-index:6;top:calc(14px + var(--safe-t));left:calc(150px + var(--safe-l));right:calc(10px + var(--safe-r));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
   #brHud b{display:flex;align-items:center;gap:10px;height:40px;padding:0 16px;border-radius:20px;background:rgba(5,7,6,.68);border:2px solid rgba(255,255,255,.85);color:#fff;font:italic 900 14px/1 system-ui;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap}
   #brHud i{font-style:normal;color:#ffd54a}
