@@ -3857,12 +3857,15 @@ function waterBuild_(){
     for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; const cc = jj * N + ii; if (D[cc] > dv){ D[cc] = dv; Q.push(cc); } } }
   const OPEN = new Float32Array(N * N); for (let c = 0; c < N * N; c++) if (WET[c]) OPEN[c] = Math.max(0, Math.min(1, (D[c] * .85 - LAG.d0) / LAG.d1));
   WATER.open = OPEN; WATER.N = N; WATER.C = C;
-  lagBuild(N, C, half, WET, OPEN);
+  // le onde stanno su quadrati di 4 m (2 × 2 celle) tutti aperti; quelle celle escono dal piano piatto
+  const SW = new Uint8Array(N * N);
+  for (let j = 0; j < N; j += 2) for (let i = 0; i < N; i += 2){ const c = j * N + i; if (OPEN[c] && OPEN[c + 1] && OPEN[c + N] && OPEN[c + N + 1]) SW[c] = SW[c + 1] = SW[c + N] = SW[c + N + 1] = 1; }
+  lagBuild(N, C, half, OPEN, SW);
   for (let j = 0; j < N; j++){
     let run = -1;
     for (let i = 0; i <= N; i++){
       let w = false;
-      if (i < N){ w = !!WET[j * N + i] && !OPEN[j * N + i]; }
+      if (i < N){ w = !!WET[j * N + i] && !SW[j * N + i]; }
       if (w && run < 0) run = i;
       if (!w && run >= 0){ const x0 = -half + run * C, x1 = -half + i * C, z0 = -(half - j * C), z1 = -(half - (j + 1) * C);
         P.push(x0, 0, z0, x0, 0, z1, x1, 0, z1, x0, 0, z0, x1, 0, z1, x1, 0, z0); run = -1; any = true; }
@@ -3877,19 +3880,19 @@ function waterBuild_(){
    apertura 0 entro ~45 m dalla riva (rii, Canal Grande), 1 da ~95 m; onde da bora (nord-est) di 14, 9 e 6 m, ~25 cm.
    Disegno: maglia di 2 m sulle celle aperte (vertici mossi a ogni fotogramma, cresta più chiara); le barche le sentono con waveAt. */
 const LAG = { d0: 45, d1: 50, A: .24, g: null, geo: null, amp: null, t0: performance.now(),
-  W: [[.55, 14, 225], [.3, 9, 250], [.15, 6, 200]].map(([a, L, dir]) => { const k = 2 * Math.PI / L, r = dir * Math.PI / 180; return { a, kx: k * Math.sin(r), kn: k * Math.cos(r), w: Math.sqrt(9.81 * k) }; }) };
+  W: [[.6, 34, 225], [.28, 22, 250], [.12, 15, 200]].map(([a, L, dir]) => { const k = 2 * Math.PI / L, r = dir * Math.PI / 180; return { a, kx: k * Math.sin(r), kn: k * Math.cos(r), w: Math.sqrt(9.81 * k) }; }) };
 const LAG_KX = 78150, LAG_KY = 111320;
 function lagSwell(E, Nn, t){ let h = 0; for (const W of LAG.W) h += W.a * Math.sin(W.kx * E + W.kn * Nn - W.w * t); return h; }
 function lagOpenAt(lat, lng){ const O = WATER.open; if (!O) return 0; const k = gmM(WATER.lat), N = WATER.N, C = WATER.C, half = N * C / 2;
   const i = Math.floor(((lng - WATER.lng) * k.x + half) / C), j = Math.floor((half - (lat - WATER.lat) * k.y) / C); return i < 0 || j < 0 || i >= N || j >= N ? 0 : O[j * N + i]; }
 function lagAt(lat, lng){ if (BR.on) return 0; const o = lagOpenAt(lat, lng); if (!o) return 0; return LAG.A * o * lagSwell((lng - 12.33) * LAG_KX, (lat - 45.43) * LAG_KY, (performance.now() - LAG.t0) / 1000); }
-function lagBuild(N, C, half, WET, OPEN){
+function lagBuild(N, C, half, OPEN, SW){
   if (LAG.g){ scene.remove(LAG.g); LAG.g.geometry.dispose(); LAG.g = null; }
-  const V = N + 1, pos = new Float32Array(V * V * 3), amp = new Float32Array(V * V), col = new Float32Array(V * V * 3), idx = []; let any = false;
-  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const v = j * V + i; pos[v * 3] = -half + i * C; pos[v * 3 + 2] = -(half - j * C);
-    let a = 0, nn = 0; for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; nn++; a += WET[jj * N + ii] ? OPEN[jj * N + ii] : 0; }
-    amp[v] = nn ? a / 4 : 0; }
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ if (!OPEN[j * N + i]) continue; const a = j * V + i, b = a + 1, c = a + V, d = c + 1; idx.push(a, c, d, a, d, b); any = true; }
+  const M = N / 2, V = M + 1, C2 = C * 2, pos = new Float32Array(V * V * 3), amp = new Float32Array(V * V), col = new Float32Array(V * V * 3), idx = []; let any = false;   // maglia di 4 m
+  for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ const v = j * V + i; pos[v * 3] = -half + i * C2; pos[v * 3 + 2] = -(half - j * C2);
+    const ci = Math.min(N - 1, i * 2), cj = Math.min(N - 1, j * 2); let a = 1; for (const [di, dj] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]){ const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0) { a = 0; continue; } a = Math.min(a, SW[jj * N + ii] ? OPEN[jj * N + ii] : 0); }
+    amp[v] = a; }   // sul bordo della maglia l'ampiezza è 0: si attacca piatta all'acqua ferma
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++){ if (!SW[j * 2 * N + i * 2]) continue; const a = j * V + i, b = a + 1, c = a + V, d = c + 1; idx.push(a, c, d, a, d, b); any = true; }
   if (!any) return;
   const geo = new THREE.BufferGeometry(); geo.setAttribute("position", new THREE.BufferAttribute(pos, 3)); geo.setAttribute("color", new THREE.BufferAttribute(col, 3)); geo.setIndex(idx);
   LAG.mat = LAG.mat || new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: .93, depthWrite: false });
@@ -3898,7 +3901,7 @@ function lagBuild(N, C, half, WET, OPEN){
 function lagTick(){
   if (!LAG.g) return; const k = gmM(S.lat), t = (performance.now() - LAG.t0) / 1000;
   LAG.g.position.set((LAG.lng - S.lng) * k.x, .04, -(LAG.lat - S.lat) * k.y);
-  if ((LAG.n = (LAG.n || 0) + 1) % 2) return;   // vertici mossi un fotogramma sì e uno no
+  if ((LAG.n = (LAG.n || 0) + 1) % 3) return;   // vertici mossi un fotogramma su tre
   const p = LAG.geo.attributes.position.array, c = LAG.geo.attributes.color.array, A = LAG.amp, E0 = (LAG.lng - 12.33) * LAG_KX, N0 = (LAG.lat - 45.43) * LAG_KY, kx = LAG_KX / k.x, ky = LAG_KY / k.y;
   const base = [.184, .49, .525];   // il verde laguna dell'acqua del gioco
   for (let v = 0, n = A.length; v < n; v++){ const a = A[v]; if (!a){ p[v * 3 + 1] = 0; c[v * 3] = base[0]; c[v * 3 + 1] = base[1]; c[v * 3 + 2] = base[2]; continue; }
