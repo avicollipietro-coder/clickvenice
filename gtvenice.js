@@ -15,7 +15,7 @@ const STYLE_RASTER = { version: 8, sources: { osm: { type: "raster", tileSize: 2
 const START = { lat: 45.44525, lng: 12.33516, hdg: 0 };   // darsena della Misericordia (Sacca della Misericordia): si parte sulla fondamenta più vicina, girati verso le barche
 const SWIM_V = 1.9, SWIM_FAST = 3.1, SWIM_Y = .02;   // nuoto: m/s di gioco e quanto si scende in acqua
 const JUMP = 4.6, GRAV = 11, SPD = 1.5;   // m/s; camminata, corsa e scatto vanno alla velocità naturale delle animazioni (rig.VW, rig.VJ, rig.VS)
-const VIEWS = [{ z: 21, p: 70 }, { z: 20.3, p: 66 }, { z: 21, p: 85, fp: true }];   // normale, lontana, prima persona (occhi del personaggio, si spara) (la mappa di base si disegna bene fino a zoom 21)
+const VIEWS = [{ z: 21, p: 80, chase: true }, { z: 21, p: 85, fp: true }];   // a piedi: corpo intero alle spalle come Fortnite (`chaseCam`), prima persona (occhi del personaggio, si spara)
 const MAN_K = .8, BOAT_K = MAN_K, CK = MAN_K / 1.6, BRIC_H = 5.4;   // personaggio e barche alla stessa scala; CK = misure dell'arrampicata rispetto al corpo; bricole alte 5,4 m
 // il personaggio un po' più grande del vero, così a zoom 21 si vede bene
 const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
@@ -369,7 +369,7 @@ const UI_HTML = `
   if (EMB) document.documentElement.classList.add("gtv");
 })();
 
-const S = { lat: START.lat, lng: START.lng, hdg: START.hdg, yaw: START.hdg, pitch: 74, zoom: 22.25, view: store.get("ln_gtv_view2", 0) % VIEWS.length,
+const S = { lat: START.lat, lng: START.lng, hdg: START.hdg, yaw: START.hdg, pitch: 74, zoom: 22.25, view: store.get("ln_gtv_view3", 0) % VIEWS.length,
   v: 0, y: 0, vy: 0, fl: 0, cl: null, jx: 0, jy: 0, run: false, keys: {}, camT: 0, radT: 0, wpT: 0, placed: false, wp: store.get("ln_gtv_wp", null) };
 S.zoom = VIEWS[S.view].fp ? VIEWS[0].z : VIEWS[S.view].z; S.pitch = VIEWS[S.view].fp ? VIEWS[0].p : VIEWS[S.view].p;
 
@@ -377,6 +377,10 @@ S.zoom = VIEWS[S.view].fp ? VIEWS[0].z : VIEWS[S.view].z; S.pitch = VIEWS[S.view
 if (!window.maplibregl){ $("#lt").textContent = "Controlla la connessione internet e ricarica la pagina."; throw new Error("maplibre"); }
 const map = EMB ? EMB.map : new maplibregl.Map({ container: "map", style: STYLE_VECTOR, center: [S.lng, S.lat], zoom: S.zoom, pitch: S.pitch, bearing: S.yaw,
   maxBounds: [[11.95, 45.12], [12.80, 45.68]], minZoom: 12, maxZoom: 21.5, maxPitch: 85, interactive: false, attributionControl: { compact: true }, fadeDuration: 0, antialias: true });
+// orizzonte più lontano (richiesta di Pietro): MapLibre taglia la mappa all'85% della distanza dell'orizzonte vero, che con la telecamera
+// bassa del gioco è ~200 m; al 99,5% si vede fino a ~800 m a piedi e 1,2-3 km in barca. Vale per tutte le mappe della pagina (la mappa grande è dall'alto: non cambia niente)
+const HORIZ_K = .995;
+try{ const TP = Object.getPrototypeOf(map.transform); if (!TP.__gtvH){ TP.__gtvH = 1; TP.getHorizon = function(){ return Math.tan(Math.PI / 2 - this._pitch) * this.cameraToCenterDistance * HORIZ_K; }; } }catch(e){}
 let styled = !!EMB;
 const fallback = EMB ? 0 : setTimeout(() => { if (!styled) map.setStyle(STYLE_RASTER); }, 9000);
 map.on("error", e => { if (!styled && e && e.error && /style|json/i.test(String(e.error.message || ""))){ clearTimeout(fallback); map.setStyle(STYLE_RASTER); } });
@@ -2383,7 +2387,7 @@ const BLD = { O: null, k: null, list: [], grid: new Map(), t: 0 }, BG = 8;
 const SLABS = [];
 function bldScan(){ const t0 = performance.now();
   let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: "building" }); }catch(e){ return; }
-  const O = { lat: S.lat, lng: S.lng }, k = gmM(O.lat), R = 160, list = [], grid = new Map(), seen = new Set();
+  const O = { lat: S.lat, lng: S.lng }, k = gmM(O.lat), R = 220, list = [], grid = new Map(), seen = new Set();
   const me = tileOf(O.lat, O.lng), tm = 40075016.7 * Math.cos(O.lat * Math.PI / 180) / (1 << GMT_Z);   // metri per tessera z14
   for (const f of F){ const v = f._vectorTileFeature || {}, z = f._z ?? v._z, x = f._x ?? v._x, y = f._y ?? v._y; if (z !== GMT_Z) continue;
     if (Math.abs(x - me.tx) > 1 || Math.abs(y - me.ty) > 1) continue;
@@ -3332,9 +3336,9 @@ addEventListener("mousedown", e => { if (FP.on && e.button === 0 && e.target && 
 addEventListener("keydown", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
 addEventListener("keyup", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
 addEventListener("keydown", e => { if (e.code === "KeyF") punchNow(); });
-S.bview = store.get("ln_gtv_bview", 0); $("#camB").classList.toggle("on", !!S.bview);
-$("#camB").addEventListener("click", () => { S.bview = S.bview ? 0 : 1; store.set("ln_gtv_bview", S.bview); $("#camB").classList.toggle("on", !!S.bview); hint(S.bview ? "Visuale di guida vicina" : "Visuale di guida normale", 1600); });
-$("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length; const V = VIEWS[S.view].fp ? VIEWS[0] : VIEWS[S.view]; S.zoom = V.z; S.pitch = V.p; store.set("ln_gtv_view2", S.view);
+S.bview = store.get("ln_gtv_bview2", 0); $("#camB").classList.toggle("on", !!S.bview);   // in barca e in macchina: 0 = vicina come GTA, 1 = più lontana
+$("#camB").addEventListener("click", () => { S.bview = S.bview ? 0 : 1; store.set("ln_gtv_bview2", S.bview); $("#camB").classList.toggle("on", !!S.bview); hint(S.bview ? "Visuale lontana" : "Visuale da vicino", 1600); });
+$("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length; const V = VIEWS[S.view].fp ? VIEWS[0] : VIEWS[S.view]; S.zoom = V.z; S.pitch = V.p; store.set("ln_gtv_view3", S.view);
   if (VIEWS[S.view].fp) hint(S.gun ? "Prima persona · trascina per mirare, tocca lo schermo per sparare" : "Prima persona · prendi la pistola a un vigile per sparare", 2400); });
 $("#bInfo").addEventListener("click", e => { e.stopPropagation(); $("#info").style.display = "flex"; });
 $("#bExit").addEventListener("click", () => { try{ saveGame(); }catch(e){} });
@@ -3599,7 +3603,7 @@ function snipeGive(){ if (!isTropss() || BR.on) return; SNIPE.own = true; docume
 function wpnSet(w, quiet){ if (w === "cecchino" && !SNIPE.own) w = "pistola"; S.wpn = w; store.set("ln_gtv_wpn", w);
   const sn = w === "cecchino"; document.documentElement.classList.toggle("gtvSnip", sn); $("#bWpn").textContent = sn ? "Pistola" : "Cecchino";
   if (GUN.hand) GUN.hand.visible = !sn; if (SNIPE.hand) SNIPE.hand.visible = sn && !!S.gun; GUN.adsOn = false;
-  if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; store.set("ln_gtv_view2", S.view); } }
+  if (sn && !FP.on && !S.boat && !S.car){ const i = VIEWS.findIndex(v => v.fp); if (i >= 0){ S.view = i; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; store.set("ln_gtv_view3", S.view); } }
   if (!quiet) hint(sn ? "Cecchino" : "Pistola", 1000); gunHud(); }
 function snipeZoom(z){ SNIPE.zoom = Math.max(SNIPE.Z0, Math.min(SNIPE.Z1, Math.round(z * 10) / 10)); store.set("ln_gtv_snz", SNIPE.zoom);
   $("#snLab").textContent = SNIPE.zoom.toFixed(1).replace(".", ",") + "×"; $("#snThumb").style.top = ((1 - (SNIPE.zoom - SNIPE.Z0) / (SNIPE.Z1 - SNIPE.Z0)) * 100).toFixed(1) + "%"; }
@@ -3808,6 +3812,26 @@ function gunTick(dt, now){
    e solo ogni 1,5 s (se ci si è mossi) si fa un jumpTo vero, così Naviga costruisce lo stesso i 3D dove arrivi. */
 let camEvT = 0, camEvAt = null;
 const CAM_P0 = { top: 0, bottom: 0, left: 0, right: 0 };
+/* telecamera alle spalle (richiesta di Pietro): a piedi corpo intero come Fortnite, in barca/macchina vicina come GTA o più lontana (tasto occhio).
+   La telecamera gira attorno a un punto sopra il personaggio (th m) a R m di distanza, inclinata di S.pitch (trascinando in su/giù si cambia).
+   La mappa non va oltre zoom 21: la distanza vera si ottiene col campo visivo (fov 40-75°); se servirebbe più stretto si scende di zoom,
+   se servirebbe più largo di ~84° in orizzontale (max 95° in verticale) si allontana un po' tutto. Il centro della mappa è dove lo sguardo tocca terra, davanti al personaggio. */
+const CHASE = { foot: { th: 1.5, R: () => 4.4, p: 80 }, near: { th: 1.4, R: L => 3.4 + 1.1 * L, p: 78 }, far: { th: 2.4, R: L => 8 + 2.1 * L, p: 72 } };
+function chaseCam(){
+  const veh = S.boat || S.car, mode = veh || S.pass ? (S.bview ? "far" : "near") : "foot", C = CHASE[mode];
+  if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
+  const L = Math.max(3, Math.min(12, (veh && veh.L) || (S.pass ? 6 : 5)));
+  let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? 0 : S.camE || 0);
+  const e = Math.max(5.2, 90 - S.pitch) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
+  const ppm = zz => 512 * 2 ** zz / (40075016.7 * cl);
+  let hc = th + R * Math.sin(e), Dc = hc / Math.sin(e), z = 21, fov = 2 * Math.atan(H / 2 / (Dc * ppm(21))) * 180 / Math.PI;
+  const W = map.transform.width || innerWidth, fMax = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * Math.PI / 180) * H / W) * 180 / Math.PI));   // in verticale si allarga di più (campo orizzontale ≤ ~84°)
+  if (fov > fMax){ const Dn = H / 2 / (Math.tan(fMax / 2 * Math.PI / 180) * ppm(21)), k = Dn / Dc; R *= k; th *= k; hc *= k; Dc = Dn; fov = fMax; }
+  else if (fov < 40){ fov = 40; z = Math.log2(H / 2 / (Math.tan(20 * Math.PI / 180) * Dc) * 40075016.7 * cl / 512); }
+  if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * Math.PI / 180; tr._calcMatrices(); }catch(e2){} }   // MapLibre ferma `fov` a 60°: si scrive quello interno
+  const q = gmOff(S.cam, S.yaw, hc / Math.tan(e) - R * Math.cos(e));
+  return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e * 180 / Math.PI, zoom: z };
+}
 function camSet(o, now){
   const tr = map.transform;
   try{
@@ -3913,18 +3937,14 @@ function step(now){
   S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
-  { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;
-    // in barca, visuale vicina (tasto occhio sopra il trim): telecamera al 30% della distanza (70% più vicina); lo zoom sale al massimo a 21
-    // (più su la mappa di base sul telefono non si disegna), il resto si guadagna allargando l'obiettivo (fov)
-    if (FP.on){ S.bk = 0; S.bfov = 0; } else { const want = S.boat && S.bview ? 1 : 0; S.bk = (S.bk || 0) + (want - (S.bk || 0)) * Math.min(1, dt * 4); if (Math.abs(S.bk - want) < .002) S.bk = want;
-      if (S.bk > 0 || S.bfov){ const zw = z + Math.log2(1 / .3) * S.bk, zc = Math.min(21, zw), rem = 2 ** (zc - zw);   // rem ≤ 1: quanto manca da avvicinare
-        const fov = S.bk > 0 ? 2 * Math.atan(Math.tan(36.87 / 2 * Math.PI / 180) / rem) * 180 / Math.PI : 36.87; z = zc;
-        if (Math.abs((S.bfov || 36.87) - fov) > .05){ S.bfov = fov; try{ map.transform.fov = fov; }catch(e){} }
-        if (S.bk === 0 && S.bfov){ S.bfov = 0; try{ map.transform.fov = 36.87; }catch(e){} } } }
+  if (FP.on) camSet(fpCam(), now);
+  else if (!HOUSE.in && !BIA.in) camSet(chaseCam(), now);
+  else { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;   // dentro casa e nel Biasin: visuale dall'alto di prima
+    if (S.chF !== 36.87){ S.chF = 36.87; S.chMode = null; try{ map.transform.fov = 36.87; }catch(e){} }
     if (S.camE > .05){ const pr = S.pitch * Math.PI / 180, q = gmOff(S.cam, S.yaw, S.camE * Math.tan(pr)); c = [q.lng, q.lat];
       const tr = map.transform, ppm = 512 * 2 ** z / (40075016.7 * Math.cos(S.lat * Math.PI / 180)), D0 = (tr.cameraToCenterDistance || 1000) / ppm;
       z -= Math.log2(1 + S.camE / (Math.cos(pr) * D0)); }
-    camSet(FP.on ? fpCam() : { center: c, bearing: S.yaw, pitch: S.pitch, zoom: z }, now); }
+    camSet({ center: c, bearing: S.yaw, pitch: S.pitch, zoom: z }, now); }
   map.triggerRepaint();
   boatsTick(now / 1000); waterTick(); boardTick();
   // destinazione: colonna viola nel mondo e distanza
@@ -4077,7 +4097,7 @@ function cull3d(){
     salAll().forEach(z => { const st = SAL.site[z.id]; if (!st || !st.group || !z.box) return;
       const cx = (z.box[0] + z.box[2]) / 2, cy = (z.box[1] + z.box[3]) / 2, rx = (z.box[2] - z.box[0]) / 2 * k.x, ry = (z.box[3] - z.box[1]) / 2 * k.y;
       const d = Math.max(0, Math.hypot((cx - S.lng) * k.x, (cy - S.lat) * k.y) - Math.hypot(rx, ry));
-      st.group.visible = d < 450; });
+      st.group.visible = d < 900; });
   }catch(e){}
 }
 if (EMB) setInterval(cull3d, 700);
