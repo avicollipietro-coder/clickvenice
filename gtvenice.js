@@ -711,7 +711,7 @@ const tankKg = cap => 1.5 + cap * .12;
 const ENG_KG0 = { "MerCruiser|5.0 V8 260": 430, "MerCruiser|5.7 V8 300": 460, "MerCruiser|7.4 V8 330 Bravo": 520, "Yamaha|F70": 119, "Mercury|90 2 tempi": 136, "Yamaha|F40": 97, "Selva Marine|Amberjack 25 E.F.I.": 72 };
 function fuelInit(B){ if (B.tank == null){ B.tank = /taxi/i.test(B.name || "") ? 150 : 22; B.fuel = B.tank; } if (B.engKg == null) B.engKg = engKgOf(B.spec); }
 function fuelTick(B, dt){ if (B.gond) return; if (BR.on){ B.kgNow = B.dv.kg; B.vmax = B.dv.C * Math.sqrt(B.dv.hp / B.dv.kg) / 3.6; return; }   /* Battle Royale: benzina infinita */   /* gondola: a remi */ fuelInit(B); const D = B.dv;
-  B.kgNow = D.kg + B.fuel * .74 + tankKg(B.tank); B.vmax = D.C * Math.sqrt(D.hp / B.kgNow) / 3.6;
+  B.kgNow = D.kg + B.fuel * .74 + tankKg(B.tank); B.vmax = driveC(B) * Math.sqrt(D.hp / B.kgNow) / 3.6;
   if (B.fuel > 0){ const thr = Math.abs(B.thr); B.fuel = Math.max(0, B.fuel - D.hp * (.02 + .28 * thr * thr) * 4 / 3600 * dt);
     if (B.fuel === 0){ hint((isDiesel(B) ? "Gasolio" : "Benzina") + " finit" + (isDiesel(B) ? "o" : "a") + "! Vai a un distributore (⛽ sul radar) o compra una tanica in un cantiere", 4200); if (navigator.vibrate) try{ navigator.vibrate([40, 40, 40]); }catch(e){} } } }
 function fuelShow(){ const B = S.boat, el = $("#fuel"); if (!el) return; if (!B){ return; } fuelInit(B);
@@ -767,8 +767,12 @@ function shopTick(dt, now){
   if (near !== SHOP_NEAR || lab !== SHOP_LAB){ SHOP_NEAR = near; SHOP_LAB = lab; $("#bTalk").style.display = near ? "flex" : "none"; $("#bTalk").classList.toggle("pump", !!(near && near.pump)); if (near) $("#bTalk span").textContent = lab; }
 }
 let SHOP_NEAR = null, SHOP_LAB = "";
+/* Cofano MT 530 coi motori grandi (richiesta di Pietro: col 300 deve fare ~150 km/h): fino a 70 CV resta C 159 (~50 km/h col 70),
+   poi C sale in proporzione ai CV fino a 266 col 300 (Crouch: 266·√(300/~940 kg) ≈ 150 km/h; 150 CV ≈ 80 km/h, 200 CV ≈ 100 km/h). */
+const isCofano = B => /cofano/i.test(((B && B.spec && (B.spec.model || B.spec.name)) || "") + " " + ((B && B.name) || ""));
+function driveC(B, hp){ const D = B.dv; if (!isCofano(B) || BR.on) return D.C; const h = hp ?? D.hp, f = Math.max(0, Math.min(1, (h - 70) / 230)); return Math.max(D.C, 159 + (266 - 159) * f); }
 function boatSpecs(B, hp, kg){ const D = B.dv, kgAll = D.kg - (B.engKg || 0) + kg + (B.fuel || 0) * .74 + tankKg(B.tank || 22);
-  const vmax = D.C * Math.sqrt(hp / kgAll) / 3.6, acc = 1.3 * (.8 + 12 * hp / kgAll); let v = 0, t = 0; const tgt = Math.min(40 / 3.6, vmax * .98);
+  const vmax = driveC(B, hp) * Math.sqrt(hp / kgAll) / 3.6, acc = 1.3 * (.8 + 12 * hp / kgAll); let v = 0, t = 0; const tgt = Math.min(40 / 3.6, vmax * .98);
   while (v < tgt && t < 60){ v += acc * Math.max(.3, 1 - v / vmax) * .05; t += .05; }
   return { vmax: vmax * 3.6, t40: vmax * 3.6 < 40 ? null : t, kg: Math.round(kgAll) }; }
 function shopOpen(sh){
@@ -794,7 +798,7 @@ function shopOpen(sh){
       const LB = B && canLift(B) ? B : null, cur = LB ? liftOf(LB) : null;
       body.innerHTML = mine + `<p class="shNote">Il power lift (jack plate idraulico) alza e abbassa il fuoribordo mentre navighi, col tasto <b>LIFT</b> accanto al trim (tastiera U/J). In planata, alzandolo fino a ${LIFT_OPT} la barca va fino al <b>10% più veloce</b>; più su l'elica pesca aria e <b>cavita</b>: il motore va su di giri e la barca rallenta. In partenza tienilo basso: alto fa slittare l'elica. Si monta solo sui fuoribordo; se non va sulla barca che stai usando finisce nel magazzino.</p>` +
         (LB ? (cur ? `<p class="shNote">Sulla ${esc2(LB.name || "barca")} c'è già il ${esc2(cur.name)}: quello nuovo lo sostituisce e il vecchio torna in magazzino.</p>` : "") : `<p class="shNote">${B ? "La tua barca ha l'entrobordo o l'entrofuoribordo: il lift va in magazzino, lo monti poi su un fuoribordo." : "Nessuna barca: il lift va in magazzino."}</p>`) +
-        BIA_LIFTS.map((m, i) => { const fit = LB && LB.dv.hp <= m.hpMax, s0 = fit ? Math.round(LB.dv.C * Math.sqrt(LB.dv.hp / (LB.kgNow || LB.dv.kg)) * 1.1) : 0;
+        BIA_LIFTS.map((m, i) => { const fit = LB && LB.dv.hp <= m.hpMax, s0 = fit ? Math.round(driveC(LB) * Math.sqrt(LB.dv.hp / (LB.kgNow || LB.dv.kg)) * 1.1) : 0;
           return `<div class="shRow"><div class="shN"><b>${esc2(m.name)}</b><small>fuoribordo fino a ${m.hpMax} CV · ${m.kg} kg${LB ? fit ? " · sulla tua barca max ~" + s0 + " km/h" : " · troppo piccolo per i " + LB.dv.hp + " CV della tua barca" : ""}</small></div>
           <button class="shBuy" data-i="${i}" ${S.schei < m.price ? "disabled" : ""}>${m.price} schei</button></div>`; }).join("");
       body.querySelectorAll(".shBuy").forEach(b => b.onclick = () => { const m = BIA_LIFTS[+b.dataset.i]; if (S.schei < m.price) return; addSchei(-m.price);
@@ -4161,7 +4165,7 @@ function waveEmit(dt, now){
   for (const B of list){ const v = Math.abs(B.v || 0), d = Math.hypot((B.lat - S.lat) * k.y, (B.lng - S.lng) * k.x);
     let W = WAVE.src.get(B); if (!W){ if (v < 1.5 || d > 600) continue; W = { pts: [], acc: 0 }; WAVE.src.set(B, W); }
     W.acc += dt; if (v >= 1.5 && d < 600 && W.acc >= WAVE.EMIT){ W.acc = 0; const kmh = v * 3.6, st = gmOff(B, (B.h + 180) % 360, B.L / 2);
-      W.pts.unshift({ lat: st.lat, lng: st.lng, h: B.h, t, A0: Math.min(.6, .006 * Math.pow(kmh, 1.5)) * waveK(B), w: .6 + .05 * kmh, c: Math.max(.6, .35 * v), dead: [0, 0] }); } }
+      W.pts.unshift({ lat: st.lat, lng: st.lng, h: B.h, t, A0: Math.min(1.2, .012 * Math.pow(kmh, 1.5)) * waveK(B), w: .6 + .05 * kmh, c: Math.max(.6, .35 * v), dead: [0, 0] }); } }
   // via le creste arrivate a 30 m (o vecchie), e i taxi senza più onde
   for (const [B, W] of WAVE.src){ while (W.pts.length){ const p = W.pts[W.pts.length - 1], age = t - p.t; if (p.c * age > WAVE.R || age > 40) W.pts.pop(); else break; }
     if (!W.pts.length && (Math.abs(B.v || 0) < 1.5 || !B.placed && NPC.boats.includes(B))) WAVE.src.delete(B); }
