@@ -3261,7 +3261,9 @@ function tilesBuild_(){
 
 }
 setInterval(() => { if (styled) tilesBuild();
-  if (styled && !S.boat && (!BLD.O || Math.abs((S.lat - BLD.O.lat) * 111320) > 40 || Math.abs((S.lng - BLD.O.lng) * BLD.k.x) > 40 || (!BLD.list.length && performance.now() - BLD.t > 3000))) bldScan();
+  // case e altezze attorno: a piedi ogni 40 m, in barca ogni 60 m e al massimo ogni 1,2 s (prima in barca non si rileggevano e le case nuove non comparivano)
+  const bD = S.boat ? 60 : 40;
+  if (styled && (!S.boat || performance.now() - BLD.t > 1200) && (!BLD.O || Math.abs((S.lat - BLD.O.lat) * 111320) > bD || Math.abs((S.lng - BLD.O.lng) * BLD.k.x) > bD || (!BLD.list.length && performance.now() - BLD.t > 3000))) bldScan();
   if (S.moored && !CRANE.built && !BR.on) craneBuild();
   if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && (BRI.n !== BRIC.length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on) unstick(); }
   if (S.placed && !DOCK_A) DOCK_A = { lat: S.lat, lng: S.lng };
