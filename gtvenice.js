@@ -3408,9 +3408,15 @@ function fpSet(on){
 function fpCam(){
   const tr = map.transform, p = 85 * Math.PI / 180, lat = S.lat * Math.PI / 180;
   const alt0 = (S.swim ? WL + .35 : FP.eye * MAN_K) + S.fl + (S.y || 0) * MAN_K;
-  const ppm = z => 512 * 2 ** z / (40075016.7 * Math.cos(lat)), D21 = (tr.cameraToCenterDistance || 700) / ppm(21);
-  const z = Math.min(21, 21 + Math.log2(D21 / (alt0 / Math.cos(p))));
-  const alt = (tr.cameraToCenterDistance || 700) / ppm(z) * Math.cos(p);
+  // zoom del cannocchiale (e della mira) senza cambiare punto di vista: in MapLibre l'altezza della telecamera = distanza dal centro
+  // (0,5·altezza schermo / tan(campo/2)) / pixel per metro × cos(inclinazione). Stringendo il campo la distanza cresce e, con lo zoom
+  // fermo a 21, la telecamera saliva (a 6× ~6,6 volte più in alto: sembrava di guardare da un punto più alto). Ora lo zoom della mappa
+  // sale insieme (+log2 del rapporto delle distanze), così la telecamera resta negli occhi e si stringe solo il campo, come un vero zoom.
+  const Hc = map.getCanvas().clientHeight || innerHeight, C60 = Hc / 2 / Math.tan(Math.PI / 6), Cn = tr.cameraToCenterDistance || C60;
+  const ppm = z => 512 * 2 ** z / (40075016.7 * Math.cos(lat)), D21 = C60 / ppm(21);
+  const z0 = Math.min(21, 21 + Math.log2(D21 / (alt0 / Math.cos(p)))), z = z0 + Math.max(0, Math.log2(Cn / C60));
+  if (z > (tr.maxZoom || 22) - .01){ try{ map.setMaxZoom(24); }catch(e){} }
+  const alt = Cn / ppm(z) * Math.cos(p);
   const eyeP = gmOff(S, S.yaw, .12), c = gmOff(eyeP, S.yaw, alt * Math.tan(p));
   FP.alt = alt;
   // la visuale segue la mira anche in su e in giù, col mirino sempre al centro dello schermo. MapLibre 4 non va oltre 85° di inclinazione
