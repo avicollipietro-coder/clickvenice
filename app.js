@@ -2909,7 +2909,7 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
-  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
   if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
@@ -13865,7 +13865,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=147").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=148").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -17705,6 +17705,26 @@ function naveTick(){
     // nel gioco è solida: un rettangolo (lastra «hard») che blocca barche, chi nuota e chi cammina; ci si può arrampicare sulla fiancata
     try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave).concat([{ lat: NAVE.lat, lng: NAVE.lng, out: NAVE.h, hl: 121, hw: 17, bot: -NAVE.draft, top: 13, hard: 1, nave: 1 }]); }catch(e){}
   }).catch(e => { console.warn("nave", e); setTimeout(() => { NAVE.loading = false; }, 30000); });
+}
+/* ---------- traghetto ormeggiato alla Marittima, a nord della nave da crociera lungo la stessa banchina (Bacino Stazione Marittima, OSM way 306834561) ----------
+   navi/traghetto.glb = «Viking Line M/S Viking Grace (2013)» di FHA_studios (Sketchfab, CC BY 4.0): prua verso +x, scala 218 m / 2,17 unità,
+   linea di galleggiamento a y −0,117 del modello (pescaggio ~7,6 m). Scritta della compagnia sulle fiancate (Object_49) e logo sul fumaiolo (Object_62) nascosti.
+   Gli interni (si sale dalla passerella sulla banchina) sono in gtvenice.js (`SHIP`): lì si usano lo stesso centro e la stessa rotta. */
+const NAVE2 = { lat: 45.437795, lng: 12.31046, h: 30.9, L: 218, g: null, loading: false };
+function nave2Tick(){
+  if (!map || !SAL.T || !SAL.scene) return;
+  if (NAVE2.g){ if (NAVE2.g.parent !== SAL.scene){ SAL.scene.add(NAVE2.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } return; }
+  if (NAVE2.loading || map.getZoom() < 13.5) return; NAVE2.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("navi/traghetto.glb?v=1")).then(gl => {
+    const T = SAL.T, P = new T.Group(), M = gl.scene; P.name = "traghetto";
+    M.traverse(o => { if (!o.isMesh) return; if (o.name === "Object_49" || o.name === "Object_62"){ o.visible = false; return; }
+      const m0 = o.material; o.material = new T.MeshLambertMaterial({ color: m0.color ? m0.color.clone() : 0xffffff, map: m0.map || null, transparent: !!m0.transparent, alphaTest: m0.transparent ? .3 : 0, side: m0.side }); });
+    const bb = new T.Box3().setFromObject(M), k = NAVE2.L / (bb.max.x - bb.min.x);
+    M.scale.setScalar(k); M.position.set(-(bb.min.x + bb.max.x) / 2 * k, .117 * k, -(bb.min.z + bb.max.z) / 2 * k);
+    P.add(M); P.position.set(vdE(NAVE2.lng), 0, -vdN(NAVE2.lat)); P.rotation.y = (90 - NAVE2.h) * Math.PI / 180;
+    NAVE2.g = P; if (window.GTV_SHIP_IN) P.visible = false; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
+    try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave2).concat([{ lat: NAVE2.lat, lng: NAVE2.lng, out: NAVE2.h, hl: 108, hw: 15.8, bot: -7.6, top: 12, hard: 1, nave2: 1 }]); }catch(e){}
+  }).catch(e => { console.warn("traghetto", e); setTimeout(() => { NAVE2.loading = false; }, 30000); });
 }
 /* ---------- Isola di San Giorgio Maggiore in 3D (dalle 4 foto di Pietro + piante e altezze di OpenStreetMap) ----------
    dati/sgiorgio.json: b = [colore, altezza, base, tetto, anello lat/lng] (parti degli edifici OSM con altezze vere: chiesa c, monastero m,

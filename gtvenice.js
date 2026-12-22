@@ -313,6 +313,13 @@ const UI_CSS = `
     #wbar{left:calc(12px + var(--safe-l));transform:none} #ammo{left:calc(14px + var(--safe-l));bottom:calc(86px + var(--safe-b))}
     #bReload{right:calc(200px + var(--safe-r));bottom:calc(112px + var(--safe-b))}
   }
+  #shipLift{display:none;position:fixed;z-index:7;left:50%;top:50%;transform:translate(-50%,-50%);flex-direction:column;gap:6px;padding:12px;border-radius:16px;background:rgba(10,14,22,.94);box-shadow:0 10px 30px rgba(0,0,0,.6);min-width:240px}
+  #shipLift.on{display:flex}
+  #shipLift b{color:#fff;font:italic 900 13px/1 system-ui;letter-spacing:.12em;text-align:center;padding:2px 0 6px}
+  #shipLift button{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px 0 6px;border-radius:99px;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.08);color:#fff;font:800 13px/1 system-ui;text-align:left}
+  #shipLift button i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff;color:#0e2a4a;font:900 13px/1 system-ui;font-style:normal}
+  #shipLift button.on{background:#1b7a3a;border-color:#fff}
+  #shipLift button.x{justify-content:center;height:34px;margin-top:4px;border-color:rgba(255,255,255,.35);color:rgba(255,255,255,.8)}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 const UI_HTML = `
@@ -390,7 +397,7 @@ const UI_HTML = `
   <div id="bar"><i></i></div>
   <button id="go">GIOCA</button>
   <button id="cred">CREDITI</button>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0. Traghetto «Viking Line M/S Viking Grace (2013)» di <a href="https://sketchfab.com/3d-models/viking-line-ms-viking-grace-2013-b111f1e11fd842cfbe7d4504964242b4" target="_blank" rel="noopener">FHA_studios</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; scritte della compagnia tolte, interni fatti per il gioco.</small>
 </div>
 
 <div id="info"><div>
@@ -401,7 +408,7 @@ const UI_HTML = `
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
   </ul>
-  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.</small>
+  <small>Modello 3D «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0. Traghetto «Viking Line M/S Viking Grace (2013)» di <a href="https://sketchfab.com/3d-models/viking-line-ms-viking-grace-2013-b111f1e11fd842cfbe7d4504964242b4" target="_blank" rel="noopener">FHA_studios</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; scritte della compagnia tolte, interni fatti per il gioco.</small>
   <button id="bClose">Torna a giocare</button>
 </div></div>
 
@@ -681,7 +688,7 @@ function bits(p){ if (BASIN && basinHas(p)) return 1; const t = tileOf(p.lat, p.
 function walkable(p){ if (onPier(p)) return true; const b = bits(p); if (b === null) return true; if (b & 4) return true; return !(b & 3); }
 // si passa camminando o nuotando: bloccano solo le case e gli scafi delle barche
 function passable(p){ if (onPier(p)) return true; if (boats.length && boats.some(B => boatDistP(B, p) < .15)) return false; const b = bits(p); if (b === null) return true; if (b & 4) return true; return !(b & 2) || !!(b & 1); }
-function inWater(p){ if (HOUSE.in || BIA.in) return false; if (onPier(p)) return false; const b = bits(p); if (b === null || (b & 4)) return false;
+function inWater(p){ if (HOUSE.in || BIA.in || SHIP.in) return false; if (onPier(p)) return false; const b = bits(p); if (b === null || (b & 4)) return false;
   // si nuota dove si vede l'acqua: i contorni veri (poligoni di waterBuild), o la griglia smussata se i poligoni non ci sono
   const V = typeof WATER !== "undefined" && WATER.vec; if (V){ const x = (p.lng - V.lng) * V.kx, y = (p.lat - V.lat) * V.ky;
     if (Math.abs(x) < V.M - 1 && Math.abs(y) < V.M - 1){ for (const w of V.W){ const bb = w.bb; if (x < bb[0] || x > bb[2] || y < bb[1] || y > bb[3]) continue; if (pip(w.R, x, y)) return true; } return false; } }
@@ -751,7 +758,7 @@ function ambBoats(){ const L = [];
   return L; }
 function ambTick(dt, now){
   if (!SND.ctx || !playing) return; if (!AMB.on && !ambInit()) return;
-  const c = SND.ctx, t = c.currentTime, on = SND.on && !HOUSE.in && !BIA.in, k = gmM(S.lat);
+  const c = SND.ctx, t = c.currentTime, on = SND.on && !HOUSE.in && !BIA.in && !SHIP.in, k = gmM(S.lat);
   // quanta acqua c'è attorno (ogni 0,5 s, 16 punti a 3 e 8 m)
   if (now - AMB.scanT > 500){ AMB.scanT = now; let w = 0, n = 0;
     for (const r of [3, 8]) for (let a = 0; a < 360; a += 45){ const p = gmOff(S, a, r), b = bits(p); n++; if (b !== null && (b & 1) && !(b & 4)) w++; }
@@ -1034,7 +1041,8 @@ function shopTick(dt, now){
   const sv = selvaTick(dt); if (!near && sv) near = SELVA;
   const pm = pumpTick(now); if (!near && pm) near = pm; homeTick(); const hs = houseTick(); if (HOUSE.in) near = hs; else if (!near && hs) near = hs;
   const bs = biaTick(dt); if (BIA.in) near = bs; else if (bs && (!near || bs.bia === "boat")) near = bs;
-  const lab = near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : near.bia === "shop" ? "Parla con " + BIA_SHOP.who.split(",")[0] : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
+  const ss = shipTick(dt); if (SHIP.in) near = ss; else if (!near && ss) near = ss;
+  const lab = near && near.ship ? (near.ship === "in" ? "Sali sul traghetto" : near.ship === "out" ? "Scendi a terra" : "Ascensore · ponte " + SHIP.decks[SHIP.di].n) : near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : near.bia === "shop" ? "Parla con " + BIA_SHOP.who.split(",")[0] : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
   if (near !== SHOP_NEAR || lab !== SHOP_LAB){ SHOP_NEAR = near; SHOP_LAB = lab; $("#bTalk").style.display = near ? "flex" : "none"; $("#bTalk").classList.toggle("pump", !!(near && near.pump)); if (near) $("#bTalk span").textContent = lab; }
 }
 let SHOP_NEAR = null, SHOP_LAB = "";
@@ -1434,6 +1442,295 @@ function houseExit(){ HOUSE.in = false; if (HOUSE.v0){ S.zoom = HOUSE.v0.z; S.pi
 // sagome nascoste nella mappa (cantiere Selva, casa quando sei dentro): un solo elenco per salHideBase di app.js
 const GTVH = {};
 function hideApply(){ window.GTV_HIDE = [].concat(...Object.values(GTVH).filter(Boolean)); try{ if (typeof salHideBase === "function") salHideBase(); }catch(e){} }
+/* ---------- Traghetto ormeggiato alla Stazione Marittima, vicino alla nave da crociera (modello «Viking Line M/S Viking Grace (2013)»
+   di FHA_studios, Sketchfab, CC BY 4.0: la fonte va mostrata; scritte e logo della compagnia nascosti) ----------
+   Fuori: app.js (`NAVE2`, navi/traghetto.glb, 218 × 31,5 m). Qui gli interni, come la casa: dalla passerella sulla banchina «Sali sul traghetto»,
+   dentro si cammina su un ponte alla volta (visuale dall'alto come la casa), negli atri dei due vani ascensori e scale (`SHIP.cores`) «Ascensore» sceglie il ponte,
+   «Scendi a terra» dalla porta del ponte 7 (quella della passerella).
+   Coordinate locali: origine al centro della nave, +x verso prua (rotta SHIP.h), +z verso dritta (verso il bacino); la banchina è a sinistra (z < 0).
+   Ogni ponte si costruisce la prima volta che ci arrivi (`shipDeck`), fuso con `bake`; muri `walls` (segmenti) e solidi `solid` (riquadri) come la casa. */
+const SHIP = { in: false, di: 1, C: { lat: 45.437795, lng: 12.31046 }, h: 30.9, W: 15.4, cores: [-48, 46], door: 20,
+  decks: [ { n: 3, name: "Garage", x0: -106, x1: 100, H: 4.6 },
+    { n: 7, name: "Reception e negozi", x0: -100, x1: 97, H: 3 },
+    { n: 8, name: "Ristoranti e bar", x0: -97, x1: 94, H: 3 },
+    { n: 9, name: "Cabine", x0: -96, x1: 90, H: 2.6 },
+    { n: 11, name: "Ponte esterno e plancia", x0: -100, x1: 88, H: 2.8, open: true } ],
+  g: {}, staff: [] };
+function shipLocal(p){ const k = gmM(SHIP.C.lat), e = (p.lng - SHIP.C.lng) * k.x, n = (p.lat - SHIP.C.lat) * k.y, h = SHIP.h * Math.PI / 180;
+  return { x: e * Math.sin(h) + n * Math.cos(h), z: e * Math.cos(h) - n * Math.sin(h) }; }
+const shipWorld = (x, z) => gmOff(gmOff(SHIP.C, SHIP.h, x), SHIP.h + 90, z);
+// mezza larghezza interna dello scafo a questa x: poppa quasi dritta, prua che si stringe
+function shipHW(x, D){ const W = SHIP.W; if (x < D.x0 || x > D.x1) return 0; if (x < D.x0 + 4) return W - (D.x0 + 4 - x) * .7;
+  if (x <= 36) return W; const t = (x - 36) / (D.x1 - 36); return W * Math.pow(Math.max(0, 1 - t * t), .62); }
+function shipBlocked(p){ const D = SHIP.decks[SHIP.di], { x, z } = shipLocal(p), r = .28, G = SHIP.g[SHIP.di];
+  if (x < D.x0 + r || x > D.x1 - r || Math.abs(z) > shipHW(x, D) - r) return true; if (!G) return false;
+  for (const [x0, z0, x1, z1] of G.walls){ if (x < Math.min(x0, x1) - .5 || x > Math.max(x0, x1) + .5 || z < Math.min(z0, z1) - .5 || z > Math.max(z0, z1) + .5) continue;
+    const dx = x1 - x0, dz = z1 - z0, L = dx * dx + dz * dz || 1e-9, t = Math.max(0, Math.min(1, ((x - x0) * dx + (z - z0) * dz) / L));
+    if (Math.hypot(x - (x0 + t * dx), z - (z0 + t * dz)) < r + .07) return true; }
+  for (const [a, b, c, d] of G.solid) if (x > a - .2 && x < c + .2 && z > b - .2 && z < d + .2) return true;
+  return false; }
+function shipTex(kind){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); let s = kind.length * 7919 + 31; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (kind === "garage"){ x.fillStyle = "#5d6266"; x.fillRect(0, 0, 256, 256);   // lamiera mandorlata grigia
+    for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++){ x.fillStyle = (i + j) % 2 ? "#6c7175" : "#53585c"; x.save(); x.translate(i * 16 + 8, j * 16 + 8); x.rotate((i + j) % 2 ? .6 : -.6); x.fillRect(-5, -1.5, 10, 3); x.restore(); }
+    for (let i = 0; i < 300; i++){ x.fillStyle = `rgba(20,20,20,${r() * .12})`; x.fillRect(r() * 256, r() * 256, 6 + r() * 30, 3 + r() * 10); } }
+  else if (kind === "blu"){ x.fillStyle = "#1d2f52"; x.fillRect(0, 0, 256, 256);   // moquette blu a onde
+    x.strokeStyle = "rgba(120,170,220,.35)"; x.lineWidth = 3; for (let y = 16; y < 256; y += 32){ x.beginPath(); for (let i = 0; i <= 256; i += 8) x.lineTo(i, y + Math.sin(i / 20) * 6); x.stroke(); }
+    for (let i = 0; i < 900; i++){ x.fillStyle = `rgba(255,255,255,${r() * .05})`; x.fillRect(r() * 256, r() * 256, 2, 2); } }
+  else if (kind === "rossa"){ x.fillStyle = "#7a1f28"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "#c79b4e"; x.lineWidth = 4; x.strokeRect(10, 10, 236, 236);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++){ x.fillStyle = "#5e1720"; x.beginPath(); x.arc(32 + i * 64, 32 + j * 64, 14, 0, 7); x.fill(); } }
+  else if (kind === "beige"){ x.fillStyle = "#b9a888"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 2500; i++){ const v = 150 + r() * 60; x.fillStyle = `rgba(${v},${v - 14},${v - 40},.35)`; x.fillRect(r() * 256, r() * 256, 2, 2); } }
+  else if (kind === "marmo"){ x.fillStyle = "#ece8e1"; x.fillRect(0, 0, 256, 256); x.strokeStyle = "rgba(140,130,120,.35)"; x.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++){ x.beginPath(); let px = r() * 256, py = r() * 256; x.moveTo(px, py); for (let k = 0; k < 8; k++){ px += (r() - .5) * 60; py += (r() - .3) * 40; x.lineTo(px, py); } x.stroke(); }
+    x.strokeStyle = "rgba(90,80,70,.4)"; x.lineWidth = 2; x.strokeRect(1, 1, 254, 254); }
+  else if (kind === "teak"){ for (let y = 0; y < 256; y += 16){ x.fillStyle = `hsl(${28 + r() * 6} ${40 + r() * 10}% ${48 + r() * 8}%)`; x.fillRect(0, y, 256, 14); x.fillStyle = "#2b2016"; x.fillRect(0, y + 14, 256, 2);
+      const j = r() * 256; x.fillRect(j, y, 2, 14); } }
+  else if (kind === "legno"){ for (let y = 0; y < 256; y += 32) for (let i = -1; i < 3; i++){ const xx = i * 128 + (y / 32 % 2) * 64; x.fillStyle = `hsl(${24 + r() * 6} ${38 + r() * 12}% ${30 + r() * 8}%)`; x.fillRect(xx, y, 127, 31); } }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t; }
+function shipLabel(txt, sub, bg, fg){ const c = document.createElement("canvas"); c.width = 512; c.height = 128; const x = c.getContext("2d");
+  x.fillStyle = bg || "#0e2a4a"; x.fillRect(0, 0, 512, 128); x.fillStyle = fg || "#fff"; x.textAlign = "center"; x.font = "900 54px system-ui"; x.fillText(txt, 256, sub ? 66 : 84);
+  if (sub){ x.font = "600 28px system-ui"; x.fillText(sub, 256, 108); } const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+function shipDeck(di){
+  const D = SHIP.decks[di], G = new THREE.Group(), walls = [], solid = [], H = D.H, MC = {};
+  const cm = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
+  const T = {}, M = k => new THREE.MeshLambertMaterial({ map: T[k] || (T[k] = ["parquet", "piastrelle"].includes(k) ? houseTex(k) : shipTex(k)) });
+  const lobby = (x0, x1) => SHIP.cores.some(cx => x1 > cx - 8 && x0 < cx + 8), door7 = (x0, z0, x1, z1) => di === 1 && x1 > SHIP.door - 5 && x0 < SHIP.door + 5 && z0 < -9;
+  const free = (x0, z0, x1, z1) => !lobby(x0, x1) && !door7(x0, z0, x1, z1) && Math.max(Math.abs(z0), Math.abs(z1)) < Math.min(shipHW(x0, D), shipHW(x1, D)) - .35 && x0 > D.x0 + .5 && x1 < D.x1 - .5;
+  const box = (x0, z0, x1, z1, y0, h, mat, sol) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, h, z1 - z0), typeof mat === "number" ? cm(mat) : mat);
+    m.position.set((x0 + x1) / 2, y0 + h / 2, (z0 + z1) / 2); G.add(m); if (sol) solid.push([Math.min(x0, x1), Math.min(z0, z1), Math.max(x0, x1), Math.max(z0, z1)]); return m; };
+  const cyl = (x, z, r, y0, h, col, seg = 12, sol) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, seg), typeof col === "number" ? cm(col) : col); m.position.set(x, y0 + h / 2, z); G.add(m); if (sol) solid.push([x - r, z - r, x + r, z + r]); return m; };
+  const wall = (x0, z0, x1, z1, h = H, col = 0xe9e6df, t = .14) => { const L = Math.hypot(x1 - x0, z1 - z0); if (L < .05) return; const a = Math.atan2(z1 - z0, x1 - x0);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(L + t, h, t), typeof col === "number" ? cm(col) : col); m.position.set((x0 + x1) / 2, h / 2, (z0 + z1) / 2); m.rotation.y = -a; G.add(m); walls.push([x0, z0, x1, z1]); };
+  // muro con un passaggio (lungo x o lungo z)
+  const wallGap = (x0, z0, x1, z1, g0, g1, h, col) => { if (x0 === x1){ wall(x0, z0, x0, g0, h, col); wall(x0, g1, x0, z1, h, col); } else { wall(x0, z0, g0, z0, h, col); wall(g1, z0, x1, z0, h, col); } };
+  const sign = (x, z, rotY, w, txt, sub, bg, fg, y = H - .45) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: shipLabel(txt, sub, bg, fg), side: THREE.DoubleSide }));
+    p.position.set(x, y, z); p.rotation.y = rotY; G.add(p); return p; };
+  const floorSign = (x, z, rotZ, w, txt, sub, bg, fg) => { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: shipLabel(txt, sub, bg, fg) }));
+    p.rotation.x = -Math.PI / 2; p.rotation.z = rotZ; p.position.set(x, .06, z); G.add(p); return p; };
+  // pavimento con la forma dello scafo
+  const outline = []; for (let x = D.x0; x <= D.x1 + 1e-6; x += 2) outline.push([x, shipHW(x, D)]); if (outline[outline.length - 1][0] < D.x1) outline.push([D.x1, 0]);
+  const floorShape = (mat, tile, y = .02, x0 = D.x0, x1 = D.x1, zs = 1) => { const sh = new THREE.Shape(), pts = [];
+    for (let x = x0; x < x1; x += 2) pts.push([x, shipHW(x, D)]); pts.push([x1, shipHW(x1, D)]);
+    pts.forEach(([x, w], i) => i ? sh.lineTo(x, -w * zs) : sh.moveTo(x, -w * zs)); for (let i = pts.length - 1; i >= 0; i--) sh.lineTo(pts[i][0], pts[i][1] * zs);
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2); const pos = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, pos.getX(i) / tile, pos.getZ(i) / tile);
+    const m = new THREE.Mesh(g, mat); m.position.y = y; G.add(m); return m; };
+  const floor = (x0, z0, x1, z1, k, tile, y = .04) => { const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (x1 - x0) / tile, uv.getY(i) * (z1 - z0) / tile); const m = new THREE.Mesh(g, typeof k === "string" ? M(k) : k); m.position.set((x0 + x1) / 2, y, (z0 + z1) / 2); G.add(m); return m; };
+  // fiancate: muro lungo il contorno con le finestre (pannelli di vetro chiaro), o la battagliola sul ponte esterno
+  const hullCol = di === 0 ? 0x70767a : 0xdcd7cc, glassM = new THREE.MeshLambertMaterial({ color: 0x9cc8e4, emissive: 0x3a6a8a, emissiveIntensity: .6 });
+  const winEvery = di === 0 ? 0 : di === 3 ? 3.2 : 3, winW = di === 3 ? 1.1 : 2.2, winY = di === 3 ? 1 : .75, winH = di === 3 ? 1 : 1.75;
+  const hullSide = sd => { for (let i = 0; i + 1 < outline.length; i++){ const [xa, wa] = outline[i], [xb, wb] = outline[i + 1], za = wa * sd, zb = wb * sd;
+      const L = Math.hypot(xb - xa, zb - za), a = Math.atan2(zb - za, xb - xa);
+      if (D.open){ const rail = new THREE.Mesh(new THREE.BoxGeometry(L + .05, .06, .08), cm(0xf2f2ee)); rail.position.set((xa + xb) / 2, 1.08, (za + zb) / 2); rail.rotation.y = -a; G.add(rail);
+        const mid = rail.clone(); mid.position.y = .55; G.add(mid); const g = new THREE.Mesh(new THREE.BoxGeometry(L, .95, .02), new THREE.MeshLambertMaterial({ color: 0xbfe0f0, transparent: true, opacity: .35 })); g.position.set((xa + xb) / 2, .55, (za + zb) / 2); g.rotation.y = -a; G.add(g);
+        box(xa - .04, za - .04, xa + .04, za + .04, 0, 1.1, 0xf2f2ee); continue; }
+      const m = new THREE.Mesh(new THREE.BoxGeometry(L + .06, H, .2), cm(hullCol)); m.position.set((xa + xb) / 2, H / 2, (za + zb) / 2); m.rotation.y = -a; G.add(m); }
+    if (D.open || !winEvery) return;
+    for (let x = D.x0 + 4; x < D.x1 - 6; x += winEvery){ if (di === 1 && sd < 0 && Math.abs(x - SHIP.door) < 3) continue; const w0 = shipHW(x, D), w1 = shipHW(x + winW, D); if (w0 < 6) continue;
+      const g = new THREE.Mesh(new THREE.BoxGeometry(winW, winH, .05), glassM); g.position.set(x + winW / 2, winY + winH / 2, sd * ((w0 + w1) / 2 - .12)); g.rotation.y = -Math.atan2(sd * (w1 - w0), winW); G.add(g); } };
+  hullSide(-1); hullSide(1);
+  if (!D.open){ const bw = shipHW(D.x0 + .01, D); box(D.x0 - .1, -bw, D.x0 + .1, bw, 0, H, hullCol); }
+  else box(D.x0 - .05, -SHIP.W + 1, D.x0 + .05, SHIP.W - 1, 0, 1.1, new THREE.MeshLambertMaterial({ color: 0xbfe0f0, transparent: true, opacity: .35 }));
+  // atri degli ascensori: vano (3 porte per lato), scala accanto, numero del ponte per terra
+  SHIP.cores.forEach(cx => {
+    floor(cx - 8, -7.5, cx + 8, 7.5, di === 0 ? "garage" : di === 4 ? "teak" : "marmo", di === 4 ? 2.4 : 1.6, .035);
+    box(cx - 3.5, -4, cx + 3.5, 4, 0, H + .2, di === 0 ? 0x8a9095 : 0xd9d2c3, true);
+    [-1, 1].forEach(sd => { for (let k = -1; k <= 1; k++){ box(cx + k * 2.2 - .55, sd * 4 - .02, cx + k * 2.2 + .55, sd * 4 + .02, 0, 2.15, 0xb5bcc2);
+        box(cx + k * 2.2 - .012, sd * 4.01 - .01, cx + k * 2.2 + .012, sd * 4.01 + .01, 0, 2.15, 0x5f666c); box(cx + k * 2.2 - .15, sd * 4.04 - .01, cx + k * 2.2 + .15, sd * 4.04 + .01, 2.3, .14, 0x16212b); } });
+    // scala: gradini che salgono verso prua sul fianco del vano verso poppa
+    for (let k = 0; k < 10; k++) box(cx - 3.5 - .32 * (k + 1), -3.6, cx - 3.5 - .32 * k, 3.6, 0, .02 + k * .015, k % 2 ? 0xa59d90 : 0xb6ae9f);
+    solid.push([cx - 6.9, -3.6, cx - 3.5, 3.6]); box(cx - 6.9, -3.65, cx - 3.5, -3.55, 0, 1, 0x9aa4ab); box(cx - 6.9, 3.55, cx - 3.5, 3.65, 0, 1, 0x9aa4ab);
+    floorSign(cx, -5.8, 0, 5, "PONTE " + D.n, D.name.toUpperCase(), "#0e2a4a"); floorSign(cx, 5.8, Math.PI, 5, "PONTE " + D.n, D.name.toUpperCase(), "#0e2a4a");
+    [-1, 1].forEach(sd => sign(cx, sd * 4.04, sd > 0 ? 0 : Math.PI, 3.2, "↑↓  " + SHIP.decks.map(d => d.n).join(" · "), "ascensori e scale", "#0e2a4a", "#fff", 2.75));
+  });
+  if (di === 0){   // ---------- PONTE 3: garage con auto e camion in fila, pilastri, portellone di poppa
+    floorShape(M("garage"), 2.4);
+    for (let z = -10.5; z <= 10.5; z += 3) floor(D.x0 + 2, z - .06, D.x1 - 14, z + .06, cm(0xe0b225), 1, .05);   // righe gialle delle corsie
+    box(D.x0 + .1, -11, D.x0 + .35, 11, 0, 4.2, 0x3d4246); for (let z = -10; z < 10; z += 1.4) box(D.x0 + .36, z, D.x0 + .4, z + .7, 0, 4.2, z % 2.8 < 1.4 ? 0xe8b400 : 0x1a1a1a);   // portellone a strisce
+    for (let x = D.x0 + 10; x < D.x1 - 20; x += 16) [-7.5, 7.5].forEach(z => { if (!lobby(x - .3, x + .3)) box(x - .25, z - .25, x + .25, z + .25, 0, H, 0x9aa1a6, true); });
+    for (let x = D.x0 + 6; x < D.x1 - 6; x += 8) [-1, 1].forEach(sd => { const w = shipHW(x, D); if (w > 4) box(x - .6, sd * (w - .15) - .05, x + .6, sd * (w - .15) + .05, H - .6, .12, new THREE.MeshLambertMaterial({ color: 0xffffff, emissive: 0xffffee, emissiveIntensity: 1 })); });
+    const carCols = [0xc62828, 0x1e3a8a, 0xf2f2f2, 0x222222, 0x8a8f94, 0x2e7d32, 0xd9b44a, 0x5d4037, 0x90a4ae, 0x0d47a1];
+    let ci = 0;
+    for (let lane = -4; lane <= 4; lane++){ const z = lane * 3, truck = Math.abs(lane) <= 1;
+      for (let x = D.x0 + 5; x < D.x1 - 6;){ const L = truck ? 16.5 : 4.4, gap = truck ? 1.6 : 1;
+        if (!free(x, z - 1.3, x + L, z + 1.3)){ x += 2; continue; }
+        if ((ci * 7919) % 11 === 3){ x += L + gap; ci++; continue; }   // qualche posto vuoto
+        if (truck){ box(x, z - 1.25, x + 2.3, z + 1.25, .5, 2.6, [0xf2f2f2, 0x1e3a8a, 0xc62828, 0x2e7d32][ci % 4], true); box(x + .05, z - 1.1, x + .15, z + 1.1, 1.7, 1, 0x223344);
+          box(x + 2.5, z - 1.27, x + L, z + 1.27, 1.05, 2.9, [0xe9e9e4, 0x546e7a, 0xd84315, 0xf5f5f5][(ci + 1) % 4], true); box(x + 2.5, z - 1.25, x + L, z + 1.25, .15, .9, 0x262626); }
+        else { const c = carCols[ci % carCols.length]; box(x, z - .9, x + L, z + .9, .3, .72, c, true); box(x + 1.1, z - .8, x + 3.3, z + .8, 1.02, .5, 0x1c2733);
+          box(x + 1.15, z - .78, x + 3.25, z + .78, 1.5, .06, c); box(x + .3, z - .85, x + L - .3, z + .85, 0, .34, 0x151515); }
+        x += L + gap; ci++; } }
+    sign(D.x0 + .5, 0, Math.PI / 2, 6, "PONTE 3", "GARAGE · NON SOSTARE NEI VEICOLI", "#e8b400", "#111", 3.2);
+  }
+  else if (di === 1){   // ---------- PONTE 7: atrio con la reception, negozio, caffè, lounge a poppa, area giochi a prua
+    floorShape(M("blu"), 2.2);
+    floor(6, -15, 36, 12, "marmo", 1.6, .03);   // atrio d'ingresso in marmo
+    // porta della passerella (lato banchina)
+    box(SHIP.door - 1.4, -SHIP.W - .1, SHIP.door - 1.2, -SHIP.W + .4, 0, 2.6, 0x6a737a); box(SHIP.door + 1.2, -SHIP.W - .1, SHIP.door + 1.4, -SHIP.W + .4, 0, 2.6, 0x6a737a);
+    box(SHIP.door - 1.4, -SHIP.W - .1, SHIP.door + 1.4, -SHIP.W + .4, 2.6, .4, 0x6a737a); floorSign(SHIP.door, -13.6, 0, 3, "USCITA", "PASSERELLA · BANCHINA", "#1b7a3a");
+    sign(SHIP.door, -SHIP.W + .15, 0, 2.4, "USCITA", "passerella", "#1b7a3a", "#fff", 2.75);
+    // reception: bancone a L in legno e pietra, parete col nome, schermi
+    box(22, -5.2, 30, -4.2, 0, 1.1, 0x6b4226, true); box(21.9, -5.3, 30.1, -4.1, 1.1, .06, 0xe8e2d6); box(29.2, -4.2, 30, -1, 0, 1.1, 0x6b4226, true); box(29.1, -4.3, 30.1, -.9, 1.1, .06, 0xe8e2d6);
+    wall(22, -1, 30.5, -1, H, 0x23395d); sign(26, -1.08, Math.PI, 4.4, "RECEPTION", "informazioni · cabine · cambio", "#23395d", "#fff", 2.2);
+    [23.5, 26, 28.5].forEach(x => box(x - .3, -4.7, x + .3, -4.62, 1.16, .4, 0x111820));
+    // salotti dell'atrio
+    const sofa = (x, z, rot, col) => { if (rot){ box(x - .45, z - 1.1, x + .45, z + 1.1, 0, .45, col, true); box(x + (rot > 0 ? .3 : -.45), z - 1.1, x + (rot > 0 ? .45 : -.3), z + 1.1, .45, .45, col); }
+      else { box(x - 1.1, z - .45, x + 1.1, z + .45, 0, .45, col, true); box(x - 1.1, z + (z > 0 ? .3 : -.45), x + 1.1, z + (z > 0 ? .45 : -.3), .45, .45, col); } };
+    [[11, 6], [16, 6], [11, 10], [16, 10]].forEach(([x, z], i) => { sofa(x, z, 0, i % 2 ? 0x2e5a88 : 0xb0413e); });
+    cyl(13.5, 8, .55, 0, .42, 0x6b4226, 16, true); cyl(32, 6, .8, 0, .9, 0x3c6e47, 16, true); cyl(32, 6, .05, .9, 1.2, 0x2f8a3a, 6);   // tavolino e aiuola con la pianta
+    // negozio (x -40 … -12): vetrine, scaffali coi prodotti, casse
+    const shopZ = 12.2;
+    wallGap(-12, -shopZ, -12, shopZ, -3, 3, H, 0xd7e9f2); wall(-40, -shopZ, -12, -shopZ, H, 0xd7e9f2); wall(-40, shopZ, -12, shopZ, H, 0xd7e9f2); wallGap(-40, -shopZ, -40, shopZ, -2.5, 2.5, H, 0xd7e9f2);
+    floor(-40, -shopZ, -12, shopZ, "piastrelle", .8, .03); sign(-11.9, 0, Math.PI / 2, 4.4, "NEGOZIO", "profumi · dolci · liquori", "#7a1f28", "#fff", 2.5);
+    const prod = [0xc62828, 0x1565c0, 0xf9a825, 0x2e7d32, 0x6a1b9a, 0xef6c00, 0xffffff, 0x4e342e];
+    [-9, -5, 5, 9].forEach((z, r) => { box(-36, z - .4, -17, z + .4, 0, 1.9, 0xf1ede6, true); for (let y = .35; y < 1.9; y += .5) for (let x = -35.8; x < -17.2; x += .36) box(x, z - .38, x + .26, z + .38, y, .28 + ((x * 13 + r) % 3) * .04, prod[Math.abs(Math.round(x * 3 + y * 7 + r)) % prod.length]); });
+    [-1, 1].forEach(sd => { box(-15.5, sd * 7 - .5, -13.8, sd * 7 + .5, 0, 1, 0x23395d, true); box(-15.3, sd * 7 - .25, -14.9, sd * 7 + .25, 1, .3, 0x111820); });
+    // caffè (x -10 … 4): tavolini rotondi con le sedie
+    for (let x = -8; x < 4; x += 3.2) for (const z of [-11, -7.5, 7.5, 11]) if (free(x - 1, z - 1, x + 1, z + 1)){ cyl(x, z, .4, 0, .74, 0xe8e2d6, 14, true); [0, 1, 2].forEach(k => { const a = k * 2.1; box(x + Math.cos(a) * .75 - .22, z + Math.sin(a) * .75 - .22, x + Math.cos(a) * .75 + .22, z + Math.sin(a) * .75 + .22, 0, .45, 0x8b5a2b); }); }
+    box(-10, -2, -6, -.8, 0, 1.05, 0x4e342e, true); box(-10.1, -2.1, -5.9, -.7, 1.05, .05, 0xd6cfc2); sign(-8, -2.12, Math.PI, 3, "CAFFÈ", "", "#4e342e", "#fff", 2.4);
+    // lounge a poppa (x -100 … -58) dietro la parete col passaggio
+    wallGap(-58, -SHIP.W, -58, SHIP.W, -3, 3, H, 0xe9e6df); floorShape(M("rossa"), 2, .03, D.x0, -58);
+    for (let x = -94; x < -62; x += 5) for (const z of [-11, -5.5, 5.5, 11]) if (free(x - 1.5, z - 1.5, x + 1.5, z + 1.5)){ cyl(x, z, .5, 0, .5, 0x3b2a1a, 14, true);
+      [[-1.2, 0], [1.2, 0], [0, 1.2], [0, -1.2]].forEach(([a, b]) => box(x + a - .38, z + b - .38, x + a + .38, z + b + .38, 0, .7, 0x8c6a3e, true)); }
+    box(-75, -1.2, -66, 1.2, 0, 1.1, 0x3b2a1a, true); box(-75.1, -1.3, -65.9, 1.3, 1.1, .05, 0x111111); sign(-70.5, 0, Math.PI / 2, 4, "LOUNGE", "vista sulla scia", "#3b2a1a", "#e8c77a", 2.4);
+    // area giochi a prua (x 56 …)
+    wallGap(56, -SHIP.W, 56, SHIP.W, -3, 3, H, 0xe9e6df); floorShape(cm(0x3aa0d8), 1, .03, 56, D.x1);
+    const play = [0xe53935, 0xfdd835, 0x43a047, 0x1e88e5, 0xfb8c00, 0x8e24aa];
+    for (let i = 0; i < 18; i++){ const x = 60 + (i % 6) * 3.2, z = -7 + Math.floor(i / 6) * 6; if (free(x - .7, z - .7, x + .7, z + .7)) box(x - .6, z - .6, x + .6, z + .6, 0, .6 + (i % 3) * .3, play[i % 6], true); }
+    for (let i = 0; i < 6; i++){ const x = 60 + i * 2.2, z = 11; if (free(x - .5, z - .5, x + .5, z + .5)){ box(x - .5, z - .4, x + .5, z + .4, 0, 1.8, 0x1a1a2e, true); box(x - .4, z - .41, x + .4, z - .39, 1.1, .5, new THREE.MeshLambertMaterial({ color: play[i % 6], emissive: play[i % 6], emissiveIntensity: .5 })); } }
+    sign(56.1, 0, -Math.PI / 2, 4, "AREA GIOCHI", "bambini e videogiochi", "#e53935", "#fff", 2.4);
+  }
+  else if (di === 2){   // ---------- PONTE 8: buffet a prua, club con bar e pista, caffetteria, ristorante alla carta a poppa
+    floorShape(M("blu"), 2.2);
+    // buffet
+    wallGap(56, -SHIP.W, 56, SHIP.W, -3, 3, H, 0xe9e6df); floorShape(M("legno"), 2, .03, 56, D.x1); sign(56.1, 0, -Math.PI / 2, 4, "BUFFET", "colazione · pranzo · cena", "#2e5a3a", "#fff", 2.4);
+    const food = [0xe57373, 0xffd54f, 0x81c784, 0xa1887f, 0xfff3e0, 0xff8a65];
+    [-1, 1].forEach(sd => { box(60, sd * 5 - .6, 74, sd * 5 + .6, 0, .9, 0xd8d2c6, true); for (let x = 60.4; x < 73.6; x += .9) box(x, sd * 5 - .4, x + .7, sd * 5 + .4, .9, .08, food[Math.round(x * 3) % food.length]);
+      box(60, sd * 5 - .02, 74, sd * 5 + .02, 1.3, .5, new THREE.MeshLambertMaterial({ color: 0xcfe8f5, transparent: true, opacity: .4 })); });
+    const table4 = (x, z, cloth) => { if (!free(x - 1.3, z - 1.3, x + 1.3, z + 1.3)) return; box(x - .55, z - .55, x + .55, z + .55, .72, .05, cloth || 0x8b5a2b, true); cyl(x, z, .06, 0, .72, 0x555555, 6);
+      [[-.95, 0], [.95, 0], [0, -.95], [0, .95]].forEach(([a, b]) => box(x + a - .22, z + b - .22, x + a + .22, z + b + .22, 0, .46, 0x5d4037)); };
+    for (let x = 59; x < 92; x += 3.4) for (const z of [-12, -9, 9, 12, -1, 1.8]) if (!(x < 76 && Math.abs(z) < 7)) table4(x, z, 0xe9e3d6);
+    // club: bar, pista da ballo a riquadri luminosi, palco
+    floor(-10, -SHIP.W, 38, SHIP.W, cm(0x1c1530), 1, .03);
+    for (let i = 0; i < 12; i++) for (let j = 0; j < 10; j++) floor(6 + i, -5 + j, 7 + i, -4 + j, new THREE.MeshLambertMaterial({ color: [0xff3d7f, 0x3dd1ff, 0xffd13d, 0x8a3dff][(i + j) % 4], emissive: [0xff3d7f, 0x3dd1ff, 0xffd13d, 0x8a3dff][(i + j) % 4], emissiveIntensity: .45 }), 1, .045);
+    box(20, -6, 26, 6, 0, .5, 0x2a2a2a, true); box(25.6, -6, 26, 6, .5, 2.4, 0x5a1f3a); [-4.5, 0, 4.5].forEach(z => cyl(25.2, z, .25, .5, 1.1, 0x111111, 8));   // palco con le casse
+    box(-6, -11.5, 4, -10.3, 0, 1.1, 0x5a1f3a, true); box(-6.1, -11.6, 4.1, -10.2, 1.1, .06, 0x222222); box(-6, -14.6, 4, -14.2, 0, 2.2, 0x2a1a24, true);
+    for (let x = -5.5; x < 4; x += .45) box(x, -14.55, x + .14, -14.25, 1.25 + (Math.round(x * 5) % 3) * .12, .35, [0x2e7d32, 0xa1887f, 0x90caf9, 0xffb300][Math.abs(Math.round(x * 5)) % 4]);   // bottiglie
+    for (let x = -5.4; x < 4; x += 1.2) cyl(x, -9.6, .22, 0, .75, 0xd4af37, 10, true);   // sgabelli
+    sign(-1, -10.25, 0, 4, "BAR", "cocktail · musica dal vivo", "#5a1f3a", "#ffd13d", 2.5);
+    for (let x = 30; x < 37; x += 3) for (const z of [-11, -7, 7, 11]) if (free(x - 1, z - 1, x + 1, z + 1)){ cyl(x, z, .4, 0, .62, 0x222222, 12, true); box(x - 1.15, z - .4, x - .5, z + .4, 0, .7, 0x6a1b4d, true); box(x + .5, z - .4, x + 1.15, z + .4, 0, .7, 0x6a1b4d, true); }
+    // caffetteria
+    for (let x = -38; x < -14; x += 3.2) for (const z of [-11, -7.5, -3.8, 3.8, 7.5, 11]) if (free(x - 1, z - 1, x + 1, z + 1)){ cyl(x, z, .4, 0, .74, 0xf2efe8, 14, true); [0, 2.1, 4.2].forEach(a => box(x + Math.cos(a) * .75 - .22, z + Math.sin(a) * .75 - .22, x + Math.cos(a) * .75 + .22, z + Math.sin(a) * .75 + .22, 0, .45, 0x2e5a88)); }
+    // ristorante alla carta
+    wallGap(-58, -SHIP.W, -58, SHIP.W, -3, 3, H, 0xe9e6df); floorShape(M("parquet"), 1.6, .03, D.x0, -58); sign(-58.1, 0, Math.PI / 2, 4.4, "RISTORANTE", "alla carta · prenotazione", "#1f2a44", "#e8c77a", 2.4);
+    for (let x = -92; x < -62; x += 3.6) for (const z of [-11.5, -7.5, -3.5, 3.5, 7.5, 11.5]) table4(x, z, 0xffffff);
+    for (let x = -92; x < -62; x += 3.6) for (const z of [-11.5, -7.5, -3.5, 3.5, 7.5, 11.5]) if (free(x - 1.3, z - 1.3, x + 1.3, z + 1.3)){ cyl(x, z, .04, .77, .22, 0xfff3c4, 6); }   // candele
+  }
+  else if (di === 3){   // ---------- PONTE 9: cabine esterne (con finestra) e interne, due corridoi
+    floorShape(M("beige"), 1.8);
+    const cA = 3.6, cB = 6;   // corridoi tra |z| 3,6 e 6
+    [-1, 1].forEach(sd => floor(D.x0 + 3, sd > 0 ? cA : -cB, D.x1 - 8, sd > 0 ? cB : -cA, "rossa", 1.4, .04));
+    const W = 3.2, bedC = [0xf7f4ee], blanket = [0x23395d, 0x7a1f28, 0x2e5a3a, 0x5d4037];
+    let num = 9001;
+    const cabin = (xa, zc, zo, sd, inner) => {   // zc = lato del corridoio, zo = lato esterno (sd = verso)
+      const xb = xa + W, d = Math.abs(zo - zc); if (d < 3.2) return false;
+      wall(xa, zc, xa, zo, H); wall(xa + 1.2, zc, xb, zc, H); wall(xb, zc, xb, zo, H);   // porta tra xa e xa+1,2 (resta aperta)
+      box(xa + .1, zc + sd * .1, xa + .14, zc + sd * 1.0, 0, 2.05, 0x9a6a3e);   // anta aperta contro il muro
+      const bd = inner ? 1.4 : 1.7, bl = inner ? 1.9 : 2.1;
+      box(xa + 1.3, zc + sd * .1, xb - .1, zc + sd * bd, 0, H, 0xf3f1ec, true);   // bagnetto
+      box(xa + .2, zo - sd * bl, xb - .2, zo - sd * .1, 0, .45, bedC[0], true); box(xa + .25, zo - sd * (bl - .05), xb - .25, zo - sd * .6, .45, .08, blanket[num % 4]);
+      box(xa + .3, zo - sd * .5, xa + 1.4, zo - sd * .15, .45, .14, 0xffffff); box(xb - 1.4, zo - sd * .5, xb - .3, zo - sd * .15, .45, .14, 0xffffff);   // cuscini
+      if (!inner) box(xb - .55, zo - sd * 2.6, xb - .15, zo - sd * 2.2, 0, .72, 0x8b5a2b, true);
+      box(xa + 1.35, zc - sd * .09, xa + 1.65, zc - sd * .07, 1.5, .12, 0xc9a227); num++;   // targhetta del numero
+      return true; };
+    for (let x = D.x0 + 4; x + W < D.x1 - 9; ){
+      if (lobby(x, x + W)){ x = SHIP.cores.find(cx => x + W > cx - 8 && x < cx + 8) + 8; continue; }
+      const w = Math.min(shipHW(x, D), shipHW(x + W, D)) - .1;
+      [-1, 1].forEach(sd => { if (w - cB >= 3.2) cabin(x, sd * cB, sd * w, sd, false); cabin(x, sd * cA, 0, -sd, true); });
+      x += W; }
+  }
+  else {   // ---------- PONTE 11: ponte esterno in teak, piscina, idromassaggi, lettini, fumaiolo, plancia di comando a prua
+    floorShape(M("teak"), 2.4);
+    box(-30, -6, 0, 6, 0, 7, 0xf2f2ee, true); box(-29, -5.5, -1, 5.5, 7, 3.5, 0x1a1a1a); sign(-15, 6.02, 0, 6, "SALA MACCHINE", "vietato l'accesso", "#c62828", "#fff", 3);   // fumaiolo
+    box(-72, -5, -56, 5, 0, .5, 0xe9e6df, true); floor(-71.5, -4.5, -56.5, 4.5, new THREE.MeshLambertMaterial({ color: 0x2aa7d8, emissive: 0x0d5a7a, emissiveIntensity: .4 }), 1, .52);   // piscina
+    [[-80, -7], [-80, 7]].forEach(([x, z]) => { cyl(x, z, 1.4, 0, .6, 0xe9e6df, 20, true); cyl(x, z, 1.2, .55, .08, new THREE.MeshLambertMaterial({ color: 0x5fd0f0, emissive: 0x1a7a9a, emissiveIntensity: .5 }), 20); });
+    for (let x = -96; x < 50; x += 2.1) for (const z of [-12.5, 12.5, -9.5, 9.5]) if (!(x > -74 && x < -54 && Math.abs(z) < 10) && !(x > -32 && x < 2) && free(x - .4, z - 1, x + .4, z + 1)){
+      box(x - .35, z - .95, x + .35, z + .95, 0, .32, 0xffffff, true); box(x - .35, z + (z > 0 ? -.95 : .45), x + .35, z + (z > 0 ? -.45 : .95), .32, .25, 0xffffff); }
+    for (let x = -50; x < 45; x += 12) [-12.6, 12.6].forEach(z => { if (free(x - 1, z - 1, x + 1, z + 1)){ cyl(x, z, .06, 0, 2.4, 0xdddddd, 6); const u = new THREE.Mesh(new THREE.ConeGeometry(1.4, .6, 8), cm(0xd84315)); u.position.set(x, 2.5, z); G.add(u); } });   // ombrelloni
+    // plancia di comando: cabina chiusa con le vetrate, consolle, poltrone
+    const bx0 = 66, bx1 = 86;
+    const bw0 = shipHW(bx0, D) - .3, bw1 = shipHW(bx1, D) - .3;
+    wallGap(bx0, -bw0, bx0, bw0, -1, 1, H, 0xf2f2ee); wall(bx0, -bw0, bx1, -bw1, H, 0xf2f2ee); wall(bx0, bw0, bx1, bw1, H, 0xf2f2ee); wall(bx1, -bw1, bx1, bw1, H, 0xf2f2ee);
+    floorShape(cm(0x2b2f36), 1, .04, bx0, bx1);
+    [-1, 1].forEach(sd => { const g = new THREE.Mesh(new THREE.BoxGeometry(bx1 - bx0, 1.3, .05), glassM); g.position.set((bx0 + bx1) / 2, 1.5, sd * ((bw0 + bw1) / 2 + .06)); g.rotation.y = sd * Math.atan2(bw0 - bw1, bx1 - bx0); G.add(g); });
+    { const g = new THREE.Mesh(new THREE.BoxGeometry(.05, 1.3, bw1 * 2 - .3), glassM); g.position.set(bx1 + .08, 1.5, 0); G.add(g); }
+    box(bx1 - 3.2, -bw1 + 1, bx1 - 1.6, bw1 - 1, 0, 1.05, 0x3a3f47, true);   // consolle lungo le vetrate di prua
+    for (let z = -bw1 + 1.5; z < bw1 - 1.4; z += 1.1) box(bx1 - 3.15, z, bx1 - 2.6, z + .8, 1.05, .5, new THREE.MeshLambertMaterial({ color: 0x0b2033, emissive: [0x2a8a5a, 0x2a5a9a, 0x9a7a2a][Math.round(z * 3 + 30) % 3], emissiveIntensity: .7 }));
+    [-1.6, 1.6].forEach(z => { cyl(bx1 - 5, z, .35, 0, .5, 0x1a1a1a, 12, true); box(bx1 - 5.35, z - .35, bx1 - 5.25, z + .35, .5, .7, 0x1a1a1a); });   // poltrone del comandante e dell'ufficiale
+    box(bx0 + 2, -bw0 + 1, bx0 + 4, -bw0 + 2.2, 0, .95, 0x3a3f47, true); box(bx0 + 2.1, -bw0 + 1.1, bx0 + 3.9, -bw0 + 2.1, .95, .03, 0xdedad0);   // tavolo delle carte
+    sign(bx0 - .02, 0, -Math.PI / 2, 4, "PLANCIA", "solo personale autorizzato", "#0e2a4a", "#fff", 2.5);
+    sign(D.x0 + 2, 0, Math.PI / 2, 5, "PONTE 11", "sole · piscina · vista sulla laguna", "#1b6f8a", "#fff", 1.6);
+  }
+  const g = bake(G); g.name = "nave-ponte-" + D.n; return { g, walls, solid };
+}
+function shipBuildDeck(di){ if (SHIP.g[di]) return SHIP.g[di]; const t0 = performance.now(); const o = shipDeck(di); o.g.visible = false; scene.add(o.g); SHIP.g[di] = o;
+  try{ slowNote("gioco:shipDeck", performance.now() - t0); }catch(e){} return o; }
+// passerella coperta sulla banchina: torretta con la scala e tunnel vetrato fino alla porta del ponte 7 (solo da vedere)
+function shipGangway(){
+  const G = new THREE.Group(), cm = c => new THREE.MeshLambertMaterial({ color: c }), x = SHIP.door, glass = new THREE.MeshLambertMaterial({ color: 0x9cc8e4, transparent: true, opacity: .45 });
+  const box = (x0, y0, z0, x1, y1, z1, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); o.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); G.add(o); };
+  box(x - 2, 0, -24.5, x + 2, 7.4, -20.5, cm(0xd9d6cf)); box(x - 2.1, 7.4, -24.6, x + 2.1, 7.7, -20.4, cm(0x6a737a));   // torretta
+  for (let k = 0; k < 8; k++) box(x - 2.3 - .01, k * .9, -24.3 + k * .45, x - 2, k * .9 + .2, -23.9 + k * .45, cm(0x8a9095));
+  box(x - 1.3, 5.2, -20.5, x + 1.3, 5.35, -15.6, cm(0x6a737a)); box(x - 1.3, 7.5, -20.5, x + 1.3, 7.65, -15.6, cm(0xf2f2ee));   // tunnel
+  box(x - 1.32, 5.35, -20.5, x - 1.28, 7.5, -15.6, glass); box(x + 1.28, 5.35, -20.5, x + 1.32, 7.5, -15.6, glass);
+  box(x - .9, 0, -22.4, x + .9, 2.3, -20.45, cm(0x23395d));   // porta della torretta
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.2, .8), new THREE.MeshBasicMaterial({ map: shipLabel("TRAGHETTO", "imbarco passeggeri", "#23395d", "#fff"), side: THREE.DoubleSide })); sg.position.set(x, 3, -24.56); G.add(sg);
+  // la torretta è solida (ci si può anche arrampicare)
+  const c = shipWorld(x, -22.5); SLABS.push({ lat: c.lat, lng: c.lng, out: SHIP.h, hl: 2, hw: 2, bot: 0, top: 7.7, shipGw: 1 });
+  return bake(G); }
+// personale a bordo: receptionist, barista, cuoco del buffet, comandante in plancia (fermi, girati verso di te quando sei vicino)
+const SHIP_STAFF = [[1, 26, -2.4, -90], [2, -1, -12.8, 90], [2, 67, 0, 0], [4, 82.2, 0, 0], [1, -14.6, -8.6, 90], [1, -70.5, 2.2, 90]];
+function shipStaff(dt, k){
+  if (!SHIP.in){ SHIP.staff.forEach(N => N && (N.root.visible = false)); return; }
+  SHIP_STAFF.forEach(([di, x, z, f], i) => { let N = SHIP.staff[i];
+    if (di !== SHIP.di){ if (N) N.root.visible = false; return; }
+    if (!N){ if (!NPC.src) return; try{ N = SHIP.staff[i] = npcMake("ped", 20 + i); }catch(e){ SHIP.staff[i] = null; return; } }
+    const at = shipWorld(x, z), e = (at.lng - S.lng) * k.x, n = (at.lat - S.lat) * k.y, d = Math.hypot(e, n);
+    N.root.visible = d < 60; if (!N.root.visible) return; N.root.position.set(e, .02, -n);
+    const face = d < 5 ? (Math.atan2(-e, -n) * 180 / Math.PI + 360) % 360 : (SHIP.h + f + 360) % 360;
+    N.root.rotation.y = Math.PI - face * Math.PI / 180; npcW(N, { idle: 1 }, dt); N.mixer.update(dt); });
+}
+function shipTick(dt){
+  const k = gmM(S.lat), e = (SHIP.C.lng - S.lng) * k.x, n = (SHIP.C.lat - S.lat) * k.y, dd = Math.hypot(e, n), rot = (90 - SHIP.h) * Math.PI / 180;
+  try{ if (typeof NAVE2 !== "undefined" && NAVE2.g) NAVE2.g.visible = !SHIP.in; }catch(err){}
+  if (dd < 700 && !SHIP.gw && !BR.on){ try{ SHIP.gw = shipGangway(); }catch(err){ console.warn("passerella", err); SHIP.gw = new THREE.Group(); } scene.add(SHIP.gw); }
+  if (SHIP.gw){ SHIP.gw.visible = dd < 700 && !SHIP.in; if (SHIP.gw.visible){ SHIP.gw.position.set(e, 0, -n); SHIP.gw.rotation.y = rot; } }
+  for (const i in SHIP.g){ const o = SHIP.g[i].g; o.visible = SHIP.in && +i === SHIP.di; if (o.visible){ o.position.set(e, .01, -n); o.rotation.y = rot; } }
+  shipStaff(dt || 0, k);
+  if (!SHIP.in && dd > 300) return null;
+  const L = shipLocal(S);
+  if (SHIP.in){ if (SHIP.di === 1 && Math.abs(L.x - SHIP.door) < 2.6 && L.z < -12) return (SHIP.outObj = SHIP.outObj || { ship: "out" });
+    for (const cx of SHIP.cores) if (Math.abs(L.x - cx) < 6.2 && Math.abs(L.z) < 7.5) return (SHIP.liftObj = SHIP.liftObj || { ship: "lift" });
+    return null; }
+  if (S.boat || S.car || S.cl || S.swim || S.pass || BR.on) return null;
+  return Math.abs(L.x - SHIP.door) < 3.4 && L.z < -16 && L.z > -28 ? (SHIP.inObj = SHIP.inObj || { ship: "in" }) : null; }
+function shipPut(x, z, hdg){ const p = shipWorld(x, z); S.lat = p.lat; S.lng = p.lng; S.fl = 0; S.y = S.vy = 0; S.v = 0; S.cruise = null; S.swim = false; S.cl = null;
+  S.hdg = S.yaw = (hdg + 360) % 360; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } }
+function shipEnter(){ try{ shipBuildDeck(1); }catch(e){ console.warn("nave", e); hint("Non riesco a salire sul traghetto", 2500); return; }
+  SHIP.in = true; SHIP.di = 1; SHIP.v0 = SHIP.v0 || { z: S.zoom, p: S.pitch }; S.zoom = 20.4; S.pitch = 44; shipPut(SHIP.door, -11, SHIP.h + 90);
+  hint("A bordo del traghetto, ponte 7: reception, negozio, caffè, lounge a poppa. Gli ascensori sono nei due atri; per scendere torna alla porta USCITA", 5200); }
+function shipExit(){ SHIP.in = false; shipLiftClose(); if (SHIP.v0){ S.zoom = SHIP.v0.z; S.pitch = SHIP.v0.p; SHIP.v0 = null; } shipPut(SHIP.door, -25.6, SHIP.h - 90);
+  try{ saveGame(); }catch(e){} }
+function shipGo(di){ const L = shipLocal(S), cx = SHIP.cores.reduce((a, b) => Math.abs(b - L.x) < Math.abs(a - L.x) ? b : a);
+  try{ shipBuildDeck(di); }catch(e){ console.warn("nave", e); return; }
+  SHIP.di = di; shipLiftClose(); shipPut(cx, L.z >= 0 ? 5.6 : -5.6, SHIP.h + (L.z >= 0 ? 90 : -90));
+  const D = SHIP.decks[di]; hint("Ponte " + D.n + " · " + D.name, 2600); }
+function shipLiftOpen(){ let m = $("#shipLift");
+  if (!m){ m = document.createElement("div"); m.id = "shipLift"; (document.querySelector(".gtvUI") || document.body).appendChild(m);
+    m.addEventListener("pointerdown", e => { e.stopPropagation(); const b = e.target.closest("button"); if (!b) return; e.preventDefault(); if (b.dataset.x) shipLiftClose(); else shipGo(+b.dataset.d); }); }
+  m.innerHTML = `<b>ASCENSORE</b>` + SHIP.decks.map((d, i) => `<button data-d="${i}" class="${i === SHIP.di ? "on" : ""}"><i>${d.n}</i>${d.name}</button>`).slice().reverse().join("") + `<button data-x="1" class="x">Chiudi</button>`;
+  m.classList.add("on"); }
+function shipLiftClose(){ const m = $("#shipLift"); if (m) m.classList.remove("on"); }
 /* ---------- Cantiere Selva (Cannaregio, sulla laguna nord tra la Sacca della Misericordia e la fermata Orto, sotto il campanile della Madonna dell'Orto):
    fila di capannoni in mattoni col tetto di coppi, porte verdi, pontile di legno su pali e la piccola gru del rimessaggio sulla porta scura.
    Si entra solo ormeggiandosi sotto la gru (barca ferma entro 4,5 m dal gancio): «Entra nel Cantiere Selva» → scendi sul pontile e si apre lo store.
@@ -2254,7 +2551,7 @@ function occTick(now){ if (/[?&]noocc=1/.test(location.search)) return;
   if (now - OCC.chk < 180 || !BLD.O || typeof salHideBase !== "function") return; OCC.chk = now;
   let cam = null; try{ cam = map.transform.getCameraPosition(); }catch(e){}
   const hits = new Map();
-  if (cam && cam.lngLat && !HOUSE.in && !BIA.in){ const k = gmM(S.lat), ce = (cam.lngLat.lng - S.lng) * k.x, cn = (cam.lngLat.lat - S.lat) * k.y, Lh = Math.hypot(ce, cn);
+  if (cam && cam.lngLat && !HOUSE.in && !BIA.in && !SHIP.in){ const k = gmM(S.lat), ce = (cam.lngLat.lng - S.lng) * k.x, cn = (cam.lngLat.lat - S.lat) * k.y, Lh = Math.hypot(ce, cn);
     const Ha = feetZ() + 1.7 * MAN_K, alt = cam.altitude || 60;
     for (let d = .8; d < Lh; d += 1){ const p = { lat: S.lat + cn * d / Lh / k.y, lng: S.lng + ce * d / Lh / k.x }, b = bldFind(p); if (!b || hits.has(b)) continue;
       if (b.h > Ha + (alt - Ha) * d / Lh) hits.set(b, [p.lng, p.lat]); } }
@@ -2726,6 +3023,7 @@ function misStart(){
   if (S.boat){ hint("Scendi dalla barca per iniziare la missione", 2400); return; }
   if (HOUSE.in) houseExit();
   if (BIA.in) biaExit();
+  if (SHIP.in) shipExit();
   if (typeof taxiCancel === "function") try{ taxiCancel(); }catch(e){}
   MIS.on = true; MIS.st = "load"; MIS.t0 = performance.now(); S.cl = null; S.swim = false; S.fl = 0; S.y = S.vy = 0; S.cruise = null;
   S.lat = MIS_BAR.lat; S.lng = MIS_BAR.lng; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
@@ -2856,7 +3154,7 @@ function misTick(dt, now){
    Durante il tragitto: «Pugno» butta in acqua il barcaiolo e la barca diventa tua da guidare; «Salta il tragitto» ti porta subito a destinazione. */
 const RESC = { st: null, B: null, dest: null, t: 0 };
 function rescStart(){
-  if (RESC.st || !NPC.boats.length || HOUSE.in || BIA.in) return;
+  if (RESC.st || !NPC.boats.length || HOUSE.in || BIA.in || SHIP.in) return;
   const k = gmM(S.lat); let best = null, bd = 1e9;
   for (const B of NPC.boats){ if (!B.placed || B.sink || B.gond) continue; const d = Math.hypot((B.lat - S.lat) * k.y, (B.lng - S.lng) * k.x); if (d < bd){ bd = d; best = B; } }
   if (!best){ best = NPC.boats.find(B => !B.sink && !B.gond); if (!best) return; npcBoatSpawn(best); if (!best.placed) return; }
@@ -3071,7 +3369,7 @@ function bldH(p){ if (!bldReady(p)) return undefined; const b = bldFind(p); if (
 function brSlabY(p){ let y = 0; for (const s of SLABS) if (s.br && s.top > y && inRect(s, p)) y = s.top; return y; }
 function slabAt(p){ const r = []; for (const s of SLABS) if (inRect(s, p)) r.push(s); return r; }
 // il piano più alto sotto i piedi (cima ≤ Z + gradino); undefined = non si sa ancora
-function floorAt(p, Z){ if (HOUSE.in || BIA.in) return 0; let f = 0; const b = bits(p);
+function floorAt(p, Z){ if (HOUSE.in || BIA.in || SHIP.in) return 0; let f = 0; const b = bits(p);
   if (bldReady(p)){ const bb = bldFind(p); if (bb && bb.h <= Z + STEP) f = bb.h; }   // piante vere degli edifici
   else if (b !== null && (b & 2)){ const h = bldH(p); if (h === undefined) return undefined; if (h <= Z + STEP) f = Math.max(f, h); }
   for (const s of slabAt(p)) if (s.top <= Z + STEP && s.top > f) f = s.top;
@@ -3080,6 +3378,7 @@ function floorAt(p, Z){ if (HOUSE.in || BIA.in) return 0; let f = 0; const b = b
 function blockedAt(p, Z){
   if (HOUSE.in) return houseBlocked(p);
   if (BIA.in) return biaBlocked(p);
+  if (SHIP.in) return shipBlocked(p);
   if (Z < 1.2){ if (onPier(p)) return false; if (boats.length && boats.some(B => boatDistP(B, p) < .15)) return true; if (NPC.boats.some(B => B.placed && boatDistP(B, p) < .15)) return true; }
   for (const s of SLABS) if (s.bot < Z + BODY && s.top > Z + STEP && inRect(s, p)) return true;
   const b = bits(p); if (b === null) return false;
@@ -3146,7 +3445,7 @@ function corniceFor(o, Z){ for (let c = FLOOR * Math.floor((Z + REACH + .4) / FL
 // attaccati al muro: posizione a DW dal muro, girato verso il muro
 function clAttach(o){ const p = gmOff(o.C, o.nb, DW); S.lat = p.lat; S.lng = p.lng; S.hdg = (o.nb + 180) % 360; S.v = 0; S.y = 0; S.vy = 0; }
 function tryGrab(fromWater){
-  if (HOUSE.in || BIA.in) return false;
+  if (HOUSE.in || BIA.in || SHIP.in) return false;
   if (S.cl || S.boat) return false; const Z = feetZ(), o = obstacle(Z); if (!o) return false;
   const dh = o.top - Z;
   if (o.climb === "ladder" || o.climb === "pole"){ clStart("ladder", o, { Zb: Math.max(Z, o.slab.bot + .2) }); return true; }
@@ -3429,7 +3728,7 @@ pad.addEventListener("pointermove", e => {
   } else if (T.look && T.look.id === e.pointerId){
     const k = (e.pointerType === "mouse" ? .22 : .32) * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
-    if (!FP.on){ if (S.boat || S.car || S.pass || HOUSE.in || BIA.in) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12)); else S.tpA = Math.max(-34, Math.min(20, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12)); }
+    if (!FP.on){ if (S.boat || S.car || S.pass || HOUSE.in || BIA.in || SHIP.in) S.pitch = Math.max(52, Math.min(82, S.pitch - (e.clientY - T.look.y) * .12)); else S.tpA = Math.max(-34, Math.min(20, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12)); }
     else FP.aim = Math.max(-28, Math.min(22, FP.aim - (e.clientY - T.look.y) * .12 * Math.max(.12, FP.fov / 60)));
     T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
@@ -3499,7 +3798,7 @@ function tpGo(to){
   try{ closeBig(); }catch(_){} S.cruise = null;
   if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){ console.warn(e); } }
   if (S.boat){ S.boat.v = 0; try{ boardToggle(); }catch(e){ console.warn(e); } }
-  if (HOUSE.in) try{ houseExit(); }catch(e){} if (BIA.in) try{ biaExit(); }catch(e){}
+  if (HOUSE.in) try{ houseExit(); }catch(e){} if (BIA.in) try{ biaExit(); }catch(e){} if (SHIP.in) try{ shipExit(); }catch(e){}
   S.swim = false; S.cl = null; S.fl = 0; S.y = S.vy = 0;
   if (to === "casa"){ homeStart(); saveGame(); return; }
   const P = DARS_P || { lat: START.lat, lng: START.lng, h: S.hdg };
@@ -3676,7 +3975,7 @@ function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K;
   // mondo: si avanza a passi di 30 cm (fino alla persona colpita o al massimo)
   let hit = null; const ll = { lat: 0, lng: 0 };
   for (let t = .25; t < bt; t += .3){ const x = o.x + d.x * t, y = o.y + d.y * t, z = o.z + d.z * t; ll.lat = S.lat - z / k.y; ll.lng = S.lng + x / k.x;
-    if (HOUSE.in || BIA.in){ if (y < 3.2 && (HOUSE.in ? houseBlocked(ll) : biaBlocked(ll))){ hit = { t, kind: "muro" }; break; } if (y < 0){ hit = { t, kind: "terra" }; break; } continue; }
+    if (HOUSE.in || BIA.in || SHIP.in){ if (y < 3.2 && (HOUSE.in ? houseBlocked(ll) : BIA.in ? biaBlocked(ll) : shipBlocked(ll))){ hit = { t, kind: "muro" }; break; } if (y < 0){ hit = { t, kind: "terra" }; break; } continue; }
     if (y < 1.6){ const bh = boatHitAt(ll, y, pB); if (bh){ hit = { t, kind: "metallo", boat: bh.B, eng: bh.eng }; break; } }
     let solid = false; for (const s of slabAt(ll)) if (y >= s.bot && y <= s.top){ solid = true; break; }
     if (solid){ hit = { t, kind: "muro" }; break; }
@@ -4079,7 +4378,7 @@ function step(now){
   else if (S.v > .05){
     const step = S.v * dt, nx = gmOff(S, S.hdg, step), look = gmOff(S, S.hdg, step + .5);
     // con le piante vere degli edifici: passo e poi il cerchio del corpo spinto fuori dai muri (scivola lungo i muri, entra nelle calli strette)
-    const vm = !air && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
+    const vm = !air && !HOUSE.in && !BIA.in && !SHIP.in && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
     if (vm && vd > step * .15){ S.lat = vm.lat; S.lng = vm.lng; }
     else if (go(nx) && go(look)){ S.lat = nx.lat; S.lng = nx.lng; }
     else if ((air || S.swim) && tryGrab(S.swim)){}   // saltando (o nuotando verso un palo) contro una superficie: ci si aggrappa da soli
@@ -4133,10 +4432,10 @@ function step(now){
   S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
-  { const tp = !FP.on && !HOUSE.in && !BIA.in && !S.boat && !S.car && !S.pass && !S.cl; { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
+  { const tp = !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !S.boat && !S.car && !S.pass && !S.cl; { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
     if (tp !== !!S.tpOn){ S.tpOn = tp; document.documentElement.classList.toggle("gtvTP", tp); if (tp) $("#xhair").style.top = ((TP.yS ?? .5) * 100).toFixed(2) + "%"; } }
   if (FP.on) camSet(fpCam(), now);
-  else if (!HOUSE.in && !BIA.in) camSet(chaseCam(), now);
+  else if (!HOUSE.in && !BIA.in && !SHIP.in) camSet(chaseCam(), now);
   else { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;   // dentro casa e nel Biasin: visuale dall'alto di prima
     if (S.chF !== 36.87){ S.chF = 36.87; S.chMode = null; try{ map.transform.fov = 36.87; }catch(e){} }
     if (S.camE > .05){ const pr = S.pitch * Math.PI / 180, q = gmOff(S.cam, S.yaw, S.camE * Math.tan(pr)); c = [q.lng, q.lat];
@@ -4810,9 +5109,9 @@ function boardTick(){
     const lab = Math.abs(B.v) < 1.5 ? "Scendi dalla barca" : "";
     if (boardShown !== "off" + lab){ boardShown = "off" + lab; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   boardNear = null; let bd = 2;   // a 2 metri dalla barca compare il tasto
-  if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in) boats.forEach(B => { if (B.sink || B.gone) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink || B.gond) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  if (playing && !S.cl && S.fl < .5 && !BIA.in && !HOUSE.in) CARS.list.forEach(C => { if (!C.g.visible) return; const d = boatDist(C); if (d <= Math.max(bd, 1.5)){ bd = d; boardNear = C; } });
+  if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in && !SHIP.in) boats.forEach(B => { if (B.sink || B.gone) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
+  if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in && !SHIP.in) NPC.boats.forEach(B => { if (!B.dead || !B.placed || B.sink || B.gond) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
+  if (playing && !S.cl && S.fl < .5 && !BIA.in && !HOUSE.in && !SHIP.in) CARS.list.forEach(C => { if (!C.g.visible) return; const d = boatDist(C); if (d <= Math.max(bd, 1.5)){ bd = d; boardNear = C; } });
   const want = boardNear ? (boardNear.car ? "car:" + CARS.list.indexOf(boardNear) : boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
   if (want === boardShown) return; boardShown = want;
   BB.classList.remove("off"); BB.querySelector("span").textContent = boardNear && boardNear.car ? "Sali in macchina" : "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
@@ -5068,7 +5367,7 @@ function armIK(target){
 BB.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); boardToggle(); });
 $("#bGun").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeGun(); });
 $("#bLoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeLoot(); });
-$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "shop" ? shopOpen(BIA_SHOP) : SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
+$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.ship){ SHOP_NEAR.ship === "in" ? shipEnter() : SHOP_NEAR.ship === "out" ? shipExit() : shipLiftOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "shop" ? shopOpen(BIA_SHOP) : SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
 $("#shopX").addEventListener("click", e => { e.stopPropagation(); shopClose(); });
 $("#shop").addEventListener("pointerdown", e => { e.stopPropagation(); if (e.target.id === "shop") shopClose(); });
 addEventListener("keydown", e => { if (e.code === "KeyG") takeGun(); });
@@ -5383,7 +5682,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { BRX: () => BR, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { BRX: () => BR, SHIP, shipEnter, shipExit, shipGo, shipBuildDeck, shipLocal, shipBlocked, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
