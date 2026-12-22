@@ -2167,9 +2167,9 @@ function briRefresh(){
   const k = gmM(S.lat), R = 320, near = [];
   for (const b of L){ const e = (b.lng - S.lng) * k.x, n = (b.lat - S.lat) * k.y; if (Math.abs(e) < R && Math.abs(n) < R){ const d = e * e + n * n; if (d < R * R) near.push([d, b, e, n]); } }
   near.sort((a, b) => a[0] - b[0]); near.length = Math.min(near.length, BRI.MAX);
-  if (!BRI.g){ const G = bake(darsenaBricola([0, 0], 0)); let geo = null, mat = null; G.traverse(o => { if (o.isMesh && !geo){ geo = o.geometry; mat = o.material; } }); if (!geo) return;
+  if (!BRI.g){ const G = bake(darsenaBricola([0, 0], 0, true)); let geo = null, mat = null; G.traverse(o => { if (o.isMesh && !geo){ geo = o.geometry; mat = o.material; } }); if (!geo) return;
     BRI.mesh = new THREE.InstancedMesh(geo, mat, BRI.MAX); BRI.mesh.frustumCulled = false;
-    BRI.cap = new THREE.InstancedMesh(new THREE.CylinderGeometry(.5, .5, .45, 12), new THREE.MeshLambertMaterial({ color: 0xffffff }), BRI.MAX); BRI.cap.frustumCulled = false;
+    BRI.cap = new THREE.InstancedMesh(bricCaps(), new THREE.MeshLambertMaterial({ color: 0xffffff }), BRI.MAX); BRI.cap.frustumCulled = false;
     BRI.lamp = new THREE.InstancedMesh(new THREE.SphereGeometry(.13, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe3a0 }), BRI.MAX); BRI.lamp.frustumCulled = false;
     BRI.halo = new THREE.InstancedMesh(new THREE.SphereGeometry(.55, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }), BRI.MAX); BRI.halo.frustumCulled = false;
     BRI.lamp.visible = BRI.halo.visible = false;
@@ -2178,19 +2178,41 @@ function briRefresh(){
   near.forEach(([, b, e, n], i) => { const seed = Math.abs(Math.round(b.lat * 1e5) + Math.round(b.lng * 1e5));
     q.setFromAxisAngle(up, seed % 628 / 100); m.compose(new THREE.Vector3(e, 0, -n), q, one); BRI.mesh.setMatrixAt(i, m);
     const c = b.col && typeof bricTop === "function" ? bricTop(b.col) : null;
-    if (c){ m.compose(new THREE.Vector3(e, BRIC_H * .8, -n), q, one); col.set(c); BRI.cap.setColorAt(i, col); } else m.compose(new THREE.Vector3(e, 0, -n), q, zero);
-    BRI.cap.setMatrixAt(i, m);
-    m.compose(new THREE.Vector3(e, BRIC_H + .22, -n), q, one); BRI.lamp.setMatrixAt(i, m); BRI.halo.setMatrixAt(i, m); });
+    m.compose(new THREE.Vector3(e, 0, -n), q, one); col.set(c || "#4a1410"); BRI.cap.setColorAt(i, col); BRI.cap.setMatrixAt(i, m);
+    const lp = new THREE.Vector3(BRIC_P[0][0], 0, BRIC_P[0][1]).applyQuaternion(q);   // fanale sul palo centrale, il più alto
+    m.compose(new THREE.Vector3(e + lp.x, BRIC_H + .16, -n + lp.z), q, one); BRI.lamp.setMatrixAt(i, m); BRI.halo.setMatrixAt(i, m); });
   BRI.lamp.count = BRI.halo.count = near.length; BRI.lamp.instanceMatrix.needsUpdate = BRI.halo.instanceMatrix.needsUpdate = true;
   BRI.mesh.count = BRI.cap.count = near.length; BRI.mesh.instanceMatrix.needsUpdate = BRI.cap.instanceMatrix.needsUpdate = true; if (BRI.cap.instanceColor) BRI.cap.instanceColor.needsUpdate = true;
   BRI.lat = S.lat; BRI.lng = S.lng; BRI.n = L.length;
   for (let i = SLABS.length - 1; i >= 0; i--) if (SLABS[i].dyn) SLABS.splice(i, 1);
-  near.forEach(([, b]) => SLABS.push({ lat: b.lat, lng: b.lng, out: 0, hl: .5, hw: .5, bot: -2, top: BRIC_H, climb: "pole", dyn: 1 }));
+  near.forEach(([, b]) => SLABS.push({ lat: b.lat, lng: b.lng, out: 0, hl: .7, hw: .7, bot: -2, top: BRIC_H, climb: "pole", dyn: 1 }));
 }
 // di notte (la notte di clickVenice: sole 6° sotto l'orizzonte o scelta nelle impostazioni) ogni bricola ha il suo fanale acceso in cima, con l'alone che pulsa piano
-function briNight(now){ if (!BRI.g || !BRI.lamp) return;
+function briNight(now){
   if (!BRI.nT || now - BRI.nT > 5000){ BRI.nT = now; let nt = false; try{ nt = typeof NIGHT !== "undefined" ? !!NIGHT : (typeof sunAlt === "function" && sunAlt(new Date()) < -6); }catch(e){} if (/[?&]notte=1/.test(location.search)) nt = true; BRI.night = nt; }
+  if (!BRI.g || !BRI.lamp) return;
   BRI.lamp.visible = BRI.halo.visible = !!BRI.night; if (BRI.night) BRI.halo.material.opacity = .22 + .1 * Math.sin(now / 700); }
+/* luci di via delle barche di notte (richiesta di Pietro): rossa a sinistra, verde a dritta, bianca a poppa su un'asta corta, con l'alone.
+   Accese sulla barca che guidi, sulle barche NPC, sugli Alilaguna e su ogni barca in moto; spente sulle barche ormeggiate ferme, sulle gondole, su quelle che affondano. */
+const NAVL = { tex: null, t: 0 };
+function navlTex(){ if (NAVL.tex) return NAVL.tex; const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(.25, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64);
+  return NAVL.tex = new THREE.CanvasTexture(c); }
+function navlMake(B){ const g = new THREE.Group(); g.name = "navl"; const L = B.L || 5, W = B.Bw || 2, d = B.deck || Math.max(.6 * BOAT_K, L * .08);
+  const one = (col, x, y, z) => { const s = new THREE.Mesh(new THREE.SphereGeometry(.07, 8, 6), new THREE.MeshBasicMaterial({ color: col })); s.position.set(x, y, z); g.add(s);
+    const h = new THREE.Sprite(new THREE.SpriteMaterial({ map: navlTex(), color: col, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false })); h.scale.setScalar(1.1); h.position.copy(s.position); g.add(h); };
+  one(0xff2a1a, L * .18, d + .25, -W * .46);   // sinistra (lato −z con la prua verso +x)
+  one(0x22ff55, L * .18, d + .25, W * .46);    // dritta
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(.02, .02, .8, 5), new THREE.MeshLambertMaterial({ color: 0xdddddd })); pole.position.set(-L * .44, d + .4, 0); g.add(pole);
+  one(0xfff4dc, -L * .44, d + .82, 0);         // bianca di poppa, visibile tutto attorno
+  B.g.add(g); return g; }
+function navLightsTick(now){ if (now - NAVL.t < 300) return; NAVL.t = now;
+  const night = !!BRI.night || /[?&]notte=1/.test(location.search); if (!night && !NAVL.any) return; NAVL.any = false;
+  const each = (B, moving) => { if (!B || !B.g) return; const on = night && B.g.visible !== false && !B.sink && !B.gone && !B.dead && !B.gond && !B.cap && (moving || B === S.boat || Math.abs(B.v || 0) > .4);
+    if (on && !B.navl) B.navl = navlMake(B); if (B.navl && B.navl.parent !== B.g) B.g.add(B.navl); if (B.navl) B.navl.visible = on; if (on) NAVL.any = true; };
+  for (const B of boats) each(B, false);
+  for (const B of NPC.boats) each(B, B.placed !== false);
+  for (const B of ALI.list) each(B, true); }
 function briTick(){ if (!BRI.g) return; const k = gmM(S.lat); BRI.g.position.set((BRI.lng - S.lng) * k.x, 0, -(BRI.lat - S.lat) * k.y); }
 /* ---------- danni: urti forti (barca, cadute dall'alto, muri presi di corsa) sporcano lo schermo di sangue in proporzione alla gravità ----------
    macchie disegnate su un canvas sopra la mappa (gocce, schizzi, colature), che sbiadiscono piano; un lampo rosso ai bordi per ogni colpo */
@@ -4102,7 +4124,7 @@ function step(now){
   blob.visible = !FP.on && !S.boat && !S.car && !S.swim && !(S.cl && S.cl.st !== "vault");
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
-    const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
+    const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); try{ navLightsTick(now); }catch(e){} bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
   // telecamera
   // telecamera a molla: segue con un filo di ritardo e si allarga quando corri
@@ -4325,18 +4347,25 @@ function darsenaPier([x, z], out, len, w){
   return g;
 }
 // bricola veneziana: tre pali di rovere legati in cima con la fascia di ferro, la punta a diamante
-function darsenaBricola([x, z], seed){
+// bricola come quelle di Naviga (richiesta di Pietro): tre pali di legno grossi, dritti e legati, con la testa colorata (`BRIC_P`, testa a parte in `bricCaps`)
+const BRIC_P = [[0, .48, 0], [.41, -.24, .6], [-.41, -.24, .6]], BRIC_R = .28, BRIC_TOP = .6;   // [x, z, quanto è più basso del palo centrale]
+function darsenaBricola([x, z], seed, noTop){
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = seed * 1.3;
-  const H = BRIC_H, R = .24;
-  for (let i = 0; i < 3; i++){ const a = i / 3 * Math.PI * 2, d = R * 1.15, p = new THREE.Group();
-    const h = H * (1 - i * .06), pole = new THREE.Mesh(new THREE.CylinderGeometry(R, R * 1.1, h + 1.5, 10), wm(WOOD[(seed + i) % 4]));
-    pole.position.y = (h + 1.5) / 2 - 1.5; p.add(pole);
-    const tip = new THREE.Mesh(new THREE.ConeGeometry(R, R * 1.4, 4), wm(0x5a4330)); tip.position.y = h + R * .7; tip.rotation.y = Math.PI / 4; p.add(tip);
-    const wet = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.04, R * 1.12, .55, 10), wm(0x2f3a2a)); wet.position.y = .2; p.add(wet);   // alghe sul pelo dell'acqua
-    p.position.set(Math.cos(a) * d * 1.25, 0, Math.sin(a) * d * 1.25); p.rotation.set(-Math.sin(a) * .035, 0, Math.cos(a) * .035); g.add(p); }
-  [H * .82, H * .35].forEach(y => { const band = new THREE.Mesh(new THREE.TorusGeometry(R * 2.3, R * .22, 6, 16), wm(0x1f1f22)); band.rotation.x = Math.PI / 2; band.position.y = y; g.add(band); });
+  const H = BRIC_H, R = BRIC_R;
+  for (const [px, pz, dn] of BRIC_P){ const h = H - dn - BRIC_TOP;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(R, R, h + 1.5, 10), wm(0x7a5230)); pole.position.set(px, (h + 1.5) / 2 - 1.5, pz); g.add(pole);
+    const wet = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.03, R * 1.03, .5, 10), wm(0x3a3a2a)); wet.position.set(px, .15, pz); g.add(wet);   // alghe sul pelo dell'acqua
+    if (!noTop){ const top = new THREE.Mesh(new THREE.CylinderGeometry(R * 1.05, R * 1.05, BRIC_TOP, 10), wm(0x4a1410)); top.position.set(px, h + BRIC_TOP / 2, pz); g.add(top); } }
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(.8, .8, .3, 16), wm(0x2b2b2b)); band.position.y = H * .63; g.add(band);   // legatura di ferro
   return g;
 }
+// le tre teste in un solo disegno bianco: il colore (testa scura o colore del segnale) arriva per ogni bricola dalle copie
+function bricCaps(){ const parts = BRIC_P.map(([px, pz, dn]) => new THREE.CylinderGeometry(BRIC_R * 1.05, BRIC_R * 1.05, BRIC_TOP, 10).translate(px, BRIC_H - dn - BRIC_TOP / 2, pz));
+  const pos = [], nor = [], idx = []; let off = 0;
+  parts.forEach(gm => { const P = gm.attributes.position, N = gm.attributes.normal, I = gm.index;
+    for (let k = 0; k < P.count; k++){ pos.push(P.getX(k), P.getY(k), P.getZ(k)); nor.push(N.getX(k), N.getY(k), N.getZ(k)); }
+    for (let k = 0; k < I.count; k++) idx.push(I.getX(k) + off); off += P.count; });
+  const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); G.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); G.setIndex(idx); return G; }
 function boatModel(b){
   if (typeof mbModel !== "function") return null;
   const keep = (typeof MB !== "undefined") ? MB.env : null;
