@@ -2909,7 +2909,7 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
-  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } }, 2000); }   // nave da crociera alla Marittima
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } try{ pzrTick(); }catch(e){ console.warn("piazzale roma", e); } }, 2000); }   // nave da crociera alla Marittima
   if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
@@ -17861,6 +17861,132 @@ function libSlabs(){
   near.forEach(b => { sl.push({ lat: b.lat, lng: b.lng, out: b.h, hl: b.hl, hw: b.hw, bot: b.top - .6, top: b.top, lib: 1 });
     sl.push({ lat: b.pLat, lng: b.pLng, out: b.h, hl: LIB.P / 2 + .1, hw: b.pw, bot: -3, top: Math.max(.2, b.pTop), hard: 1, lib: 1 }); });
   try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.lib).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
+}
+/* ---------- Piazzale Roma in 3D (dalle 3 foto di Pietro): il capolinea di autobus e tram con le corsie, le isole con le pensiline, gli autobus ACTV
+   (arancio e bianco-verdi) e ATVO (blu), il tram T1 al capolinea, le macchine nel parcheggio lungo il Rio Terà Sant'Andrea, i lampioni, l'aiuola tonda ----------
+   Coordinate locali in metri da `PZR.O` (x = est, y = su, z = −nord, come il livello sal3d). Contorno del piazzale ricavato da OpenStreetMap
+   (strada di servizio lungo l'Autorimessa, marciapiede sud 332735549, giardinetto 503917806, piede del ponte della Costituzione, capolinea del tram 371002681);
+   le isole e le corsie seguono le foto (isole lunghe verso sud-sud-est, rotta 160°). Tutto in un solo disegno coi colori nei vertici + asfalto e segnaletica.
+   Nel gioco: veicoli solidi (`hard`) e isole calpestabili in `window.SAL_SLABS` (marcate `pzr`). */
+const PZR = { O: { lat: 45.4380, lng: 12.3187 }, g: null, slabs: [], at: null,
+  poly: [[-50, -25], [-17, 44], [-4, 56], [24, 56], [55, 26], [56, -20], [50, -60], [3, -52]],
+  lot: [[-50.9, -32.3], [-53.4, -34.5], [-58.8, -36.2], [-70.4, -44.3], [-56.4, -55.7], [4.8, -77.3], [31.2, -83.2], [35.8, -82.3], [57.6, -86.3], [63, -65.9], [49, -63.5], [29.7, -61], [5.8, -54.9], [1.3, -53.5], [-42.4, -36.7]],
+  aisle: [[-68.8, -39.9], [-58, -48.8], [-50.7, -52.8], [-28.7, -61], [7.3, -75.1], [26.2, -80.4]],
+  tram: [[-6.5, 29.7], [-7.1, 34.8], [-8.1, 38.6], [-9.1, 41.2], [-10.3, 43.4], [-12, 45.4], [-14.1, 47.4], [-17, 49.8], [-76.9, 97]] };
+const pzrKx = () => 111320 * Math.cos(PZR.O.lat * Math.PI / 180);
+const pzrLL = (e, n) => ({ lat: PZR.O.lat + n / 111320, lng: PZR.O.lng + e / pzrKx() });
+function pzrPip(P, x, y){ let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++){ const [xi, yi] = P[i], [xj, yj] = P[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+function pzrTex(kind){
+  const T = SAL.T, c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); let s = kind.length * 131 + 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (kind === "asfalto"){ x.fillStyle = "#5b5d60"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 5000; i++){ const v = 70 + r() * 45; x.fillStyle = `rgb(${v},${v},${v + 2})`; x.fillRect(r() * 256, r() * 256, 1.6, 1.6); }
+    for (let i = 0; i < 18; i++){ x.fillStyle = `rgba(30,30,32,${.05 + r() * .08})`; x.beginPath(); x.ellipse(r() * 256, r() * 256, 10 + r() * 40, 6 + r() * 20, r() * 3, 0, 7); x.fill(); } }
+  else { x.fillStyle = "#b9b4aa"; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 8; i++) for (let j = 0; j < 16; j++){ const v = 170 + r() * 30; x.fillStyle = `rgb(${v},${v - 4},${v - 12})`; x.fillRect(i * 32 + (j % 2) * 16 + 1, j * 16 + 1, 30, 14); } }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; return t; }
+function pzrBuild(){
+  const T = SAL.T, G = new T.Group(); G.name = "piazzale-roma"; const parts = [], col = new T.Color(), slabs = [];
+  const m4 = (x, z, rotY) => new T.Matrix4().compose(new T.Vector3(x, 0, z), new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), rotY), new T.Vector3(1, 1, 1));
+  const put = (g, M, c) => { g = g.index ? g.toNonIndexed() : g; if (M) g.applyMatrix4(M); col.set(c); const n = g.attributes.position.count, a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++){ a[i * 3] = col.r; a[i * 3 + 1] = col.g; a[i * 3 + 2] = col.b; } g.setAttribute("color", new T.BufferAttribute(a, 3)); g.deleteAttribute("uv"); parts.push(g); };
+  const box = (M, x, y, z, w, h, d, c) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y + h / 2, z); put(g, M, c); };
+  const cyl = (M, x, y, z, r, h, c, seg = 10, rx = 0) => { const g = new T.CylinderGeometry(r, r, h, seg); if (rx) g.rotateX(rx); g.translate(x, y + (rx ? 0 : h / 2), z); put(g, M, c); };
+  const E = e => e, Z = n => -n;   // locale: x = est, z = −nord
+  // asfalto del piazzale e segnaletica
+  { const sh = new T.Shape(); PZR.poly.forEach(([e, n], i) => i ? sh.lineTo(e, n) : sh.moveTo(e, n)); const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);   // (e, n) → (x, z = −n)
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 6, p.getZ(i) / 6);
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: pzrTex("asfalto"), side: T.DoubleSide })); m.position.y = .03; G.add(m); }
+  { const sh = new T.Shape(); PZR.lot.forEach(([e, n], i) => i ? sh.lineTo(e, n) : sh.moveTo(e, n)); const g = new T.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position, uv = g.attributes.uv; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / 6, p.getZ(i) / 6);
+    const m = new T.Mesh(g, new T.MeshLambertMaterial({ map: pzrTex("asfalto"), side: T.DoubleSide })); m.position.y = .03; G.add(m); }
+  const pave = new T.MeshLambertMaterial({ map: pzrTex("pietra") });
+  // isole delle fermate: lunghe verso 160°, una ogni 14 m, ritagliate dentro il piazzale
+  const B = 160 * Math.PI / 180, ux = Math.sin(B), uy = Math.cos(B), px = Math.cos(B), py = -Math.sin(B), C0 = [12, -2], islands = [];
+  for (let k = -3; k <= 3; k++){ const v = k * 14; let a = null, b = null;
+    for (let s = -90; s <= 90; s += 1){ const e = C0[0] + px * v + ux * s, n = C0[1] + py * v + uy * s; if (pzrPip(PZR.poly, e, n)){ if (a === null) a = s; b = s; } }
+    if (a === null || b - a < 36) continue; a += 13; b -= 13; if (b - a < 18) continue;
+    const cs = (a + b) / 2, ce = C0[0] + px * v + ux * cs, cn = C0[1] + py * v + uy * cs; islands.push({ e: ce, n: cn, L: b - a, k }); }
+  const rot = Math.PI / 2 - B;   // asse x locale dell'isola verso la rotta 160°
+  const LIV = { actv: [0xf2f2ee, 0x0f7a46, 0x0f7a46], arancio: [0xee7d1a, 0xf6f3ea, 0x2b2b2b], atvo: [0x1d4fa0, 0xe9eef5, 0x1d4fa0] };
+  const bus = (e, n, ang, liv, L = 12) => { const M = m4(E(e), Z(n), ang), [c1, c2, c3] = LIV[liv], W = 2.55;
+    box(M, 0, .35, 0, L, 2.6, W, c1); box(M, 0, 2.95, 0, L - .3, .12, W - .1, 0xdedede); box(M, -L * .15, 3.05, 0, 2.6, .35, 1.6, 0xd0d0d0);   // corpo, tetto, condizionatore
+    box(M, .3, 1.45, 0, L - 1.6, 1.15, W + .02, 0x1b2733); box(M, L / 2 - .02, 1.1, 0, .06, 1.75, W - .2, 0x1b2733);   // finestrini e parabrezza
+    box(M, 0, .4, 0, L + .02, .32, W + .03, c2 === 0xf6f3ea ? 0xf6f3ea : c2); box(M, 0, 2.65, 0, L + .02, .14, W + .03, c3);   // fasce della livrea
+    box(M, L / 2 - .01, 2.6, 0, .05, .28, 1.7, 0xffb020); box(M, -L / 2 + .01, .45, 0, .05, .5, 2, 0x303030);   // indicatore di linea (arancio) e paraurti
+    [L * .3, -L * .08].forEach(x => box(M, x, .32, W / 2 + .01, 1.1, 2.2, .04, 0x2a3540));   // porte
+    [L / 2 - 2.4, -L / 2 + 3].forEach(x => [-1, 1].forEach(sd => cyl(M, x, .5, sd * (W / 2 - .2), .5, .32, 0x111111, 12, Math.PI / 2)));   // ruote
+    [-1, 1].forEach(sd => box(M, L / 2 + .25, 1.9, sd * (W / 2 + .1), .08, .35, .08, 0x111111));   // specchi
+    slabs.push({ e, n, out: (90 - ang * 180 / Math.PI + 360) % 360, hl: L / 2 + .1, hw: W / 2 + .1, top: 3.2 }); };
+  let bi = 0;
+  islands.forEach((I, ii) => { const M = m4(E(I.e), Z(I.n), rot), L = I.L, W = ii === Math.floor(islands.length / 2) ? 5 : 3.2;
+    box(M, 0, 0, 0, L + .3, .16, W + .3, 0xdedbd4);   // cordolo
+    const tg = new T.PlaneGeometry(L, W); tg.rotateX(-Math.PI / 2); tg.translate(0, .165, 0); tg.applyMatrix4(M); const tm = new T.Mesh(tg, pave); G.add(tm);
+    slabs.push({ e: I.e, n: I.n, out: 160, hl: L / 2 + .15, hw: W / 2 + .15, top: .16, walk: 1 });
+    if (W > 4){   // isola centrale: pensilina lunga grigia con le vetrate (come nella foto dall'alto) e alberelli
+      const Lc = L - 6; for (let x = -Lc / 2; x <= Lc / 2 + .01; x += 5){ cyl(M, x, .16, -1.4, .09, 3.3, 0x7c8388, 8); cyl(M, x, .16, 1.4, .09, 3.3, 0x7c8388, 8); }
+      box(M, 0, 3.4, 0, Lc + 1.2, .22, 4.6, 0x9aa0a4); box(M, 0, 3.32, 0, Lc + 1.2, .1, 4.7, 0x0f7a46);
+      for (let x = -Lc / 2 + 2.5; x < Lc / 2; x += 10){ box(M, x, .16, 1.1, 2.2, .45, .5, 0x7a5a3a); box(M, x, .6, 1.3, 2.2, .45, .08, 0x7a5a3a); box(M, x + 2.3, .16, -1.6, .3, 1.9, .5, 0xf2f2ee); box(M, x + 2.3, 1.3, -1.36, .28, .6, .02, 0x1b2733); }
+      [-L / 2 + 2, L / 2 - 2].forEach(x => { cyl(M, x, .16, 0, .18, 2.2, 0x5b4330, 6); const t = new T.IcosahedronGeometry(1.8, 1); t.scale(1, .9, 1); t.translate(x, 3.6, 0); put(t, M, 0x3f6e2e); }); }
+    else {   // pensiline piccole col tetto verde (foto 3)
+      for (let x = -L / 2 + 4; x < L / 2 - 3; x += 14){ [-2, 2].forEach(dx => cyl(M, x + dx, .16, -.9, .06, 2.6, 0x3a3f44, 6)); box(M, x, 2.76, -.4, 5, .14, 1.9, 0x2f7a44); box(M, x, .16, -1.1, 4.6, 1.9, .04, 0xbfe0ee); box(M, x, .16, -.2, 3, .45, .45, 0x6a4a2a); } }
+    // autobus fermi lungo l'isola, dal lato della corsia (a est), non tutti i posti pieni
+    const slots = Math.floor((L - 2) / 14);
+    for (let j = 0; j < slots; j++){ if ((ii * 7 + j * 3) % 5 === 4) continue; const s = -L / 2 + 7.5 + j * 14, off = W / 2 + 1.9;
+      const e = I.e + ux * s + px * off, n = I.n + uy * s + py * off, liv = ["actv", "arancio", "actv", "atvo", "actv", "arancio"][(bi++) % 6];
+      bus(e, n, rot + ((j + ii) % 2 ? 0 : Math.PI), liv, liv === "atvo" ? 12.4 : 12); } });
+  // tram T1 al capolinea (lungo il binario di OSM, dall'ultima fermata verso la strada): 4 moduli bianchi con la fascia rossa, pantografo, linea aerea
+  { const P = PZR.tram, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
+    const at = s => { let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const a = P[i - 1], b = P[i], t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1); return { e: a[0] + (b[0] - a[0]) * t, n: a[1] + (b[1] - a[1]) * t, h: Math.atan2(b[0] - a[0], b[1] - a[1]) }; };
+    const ML = 7.9;
+    for (let k = 0; k < 4; k++){ const p = at(1.2 + k * (ML + .35) + ML / 2), ang = Math.PI / 2 - p.h, M = m4(E(p.e), Z(p.n), ang), W = 2.2;
+      box(M, 0, .3, 0, ML, 2.55, W, 0xf4f4f2); box(M, 0, 1.3, 0, ML - .6, 1.1, W + .02, 0x18222c); box(M, 0, .3, 0, ML + .02, .42, W + .03, 0xc8201e); box(M, 0, 2.85, 0, ML - .4, .18, W - .3, 0xd9d9d9);
+      if (k === 0){ box(M, -ML / 2 - .5, .35, 0, 1, 2.3, W - .2, 0xf4f4f2); box(M, -ML / 2 - .99, 1.1, 0, .04, 1.4, W - .4, 0x18222c); box(M, -ML / 2 - .99, .5, 0, .05, .25, W - .3, 0xc8201e); }   // muso verso la fine del binario
+      if (k === 3){ box(M, ML / 2 + .5, .35, 0, 1, 2.3, W - .2, 0xf4f4f2); box(M, ML / 2 + .99, 1.1, 0, .04, 1.4, W - .4, 0x18222c); }
+      if (k === 1){ box(M, 0, 3.05, 0, 1.6, .1, .3, 0x333333); box(M, .3, 3.15, 0, .08, .8, 1.4, 0x333333); box(M, .3, 3.95, 0, .3, .05, 1.6, 0x333333); }   // pantografo
+      [-ML / 2 + 1.2, ML / 2 - 1.2].forEach(x => [-1, 1].forEach(sd => cyl(M, x, .35, sd * .85, .35, .25, 0x111111, 10, Math.PI / 2)));
+      slabs.push({ e: p.e, n: p.n, out: (p.h * 180 / Math.PI + 360) % 360, hl: ML / 2 + .5, hw: W / 2 + .1, top: 3 }); }
+    for (let s = 0; s < 40; s += 0.5){ const p = at(s); box(null, E(p.e) - .06, .035, Z(p.n) - .06, .12, .01, .12, 0xb8bcc0); }   // rotaia di guida centrale
+    for (let s = 3; s < 40; s += 12){ const p = at(s), q = { e: p.e + Math.cos(p.h) * 3.4, n: p.n - Math.sin(p.h) * 3.4 }; cyl(null, E(q.e), 0, Z(q.n), .14, 6.4, 0x5c6268, 8);
+      const M = m4(E(q.e), Z(q.n), Math.PI / 2 - p.h); box(M, 0, 6, -1.7, .12, .12, 3.4, 0x5c6268); }
+    { const pts = []; for (let s = 0; s <= 40; s += 2){ const p = at(s); pts.push(new T.Vector3(E(p.e), 4.1, Z(p.n))); } G.add(new T.Line(new T.BufferGeometry().setFromPoints(pts), new T.LineBasicMaterial({ color: 0x222222 }))); }
+    // banchina del tram (a est del binario)
+    { const p = at(10), M = m4(E(p.e + Math.cos(p.h) * 2.3), Z(p.n - Math.sin(p.h) * 2.3), Math.PI / 2 - p.h); box(M, 0, 0, 0, 30, .28, 2.6, 0xd8d4cc); box(M, 0, .28, .8, 26, 2.6, .05, 0xbfe0ee); box(M, 0, 2.9, .4, 26, .12, 2, 0x2f7a44); } }
+  // macchine nel parcheggio lungo il Rio Terà Sant'Andrea: di traverso ai due lati della corsia, colori veri (tante bianche e grigie)
+  { const A = PZR.aisle, carC = [0xf2f2f2, 0x9aa0a6, 0x1d1d1f, 0xf2f2f2, 0x5b6168, 0xc62828, 0x1e3a8a, 0xdcdcdc, 0x2e7d32, 0x8a6d4a, 0xf2f2f2, 0x34495e];
+    let ci = 0;
+    for (let i = 1; i < A.length; i++){ const [ae, an] = A[i - 1], [be, bn] = A[i], L = Math.hypot(be - ae, bn - an), dx = (be - ae) / L, dy = (bn - an) / L;
+      for (let s = 1.5; s < L - 1; s += 2.6) [-1, 1].forEach(sd => { const e = ae + dx * s - dy * sd * 4.1, n = an + dy * s + dx * sd * 4.1; if (!pzrPip(PZR.lot, e, n) || (ci * 7) % 9 === 4){ ci++; return; }
+        const ang = Math.atan2(dx, dy) + (sd > 0 ? Math.PI / 2 : -Math.PI / 2), M = m4(E(e), Z(n), Math.PI / 2 - ang), c = carC[(ci++) % carC.length], suv = ci % 5 === 0;
+        box(M, 0, .25, 0, 4.3, suv ? .95 : .7, 1.8, c); box(M, -.2, suv ? 1.2 : .95, 0, suv ? 2.6 : 2.1, .55, 1.62, 0x1c2733); box(M, -.2, suv ? 1.74 : 1.49, 0, suv ? 2.5 : 2, .06, 1.6, c);
+        [1.35, -1.35].forEach(x => [-1, 1].forEach(sd2 => cyl(M, x, .32, sd2 * .82, .32, .22, 0x111111, 10, Math.PI / 2)));
+        slabs.push({ e, n, out: (ang * 180 / Math.PI + 360) % 360, hl: 2.2, hw: .95, top: suv ? 1.8 : 1.5 }); }); }
+    // qualche macchina e un taxi che entrano dalla strada del ponte
+    [[.32, 0xf2f2f2], [.45, 0x1d1d1f], [.58, 0xffffff]].map(([t, c]) => [-22.3 - 48.9 * t, 44.3 - 63.7 * t, c]).forEach(([e, n, c], i) => { const ang = Math.atan2(-49, -64), M = m4(E(e), Z(n), Math.PI / 2 - ang);
+      box(M, 0, .25, 0, 4.4, .72, 1.82, c); box(M, -.2, .97, 0, 2.2, .55, 1.64, 0x1c2733); box(M, -.2, 1.52, 0, 2.1, .06, 1.62, c); [1.35, -1.35].forEach(x => [-1, 1].forEach(sd2 => cyl(M, x, .32, sd2 * .82, .32, .22, 0x111111, 10, Math.PI / 2)));
+      slabs.push({ e, n, out: (ang * 180 / Math.PI + 360) % 360, hl: 2.25, hw: .95, top: 1.6 }); }); }
+  // strisce pedonali tra le isole (in fondo, verso sud) e linee gialle delle fermate
+  islands.forEach(I => { const s = -I.L / 2 - 4; for (let k = -4; k <= 4; k++){ const e = I.e + ux * s + px * (k * .9 + 5.5), n = I.n + uy * s + py * (k * .9 + 5.5); box(m4(E(e), Z(n), rot), 0, .035, 0, 3, .01, .45, 0xf2f2ee); }
+    const M = m4(E(I.e + px * 3.6), Z(I.n + py * 3.6), rot); box(M, 0, .035, 0, I.L - 2, .01, .12, 0xf2c200); });
+  // lampioni alti a due bracci e aiuola tonda (foto 2)
+  [[-20, 25], [10, 45], [40, 20], [45, -30], [15, -45], [-25, -30], [-5, 0], [25, 5]].forEach(([e, n]) => { if (!pzrPip(PZR.poly, e, n)) return; cyl(null, E(e), 0, Z(n), .12, 10, 0x6c7278, 8);
+    const M = m4(E(e), Z(n), 0); box(M, 0, 9.8, 0, 2.6, .1, .1, 0x6c7278); [-1.3, 1.3].forEach(x => box(M, x, 9.6, 0, .6, .18, .35, 0xe8e8e0)); slabs.push({ e, n, out: 0, hl: .2, hw: .2, top: 10, climb: "pole" }); });
+  { const e = 30, n = -44; cyl(null, E(e), 0, Z(n), 2.6, .45, 0xd6d1c6, 24); cyl(null, E(e), .45, Z(n), 2.4, .08, 0x4e7a32, 24);
+    for (let i = 0; i < 9; i++){ const a = i / 9 * Math.PI * 2, t = new T.IcosahedronGeometry(.55, 0); t.translate(E(e) + Math.cos(a) * 1.5, .9, Z(n) + Math.sin(a) * 1.5); put(t, null, 0x3d6b2c); }
+    const t = new T.IcosahedronGeometry(.9, 1); t.translate(E(e), 1.2, Z(n)); put(t, null, 0x4f8a35); slabs.push({ e, n, out: 0, hl: 2.6, hw: 2.6, top: .5 }); }
+  const geo = ptMerge(T, parts, [["position", 3], ["normal", 3], ["color", 3]]); parts.forEach(g => g.dispose());
+  const mesh = new T.Mesh(geo, new T.MeshLambertMaterial({ vertexColors: true })); G.add(mesh);
+  // posizione nel livello sal3d
+  G.position.set(vdE(PZR.O.lng), 0, -vdN(PZR.O.lat));
+  PZR.slabs = slabs.map(s => { const p = pzrLL(s.e, s.n); return s.walk ? { lat: p.lat, lng: p.lng, out: s.out, hl: s.hl, hw: s.hw, bot: -.4, top: s.top, pzr: 1 }
+    : s.climb ? { lat: p.lat, lng: p.lng, out: 0, hl: s.hl, hw: s.hw, bot: 0, top: s.top, climb: "pole", pzr: 1 }
+    : { lat: p.lat, lng: p.lng, out: s.out, hl: s.hl, hw: s.hw, bot: 0, top: s.top, hard: 1, pzr: 1 }; });
+  return G; }
+function pzrTick(){
+  if (!map || !SAL.T || !SAL.scene) return;
+  if (PZR.g){ if (PZR.g.parent !== SAL.scene){ SAL.scene.add(PZR.g); SAL.O = SAL.O || SAL_O; SAL.any = true; }
+    const gp = window.CV_GTV && window.CV_GTV.pos; if (gp){ const d = Math.hypot((gp.lat - PZR.O.lat) * 111320, (gp.lng - PZR.O.lng) * pzrKx()), near = d < 700;
+      PZR.g.visible = d < 1800; if (near !== PZR.at){ PZR.at = near; try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.pzr).concat(near ? PZR.slabs : []); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){} } }
+    return; }
+  if (map.getZoom() < 13.5) return;
+  try{ PZR.g = pzrBuild(); SAL.scene.add(PZR.g); SAL.O = SAL.O || SAL_O; SAL.any = true; map.triggerRepaint(); }catch(e){ console.warn("piazzale roma", e); PZR.g = new SAL.T.Group(); }
 }
 /* ---------- Isola di San Giorgio Maggiore in 3D (dalle 4 foto di Pietro + piante e altezze di OpenStreetMap) ----------
    dati/sgiorgio.json: b = [colore, altezza, base, tetto, anello lat/lng] (parti degli edifici OSM con altezze vere: chiesa c, monastero m,
