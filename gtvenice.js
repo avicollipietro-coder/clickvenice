@@ -320,6 +320,9 @@ const UI_CSS = `
   #shipLift button i{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:#fff;color:#0e2a4a;font:900 13px/1 system-ui;font-style:normal}
   #shipLift button.on{background:#1b7a3a;border-color:#fff}
   #shipLift button.x{justify-content:center;height:34px;margin-top:4px;border-color:rgba(255,255,255,.35);color:rgba(255,255,255,.8)}
+  html.gtvSky #btns, html.gtvSky #wbar, html.gtvSky #ammo, html.gtvSky #bBoard, html.gtvSky #bLoot, html.gtvSky #bTalk, html.gtvSky #bGun, html.gtvSky #xhair, html.gtvSky #cruise{display:none!important}
+  #skyAlt{display:none;position:fixed;z-index:5;left:50%;top:calc(14px + var(--safe-t, 0px));transform:translateX(-50%);padding:6px 16px;border-radius:99px;background:rgba(10,14,22,.72);color:#fff;font:italic 900 16px/1 system-ui;letter-spacing:.06em;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+  #skyAlt::before{content:"ALTEZZA ";font-size:11px;opacity:.75}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 `;
 const UI_HTML = `
@@ -572,6 +575,7 @@ const layer = {
     cam.projectionMatrix = new THREE.Matrix4().fromArray(mm).multiply(l); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     const t0 = performance.now(); renderer.resetState(); renderer.render(scene, cam);
     if (FP.on && S.gun && GUN.vm){ renderer.clearDepth(); renderer.render(VM.scene, VM.cam); }
+    if (SKY.on && SKY.scene){ renderer.clearDepth(); renderer.render(SKY.scene, SKY.cam); }
     PERF.me += performance.now() - t0;
   }
 };
@@ -675,7 +679,7 @@ new GLTFLoader().load("gtvenice/avatar.glb?v=1", async g => {
 
 let playing = false;
 $("#cred").onclick = () => $("#load").classList.toggle("cred");
-$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
+$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; if (!BR.on) try{ skyStart(); }catch(e){ console.warn("lancio", e); } setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
@@ -1442,6 +1446,83 @@ function houseExit(){ HOUSE.in = false; if (HOUSE.v0){ S.zoom = HOUSE.v0.z; S.pi
 // sagome nascoste nella mappa (cantiere Selva, casa quando sei dentro): un solo elenco per salHideBase di app.js
 const GTVH = {};
 function hideApply(){ window.GTV_HIDE = [].concat(...Object.values(GTVH).filter(Boolean)); try{ if (typeof salHideBase === "function") salHideBase(); }catch(e){} }
+/* ---------- Lancio col paracadute a ogni inizio partita (come Fortnite; richiesta di Pietro) ----------
+   «Gioca» (non in Battle Royale): il personaggio parte a `SKY.H0` m sopra il centro di Venezia (Rialto) in caduta libera, a pancia in giù;
+   levetta = planare nella direzione voluta (relativa alla visuale), avanti tutta = picchiata più veloce. A `SKY.OPEN` m dal suolo (200) si apre da solo
+   il paracadute (vela a cassoni a strisce): scende piano e plana, la levetta lo guida. Atterra sul primo piano che trova (strada, tetto, ponte) o in acqua (a nuoto).
+   Disegno: la mappa si vede dalla quota vera (telecamera di MapLibre in alto, `skyCam`); il personaggio e la vela stanno in una scena a parte (`SKY.scene`)
+   disegnata sopra con una telecamera che guarda dallo stesso punto, perché a quelle quote il piano vicino di MapLibre (~1/50 della distanza) taglierebbe il personaggio. */
+const SKY = { on: false, done: false, H0: 900, OPEN: 200, alt: 0, vz: 0, v: 0, chute: 0, open: false, scene: null, cam: null, canopy: null,
+  C: { lat: 45.43805, lng: 12.33586 }, F: 60 };
+function skyCanopy(){
+  const G = new THREE.Group(), cols = [0xe8721c, 0xf4f1e8, 0xc8201e, 0xf4f1e8, 0xe2b23a, 0xf4f1e8, 0xe8721c];
+  const R = 4.2, span = 7, n = cols.length, th = 1.35;   // vela ad arco: 7 m di apertura, cassoni a strisce dei colori di Venezia
+  cols.forEach((c, i) => { const g = new THREE.CylinderGeometry(R, R, span / n, 18, 1, true, -th / 2, th); g.rotateZ(Math.PI / 2); g.rotateX(-Math.PI / 2);
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: c, side: THREE.DoubleSide })); m.position.x = -span / 2 + (i + .5) * span / n; G.add(m); });
+  // la vela (arco attorno all'asse x, colmo in alto) sta a 0 di quota: il centro dell'arco è R più sotto
+  G.children.forEach(m => { m.position.y = -R; m.scale.z = .45; });   // profilo ribassato (corda ~3 m)
+  const pts = []; for (let i = 0; i <= 6; i++){ const x = -span / 2 + i * span / 6, y = -R + R * Math.cos(th / 2) * .98; [-1, 1].forEach(s => { pts.push(new THREE.Vector3(x, y - .02, s * .55)); pts.push(new THREE.Vector3(x * .08, -3.6, s * .12)); }); }
+  const lines = new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2a2a2a, transparent: true, opacity: .7 }));
+  G.add(lines);
+  return G; }
+function skyInit(){
+  if (SKY.scene) return; SKY.scene = new THREE.Scene(); SKY.scene.add(new THREE.HemisphereLight(0xffffff, 0x7a8a96, 2.2)); const d = new THREE.DirectionalLight(0xfff4e0, 1.6); d.position.set(-30, 60, 40); SKY.scene.add(d);
+  SKY.cam = new THREE.PerspectiveCamera(SKY.F, 1, .05, 200); SKY.canopy = skyCanopy(); SKY.canopy.rotation.order = "YXZ"; SKY.canopy.visible = false; SKY.scene.add(SKY.canopy);
+  const el = document.createElement("div"); el.id = "skyAlt"; (document.querySelector(".gtvUI") || document.body).appendChild(el); }
+function skyStart(){
+  try{ skyInit(); }catch(e){ console.warn("lancio", e); return; }
+  const a = Math.random() * 360, r = Math.random() * 120, p = gmOff(SKY.C, a, r);
+  S.lat = p.lat; S.lng = p.lng; S.hdg = S.yaw = 140; S.fl = 0; S.y = S.vy = 0; S.v = 0; S.cruise = null; S.swim = false; S.cl = null; S.camT = 0;
+  if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; S.cam.z = 0; }
+  SKY.on = true; SKY.alt = SKY.H0; SKY.vz = 40; SKY.v = 0; SKY.chute = 0; SKY.open = false; SKY.scene.add(man); man.position.set(0, 0, 0); blob.visible = false;
+  WATER.lat = 1e3; WATER.tried = false; document.documentElement.classList.add("gtvSky");
+  try{ map.jumpTo({ center: [S.lng, S.lat], zoom: 14, pitch: 40, bearing: S.yaw }); }catch(e){}
+  hint("Caduta libera sopra Venezia: levetta per planare dove vuoi atterrare, avanti tutta per scendere più svelto", 4200);
+}
+function skyLand(f){
+  SKY.on = false; SKY.done = true; scene.add(man); man.position.set(0, 0, 0); man.scale.setScalar(MAN_K); blob.visible = true;
+  model.rotation.x = 0; model.position.set(0, 0, 0); SKY.canopy.visible = false; $("#skyAlt").style.display = "";
+  document.documentElement.classList.remove("gtvSky");
+  S.fl = f; S.y = S.vy = 0; S.v = Math.min(SKY.v, 3); S.camE = f; S.chMode = null; S.tpA = -2; SKY.v = 0;
+  try{ rig.landed(); }catch(e){} MIS.bootT = performance.now();
+  if (navigator.vibrate) try{ navigator.vibrate(25); }catch(e){}
+  hint(inWater(S) ? "Atterrato in acqua: nuota fino alla riva o a una barca" : "Atterrato a Venezia. Buon divertimento!", 2600);
+}
+// fisica del lancio: caduta libera (planata fino a 24 m/s, 40-62 m/s in giù), poi paracadute (7 m/s in giù, 4-11 m/s avanti)
+function skyTick(dt, ix, iy){
+  const mag = Math.min(1, Math.hypot(ix || 0, iy || 0)), want = mag > .12 ? (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360 : S.hdg;
+  if (!SKY.open && SKY.alt <= SKY.OPEN){ SKY.open = true; SKY.canopy.visible = true; hint("Paracadute aperto: guidalo con la levetta", 2600); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){} }
+  if (SKY.open) SKY.chute = Math.min(1, SKY.chute + dt / .9);
+  const turn = (SKY.open ? 95 : 170) * dt; if (mag > .12) S.hdg = (S.hdg + Math.max(-turn, Math.min(turn, angDiff(S.hdg, want))) + 360) % 360;
+  const fwd = mag > .12 ? Math.max(0, Math.cos(angDiff(S.hdg, want) * Math.PI / 180)) * mag : 0;
+  const vzT = SKY.open ? 7 - 1.5 * fwd : 40 + 22 * Math.max(0, iy || 0) * (mag > .12 ? 1 : 0), vT = SKY.open ? 4 + 7 * fwd : 24 * fwd;
+  SKY.vz += (vzT - SKY.vz) * Math.min(1, dt * (SKY.open ? 1.6 : .9)); SKY.v += (vT - SKY.v) * Math.min(1, dt * (SKY.open ? 1.2 : 1.6));
+  if (SKY.v > .01){ const q = gmOff(S, S.hdg, SKY.v * dt); S.lat = q.lat; S.lng = q.lng; }
+  SKY.alt -= SKY.vz * dt;
+  // a terra: il piano più alto sotto i piedi (tetti e ponti compresi); tessera non pronta = suolo
+  if (SKY.alt < 80){ let f = 0; try{ const g = floorAt(S, SKY.alt); if (g !== undefined) f = g; }catch(e){} if (SKY.alt <= f + .02){ skyLand(f); return; } }
+  else if (SKY.alt <= 0){ skyLand(0); return; }
+  // posa: in caduta libera a pancia in giù (corpo orizzontale centrato), col paracadute appeso in verticale sotto la vela
+  const k = SKY.chute, a = (1 - k) * 1.45 - .18 * fwd * (1 - k), cy = .9;
+  model.rotation.x = a; model.position.set(0, (1 - k) * (1 - cy * Math.cos(a)), (1 - k) * -cy * Math.sin(a));
+  man.rotation.set(0, Math.PI - S.hdg * Math.PI / 180, 0); man.position.set(0, 0, 0);
+  if (SKY.canopy.visible){ const s = .25 + .75 * Math.min(1, k * 1.2); SKY.canopy.scale.set(s, s, s); SKY.canopy.position.set(0, 1.25 + 3.6 * s + .2, 0);
+    SKY.canopy.rotation.set(-.08 * (1 + fwd), Math.PI - S.hdg * Math.PI / 180, Math.max(-.35, Math.min(.35, -(S.turn || 0) * .004))); }
+  const el = $("#skyAlt"); if (el){ el.style.display = "block"; const t = Math.max(0, Math.round(SKY.alt)) + " m"; if (el.textContent !== t) el.textContent = t; }
+}
+// telecamera del lancio: dietro e sopra il personaggio, guarda in giù (55° in caduta libera, 30° col paracadute); la mappa dalla quota vera
+function skyCam(){
+  const d2r = Math.PI / 180, H = map.transform.height || innerHeight, W = map.transform.width || innerWidth, cl = Math.cos(S.lat * d2r), k = SKY.chute;
+  const dl = (55 - 25 * k) * d2r, Dist = 7 + 5 * k, tgtY = MAN_K * (1 + 1.6 * k), F = SKY.F;
+  if (Math.abs((S.chF || 0) - F) > .05){ S.chF = F; try{ const tr = map.transform; tr._fov = F * d2r; tr._calcMatrices(); }catch(e){} }
+  const hc = SKY.alt + tgtY + Dist * Math.sin(dl), back = Dist * Math.cos(dl), Dc = hc / Math.sin(dl);
+  const cpos = gmOff(S, (S.yaw + 180) % 360, back), ctr = gmOff(cpos, S.yaw, hc / Math.tan(dl));
+  const z = Math.min(24, Math.log2(H / 2 / (Math.tan(F / 2 * d2r) * Dc) * 40075016.7 * cl / 512));
+  // la stessa telecamera nella scena del personaggio (origine = il personaggio a terra di quota)
+  const C = SKY.cam, dir = new THREE.Vector3(Math.cos(dl) * Math.sin(S.yaw * d2r), -Math.sin(dl), -Math.cos(dl) * Math.cos(S.yaw * d2r));
+  C.fov = F; C.aspect = W / H; C.updateProjectionMatrix(); C.position.set(0, tgtY, 0).addScaledVector(dir, -Dist); C.lookAt(0, tgtY, 0);
+  return { center: [ctr.lng, ctr.lat], bearing: S.yaw, pitch: 90 - dl / d2r, zoom: z };
+}
 /* ---------- Traghetto ormeggiato alla Stazione Marittima, vicino alla nave da crociera (modello «Viking Line M/S Viking Grace (2013)»
    di FHA_studios, Sketchfab, CC BY 4.0: la fonte va mostrata; scritte e logo della compagnia nascosti) ----------
    Fuori: app.js (`NAVE2`, navi/traghetto.glb, 218 × 31,5 m). Qui gli interni, come la casa: dalla passerella sulla banchina «Sali sul traghetto»,
@@ -3110,7 +3191,7 @@ function segX(a, b, c, d){ const r = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1
 function segD(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
 function misTick(dt, now){
   if (BR.on) return;
-  if (!MIS.on){ if (playing && !MIS.offered && !MIS.done.rimozione && now - (MIS.bootT || (MIS.bootT = now)) > 6000 && !S.boat && !S.swim && !RESC.st) misOffer(); return; }
+  if (!MIS.on){ if (playing && !MIS.offered && !MIS.done.rimozione && now - (MIS.bootT || (MIS.bootT = now)) > 6000 && !SKY.on && !S.boat && !S.swim && !RESC.st) misOffer(); return; }
   if (MIS.st === "load"){
     if (now - MIS.t0 > 25000){ misFail("la zona non si è caricata"); return; }
     if (bits(S) === null || typeof computeRoute !== "function") return;
@@ -3702,7 +3783,7 @@ setInterval(() => { if (styled) tilesBuild();
   const bD = S.boat ? 60 : 40;
   if (styled && (!S.boat || performance.now() - BLD.t > 1200) && (!BLD.O || Math.abs((S.lat - BLD.O.lat) * 111320) > bD || Math.abs((S.lng - BLD.O.lng) * BLD.k.x) > bD || (!BLD.list.length && performance.now() - BLD.t > 3000))) bldScan();
   if (S.moored && !CRANE.built && !BR.on) craneBuild();
-  if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && (BRI.n !== BRIC.length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on) unstick(); }
+  if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && (BRI.n !== BRIC.length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on && !SKY.on) unstick(); }
   if (S.placed && !DOCK_A) DOCK_A = { lat: S.lat, lng: S.lng };
   if (S.placed && !S.moored){ try{ S.moored = moorBoats() !== false; }catch(e){ S.moored = true; console.warn(e); }
     if (S.moored && !BR.on){ try{ ownedRestore(); }catch(e){ console.warn(e); } let ld = false; try{ ld = loadGame(); }catch(e){ console.warn(e); } if (!ld){ INV.engs.forEach(E => { if (E.on && E.on[0] !== "h") E.on = null; }); INV.lifts.forEach(L => { if (L.on && L.on[0] !== "h") L.on = null; }); LIFT_V++; invSave();   /* partita nuova: le barche della darsena tornano al posto col loro motore, i motori comprati montati lì tornano in magazzino */ let dars = false; try{ dars = sessionStorage.getItem("gtv_dars") === "1"; sessionStorage.removeItem("gtv_dars"); }catch(_){} } invLevel(); lvShow(); if (S.wp) setTimeout(routeTo, 1200); } } }, 700);
@@ -4156,7 +4237,7 @@ function snipeTick(dt, now, on){
     SNIPE.shell.visible = true; SNIPE.shell.position.set(S0.x + tt * 1.2, S0.y + tt * 1.4 - 4.9 * tt * tt, S0.z + tt * .2); SNIPE.shell.rotation.set(tt * 25, 0, tt * 18); if (tt > .55){ SNIPE.sh = null; SNIPE.shell.visible = false; } }
 }
 /* tocco sullo schermo senza trascinare: spara (con la pistola) o pugno */
-function tapAction(){ if (!playing || S.boat || S.car || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
+function tapAction(){ if (!playing || SKY.on || S.boat || S.car || S.pass || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) S.hdg = S.yaw; punchNow(); } }
 function shoot(){
   if (!playing) return;
   if (S.boat || S.car || S.cl || RESC.st === "ride") return;
@@ -4359,7 +4440,7 @@ function step(now){
       if (S.fwdT > .8 && !S.cruise){ S.cruise = { v: 1, rel: false }; if (navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(e){} } }
     else if (!S.cruise) S.fwdT = 0;
     const on = !!(S.cruise && S.cruise.rel); if (on !== S.cruiseOn){ S.cruiseOn = on; $("#cruise").classList.toggle("on", on); } }
-  const mag = playing && !S.boat && !S.car && !S.pass ? Math.min(1, Math.hypot(ix, iy)) : 0, running = (S.runBtn || S.keys.run) && mag > .2;
+  const mag = playing && !SKY.on && !S.boat && !S.car && !S.pass ? Math.min(1, Math.hypot(ix, iy)) : 0, running = (S.runBtn || S.keys.run) && mag > .2;
   // levetta poco spinta = cammina, tutta spinta = corsa, tasto Corri = scatto (tastiera: cammina, Maiusc = scatto)
   const keyb = S.keys.f || S.keys.b || S.keys.l || S.keys.r;
   let want = mag < .12 ? 0 : running ? rig.VS * 1.2 : keyb ? rig.VJ : mag < .6 ? rig.VW * Math.max(.5, mag / .6) : rig.VW + (rig.VJ - rig.VW) * Math.min(1, (mag - .6) / .3);
@@ -4395,7 +4476,7 @@ function step(now){
   // telecamera sempre alle spalle: segue la direzione del personaggio (più svelta quando ti muovi); se trascini la visuale, dopo 0,8 s torna dietro
   if (!FP.on && !T.look && now - (S.camT || 0) > 800) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
   // in acqua si nuota (non sulle passerelle, sui ponti o a bordo)
-  { const was = S.swim; S.swim = !S.boat && !S.car && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
+  { const was = S.swim; S.swim = !SKY.on && !S.boat && !S.car && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
     if (S.swim !== was){ GUN.adsOn = false; try{ wpnVis(); }catch(e){} }
     if (S.swim && !was){ S.swimY = S.swimY ?? 0; if (!S.swimHint){ S.swimHint = true; hint("Stai nuotando: avvicinati a una barca per salire a bordo", 3200); } if (navigator.vibrate) try{ navigator.vibrate(15); }catch(e){} } }
   // salto
@@ -4414,13 +4495,13 @@ function step(now){
   if (!S.boat && !S.car) man.rotation.y = Math.PI - S.hdg * Math.PI / 180;
   S.lean = (S.lean || 0) + (Math.max(-.22, Math.min(.22, S.turn * S.v * .00055)) - (S.lean || 0)) * Math.min(1, dt * 6);
   model.rotation.z = S.boat ? 0 : S.lean;
-  rig.update(dt, S.cl ? 0 : S.y > 0 ? S.v * .5 : S.v, !S.cl && S.y > .05, SPD, S.swim, S.boat ? (S.boat.helm && S.boat.helm.type === "volante" ? "volante" : "manetta") : null, S.cl ? (S.cl.st === "vault" ? "vault" : "ik") : null);
+  if (SKY.on) rig.update(dt, 0, SKY.chute < .5, SPD, false, SKY.chute >= .5 ? "manetta" : null, null); else rig.update(dt, S.cl ? 0 : S.y > 0 ? S.v * .5 : S.v, !S.cl && S.y > .05, SPD, S.swim, S.boat ? (S.boat.helm && S.boat.helm.type === "volante" ? "volante" : "manetta") : null, S.cl ? (S.cl.st === "vault" ? "vault" : "ik") : null);
   model.position.y = S.y + rig.lift;
   S.swimY = (S.swimY || 0) + ((S.swim ? WL + SWIM_Y : 0) - (S.swimY || 0)) * Math.min(1, dt * 6);
   if (!S.boat){ const gy = S.cl ? 0 : S.fl > .2 ? .04 : onPier(S) ? .1 : S.swimY + (S.swim ? Math.sin(now / 420) * .03 : 0); man.position.y = S.fl + gy;
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
   fpSet(fpActive()); document.documentElement.classList.toggle("gtvArmed", !!S.gun); wbarUpd();
-  blob.visible = !FP.on && !S.boat && !S.car && !S.swim && !(S.cl && S.cl.st !== "vault");
+  blob.visible = !SKY.on && !FP.on && !S.boat && !S.car && !S.swim && !(S.cl && S.cl.st !== "vault");
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); if (BR.on) brTick(dt, now); stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
   { const T0 = performance.now(); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); try{ navLightsTick(now); }catch(e){} bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now);
@@ -4432,9 +4513,10 @@ function step(now){
   S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
-  { const tp = !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !S.boat && !S.car && !S.pass && !S.cl; { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
+  { const tp = !SKY.on && !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !S.boat && !S.car && !S.pass && !S.cl; { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
     if (tp !== !!S.tpOn){ S.tpOn = tp; document.documentElement.classList.toggle("gtvTP", tp); if (tp) $("#xhair").style.top = ((TP.yS ?? .5) * 100).toFixed(2) + "%"; } }
-  if (FP.on) camSet(fpCam(), now);
+  if (SKY.on){ skyTick(dt, ix, iy); if (SKY.on) camSet(skyCam(), now); else camSet(chaseCam(), now); }
+  else if (FP.on) camSet(fpCam(), now);
   else if (!HOUSE.in && !BIA.in && !SHIP.in) camSet(chaseCam(), now);
   else { let c = [S.cam.lng, S.cam.lat], z = S.zoom + S.cam.z;   // dentro casa e nel Biasin: visuale dall'alto di prima
     if (S.chF !== 36.87){ S.chF = 36.87; S.chMode = null; try{ map.transform.fov = 36.87; }catch(e){} }
@@ -4821,7 +4903,7 @@ function moorBoats_(){
   // partita nuova: si parte sul pontile centrale, guardando lungo il pontile (anche punto d'arrivo del tasto DARSENA)
   { const F = fingers[1], p = gmOff(F.pa, F.out, 14); DARS_P = { lat: p.lat, lng: p.lng, h: F.out }; }
   // ogni partita (anche con un salvataggio) comincia qui, nello stesso punto e con la stessa visuale del tasto DARSENA (richiesta di Pietro)
-  if (!BR.on){ S.lat = DARS_P.lat; S.lng = DARS_P.lng; S.hdg = S.yaw = DARS_P.h; S.fl = 0; S.y = S.vy = 0; S.camT = 0; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } WATER.lat = 1e3; WATER.tried = false; }
+  if (!BR.on && !SKY.on && !SKY.done){ S.lat = DARS_P.lat; S.lng = DARS_P.lng; S.hdg = S.yaw = DARS_P.h; S.fl = 0; S.y = S.vy = 0; S.camT = 0; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } WATER.lat = 1e3; WATER.tried = false; }
   try{ gondDarsena(); }catch(e){ console.warn(e); }
   return true;
 }
@@ -5682,7 +5764,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { BRX: () => BR, SHIP, shipEnter, shipExit, shipGo, shipBuildDeck, shipLocal, shipBlocked, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { BRX: () => BR, SKY, skyStart, skyLand, SHIP, shipEnter, shipExit, shipGo, shipBuildDeck, shipLocal, shipBlocked, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
