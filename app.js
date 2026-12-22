@@ -2909,7 +2909,7 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
-  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} }, 2000); }   // nave da crociera alla Marittima
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } }, 2000); }   // nave da crociera alla Marittima
   if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
@@ -17725,6 +17725,142 @@ function nave2Tick(){
     NAVE2.g = P; if (window.GTV_SHIP_IN) P.visible = false; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
     try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave2).concat([{ lat: NAVE2.lat, lng: NAVE2.lng, out: NAVE2.h, hl: 108, hw: 15.8, bot: -7.6, top: 12, hard: 1, nave2: 1 }]); }catch(e){}
   }).catch(e => { console.warn("traghetto", e); setTimeout(() => { NAVE2.loading = false; }, 30000); });
+}
+/* ---------- Ponte della Libertà in 3D (dalle 4 foto di Pietro): ponte ferroviario (1846) e ponte stradale (1933) affiancati, ~3,6 km di arcate in mattoni ----------
+   Asse della ferrovia = `ponte` di dati/binari.json (da Venezia a Mestre, rotta ~308,7°); il ponte stradale sta subito a sud-ovest (affiancato, 17,5 m dall'asse)
+   e verso Venezia si stacca e piega verso Piazzale Roma (curva fino all'inizio della strada OSM «Ponte della Libertà», 45.44044/12.315996, rotta 326°).
+   Ogni arcata (campata `LIB.B` 12 m: pila 2 m, luce 10 m ad arco ribassato) è un'istanza: mattoni (pile con le lesene, arco, parapetti), pietra d'Istria
+   (basamenti a filo d'acqua, imposte, cornice sotto il parapetto, copertina), piano (binari col pietrisco / strada con le corsie e il tram).
+   Portali della linea elettrica sulla ferrovia ogni 5 arcate, lampioni sulla strada ogni 3, piazzale alberato a metà, bastione tondo in mattoni verso Piazzale Roma.
+   Agli estremi il piano scende fino a 0,35 m (rampe). Nel gioco: lastre del piano (`lib`) e pile solide (`hard`) entro ~450 m da te in `window.SAL_SLABS`. */
+const LIB = { chunks: [], B: 12, P: 2, deck: 4, spring: .3, rise: 2.9, low: -2.5, g: null, loading: false, bays: [], slabAt: null, slabV: 0 };
+const LIB_ROAD0 = { lat: 45.44044, lng: 12.315996, h: 326 };
+function libLine(pts){ const P = pts.map(([la, lo]) => [vdE(lo), vdN(la)]), cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, cum, L: cum[cum.length - 1] }; }
+function libAt(Ln, s){ const { P, cum } = Ln; let i = 1; while (i < P.length - 1 && cum[i] < s) i++; const a = P[i - 1], b = P[i], t = Math.max(0, Math.min(1, (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1)));
+  return { e: a[0] + (b[0] - a[0]) * t, n: a[1] + (b[1] - a[1]) * t, h: (Math.atan2(b[0] - a[0], b[1] - a[1]) * 180 / Math.PI + 360) % 360 }; }
+const libOff = (p, d) => { const r = (p.h + 90) * Math.PI / 180; return { e: p.e + Math.sin(r) * d, n: p.n + Math.cos(r) * d, h: p.h }; };   // d > 0 = a destra (verso nord-est)
+function libTex(kind){
+  const T = SAL.T, c = document.createElement("canvas"); let s = kind.length * 977 + 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647, x = c.getContext("2d");
+  if (kind === "mattoni"){ c.width = 256; c.height = 256; x.fillStyle = "#8a4a32"; x.fillRect(0, 0, 256, 256);   // 2 m × 2 m: mattoni 25 × 6,5 cm
+    for (let row = 0; row < 32; row++) for (let k = -1; k < 9; k++){ const v = r(); x.fillStyle = `rgb(${150 + v * 50 | 0},${72 + v * 30 | 0},${48 + v * 18 | 0})`; x.fillRect(k * 32 + (row % 2) * 16 + 1, row * 8 + 1, 30, 6.5); }
+    for (let i = 0; i < 60; i++){ x.fillStyle = `rgba(40,30,25,${r() * .12})`; x.fillRect(r() * 256, r() * 256, 20 + r() * 60, 8 + r() * 30); } }
+  else if (kind === "strada"){ c.width = 128; c.height = 512; const px = m => m / 20 * 512;   // v = da sud-ovest (0) a nord-est (20 m)
+    x.fillStyle = "#4a4c4f"; x.fillRect(0, 0, 128, 512); for (let i = 0; i < 1800; i++){ const v = 60 + r() * 40; x.fillStyle = `rgb(${v},${v},${v + 3})`; x.fillRect(r() * 128, r() * 512, 2, 2); }
+    x.fillStyle = "#b9b3a8"; x.fillRect(0, 0, 128, px(1.1)); x.fillStyle = "#a6493c"; x.fillRect(0, px(1.1), 128, px(1.5)); x.fillStyle = "#e9e4da"; x.fillRect(0, px(2.6), 128, 3);   // marciapiede e pista ciclabile
+    x.fillStyle = "#f2f2ee"; const dash = m => { for (let k = 0; k < 128; k += 64) x.fillRect(k, px(m) - 2, 36, 4); };
+    dash(5.85); dash(14.9); x.fillRect(0, px(9.1) - 2, 128, 4); x.fillRect(0, px(11.9) - 2, 128, 4); x.fillRect(0, px(18.2) - 2, 128, 4);
+    x.fillStyle = "#6f6c66"; x.fillRect(0, px(9.2), 128, px(2.6)); x.fillStyle = "#c9ccd0"; [9.75, 10.5, 11.25].forEach(m => x.fillRect(0, px(m) - 2, 128, 4));   // sede del tram con le rotaie
+    x.fillStyle = "#b9b3a8"; x.fillRect(0, px(18.6), 128, 512 - px(18.6)); }
+  else { c.width = 128; c.height = 512; const px = m => m / 15 * 512;   // ferrovia: 4 binari su pietrisco
+    x.fillStyle = "#6e665c"; x.fillRect(0, 0, 128, 512); for (let i = 0; i < 4000; i++){ const v = 80 + r() * 70; x.fillStyle = `rgb(${v + 8},${v},${v - 10})`; x.fillRect(r() * 128, r() * 512, 2, 2); }
+    [2.4, 5.8, 9.2, 12.6].forEach(m => { x.fillStyle = "#b8b4ac"; for (let k = 0; k < 128; k += 6.4) x.fillRect(k, px(m - 1.3), 3.2, px(2.6));   // traversine ogni 60 cm
+      x.fillStyle = "#3b3a38"; x.fillRect(0, px(m - .72) - 2, 128, 4); x.fillRect(0, px(m + .72) - 2, 128, 4); x.fillStyle = "#d8dadc"; x.fillRect(0, px(m - .72) - 1, 128, 1.5); x.fillRect(0, px(m + .72) - 1, 128, 1.5); });
+    x.fillStyle = "#8f8a82"; x.fillRect(0, 0, 128, px(.9)); x.fillRect(0, 512 - px(.9), 128, px(.9)); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; }
+// coordinate della trama dei mattoni dalla posizione (2 m per ripetizione), scelte dalla faccia: così i mattoni non si stirano su pezzi lunghi
+function libUV(g){ g.computeVertexNormals && !g.attributes.normal && g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, uv = g.attributes.uv;
+  for (let i = 0; i < p.count; i++){ const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i)), az = Math.abs(n.getZ(i));
+    if (ay > ax && ay > az) uv.setXY(i, p.getX(i) / 2, p.getZ(i) / 2); else if (ax > az) uv.setXY(i, p.getZ(i) / 2, p.getY(i) / 2); else uv.setXY(i, p.getX(i) / 2, p.getY(i) / 2); }
+  uv.needsUpdate = true; return g; }
+// geometrie di una campata larga W (x lungo il ponte −B/2…B/2, y in su, z di traverso −W/2…W/2), tutte non indicizzate con normal e uv
+function libBay(W){
+  const T = SAL.T, B = LIB.B, P = LIB.P, Sp = B - P, ys = LIB.spring, rise = LIB.rise, D = LIB.deck, lo = LIB.low, flat = g => (g.index ? g.toNonIndexed() : g);
+  const R = (Sp * Sp / 4 + rise * rise) / (2 * rise), cy = ys + rise - R, a0 = Math.asin((Sp / 2) / R);
+  const sh = new T.Shape(); sh.moveTo(-B / 2, lo); sh.lineTo(-Sp / 2, lo); sh.lineTo(-Sp / 2, ys);
+  for (let k = 0; k <= 18; k++){ const a = -a0 + 2 * a0 * k / 18; sh.lineTo(Math.sin(a) * R, cy + Math.cos(a) * R); }
+  sh.lineTo(Sp / 2, lo); sh.lineTo(B / 2, lo); sh.lineTo(B / 2, D); sh.lineTo(-B / 2, D); sh.closePath();
+  const body = new T.ExtrudeGeometry(sh, { depth: W, bevelEnabled: false }); body.translate(0, 0, -W / 2);
+  const bx = (w, h, d, x, y, z) => { const g = new T.BoxGeometry(w, h, d); g.translate(x, y, z); return flat(g); };
+  const brick = [flat(body)];
+  [-1, 1].forEach(sd => { brick.push(bx(B, 1, .45, 0, D + .5, sd * (W / 2 - .225)));   // parapetti
+    brick.push(bx(P * .7, D - ys - .4, .14, -B / 2, (D + ys + .4) / 2, sd * (W / 2 + .07))); });   // lesene sulle pile
+  brick.forEach(libUV);
+  const stone = [bx(P + .5, 1.2, W + .5, -B / 2, -.2, 0), bx(P + .22, .32, W + .22, -B / 2, ys + .16, 0)];
+  [-1, 1].forEach(sd => { stone.push(bx(B, .14, .55, 0, D + 1.07, sd * (W / 2 - .225))); stone.push(bx(B, .28, .2, 0, D - .2, sd * (W / 2 + .06))); });   // copertina e cornice sotto il parapetto
+  const deck = new T.PlaneGeometry(B, W - .9); deck.rotateX(-Math.PI / 2); deck.translate(0, D + .02, 0);
+  const at = [["position", 3], ["normal", 3], ["uv", 2]];
+  return { brick: ptMerge(T, brick, at), stone: ptMerge(T, stone, at), deck: flat(deck) }; }
+function libPortal(){   // portale della linea elettrica sopra i 4 binari (ferro grigio)
+  const T = SAL.T, g = [], bx = (w, h, d, x, y, z) => { const b = new T.BoxGeometry(w, h, d); b.translate(x, y, z); g.push(b.toNonIndexed()); }, D = LIB.deck;
+  [-1, 1].forEach(sd => { bx(.35, 8, .35, 0, D + 4, sd * 7); bx(.7, .3, .7, 0, D + .15, sd * 7); });
+  bx(.5, .6, 14.4, 0, D + 7.6, 0); bx(.12, .12, 14.4, 0, D + 7.05, 0); for (let z = -6.5; z <= 6.5; z += 1.3) bx(.08, .6, .08, 0, D + 7.3, z);
+  [-5.1, -1.7, 1.7, 5.1].forEach(z => bx(.06, 1.2, .06, 0, D + 6.4, z));
+  return ptMerge(T, g, [["position", 3], ["normal", 3]]); }
+function libLamp(){   // lampione stradale: palo alto, braccio verso la strada, testa piatta
+  const T = SAL.T, g = [], D = LIB.deck, c = new T.CylinderGeometry(.09, .14, 10, 8); c.translate(0, D + 5, 0); g.push(c.toNonIndexed());
+  const a = new T.BoxGeometry(.1, .1, 1.8); a.translate(0, D + 9.9, .9); g.push(a.toNonIndexed()); const h = new T.BoxGeometry(.32, .14, .75); h.translate(0, D + 9.82, 1.75); g.push(h.toNonIndexed());
+  return ptMerge(T, g, [["position", 3], ["normal", 3]]); }
+// tracciati: ferrovia (asse di binari.json) e strada (curva da Piazzale Roma, poi affiancata a sud-ovest)
+function libPaths(rail){
+  const R = libLine(rail.slice().reverse()), END = Math.min(R.L, 3570), JOIN = 700, OFF = -17.5, out = [];
+  const rp = [], step = 20; for (let s = 0; s <= END + 1e-6; s += step) rp.push(libAt(R, Math.min(s, END)));
+  const P0 = { e: vdE(LIB_ROAD0.lng), n: vdN(LIB_ROAD0.lat) }, J = libOff(libAt(R, JOIN), OFF), hr = LIB_ROAD0.h * Math.PI / 180, hj = J.h * Math.PI / 180;
+  const k = Math.hypot(J.e - P0.e, J.n - P0.n) * .38, C1 = [P0.e + Math.sin(hr) * k, P0.n + Math.cos(hr) * k], C2 = [J.e - Math.sin(hj) * k, J.n - Math.cos(hj) * k];
+  const road = []; for (let i = 0; i <= 40; i++){ const t = i / 40, u = 1 - t; road.push([u * u * u * P0.e + 3 * u * u * t * C1[0] + 3 * u * t * t * C2[0] + t * t * t * J.e, u * u * u * P0.n + 3 * u * u * t * C1[1] + 3 * u * t * t * C2[1] + t * t * t * J.n]); }
+  for (let s = JOIN + step; s <= END + 1e-6; s += step){ const q = libOff(libAt(R, Math.min(s, END)), OFF); road.push([q.e, q.n]); }
+  const mk = P => { const cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); return { P, cum, L: cum[cum.length - 1] }; };
+  return { rail: mk(rp.map(p => [p.e, p.n])), road: mk(road), R, END }; }
+function libBuild(rail){
+  const T = SAL.T, G = new T.Group(); G.name = "ponte-liberta"; LIB.bays = []; LIB.chunks = [];
+  const brickM = new T.MeshLambertMaterial({ map: libTex("mattoni") }), stoneM = new T.MeshLambertMaterial({ color: 0xece8de }), ironM = new T.MeshLambertMaterial({ color: 0x6d7378 });
+  const { rail: RL, road: RD, R } = libPaths(rail), m4 = new T.Matrix4(), q = new T.Quaternion(), sc = new T.Vector3(), pos = new T.Vector3(), Y = new T.Vector3(0, 1, 0);
+  const deckH = (s, L) => Math.min(LIB.deck, .35 + Math.min(s, L - s) * (LIB.deck - .35) / 130);
+  const track = (Ln, W, deckTex, kind) => {
+    const n = Math.max(1, Math.round(Ln.L / LIB.B)), len = Ln.L / n, geo = libBay(W), mats = [[geo.brick, brickM], [geo.stone, stoneM], [geo.deck, new T.MeshLambertMaterial({ map: deckTex })]];
+    const exGeo = kind === "rail" ? libPortal() : libLamp(), CH = 25;   // a pezzi di 25 arcate (~300 m): la scheda grafica salta quelli fuori vista, il gioco spegne quelli lontani
+    let ims = null, extra = null, ne = 0, ci = 0;
+    const close = () => { if (!ims) return; extra.count = ne; ims.concat([extra]).forEach(im => { im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); }); };
+    for (let i = 0; i < n; i++){ const s = (i + .5) * len, p = libAt(Ln, s), h = deckH(s, Ln.L), dy = h - LIB.deck;
+      if (i % CH === 0){ close(); const k = Math.min(CH, n - i), ch = new T.Group(); ch.userData.c = { e: p.e, n: p.n }; G.add(ch); LIB.chunks.push(ch);
+        ims = mats.map(([g, m]) => { const im = new T.InstancedMesh(g, m, k); ch.add(im); return im; });
+        extra = new T.InstancedMesh(exGeo, ironM, kind === "rail" ? Math.ceil(k / 5) + 1 : Math.ceil(k / 3) * 2 + 2); ch.add(extra); ne = 0; ci = 0; }
+      q.setFromAxisAngle(Y, (90 - p.h) * Math.PI / 180); pos.set(p.e, dy, -p.n); sc.set(len / LIB.B, 1, 1); m4.compose(pos, q, sc); ims.forEach(im => im.setMatrixAt(ci, m4)); ci++;
+      if (kind === "rail" && i % 5 === 2){ m4.compose(pos, q, new T.Vector3(1, 1, 1)); extra.setMatrixAt(ne++, m4); }
+      if (kind === "road" && i % 3 === 1) [-1, 1].forEach(sd => { const o = libOff(p, sd * (W / 2 - .3)), q2 = new T.Quaternion().setFromAxisAngle(Y, (90 - p.h + (sd > 0 ? 180 : 0)) * Math.PI / 180);
+        m4.compose(new T.Vector3(o.e, dy, -o.n), q2, new T.Vector3(1, 1, 1)); extra.setMatrixAt(ne++, m4); });
+      const lat = SAL_O.lat + p.n / VD_KY, lng = SAL_O.lng + p.e / VD_KX, pier = libAt(Ln, s - len / 2);
+      LIB.bays.push({ lat, lng, h: p.h, hl: len / 2 + .05, hw: W / 2 - .45, top: h, pLat: SAL_O.lat + pier.n / VD_KY, pLng: SAL_O.lng + pier.e / VD_KX, pTop: LIB.spring + dy, pw: W / 2 }); }
+    close(); };
+  track(RL, 15, libTex("binari"), "rail"); track(RD, 20, libTex("strada"), "road");
+  // piazzale alberato a metà del ponte, dalla parte della ferrovia (nord-est)
+  { const p = libAt(RL, RL.L * .5), c = libOff(p, 7.5 + 14), Pz = new T.Group(); Pz.position.set(c.e, 0, -c.n); Pz.rotation.y = (90 - p.h) * Math.PI / 180;
+    const wall = new T.Mesh(libUV(new T.BoxGeometry(70, LIB.deck - LIB.low, 28)), brickM); wall.position.y = (LIB.deck + LIB.low) / 2; Pz.add(wall);
+    const cap = new T.Mesh(new T.BoxGeometry(70.5, .25, 28.5), stoneM); cap.position.y = LIB.deck + .12; Pz.add(cap);
+    const grass = new T.Mesh(new T.PlaneGeometry(68.5, 27), new T.MeshLambertMaterial({ color: 0x5b7a3a })); grass.rotation.x = -Math.PI / 2; grass.position.y = LIB.deck + .26; Pz.add(grass);
+    const trunk = new T.CylinderGeometry(.22, .3, 3.2, 6), crown = new T.IcosahedronGeometry(3.4, 1), tr = new T.InstancedMesh(trunk, new T.MeshLambertMaterial({ color: 0x5a4330 }), 26), cr = new T.InstancedMesh(crown, new T.MeshLambertMaterial({ color: 0x3f6a2e }), 26);
+    let sd = 11; const rn = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 26; i++){ const x = -31 + (i % 13) * 5.2 + (rn() - .5) * 1.5, z = (i < 13 ? -6.5 : 6.5) + (rn() - .5) * 2.5, k = .8 + rn() * .5;
+      tr.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, LIB.deck + 1.6, z), new T.Quaternion(), new T.Vector3(1, 1, 1)));
+      cr.setMatrixAt(i, new T.Matrix4().compose(new T.Vector3(x, LIB.deck + 3.6 + 1.6 * k, z), new T.Quaternion(), new T.Vector3(k, k * .85, k))); }
+    Pz.add(tr, cr); G.add(Pz); }
+  // bastione tondo in mattoni dove il ponte stradale arriva a Venezia (verso Piazzale Roma), con la copertina e la balaustra bianche
+  { const p = libAt(RD, 30), c = libOff(p, -10 - 9), B0 = new T.Group(); B0.position.set(c.e, 0, -c.n);
+    const cg = new T.CylinderGeometry(9, 9.4, LIB.deck + .4 - LIB.low, 40, 1, true), cu = cg.attributes.uv; for (let i = 0; i < cu.count; i++) cu.setXY(i, cu.getX(i) * 9 * Math.PI, cu.getY(i) * (LIB.deck + .4 - LIB.low) / 2);
+    const cyl = new T.Mesh(cg, brickM); cyl.position.y = (LIB.deck + .4 + LIB.low) / 2; B0.add(cyl);
+    const top = new T.Mesh(new T.CircleGeometry(9, 40), new T.MeshLambertMaterial({ color: 0x8f8a82 })); top.rotation.x = -Math.PI / 2; top.position.y = LIB.deck + .4; B0.add(top);
+    const ring = new T.Mesh(new T.TorusGeometry(9.05, .2, 6, 48), stoneM); ring.rotation.x = Math.PI / 2; ring.position.y = LIB.deck + .45; B0.add(ring);
+    const bal = new T.InstancedMesh(new T.BoxGeometry(.18, .75, .18), stoneM, 90); for (let i = 0; i < 90; i++){ const a = i / 90 * Math.PI * 2; bal.setMatrixAt(i, new T.Matrix4().makeTranslation(Math.cos(a) * 8.8, LIB.deck + .8, Math.sin(a) * 8.8)); } B0.add(bal);
+    const rail2 = new T.Mesh(new T.TorusGeometry(8.8, .1, 6, 48), stoneM); rail2.rotation.x = Math.PI / 2; rail2.position.y = LIB.deck + 1.2; B0.add(rail2);
+    const base = new T.Mesh(new T.CylinderGeometry(9.6, 9.9, 1.3, 40, 1, true), stoneM); base.position.y = -.3; B0.add(base); G.add(B0); }
+  return G; }
+function libTick(){
+  if (!map || !SAL.T || !SAL.scene) return;
+  if (LIB.g){ if (LIB.g.parent !== SAL.scene){ SAL.scene.add(LIB.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } libSlabs();
+    const gp = window.CV_GTV && window.CV_GTV.pos; if (gp){ const ce = vdE(gp.lng), cn = vdN(gp.lat); LIB.chunks.forEach(c => { c.visible = Math.hypot(c.userData.c.e - ce, c.userData.c.n - cn) < 2200; }); }
+    return; }
+  if (LIB.loading || map.getZoom() < 13) return; LIB.loading = true;
+  (RAIL && RAIL.ponte ? Promise.resolve(RAIL) : fetch("dati/binari.json").then(r => r.json())).then(d => {
+    LIB.g = libBuild(d.ponte); SAL.scene.add(LIB.g); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){} libSlabs(); })
+    .catch(e => { console.warn("ponte della libertà", e); setTimeout(() => { LIB.loading = false; }, 30000); });
+}
+// nel gioco: piano calpestabile (rampe comprese) e pile solide delle arcate vicine
+function libSlabs(){
+  const gp = window.CV_GTV && window.CV_GTV.pos; if (!gp || !LIB.bays.length) return;
+  if (LIB.slabAt && Math.abs(gp.lat - LIB.slabAt.lat) * 111320 + Math.abs(gp.lng - LIB.slabAt.lng) * VD_KX < 120) return; LIB.slabAt = { lat: gp.lat, lng: gp.lng };
+  const near = LIB.bays.filter(b => Math.abs(b.lat - gp.lat) * 111320 < 450 && Math.abs(b.lng - gp.lng) * VD_KX < 450), sl = [];
+  near.forEach(b => { sl.push({ lat: b.lat, lng: b.lng, out: b.h, hl: b.hl, hw: b.hw, bot: b.top - .6, top: b.top, lib: 1 });
+    sl.push({ lat: b.pLat, lng: b.pLng, out: b.h, hl: LIB.P / 2 + .1, hw: b.pw, bot: -3, top: Math.max(.2, b.pTop), hard: 1, lib: 1 }); });
+  try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.lib).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
 }
 /* ---------- Isola di San Giorgio Maggiore in 3D (dalle 4 foto di Pietro + piante e altezze di OpenStreetMap) ----------
    dati/sgiorgio.json: b = [colore, altezza, base, tetto, anello lat/lng] (parti degli edifici OSM con altezze vere: chiesa c, monastero m,
