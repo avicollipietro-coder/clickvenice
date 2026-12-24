@@ -2526,7 +2526,7 @@ function initMap(){
     if (addMode === "pick2"){ if (window._pk2Click) window._pk2Click(e.lngLat); return; }   // scelta di ritiro e consegna di un servizio
     if ($("#sheet") && !$("#sheet").classList.contains("hidden")) return;   // appena dopo il tocco lungo si apre la scheda: il rilascio non conta
     if (HIDEMODE && isTropss()) return hideAtPoint(e);
-    if (!addMode && !EDITMODE && actvTap(e)) return;   // tropss tocca un imbarcadero ACTV 3D: lo può girare
+    if (!addMode && !EDITMODE && (actvTap(e) || ptTap(e))) return;   // tropss tocca un imbarcadero ACTV 3D: lo può girare
     if (!GM && lastPos && map.getLayer("meman") && !addMode){   // tocco sulla tua barca: scegli con quale barca vai
       const pp = map.project([lastPos.lng, lastPos.lat]), near = Math.hypot(pp.x - e.point.x, pp.y - e.point.y) < 34;
       if (near || map.queryRenderedFeatures([[e.point.x - 12, e.point.y - 12], [e.point.x + 12, e.point.y + 12]], { layers: ["meman"] }).length) return bbChooser(); }
@@ -2909,8 +2909,8 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
-  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } try{ pzrTick(); }catch(e){ console.warn("piazzale roma", e); } }, 2000); }   // nave da crociera alla Marittima
-  if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }, 1500); }   // ponticelli veneziani in 3D
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ gesTick(); gesDet(); }catch(e){ console.warn("gesuiti", e); } try{ cafTick(); }catch(e){ console.warn("foscari", e); } try{ riaTick(); }catch(e){ console.warn("rialto", e); } try{ smbTick(); }catch(e){ console.warn("san marco", e); } try{ vvfTick(); }catch(e){ console.warn("pompieri", e); } try{ squTick(); }catch(e){ console.warn("squero", e); } try{ gondDet(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ nave3Tick(); }catch(e){ console.warn("michelangelo", e); } try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } try{ pzrTick(); }catch(e){ console.warn("piazzale roma", e); } }, 2000); }   // nave da crociera alla Marittima
+  if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } try{ pasTick(); }catch(e){ console.warn("passerelle", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
   try{ nicLoad(); }catch(e){}   // aeroporto Nicelli in 3D
@@ -5991,6 +5991,7 @@ Object.assign(INST, { speed: true, velox: true, tide: true, depth: true }); INST
 // cosa si vede sulla mappa in Nautica (finestrella delle impostazioni)
 // impostazioni di chi apre il sito la prima volta (poi valgono le sue scelte)
 let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: true, actv: false, alilaguna: false, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
+if (CV_GTV) LY.d3 = true;   // GTVenice sempre in 3D: «Edifici 3D» spento in Naviga (segue l'account) toglieva nave, imbarcaderi e palazzi dal gioco
 // sempre visibili (non si tolgono più dal menu): secca, bricole, la tua barca, canali lagunari, segnalazioni, rive di sosta.
 // Tesori: solo nel videogioco. Esperienze: tolte per ora (torneranno nella modalità turista).
 Object.assign(LY, { bricole: true, boat: true, canali: true, segnal: true, rive: true, tesori: true, esperienze: false }); INST.water = true;
@@ -7092,6 +7093,7 @@ $("#goPontili").onclick = () => {
    MODALITÀ DELLA MAPPA: semplice (solo Venezia) o satellitare
    ========================================================= */
 let BASE_LAYERS = [], mapMode = store.get("ln_mapmode", "simple");
+if (CV_GTV) mapMode = "simple";   // nel gioco mai il satellitare: spegne i 3D
 if (mapMode === "depth"){ mapMode = "simple"; store.set("ln_mapmode", mapMode); INST.water = true; store.set("ln_inst", INST); }   // i fondali ora sono lo strumento «Acqua adesso»
 // nella mappa semplice restano: acqua, terra, edifici 3D, nomi dei luoghi e dei canali
 function keepSimple(l){
@@ -9349,6 +9351,82 @@ const MEET_ZONES = { "Cannaregio": [45.4445, 12.3285], "Castello": [45.4350, 12.
   "Sant'Erasmo": [45.4560, 12.4050], "Mestre": [45.4900, 12.2420], "Marghera": [45.4710, 12.2350], "Pellestrina": [45.2800, 12.3030], "Chioggia": [45.2190, 12.2790] };
 let STATI = [], meetFilter = "", meetMarkers = [], meetTimer = null, chatTimer = null;
 const rpc = (fn, body) => api("rpc/" + fn, { method: "POST", ret: true, body: { p_token: TOKEN, ...body } });
+/* ---------- Strumenti di tropss: regole dell'app che si cambiano con − e + ----------
+   Valori in `app_regole` (chiave → numero), letti da tutti con `app_regole_list`, scritti solo da tropss con `app_regola_set`. Chi non ha il valore usa `d`.
+   Nuovo strumento = nuova voce in `REG_DEF` (gruppo → righe); nel codice si legge con `regV("chiave")`. */
+const REG_DEF = [{ t: "Polizia: limite di velocità in barca", s: "Più ti avvicini alla polizia, più il limite scende. Oltre la distanza più grande non c'è nessun limite.", scala: true, r: [
+    { k: "pol_vicino", n: "Limite accanto alla polizia", u: "km/h", d: 20, min: 5, max: 100, p: 5 },
+    { k: "pol_lontano", n: "Limite più alto della scala", u: "km/h", d: 150, min: 20, max: 300, p: 10 },
+    { k: "pol_d0", n: "Fin qui vale il limite più basso", u: "m", d: 30, min: 0, max: 300, p: 10 },
+    { k: "pol_d1", n: "Da qui in poi nessun limite", u: "m", d: 300, min: 50, max: 2000, p: 50 },
+    { k: "pol_toll", n: "Tolleranza prima di farti notare", u: "km/h", d: 10, min: 0, max: 50, p: 5 }] },
+  { t: "Polizia: inseguimento", s: "", r: [
+    { k: "pol_barche", n: "Pattuglie che ti inseguono", u: "", d: 2, min: 0, max: 4, p: 1 },
+    { k: "pol_vel", n: "Velocità massima delle pattuglie", u: "km/h", d: 90, min: 20, max: 200, p: 10 },
+    { k: "pol_fuga", n: "Distanza per seminarle", u: "m", d: 250, min: 50, max: 1500, p: 50 },
+    { k: "pol_tempo", n: "Per quanto ti cercano ancora", u: "s", d: 20, min: 5, max: 180, p: 5 },
+    { k: "pol_multa", n: "Multa se ti fermano", u: "schei", d: 50, min: 0, max: 5000, p: 25 }] },
+  { t: "Cibo del supermercato", s: "Quanta velocità in più dà il cibo finché dura l'effetto.", r: [
+    { k: "cibo_corsa", n: "Corsa più veloce", u: "%", d: 30, min: 0, max: 100, p: 5 },
+    { k: "cibo_skate", n: "Skateboard più veloce", u: "%", d: 30, min: 0, max: 100, p: 5 }] },
+  { t: "Tesori e armeria", s: "Schei nei forzieri per strada (ognuno varia un po') e prezzi dell'armeria dell'Arsenale.", r: [
+    { k: "tes_base", n: "Forziere nei posti comuni", u: "schei", d: 20, min: 0, max: 500, p: 5 },
+    { k: "tes_spec", n: "Forziere nei posti speciali", u: "schei", d: 120, min: 0, max: 5000, p: 10 },
+    { k: "armi_prezzi", n: "Prezzi dell'armeria", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
+  { t: "Banche e gioiellerie", s: "Bottino di una rapina (varia del 20%, una volta al giorno per posto) e prezzi delle collane.", r: [
+    { k: "rap_banca", n: "Bottino della banca", u: "schei", d: 500, min: 0, max: 50000, p: 50 },
+    { k: "rap_gioie", n: "Bottino della gioielleria", u: "schei", d: 250, min: 0, max: 50000, p: 50 },
+    { k: "gio_prezzi", n: "Prezzi delle collane", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
+  { t: "Ristoranti e bar", s: "", r: [{ k: "loc_prezzi", n: "Prezzi dei menu", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
+  { t: "Yacht: tender ed elicottero", s: "", r: [
+    { k: "yt_vel", n: "Velocità massima del tender", u: "km/h", d: 85, min: 30, max: 160, p: 5 },
+    { k: "eli_vel", n: "Velocità massima dell'elicottero", u: "km/h", d: 220, min: 60, max: 400, p: 10 },
+    { k: "eli_quota", n: "Quota massima dell'elicottero", u: "m", d: 300, min: 50, max: 800, p: 25 }] },
+  { t: "Casa popolare", s: "", r: [
+    { k: "cas_mese", n: "Affitto al mese", u: "schei", d: 1000, min: 0, max: 20000, p: 100 },
+    { k: "cas_cap", n: "Caparra", u: "schei", d: 1000, min: 0, max: 20000, p: 100 },
+    { k: "cas_comp", n: "Prezzo d'acquisto", u: "schei", d: 50000, min: 0, max: 1000000, p: 1000 }] },
+  { t: "Casa bella", s: "Si prende solo se si ha già una casa popolare.", r: [
+    { k: "cas_bmese", n: "Affitto al mese", u: "schei", d: 2000, min: 0, max: 50000, p: 100 },
+    { k: "cas_bcap", n: "Caparra", u: "schei", d: 2000, min: 0, max: 50000, p: 100 },
+    { k: "cas_bcomp", n: "Prezzo d'acquisto", u: "schei", d: 100000, min: 0, max: 1000000, p: 1000 }] }];
+const REG_ALL = Object.fromEntries(REG_DEF.flatMap(g => g.r).map(r => [r.k, r]));
+let REG = store.get("ln_regole", {}) || {};
+const regV = k => { const v = REG[k]; return v == null || isNaN(v) ? REG_ALL[k].d : +v; };
+async function regLoad(){ try{ const j = await api("rpc/app_regole_list", { method: "POST", ret: true, body: {} }); if (j && typeof j === "object" && !j.errore && !Array.isArray(j)){ REG = Object.assign({}, j, REG_T.w); store.set("ln_regole", REG); if ($("#strP")) strPaint(); } }catch(e){} }
+const REG_T = { t: {}, w: {} };   // salvataggi in attesa: un invio solo quando smetti di premere
+function regSet(k, v){ REG[k] = REG_T.w[k] = v; store.set("ln_regole", REG); clearTimeout(REG_T.t[k]); strMsg("Salvo…");
+  REG_T.t[k] = setTimeout(async () => { const j = await rpc("app_regola_set", { p_chiave: k, p_valore: v }).catch(() => null); if (REG_T.w[k] === v) delete REG_T.w[k]; strMsg(j && j.ok ? "Salvato per tutti ✓" : j && j.errore === "non_autorizzato" ? "Solo tropss può cambiare questi valori" : "Non salvato: controlla la connessione"); }, 700); }
+function strMsg(t){ const e = $("#strMsg"); if (e) e.textContent = t; }
+// limite di velocità in barca a d metri dalla polizia (null = nessuno)
+function polLimite(d){ const a = regV("pol_d0"), b = Math.max(a + 1, regV("pol_d1")), v0 = regV("pol_vicino"), v1 = Math.max(v0, regV("pol_lontano")); return d >= b ? null : v0 + (v1 - v0) * Math.max(0, (d - a) / (b - a)); }
+function strPaint(){ const P = $("#strP"); if (!P) return; P.querySelectorAll("[data-reg]").forEach(e => { const r = REG_ALL[e.dataset.reg], v = regV(r.k); e.querySelector("b").textContent = v + (r.u ? " " + r.u : ""); e.querySelector("[data-m]").disabled = v <= r.min; e.querySelector("[data-p]").disabled = v >= r.max; });
+  const s = P.querySelector(".strS"); if (s){ const b = regV("pol_d1"); s.innerHTML = [0, .25, .5, .75, 1].map(f => { const d = Math.round(b * f), l = polLimite(d); return `<span><b>${l == null ? "∞" : Math.round(l)}</b><small>${d} m</small></span>`; }).join(""); } }
+/* Registro delle chiusure (solo tropss): RPC `gtv_chiusure` sulle righe di scatola.js in gtv_log */
+async function chiusure(E){ E.innerHTML = "<p>Carico…</p>"; let d = null; try{ d = await rpc("gtv_chiusure", {}); }catch(e){} if (!d || d.errore){ E.innerHTML = "<p>Il registro non si carica adesso.</p>"; return; }
+  const ora = x => new Date(x).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }), dur = s => s >= 60 ? Math.floor(s / 60) + " min " + (s % 60) + " s" : (s || 0) + " s";
+  E.innerHTML = (d.giorni || []).map(g => `<div class="strR"><span>${esc(g.g)}</span><b style="min-width:0;font-size:14px">${+g.chiuse} chiuse su ${+g.partite} partite</b></div>`).join("") +
+    ((d.righe || []).map(r => { const i = r.info || {}, g = i.g || {}, m = g.mem || {}; return `<details class="strR" style="display:block"><summary style="font-weight:700;font-size:14px;padding:4px 0">${esc(ora(r.at))} · ${esc(r.fn === "chiusura improvvisa" ? "Chiusa " + (i.tipo || "") : r.fn === "errore" ? "Errore" : "Scheda grafica persa")}<br><span style="font-weight:500;color:#5b6570">${esc([i.tel, i.os, i.mod, "versione " + (i.ver || "?")].filter(Boolean).join(" · "))}, dopo ${esc(dur(+i.t || 0))}</span></summary>
+      <p style="margin:6px 0;overflow-wrap:anywhere">${[i.msg && "Errore: " + i.msg, i.dove, g.dove && "Dov'eri: " + g.dove + (g.lat ? ` (${g.lat}, ${g.lng})` : ""), g.fps != null && "Fotogrammi al secondo: " + g.fps, m.mod != null && `Memoria stimata: ${m.mod} MB di modelli, ${m.img} MB di immagini`, g.legg && "Modalità leggera: livello " + g.legg, g.zone != null && `Zone 3D: ${g.zone}, liberate ${g.libere}`, (i.err || []).length && "Errori prima: " + i.err.join(" | "), (i.passi || []).length && "Ultimi passi: " + i.passi.join(" › ")].filter(Boolean).map(x => esc(String(x))).join("<br>")}</p></details>`; }).join("") || "<p>Nessuna chiusura registrata finora.</p>"); }
+function strOpen(){ if (!isTropss()) return; let P = $("#strP"); if (P) P.remove(); P = document.createElement("div"); P.id = "strP";
+  P.innerHTML = `<style>#strP{position:fixed;inset:0;z-index:2147483000;background:#f3f5f7;color:#111;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;font:500 15px/1.35 "Plus Jakarta Sans",system-ui;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))}#strP *{box-sizing:border-box}#strP .strW{max-width:620px;margin:0 auto}
+    #strP .strH{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:#f3f5f7;padding:4px 0 8px;z-index:1}#strP h2{margin:0;font-size:21px;font-weight:800}#strMsg{font-size:12.5px;color:#12A361;font-weight:700;min-height:17px}#strP .strX{width:42px;height:42px;border:0;border-radius:50%;background:#111;color:#fff;font-size:17px;flex:none}
+    #strP section{background:#fff;border-radius:18px;padding:14px 14px 6px;margin:8px 0 12px}#strP h3{margin:0 0 3px;font-size:16px;font-weight:800}#strP p{margin:0 0 8px;font-size:13px;color:#5b6570}#strP .strR{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eceff2}#strP .strR>span{flex:1;font-weight:600;font-size:14px}
+    #strP .strR b{min-width:86px;text-align:center;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}#strP .strR button{width:44px;height:44px;border:0;border-radius:14px;background:#111;color:#fff;font-size:23px;line-height:1;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}#strP .strR button:disabled{opacity:.25}
+    #strP .strS{display:flex;justify-content:space-between;margin:2px 0 10px}#strP .strS span{display:grid;justify-items:center;gap:4px}#strP .strS b{width:44px;height:44px;border-radius:50%;border:5px solid #d5121b;display:grid;place-items:center;font-size:14px;font-weight:800;background:#fff}#strP .strS small{font-size:11.5px;color:#5b6570}
+    #strP .strD{border:0;background:none;color:#5b6570;font:600 13px/1 inherit;padding:12px 0;text-decoration:underline}</style>
+    <div class="strW"><div class="strH"><div><h2>Strumenti tropss</h2><div id="strMsg"></div></div><button class="strX" aria-label="Chiudi">✕</button></div>` +
+    `<section><h3>Chiusure improvvise</h3><p>Quando il gioco o l'app si chiudono da soli, e com'era la situazione.</p><button id="strCh" style="border:0;font:700 15px/1 inherit;background:#111;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri il registro</button><div id="strChL"></div></section>` +
+    REG_DEF.map((g, i) => `<section><h3>${g.t}</h3>${g.s ? `<p>${g.s}</p>` : ""}${g.scala ? `<div class="strS"></div>` : ""}` + g.r.map(r => `<div class="strR" data-reg="${r.k}"><span>${r.n}</span><button data-m aria-label="Meno">−</button><b></b><button data-p aria-label="Più">+</button></div>`).join("") + `<button class="strD" data-g="${i}">Rimetti i valori iniziali</button></section>`).join("") + `</div>`;
+  document.body.appendChild(P); ["pointerdown", "pointermove", "touchstart", "touchmove", "wheel", "keydown"].forEach(e => P.addEventListener(e, x => x.stopPropagation(), { passive: true }));
+  P.querySelector("#strCh").onclick = () => chiusure(P.querySelector("#strChL"));
+  P.querySelector(".strX").onclick = () => P.remove();
+  P.querySelectorAll("[data-reg]").forEach(e => { const r = REG_ALL[e.dataset.reg]; [["[data-m]", -1], ["[data-p]", 1]].forEach(([q, s]) => { const b = e.querySelector(q); let t = 0, n = 0;
+      const go = () => { const v = Math.min(r.max, Math.max(r.min, Math.round((regV(r.k) + s * r.p) * 100) / 100)); if (v === regV(r.k)) return stop(); regSet(r.k, v); strPaint(); t = setTimeout(go, n++ ? 90 : 420); }, stop = () => { clearTimeout(t); n = 0; };
+      b.addEventListener("pointerdown", ev => { ev.preventDefault(); stop(); go(); }); ["pointerup", "pointerleave", "pointercancel"].forEach(x => b.addEventListener(x, stop)); b.addEventListener("click", ev => { if (ev.detail === 0){ go(); stop(); } }); }); });   // tenendo premuto va avanti da solo
+  P.querySelectorAll(".strD").forEach(b => b.onclick = () => { if (!b.dataset.ok){ b.dataset.ok = 1; b.textContent = "Tocca ancora per confermare"; return; } REG_DEF[+b.dataset.g].r.forEach(r => { if (regV(r.k) !== r.d) regSet(r.k, r.d); }); delete b.dataset.ok; b.textContent = "Rimetti i valori iniziali"; strPaint(); });
+  strPaint(); regLoad(); }
+setTimeout(() => { regLoad(); try{ $("#pfStr").onclick = () => { haptic(); strOpen(); }; $("#pfStr").classList.toggle("hidden", !isTropss()); }catch(e){} }, 1500);
 function adultGate(){
   openSheet(`<h3>🔞 Solo per maggiorenni</h3><p class="muted" style="line-height:1.45">Per entrare devi avere almeno 18 anni.</p>
     <button class="btn" id="agYes">Ho almeno 18 anni</button><button class="btn ghost" id="agNo" style="margin-top:10px">Non ho ancora 18 anni</button>`);
@@ -9972,14 +10050,14 @@ const spWhen = t => { const d = new Date(t), now = new Date(), tm = new Date(Dat
 async function loadSport(){ try{ const r = await rpc("sport_list", {}); if (Array.isArray(r)){ SPEV = r; store.set("ln_sport", r); } }catch(e){} paintSport(); }
 function sportStart(){ paintSport(); loadSport(); clearInterval(spTimer); spTimer = setInterval(() => { loadSport(); }, 30000); }
 /* ---------- canale dal vivo (Supabase Realtime, websocket diretto senza librerie): passa da qualsiasi rete, anche dove WebRTC non arriva ---------- */
-const RT = { ws: null, ref: 0, topics: new Map(), hb: null, open: false, queue: [] };
+const RT = { ws: null, ref: 0, topics: new Map(), hb: null, open: false, queue: [], seen: 0 };   // seen = ultima volta che il server si è fatto sentire
 function rtConnect(){
   if (RT.ws && (RT.ws.readyState === 0 || RT.ws.readyState === 1)) return;
   const u = CONFIG.SUPABASE_URL.replace(/^http/, "ws") + "/realtime/v1/websocket?apikey=" + encodeURIComponent(CONFIG.SUPABASE_KEY) + "&vsn=1.0.0";
   const ws = new WebSocket(u); RT.ws = ws; RT.open = false;
   ws.onopen = () => { RT.open = true; RT.topics.forEach((t, k) => rtJoinRaw(k));
     clearInterval(RT.hb); RT.hb = setInterval(() => { try{ ws.send(JSON.stringify({ topic: "phoenix", event: "heartbeat", payload: {}, ref: String(++RT.ref) })); }catch(e){} }, 25000); };
-  ws.onmessage = e => { let m; try{ m = JSON.parse(e.data); }catch(_){ return; }
+  ws.onmessage = e => { let m; try{ m = JSON.parse(e.data); }catch(_){ return; } RT.seen = Date.now();
     const t = RT.topics.get(m.topic);
     // si può scrivere in un canale solo dopo esserci entrati: i messaggi aspettano la conferma d'ingresso
     if (m.event === "phx_reply" && t && m.ref === t.jr){ if (m.payload && m.payload.status === "ok"){ t.ok = true; const q = t.pending.splice(0); q.forEach(x => ws.send(typeof x === "function" ? x() : String(x))); } return; }
@@ -9987,6 +10065,8 @@ function rtConnect(){
   ws.onclose = () => { RT.open = false; clearInterval(RT.hb); RT.topics.forEach(t => t.ok = false); if (RT.topics.size) setTimeout(rtConnect, 1500); };
   ws.onerror = () => { try{ ws.close(); }catch(e){} };
 }
+// linea morta (il telefono ha cambiato rete, l'app era in sottofondo): si butta il collegamento senza aspettare che scada e se ne apre uno nuovo
+function rtKick(){ const w = RT.ws; if (w){ w.onopen = w.onmessage = w.onclose = w.onerror = null; try{ w.close(); }catch(e){} } RT.ws = null; RT.open = false; clearInterval(RT.hb); RT.topics.forEach(t => t.ok = false); if (RT.topics.size) rtConnect(); }
 function rtJoinRaw(topic){
   const ref = String(++RT.ref);
   RT.ws.send(JSON.stringify({ topic, event: "phx_join", ref, join_ref: ref, payload: { config: { broadcast: { self: false, ack: false }, presence: { key: "" }, postgres_changes: [], private: false } } }));
@@ -10478,7 +10558,7 @@ function hudPaint(){
   const on = !!(PROFILE && PROFILE.clickname); h.classList.toggle("hidden", !on);
   $("#hudCoin").innerHTML = SCHEO_SVG + `<b>${SCHEI.saldo == null ? "–" : SCHEI.saldo}</b>`;
   const adm = false;   // Valida e Nascondi ora stanno in meClick e sulle schede dei luoghi
-  try{ $("#pfRadio").classList.toggle("hidden", !isTropss()); }catch(e){}
+  try{ $("#pfRadio").classList.toggle("hidden", !isTropss()); $("#pfStr").classList.toggle("hidden", !isTropss()); }catch(e){}
   try{ $("#pfValida").classList.toggle("hidden", !isTropss()); $("#pfValida i").textContent = SCHEI.pending || ""; $("#pfValida i").classList.toggle("hidden", !SCHEI.pending); }catch(e){}
   $("#hudAdm i").textContent = SCHEI.pending || ""; $("#hudAdm i").classList.toggle("hidden", !SCHEI.pending);
   requestAnimationFrame(() => document.documentElement.style.setProperty("--hudw", (on ? h.offsetWidth + 18 : 10) + "px"));
@@ -11211,11 +11291,8 @@ const TRAGHETTI = [
   { n: "San Marcuola ↔ Fondaco dei Turchi", a: [45.44235, 12.32935, "San Marcuola"], b: [45.44180, 12.32880, "Fondaco dei Turchi"], o: "9–13" },
   { n: "Ferrovia ↔ San Simeon Piccolo", a: [45.44090, 12.32195, "Ferrovia"], b: [45.44040, 12.32150, "San Simeon Piccolo"], o: "8–14" }
 ];
-const STAZI = [
-  ["Bacino Orseolo", 45.43470, 12.33760], ["Molo · Palazzo Ducale", 45.43325, 12.33960], ["Danieli · Riva degli Schiavoni", 45.43390, 12.34120],
-  ["Santa Maria del Giglio", 45.43175, 12.33270], ["San Moisè · Vallaresso", 45.43250, 12.33580], ["San Tomà", 45.43590, 12.32885],
-  ["Santa Sofia", 45.44050, 12.33470], ["Rialto · Riva del Carbon", 45.43725, 12.33500], ["Accademia", 45.43175, 12.32860],
-  ["Ferrovia", 45.44115, 12.32230], ["Piazzale Roma", 45.43890, 12.31950]
+const STAZI = [   // sui pontili veri delle gondole (OpenStreetMap), gli stessi dei 3D (GOND_STAZI)
+  ["Bacino Orseolo", 45.43432, 12.33703], ["Molo · Palazzo Ducale", 45.43315, 12.33994], ["Danieli · Riva degli Schiavoni", 45.43350, 12.34136], ["Santa Maria del Giglio", 45.43162, 12.33300], ["San Moisè · Vallaresso", 45.43262, 12.33576], ["San Tomà", 45.43549, 12.32827], ["Santa Sofia", 45.44044, 12.33454], ["Rialto · Riva del Carbon", 45.43706, 12.33501], ["Accademia", 45.43173, 12.32953], ["Ferrovia", 45.44120, 12.32230], ["Piazzale Roma", 45.43860, 12.31946], ["San Simeon Piccolo", 45.44032, 12.32197]
 ];
 let GON_MK = [];
 const GON_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2.5 18.5c7 4.6 20.5 4.6 27-3.2l-1.3-.7c-6.6 6-18.5 5.6-25 2.4z" fill="#111"/><path d="M27.6 15.2 29.4 8.6l1 .3-1.6 6.8z" fill="#111"/><path d="M29 10.2l2-.5M28.7 11.6l2-.5M28.4 13l2-.5" stroke="#111" stroke-width=".9"/><path d="M3.6 18.4 2.4 14.8" stroke="#111" stroke-width="1.3"/><circle cx="8.5" cy="11.2" r="1.4" fill="#111"/><path d="M8.5 12.6v4.6M8.5 14l5.5 6.3" stroke="#111" stroke-width="1.3" stroke-linecap="round"/><path d="M6.6 10h3.8" stroke="#f2b738" stroke-width="1.2"/></svg>`;
@@ -13834,7 +13911,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/avatar.glb?v=1", "gtvenice/npc.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/supercar.glb?v=1",
+const GTV_ASSETS = ["gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=1", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -13844,12 +13921,19 @@ function gtvBoot(){
     const pick = br => { gtvLand(); if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
     $("#gmStoria").onclick = () => { haptic(); pick(false); };
     $("#gmBR").onclick = () => { haptic(); pick(true); };
+    $("#gmOn").onclick = () => { haptic(); onlineVia(() => pick(false)); };
+    $("#gmDu").onclick = () => { haptic(); duelloVia(m => m.menu(() => { gtvLand(); M.classList.add("wait"); gtvStart(); }, () => {})); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
     $("#gmCred").onclick = () => { haptic(); $("#gtvMenu").classList.toggle("cred"); };
     return;
   }
-  gtvStart();
+  const du = new URLSearchParams(location.search).get("duello");   // link di un duello: si entra subito nella stanza, il gioco si carica intanto
+  if (du) duelloVia(m => m.daLink(du, gtvStart)); else gtvStart();
 }
+// Online (online.js): la Storia con gli altri giocatori; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
+function onlineVia(f){ import("./online.js?v=2").then(m => { window.CV_ON = m.ON; m.entra(f); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire Online: controlla la connessione"); }); }
+// Duello 1 contro 1 (duello.js): si carica solo se serve; gtvenice.js lo trova in window.CV_DU
+function duelloVia(f){ import("./duello.js?v=1").then(m => { window.CV_DU = m.DU; f(m); }).catch(e => { console.warn("duello", e); toast("Non riesco ad aprire il duello: controlla la connessione"); }); }
 /* GTVenice sempre in orizzontale: schermo intero + blocco dell'orientamento (Android; serve un tocco, quindi si riprova al primo tocco se il telefono è in verticale).
    iPhone/iPad non permettono di bloccare l'orientamento da una pagina web. */
 function gtvLand(){ try{ const lock = () => { try{ const o = screen.orientation; if (o && o.lock) o.lock("landscape").catch(() => {}); }catch(e){} };
@@ -13865,7 +13949,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=149").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=200").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -14094,6 +14178,7 @@ async function bbOpen(opts){
   };
   const pickModel = (m, brand, cat) => {
     BB.model = m; if (brand !== undefined) BB.bbBrand = brand; if (cat){ BB.bbCat = cat; C2(cat); }
+    { const lv = mbLivrea(BB); if (lv) Object.assign(BB, lv); }   // barche da lavoro e di servizio: colori, motore e misure delle foto
     if (!BB.name || BB._autoName){ BB.name = m; BB._autoName = true; }
     const r = (typeof BOAT_CAT !== "undefined" ? BOAT_CAT : []).find(x => norm(x[1]) === norm(m)), d = (BB_CATS[BB.bbCat] || {}).d || {};
     if (r) Object.assign(BB, { loa: r[3], beam: r[4], weight: r[5], hullDraft: r[6], airDraft: r[7], _misModello: true });
@@ -15392,7 +15477,7 @@ function mbBoatNow(){ return mbBuiltNow() || starterBoat(); }
    (tabella barche_valori su Supabase; li cambia tropss). Nel gioco la velocità della barca di partenza è in km/h. ---------- */
 const STARTERS = {
   cofano_mt: { name: "Cofano MT 530", bbCat: "Cofani", bbBrand: "Mardegan / Cantiere MT", model: "Cofano MT 530", colorHull: "#ffffff", colorStripe: "#1fb5a8", colorDeck: "#c89b62",
-    engType: "Fuoribordo", engBrand: "Yamaha", engModel: "F70", hp: 70, parts: { deck: true, pl: true, ws: false }, liftType: "Manuale" },
+    engType: "Fuoribordo", engBrand: "Yamaha", engModel: "F40/70", hp: 70, parts: { deck: true, pl: true, ws: false }, liftType: "Manuale" },
   patana: { name: "Patana Studioplast", bbCat: "Barche da lavoro e trasporto (targa RV)", bbBrand: "Patente / Patana / Patantone", model: "Patana Studioplast", colorHull: "#1f4fbf", colorStripe: "#141516",
     engType: "Fuoribordo", engBrand: "Yamaha", engModel: "F40", hp: 40, parts: {} } };
 function starterBoat(){ const s = store.get("ln_starter", null) || { k: "cofano_mt" }, base = STARTERS[s.k] || STARTERS.cofano_mt;
@@ -15491,7 +15576,33 @@ async function mbStart(b){
   MB.raf = requestAnimationFrame(loop);
 }
 // la barca in 3D: scafo per sezioni (poppa → prua), fascia colorata sotto la falchetta, coperta, parti e motore
-function mbModel(T, b){
+/* luci di via attaccate allo scafo (richiesta di Pietro: come quelle del cofano MT): rossa a sinistra e verde a dritta a forma di occhio sulle fiancate verso prua,
+   due bianche tonde sullo specchio di poppa. Il posto si trova coi raggi sullo scafo vero, così non restano mai staccate. Lenti = `userData.via` (colore): GTVenice le accende e le spegne. */
+function mbModel(T, b){ const G = mbModelBase(T, b); try{ if (!mbIsMT(b) && !/^(gondola|kayak|jet|vela)$/.test(bbKind(b) || "")) mbVie(T, G); }catch(e){ console.warn("luci di via", e); } return G; }
+function mbVie(T, G){
+  G.children.filter(o => o.userData && o.userData.part === "luci").forEach(o => G.remove(o)); G.updateMatrixWorld(true);
+  const no = new Set(); G.traverse(o => { if (o.userData && o.userData.ob) o.traverse(q => no.add(q)); });
+  const Ms = [], bx = new T.Box3(), q = new T.Box3(); G.traverse(o => { if (!o.isMesh || !o.visible || no.has(o) || /^(avatar|motore|faro|bitte|luci)$/.test(o.userData.part || "")) return; const m = Array.isArray(o.material) ? o.material[0] : o.material; if (m && m.transparent) return; Ms.push(o); bx.union(q.setFromObject(o)); });
+  const x0 = bx.min.x, L = bx.max.x - x0, W = Math.max(-bx.min.z, bx.max.z), k = L > 9 ? 1.5 : L > 6.6 ? 1.2 : 1, rc = new T.Raycaster(), gy = G.position.y;
+  const cast = (x, y, z, d) => { rc.set(new T.Vector3(x, y, z), d); const h = rc.intersectObjects(Ms, false).find(i => i.face); if (!h) return null; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if (n.dot(d) > 0) n.negate(); return { p: h.point, n, y, k: h.point.dot(d) }; };
+  // tra i punti colpiti alle varie altezze: il bordo in alto dello scafo, poi sotto il bottazzo dove la fiancata è liscia
+  const pick = (hs, dy, tol) => { if (!hs.length) return null; const k0 = Math.min(...hs.map(h => h.k)), ok = hs.filter(h => h.k < k0 + tol); const top = ok[ok.length - 1].y;
+    ok.forEach(h => { let s = 0; hs.forEach(o => { if (Math.abs(o.y - h.y) < .06 * k) s = Math.max(s, o.p.clone().sub(h.p).dot(h.n)); }); h.c = Math.abs(h.y - (top - dy)) + (s > .008 ? s * 12 : 0); }); return ok.reduce((a, c) => c.c < a.c ? c : a); };
+  const chr = new T.MeshStandardMaterial({ color: 0xe3e8ec, metalness: .8, roughness: .2 }), put = (h, z, col, eye) => { const g = new T.Group(); const n = h.n.clone(); if (!eye){ n.y *= .5; n.normalize(); } n.z *= z; g.position.set(h.p.x, h.p.y - gy, h.p.z * z); g.lookAt(g.position.clone().add(n)); g.userData.part = "luci";
+    const mk = (geo, mat, dz) => { const m = new T.Mesh(geo, mat); m.position.z = dz; m.userData.part = "luci"; g.add(m); return m; }, lm = new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2, roughness: .2 });
+    if (eye){ const e = mk(new T.CylinderGeometry(.07 * k, .07 * k, .05, 28).rotateX(Math.PI / 2), chr, -.012); e.scale.set(1.7, .55, 1); const l = mk(new T.SphereGeometry(.058 * k, 24, 12), lm, .012); l.scale.set(1.7, .55, .42); l.userData.via = col; }
+    else { mk(new T.TorusGeometry(.036 * k, .01, 8, 22), chr, .006); const l = mk(new T.SphereGeometry(.032 * k, 18, 10), lm, .004); l.scale.set(1, 1, .5); l.userData.via = col; mk(new T.CylinderGeometry(.034 * k, .034 * k, .04, 18).rotateX(Math.PI / 2), chr, -.02); }
+    G.add(g); mbGlow(T, G, g.position.clone().addScaledVector(n, .05), col, eye ? .5 : .28); };
+  const y0 = Math.max(bx.min.y, 0) + .08, y1 = Math.min(bx.max.y, y0 + 2.2);
+  for (const f of [.82, .78, .72]){ const hs = [], d = new T.Vector3(0, 0, -1); for (let y = y0; y < y1; y += .035 * k){ const h = cast(x0 + L * f, y, W + 1, d); if (h && h.n.z > .5 && h.p.z > .12) hs.push(h); } const h = pick(hs, .13 * k, .13 * k); if (h){ put(h, 1, 0x22ff55, true); put(h, -1, 0xff2a1a, true); break; } }
+  const liscio = hs => hs.filter(h => hs.filter(o => Math.abs(o.y - h.y) < .09 * k && Math.abs(o.k - h.k) < .05).length >= 4);   // via i bordi sottili (gradini, plancette)
+  const libero = (h, d) => [-.2, .2].every(s => { const o = d.x ? cast(x0 - 1, h.y, h.p.z + s * k, d) : cast(h.p.x + s * k, h.y, W + 1, d); return !o || o.k > h.k - .07 - (d.x ? 0 : .06); });   // niente parabordi attorno
+  for (const f of [.62, .45, .3]){ const hs = [], d = new T.Vector3(1, 0, 0); for (let y = y0; y < y1; y += .035 * k){ const h = cast(x0 - 1, y, W * f, d); if (h && h.n.x < -.45 && h.p.x < x0 + L * .2) hs.push(h); } const h = pick(liscio(hs), .15 * k, .3); if (h && (libero(h, d) || f === .3)){ put(h, 1, 0xfff1d6, false); put(h, -1, 0xfff1d6, false); break; } } }
+function mbModelBase(T, b){
+  if (mbIsPomp(b)) return mbPompieri(T, b);
+  if (mbIsFinanza(b)) return mbFinanza(T, b);
+  if (mbIsTopo(b)) return mbMototopo(T, b);
+  if (mbIsSpazz(b)) return mbSpazzatura(T, b);
   if (mbIsMT(b)) return mbMT(T, b);
   if (mbIsRitmo(b)) return mbRitmo(T, b);
   if (mbIsElite(b)) return mbElite25(T, b);
@@ -15568,7 +15679,7 @@ function mbModel(T, b){
   if (k === "gondola"){ const fe = add(new T.BoxGeometry(0.05, 0.55, 0.22), M(0xd5d9dd, { metalness: 0.8, roughness: 0.25 })); fe.position.set(X(0.985), top(0.985) + 0.2, 0); }
   // motore fuoribordo dietro lo specchio di poppa
   const hasOb = !/Nessuno|Entrobordo|Entrofuoribordo/.test(b.engType || "") && k !== "kayak" && k !== "gondola" && k !== "jet";
-  if (hasOb && mbIsYam(b)){ const E = mbYamaha(T, +b.hp || 40, { prop: b.propType, tiller: k === "cofano" }); E.position.set(-L / 2, (k === "gommone" ? 0.6 : top(0)) + 0.02, 0); G.add(E);
+  if (hasOb && mbIsYam(b)){ const E = mbYamaha(T, +b.hp || 40, { prop: b.propType, tiller: k === "cofano", mod: b.engModel }); E.position.set(-L / 2, (k === "gommone" ? 0.6 : top(0)) + 0.02, 0); G.add(E);
     if (E.userData.grip){ G.updateMatrixWorld(true); const hand = E.localToWorld(E.userData.grip.clone()); mbHelm(T, G, "manetta", hand, floor); }
     if (E.userData.grip && !b.noAvatar){ G.updateMatrixWorld(true); const hand = E.localToWorld(E.userData.grip.clone());   // cofano: il tuo avatar seduto al timone
       mbSeatedMan(T, G, hand, floor, new T.Color(b.colorCusc || "#e9eaec"), null); } }
@@ -15636,9 +15747,157 @@ function mbLabelTex(T, txt, sub, col){
   if (sub){ x.font = "900 60px Arial, Helvetica, sans-serif"; x.fillStyle = "#d6dbe0"; x.fillText(sub, 512 - x.measureText(sub).width - 8, 66); }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
+/* ---------- Yamaha 40/70 (F40-F70) dalle 3 foto di Pietro: `mbYam40` (chiamato da `mbYamaha` per gli Yamaha fino a 70 CV).
+   Misure prese dalla foto da dietro (calandra larga 38 cm, alto 1,5 m) e da quella di lato; x verso la barca, origine = attacco sullo specchio.
+   Calandra = una superficie sola (`mbLoop`, sezioni che cambiano con l'altezza) con vernice, scritte e fascia rossa in un'immagine (`mbYamTex`). ---------- */
+const mbLoop = (T, rings, o) => {   // rings = anelli chiusi di punti [x, y, z], stesso numero di punti; uv = giro × posizione
+  o = o || {}; const n = rings[0].length, pos = [], uv = [], idx = [];
+  rings.forEach((R, j) => { for (let i = 0; i <= n; i++){ const p = R[i % n]; pos.push(p[0], p[1], p[2]); uv.push(i / n, o.v ? o.v[j] : j / (rings.length - 1)); } });
+  for (let j = 0; j < rings.length - 1; j++) for (let i = 0; i < n; i++){ const a = j * (n + 1) + i, b = a + 1, c = a + n + 1, d = c + 1; idx.push(a, c, b, b, c, d); }
+  const cap = (j, su) => { const R = rings[j], c = [0, 0, 0], k = pos.length / 3; R.forEach(p => { c[0] += p[0] / n; c[1] += p[1] / n; c[2] += p[2] / n; }); pos.push(...c); uv.push(.5, su ? 1 : 0);
+    R.forEach((p, i) => { pos.push(...p); uv.push(i / n, su ? 1 : 0); }); for (let i = 0; i < n; i++){ const a = k + 1 + i, b = k + 1 + (i + 1) % n; su ? idx.push(k, b, a) : idx.push(k, a, b); } };
+  if (o.giu !== false) cap(0, false); if (o.su !== false) cap(rings.length - 1, true);
+  let vol = 0; const c0 = [0, 1, 2].map(k => { let m = 0; for (let i = k; i < pos.length; i += 3) m += pos[i]; return m / (pos.length / 3); }); for (let i = 0; i < idx.length; i += 3){ const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3]; const A = [0, 1, 2].map(k => pos[a + k] - c0[k]), B = [0, 1, 2].map(k => pos[b + k] - c0[k]), C = [0, 1, 2].map(k => pos[c + k] - c0[k]); vol += A[0] * (B[1] * C[2] - B[2] * C[1]) + A[1] * (B[2] * C[0] - B[0] * C[2]) + A[2] * (B[0] * C[1] - B[1] * C[0]); }
+  if (vol < 0) for (let i = 0; i < idx.length; i += 3){ const t = idx[i]; idx[i] = idx[i + 1]; idx[i + 1] = t; }   // facce sempre verso fuori
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let j = 0; j < rings.length; j++){ const a = j * (n + 1), b = a + n, x = N.getX(a) + N.getX(b), y = N.getY(a) + N.getY(b), z = N.getZ(a) + N.getZ(b), l = Math.hypot(x, y, z) || 1; N.setXYZ(a, x / l, y / l, z / l); N.setXYZ(b, x / l, y / l, z / l); }
+  return g; };
+// pianta della calandra: pannello di dietro piatto, due smussi, fianchi quasi dritti, muso tondo (a: -1 dietro, 1 davanti; b: mezza larghezza)
+const YAM_PL = (() => { const H = [[-1, 0], [-1, .24], [-.985, .47], [-.93, .64], [-.8, .83], [-.62, .95], [-.36, 1], [0, .99], [.34, .94], [.62, .84], [.84, .64], [.965, .36], [1, 0]];
+  const P = H.concat(H.slice(1, -1).reverse().map(p => [p[0], -p[1]])), n = P.length, D = [], cr = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
+  for (let i = 0; i < n; i++) for (let k = 0; k < 24; k++){ const q = [-1, 0, 1, 2].map(j => P[(i + j + n) % n]), t = k / 24; D.push([cr(q[0][0], q[1][0], q[2][0], q[3][0], t), cr(q[0][1], q[1][1], q[2][1], q[3][1], t)]); }
+  return D; })();
+const YAM_N = 72, YAM_A = .31, YAM_B = .192;   // mezza lunghezza e mezza larghezza alla base
+const YAM_U = (() => { const L = [0], D = YAM_PL; for (let i = 0; i < D.length; i++){ const a = D[i], b = D[(i + 1) % D.length]; L.push(L[i] + Math.hypot((a[0] - b[0]) * YAM_A, (a[1] - b[1]) * YAM_B)); } return L; })();
+const yamPt = u => { const s = ((u % 1) + 1) % 1 * YAM_U[YAM_U.length - 1]; let i = 0, j = YAM_U.length - 1; while (j - i > 1){ const m = (i + j) >> 1; if (YAM_U[m] <= s) i = m; else j = m; } const t = (s - YAM_U[i]) / (YAM_U[j] - YAM_U[i]), a = YAM_PL[i], b = YAM_PL[j % YAM_PL.length]; return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
+const yamLerp = (K, v) => { let i = 0; while (i < K.length - 2 && K[i + 1][0] < v) i++; const a = K[i], b = K[i + 1], t = Math.max(0, Math.min(1, (v - a[0]) / (b[0] - a[0]))), p = K[i - 1] || a, q = K[i + 2] || b, h = b[0] - a[0];
+  return a.slice(1).map((x, k) => { const y = b[k + 1], m0 = i ? (y - p[k + 1]) / (b[0] - p[0]) * h : y - x, m1 = K[i + 2] ? (q[k + 1] - x) / (q[0] - a[0]) * h : y - x, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * x + (t3 - 2 * t2 + t) * m0 + (3 * t2 - 2 * t3) * y + (t3 - t2) * m1; }); };
+// profilo: [altezza, dietro, davanti, mezza larghezza]
+const YAM_PR = [[.318, -.560, .060, .190], [.38, -.566, .056, .193], [.46, -.566, .048, .191], [.54, -.556, .036, .186], [.62, -.532, .018, .176], [.68, -.500, -.006, .161], [.725, -.458, -.045, .138], [.752, -.410, -.092, .110], [.766, -.355, -.150, .074], [.771, -.300, -.210, .034]];
+function yamCowl(T){
+  const Y = []; for (let i = 0; i <= 17; i++) Y.push(.318 + (.70 - .318) * i / 17); [.722, .738, .75, .759, .765, .769, .771].forEach(y => Y.push(y));
+  const R = Y.map(y => { const [r, f, w] = yamLerp(YAM_PR, y), A = []; for (let i = 0; i < YAM_N; i++){ const u = i / YAM_N, [a, b] = yamPt(u); let x = (r + f) / 2 + a * (f - r) / 2, z = b * w;
+      // presa d'aria dietro in alto: la superficie rientra
+      const zz = Math.abs(z), k = (a < -.8 ? 1 : 0) * Math.max(0, Math.min(1, (.083 - zz) / .012)) * Math.max(0, Math.min(1, (y - .668) / .012)) * Math.max(0, Math.min(1, (.742 - y) / .012)); x += k * .075;
+      A.push([x, y, z]); } return A; });
+  return mbLoop(T, R, { giu: false, v: Y.map(y => (y - .318) / (.771 - .318)) }); }
+const YAM_TX = {};
+function mbYamTex(T, num){
+  if (YAM_TX[num] && YAM_TX[num].T === T) return YAM_TX[num].t;
+  const W = 2048, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), per = YAM_U[YAM_U.length - 1], hh = .771 - .318, X = m => m / per * W, Yp = y => H - (y - .318) / hh * H, ppm = W / per;
+  const sy = H / hh / ppm;   // l'immagine ha scale diverse nei due versi: le scritte si correggono con sy
+  x.fillStyle = "#07080a"; x.fillRect(0, 0, W, H);
+  const uOf = a => { let k = 0; while (YAM_PL[k][0] < a) k++; return YAM_U[k]; }, uF = uOf(.02);   // u: 0 = dietro al centro, poi fianco +z, muso, fianco -z
+  // metallizzato appena blu e riflessi morbidi lungo gli spigoli, come nelle foto
+  for (let i = 0; i < 5200; i++){ x.fillStyle = `rgba(${90 + Math.random() * 60 | 0},${100 + Math.random() * 60 | 0},${150 + Math.random() * 70 | 0},${.05 + Math.random() * .09})`; x.fillRect(Math.random() * W, Math.random() * H, 1.4, 1.4); }
+  const lama = (m, w, a, y0, y1) => { [m, per - m].forEach(q => { const g = x.createLinearGradient(X(q - w), 0, X(q + w), 0); g.addColorStop(0, "rgba(190,205,225,0)"); g.addColorStop(.5, `rgba(205,218,235,${a})`); g.addColorStop(1, "rgba(190,205,225,0)"); x.save(); x.beginPath(); x.rect(0, Yp(y1), W, Yp(y0) - Yp(y1)); x.clip(); x.fillStyle = g; x.fillRect(X(q - w), 0, X(2 * w), H); x.restore(); }); };
+  lama(.118, .016, .26, .33, .7); lama(.093, .004, .3, .33, .73); lama(.18, .03, .1, .33, .66); lama(uF + .19, .035, .12, .33, .66);
+  { const g = x.createLinearGradient(0, Yp(.771), 0, Yp(.62)); g.addColorStop(0, "rgba(150,165,190,.30)"); g.addColorStop(1, "rgba(150,165,190,0)"); x.fillStyle = g; x.fillRect(0, 0, W, Yp(.62)); }
+  // fianchi: sul lato -z il giro va da davanti a dietro, su +z da dietro a davanti; da fuori si legge sempre da sinistra a destra
+  const lato = (m, dir) => { x.save(); x.translate(X(m), 0); if (dir) 0;
+    const P = v => v * ppm, y = Yp, dl = dir;   // dl = verso della poppa nell'immagine (+1 o -1)
+    // riga argento e triangolo rosso che sfuma verso il muso e verso il basso
+    const g = x.createLinearGradient(P(dl * .2), 0, P(-dl * .22), 0); g.addColorStop(0, "#7d0d14"); g.addColorStop(.25, "#c5121c"); g.addColorStop(.62, "#8a0f16"); g.addColorStop(1, "rgba(40,6,10,0)");
+    x.fillStyle = g; x.beginPath(); x.moveTo(P(-dl * .2), y(.507)); x.lineTo(P(dl * .185), y(.507)); x.lineTo(P(dl * .185), y(.405)); x.closePath(); x.fill();
+    const g2 = x.createLinearGradient(P(dl * .19), 0, P(-dl * .12), 0); g2.addColorStop(0, "rgba(176,172,140,.75)"); g2.addColorStop(1, "rgba(90,90,80,0)"); x.fillStyle = g2; x.beginPath(); x.moveTo(P(-dl * .12), y(.482)); x.lineTo(P(dl * .185), y(.405)); x.lineTo(P(dl * .185), y(.372)); x.closePath(); x.fill();
+    const g3 = x.createLinearGradient(0, y(.45), 0, y(.35)); g3.addColorStop(0, "rgba(7,8,10,0)"); g3.addColorStop(1, "rgba(7,8,10,.85)"); x.fillStyle = g3; x.fillRect(P(-.23), y(.45), P(.46), y(.35) - y(.45));
+    const g4 = x.createLinearGradient(P(dl * .19), 0, P(-dl * .21), 0); g4.addColorStop(0, "#f1efe6"); g4.addColorStop(.7, "#cfcfca"); g4.addColorStop(1, "rgba(160,160,160,0)"); x.fillStyle = g4; x.beginPath(); x.moveTo(P(-dl * .21), y(.51)); x.lineTo(P(dl * .19), y(.513)); x.lineTo(P(dl * .19), y(.505)); x.closePath(); x.fill();
+    x.textBaseline = "middle"; x.textAlign = "center";
+    x.save(); x.translate(P(dl * .01), y(.572)); x.scale(1, sy); emb(x, P(-.135), 0, P(.027), "#f4f5f6"); x.fillStyle = "#f6f7f8"; x.save(); x.translate(P(.037), P(.002)); x.scale(.7, 1); x.font = `900 ${P(.079)}px "Arial Narrow", "Liberation Sans Narrow", Arial, Helvetica, sans-serif`; x.lineWidth = P(.0022); x.strokeStyle = "#f6f7f8"; const tw = x.measureText("YAMAHA").width; x.scale(P(.265) / .7 / tw, 1); x.fillText("YAMAHA", 0, 0); x.strokeText("YAMAHA", 0, 0); x.restore(); x.restore();
+    x.save(); x.translate(P(dl * .085), y(.488)); x.scale(1, sy); x.fillStyle = "#f3eee6"; x.font = `italic 700 ${P(.026)}px Verdana, "DejaVu Sans", Arial, sans-serif`; x.fillText("fourstroke", 0, 0, P(.15)); x.restore();
+    x.restore(); };
+  function emb(x, a, b, r, col){ x.save(); x.translate(a, b); x.strokeStyle = x.fillStyle = col; x.lineWidth = r * .15; x.beginPath(); x.arc(0, 0, r * .92, 0, 7); x.stroke();   // tondo coi tre diapason
+    for (let i = 0; i < 3; i++){ x.save(); x.rotate(i * Math.PI * 2 / 3); x.lineWidth = r * .1; x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -r * .38); x.moveTo(-r * .15, -r * .86); x.lineTo(-r * .15, -r * .5); x.quadraticCurveTo(-r * .14, -r * .36, 0, -r * .36); x.quadraticCurveTo(r * .14, -r * .36, r * .15, -r * .5); x.lineTo(r * .15, -r * .86); x.stroke(); x.restore(); } x.restore(); }
+  lato(uF, -1); lato(per - uF, 1);
+  // dietro (a cavallo dell'inizio dell'immagine: si disegna due volte): emblema, numero, due viti, presa d'aria
+  [0, per].forEach(m => { x.save(); x.translate(X(m), 0); const P = v => v * ppm;
+    x.save(); x.translate(0, Yp(.553)); x.scale(1, sy); x.textAlign = "center"; x.textBaseline = "middle"; x.transform(1, 0, -.2, 1, 0, 0); x.scale(1.5, 1); x.font = `900 ${P(.056)}px "Arial Black", Arial, Helvetica, sans-serif`; const g = x.createLinearGradient(0, P(-.025), 0, P(.025)); g.addColorStop(0, "#ffffff"); g.addColorStop(.55, "#d9d9d4"); g.addColorStop(1, "#f4f3ee"); x.fillStyle = g; x.strokeStyle = g; x.lineWidth = P(.004); const tw = x.measureText(num).width; x.scale(P(.108) / 1.5 / tw, 1); x.fillText(num, 0, 0); x.strokeText(num, 0, 0); x.restore();
+    x.save(); x.translate(0, Yp(.628)); x.scale(1, sy); emb(x, 0, 0, P(.021), "#c9cdd2"); x.restore();
+    [.375, .402].forEach(q => { x.save(); x.translate(0, Yp(q)); x.scale(1, sy); x.fillStyle = "#b9bec4"; x.beginPath(); x.arc(0, 0, P(.0055), 0, 7); x.fill(); x.fillStyle = "#3a3d42"; x.beginPath(); x.arc(0, 0, P(.0028), 0, 7); x.fill(); x.restore(); });
+    x.fillStyle = "#000"; x.fillRect(P(-.1), Yp(.738), P(.2), Yp(.672) - Yp(.738)); x.restore(); });
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 8; YAM_TX[num] = { T, t }; return t;
+}
+function mbYam40(T, hp, o){
+  const md = String(o.mod || ""), num = /F?\s?40/.test(md) ? "40" : /70/.test(md) ? "70" : /60/.test(md) ? "60" : /50/.test(md) ? "50" : hp >= 65 ? "70" : hp >= 55 ? "60" : hp >= 45 ? "50" : "40";
+  const s = 1.16, G = new T.Group(), H = new T.Group(), env = MB.env; H.scale.setScalar(s); G.add(H);
+  const M = (c, p) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: .38, metalness: .4, envMap: env }, p || {}));
+  const luc = (m, k) => { m.userData.lucido = k; return m; };   // GTVenice: riflessi disegnati da `lucidoMat`
+  const grey = luc(M(0x505761), .5), grey2 = luc(M(0x5d646e), .5), dark = M(0x23262b, { roughness: .6, metalness: .2 }), blk = M(0x0c0d0f, { roughness: .75, metalness: .05 }), gum = M(0x3c4046, { roughness: .7, metalness: .1 }), steel = luc(M(0xc4c9ce, { roughness: .2, metalness: .9 }), .7), zinc = M(0x9a9fa4, { roughness: .6, metalness: .5 });
+  const add = (geo, mat, x, y, z, P) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = m.receiveShadow = true; (P || H).add(m); return m; };
+  const box = (a, b, c, mat, x, y, z, P) => add(new T.BoxGeometry(a, b, c), mat, x, y, z, P);
+  const cyl = (r, h, mat, x, y, z, ax, P, n) => { const g = new T.CylinderGeometry(r, r, h, n || 14); if (ax === "x") g.rotateZ(Math.PI / 2); if (ax === "z") g.rotateX(Math.PI / 2); return add(g, mat, x, y, z, P); };
+  const vern = luc(new T.MeshPhysicalMaterial({ map: mbYamTex(T, num), roughness: .16, metalness: .1, clearcoat: 1, clearcoatRoughness: .04, envMap: env }), 1);
+  add(yamCowl(T), vern);
+  // labbro della presa d'aria e fondo nero
+  { const lip = []; [[-.083, .674], [-.079, .668], [.079, .668], [.083, .674], [.083, .732], [.073, .739], [-.073, .739], [-.083, .732]].forEach(([z, y]) => { const [r] = yamLerp(YAM_PR, y); lip.push(new T.Vector3(r - .001 + Math.pow(Math.abs(z) / .16, 4) * .03, y, z)); });
+    add(new T.TubeGeometry(new T.CatmullRomCurve3(lip, true, "catmullrom", .12), 40, .0035, 6, true), luc(M(0x0b0c0f, { roughness: .2 }), 1)); }
+  // guarnizione grigia tra le due metà e coppa inferiore che si stringe verso il gambo
+  const pianta = (y, r, f, w, N) => { const A = []; for (let i = 0; i < (N || 48); i++){ const [a, b] = yamPt(i / (N || 48)); A.push([(r + f) / 2 + a * (f - r) / 2, y, b * w]); } return A; };
+  add(mbLoop(T, [pianta(.296, -.562, .062, .191), pianta(.299, -.570, .068, .197), pianta(.317, -.570, .067, .197), pianta(.321, -.562, .060, .190)]), gum);
+  add(mbLoop(T, [pianta(.200, -.500, .010, .132), pianta(.212, -.528, .030, .152), pianta(.235, -.546, .048, .170), pianta(.262, -.556, .057, .182), pianta(.298, -.560, .060, .188)]), grey);
+  // leva di chiusura nell'incavo a sinistra, sfiati, adesivo delle avvertenze
+  box(.012, .036, .118, dark, -.553, .262, -.052); box(.016, .015, .108, grey2, -.560, .268, -.050); box(.018, .024, .016, grey2, -.560, .262, .001); cyl(.006, .012, blk, -.546, .246, .108, "x");
+  box(.034, .03, .002, M(0xe9e6da, { roughness: .8, metalness: 0 }), -.40, .285, -.1885).rotation.y = -.05; box(.034, .009, .0024, M(0xe08a1c, { metalness: 0 }), -.40, .2965, -.1888).rotation.y = -.05;
+  // gambo superiore: di lato lo spigolo dietro scende in diagonale, da dietro si stringe
+  const goc = (y, r, f, w, q, N) => { const A = []; N = N || 36; for (let i = 0; i < N; i++){ const t = i / N * Math.PI * 2, c = -Math.cos(t), sn = Math.sin(t), e = q || .62; A.push([(r + f) / 2 + Math.sign(c) * Math.pow(Math.abs(c), .8) * (f - r) / 2, y, Math.sign(sn) * Math.pow(Math.abs(sn), e) * w * (c > 0 ? 1 - .35 * c * c : 1 - .18 * c * c)]); } return A; };
+  add(mbLoop(T, [[-.012, -.348, -.100, .080], [.02, -.366, -.098, .087], [.075, -.408, -.095, .099], [.135, -.458, -.090, .114], [.185, -.500, -.080, .130], [.215, -.522, -.06, .140]].map(a => goc(...a, .5))), grey);
+  // pannello di dietro con lo scasso e i tre fori
+  { const an = Math.atan2(.522 - .348, .215 + .012), P = new T.Group(); P.position.set(-.436, .1, 0); P.rotation.z = -(-an) ; H.add(P);
+    box(.012, .236, .088, grey2, 0, 0, 0, P); box(.014, .062, .078, dark, -.002, .075, 0, P); box(.02, .016, .026, blk, -.004, .062, 0, P); cyl(.0085, .02, steel, -.004, 0, 0, "x", P); cyl(.0055, .022, blk, -.005, 0, 0, "x", P); cyl(.011, .02, blk, -.004, -.07, 0, "x", P); }
+  // gambo inferiore: profilo a goccia, poi si allarga dietro fin sopra la piastra
+  add(mbLoop(T, [[-.375, -.418, -.052, .034], [-.35, -.410, -.056, .040], [-.31, -.392, -.062, .046], [-.26, -.368, -.072, .050], [-.2, -.348, -.084, .053], [-.12, -.343, -.094, .062], [-.05, -.345, -.099, .073], [-.014, -.347, -.1, .079]].map(a => goc(...a, .72))), grey);
+  add(mbLoop(T, [goc(-.0150, -.349, -.0985, .0805, .6), goc(-.0115, -.349, -.0985, .0805, .6)]), blk); box(.03, .05, .03, blk, -.392, -.262, 0);
+  // nervature che scendono verso poppa ai due lati
+  [1, -1].forEach(sd => { [[-.205, -.245, .058], [-.262, -.300, .055]].forEach(([y0, y1, w], q) => { const sh = [[-.05, y0, sd * .036], [-.19, (y0 + y1) / 2, sd * (w + .008)], [-.385, y1, sd * .05]].map(p => new T.Vector3(...p)); const g = new T.TubeGeometry(new T.CatmullRomCurve3(sh), 16, .0075, 6); add(g, grey); });
+    // tampone laterale (attacco inferiore) coi bulloni
+    const P = add(new T.CapsuleGeometry(.03, .038, 5, 12), grey, -.115, -.148, sd * .07); P.scale.set(1.15, 1, .75); cyl(.009, .012, steel, -.115, -.150, sd * .096, "z");
+    // griglia dell'acqua sul piede
+    for (let i = 0; i < 4; i++) box(.028, .0045, .004, blk, -.145, -.415 - i * .013, sd * .0325); });
+  // paraspruzzi e piastra anticavitazione (lame sottili, bordo tondo dietro)
+  const lama = (P, y, h, tilt) => { const c = new T.CatmullRomCurve3(P.map(p => new T.Vector3(p[0], 0, p[1])), true, "catmullrom", .35), q = c.getPoints(40).slice(0, 40), R = (k, d) => q.map(p => [p.x * k, y + d + (p.x + .25) * tilt, p.z * k]); return add(mbLoop(T, [R(.985, 0), R(1, h * .4), R(1, h * .6), R(.985, h)]), grey); };
+  const sim = L => L.concat(L.slice().reverse().filter(p => p[1]).map(p => [p[0], -p[1]]));
+  lama(sim([[.005, 0], [-.04, .06], [-.13, .094], [-.24, .092], [-.36, .064], [-.415, .03]]), -.243, .008, .1);
+  lama(sim([[-.03, 0], [-.07, .045], [-.17, .068], [-.30, .064], [-.405, .034]]), -.284, .007, .06);
+  lama(sim([[-.03, 0], [-.065, .036], [-.18, .062], [-.33, .086], [-.45, .092], [-.505, .075], [-.518, .035]]), -.388, .012, -.02);
+  // piede: collo, siluro, pinna
+  add(mbLoop(T, [[-.60, -.33, -.052, .018], [-.565, -.335, -.05, .024], [-.51, -.345, -.05, .024], [-.45, -.37, -.05, .023], [-.38, -.40, -.05, .030]].map(a => goc(...a, .8, 28))), grey);
+  { const R = [[-.052, .002], [-.062, .016], [-.085, .031], [-.13, .046], [-.19, .054], [-.26, .056], [-.33, .055], [-.372, .052]].map(([x, r]) => { const A = []; for (let i = 0; i < 22; i++){ const t = -i / 22 * Math.PI * 2; A.push([x, -.566 + Math.sin(t) * r, Math.cos(t) * r]); } return A; }); add(mbLoop(T, R), grey); }
+  add(mbLoop(T, [[-.732, -.30, -.258, .005], [-.70, -.318, -.212, .007], [-.62, -.326, -.092, .010], [-.595, -.33, -.053, .014]].map(a => goc(...a, .8, 20))), grey);
+  { const a = box(.05, .012, .03, zinc, -.415, -.393, 0); a.rotation.z = -.05; box(.055, .05, .008, grey, -.44, -.42, 0); }   // correttore e anodo
+  // elica bianca a tre pale (acciaio solo se scelta): mozzo aperto da cui esce lo scarico
+  const ac = /acciaio/i.test(o.prop || ""), pm = ac ? luc(M(0xd9dee2, { roughness: .06, metalness: 1 }), .8) : luc(M(0xe9eae6, { roughness: .32, metalness: .1 }), .25), px = -.425, py = -.566, E = new T.Group(); E.position.set(px, py, 0); H.add(E); E.name = "elica"; pm.side = T.DoubleSide;
+  add(new T.CylinderGeometry(.056, .053, .1, 28, 1, true).rotateZ(Math.PI / 2), pm, 0, 0, 0, E); add(new T.RingGeometry(.047, .0565, 28).rotateY(-Math.PI / 2), pm, -.05, 0, 0, E); add(new T.CylinderGeometry(.047, .047, .098, 24, 1, true).rotateZ(Math.PI / 2), Object.assign(blk.clone(), { side: T.DoubleSide }), 0, 0, 0, E);
+  add(new T.CircleGeometry(.05, 24).rotateY(-Math.PI / 2), blk, .02, 0, 0, E); cyl(.026, .07, dark, -.012, 0, 0, "x", E, 20); cyl(.017, .03, steel, -.05, 0, 0, "x", E, 6); cyl(.008, .05, steel, -.055, 0, 0, "x", E, 10);
+  for (let i = 0; i < 3; i++){ const v = box(.06, .024, .006, dark, -.012, 0, 0, E); v.rotation.x = i * Math.PI * 2 / 3; v.translateY(.036); }
+  { const nr = 10, nc = 9, pos = [], idx = [];   // pala: elicoide con la punta tonda, passo ~33 cm
+    for (let k = 0; k < 3; k++) for (let f = 0; f < 2; f++){ const b0 = pos.length / 3; for (let i = 0; i <= nr; i++){ const q = i / nr, r = .05 + q * .115, wd = .92 * Math.pow(Math.sin(Math.min(1, .30 + q * .62) * Math.PI * .93), .62) * (q > .7 ? Math.sqrt(Math.max(0, 1 - Math.pow((q - .7) / .305, 2))) : 1), pit = .33 / (Math.PI * 2);
+        for (let j = 0; j <= nc; j++){ const e = j / nc - .5, th = k * Math.PI * 2 / 3 + e * wd * 1.25 + q * .28, sp = .004 * (1 - q * .7) * (1 - 4 * e * e) * (f ? 1 : -1); pos.push(-pit * e * wd * 1.25 * 1.0 - q * .012 + sp, Math.cos(th) * r, Math.sin(th) * r); } }
+      for (let i = 0; i < nr; i++) for (let j = 0; j < nc; j++){ const a = b0 + i * (nc + 1) + j, b = a + 1, c = a + nc + 1, d = c + 1; f ? idx.push(a, c, b, b, c, d) : idx.push(a, b, c, b, d, c); } }
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); add(g, pm, 0, 0, 0, E); }
+  // staffe di attacco: due piastre coi fori e l'asola, perno, cilindro del trim
+  [1, -1].forEach(sd => { const sh = new T.Shape(); [[.085, .17], [.160, .165], [.172, .155], [.172, .078], [.150, .06], [.132, .02], [.130, -.09], [.118, -.115], [.074, -.115], [.066, -.02]].forEach(([z, y], i) => i ? sh.lineTo(z, y) : sh.moveTo(z, y));
+    for (let i = 0; i < 4; i++){ const h = new T.Path(); h.absarc(.158, .146 - i * .019, .0055, 0, 7); sh.holes.push(h); }
+    { const h = new T.Path(); h.absarc(.119, -.045, .0055, 0, Math.PI); h.absarc(.119, -.083, .0055, Math.PI, Math.PI * 2); h.closePath(); sh.holes.push(h); }
+    const g = new T.ExtrudeGeometry(sh, { depth: .012, bevelEnabled: true, bevelThickness: .002, bevelSize: .002, bevelSegments: 1, curveSegments: 6 }), p = add(g, grey, .012, 0, 0); p.rotation.y = sd > 0 ? -Math.PI / 2 : -Math.PI / 2; if (sd < 0) p.scale.z = 1, p.geometry = g.clone().scale(-1, 1, 1), p.geometry.index || flip(p.geometry);
+    const fia = new T.Shape(); [[.02, .19], [-.06, .19], [-.09, .13], [-.075, -.06], [-.03, -.115], [.02, -.115]].forEach((q, i) => i ? fia.lineTo(...q) : fia.moveTo(...q)); add(new T.ExtrudeGeometry(fia, { depth: .014, bevelEnabled: false }).translate(0, 0, -.007), dark, 0, 0, sd * .094);
+    cyl(.012, .012, steel, -.03, .155, sd * .106, "z"); cyl(.008, .01, steel, -.04, -.05, sd * .105, "z"); box(.022, .045, .016, zinc, -.04, -.115, sd * .085); });
+  function flip(g){ const a = g.attributes; for (const k in a){ const A = a[k].array, n = a[k].itemSize; for (let i = 0; i < A.length; i += n * 3) for (let j = 0; j < n; j++){ const t = A[i + j]; A[i + j] = A[i + n * 2 + j]; A[i + n * 2 + j] = t; } } g.computeVertexNormals(); }
+  cyl(.017, .23, steel, -.03, .155, 0, "z"); box(.085, .27, .1, dark, -.062, .05, 0); cyl(.022, .17, dark, -.012, -.01, .036); cyl(.022, .17, dark, -.012, -.01, -.036); cyl(.0105, .1, steel, -.014, .1, .036); cyl(.0105, .1, steel, -.014, .1, -.036); cyl(.013, .2, dark, -.035, -.09, 0, "z");
+  // guaina corrugata dei cavi (fa il giro a sinistra) e tubi neri
+  { const V = L => new T.CatmullRomCurve3(L.map(p => new T.Vector3(...p))), c = V([[-.12, .25, -.165], [-.115, .205, -.20], [-.10, .19, -.262], [-.075, .205, -.298], [-.04, .232, -.29], [.0, .235, -.235], [.03, .22, -.19]]), t = new T.TubeGeometry(c, 84, .0125, 8), p = t.attributes.position; for (let i = 0; i <= 84; i++){ const q = c.getPointAt(i / 84), k = i % 2 ? 1 : .8; for (let j = 0; j <= 8; j++){ const n = i * 9 + j; p.setXYZ(n, q.x + (p.getX(n) - q.x) * k, q.y + (p.getY(n) - q.y) * k, q.z + (p.getZ(n) - q.z) * k); } } t.computeVertexNormals(); add(t, blk);
+    add(new T.TubeGeometry(V([[-.08, .25, -.17], [-.09, .19, -.165], [-.1, .1, -.118], [-.1, .03, -.1]]), 20, .006, 6), blk); add(new T.TubeGeometry(V([[-.06, .24, .172], [-.055, .205, .196], [-.02, .20, .2], [.02, .215, .175]]), 18, .013, 7), blk); }
+  // barra del timone con la manopola dell'acceleratore, come sui cofani
+  if (o.tiller){ const a0 = new T.Vector3(.08, .20, 0), a1 = new T.Vector3(1.02, .30, 0), d = a1.clone().sub(a0), len = d.length(), rz = Math.atan2(d.y, d.x);
+    const am = add(new T.CylinderGeometry(.022, .038, len, 16).rotateZ(-Math.PI / 2), dark); am.position.copy(a0.clone().add(a1).multiplyScalar(.5)); am.rotation.z = rz;
+    box(.14, .075, .11, dark, .07, .20, 0); cyl(.02, .13, steel, .075, .2, 0, "z");
+    const gr = new T.Group(); gr.position.set(a1.x + .06, a1.y + .008, 0); gr.rotation.z = rz; H.add(gr); const gm = M(0x0b0b0c, { roughness: .9, metalness: 0 }); cyl(.028, .16, gm, 0, 0, 0, "x", gr, 18); for (let i = 0; i < 7; i++) cyl(.0305, .008, gm, -.066 + i * .021, 0, 0, "x", gr, 16); cyl(.031, .016, M(0xd32f2f, { metalness: 0 }), -.093, 0, 0, "x", gr, 16);
+    G.userData.grip = new T.Vector3(a1.x + .06, a1.y + .01, 0).multiplyScalar(s); }
+  G.userData.part = "motore"; G.userData.ob = true; return G;
+}
 // Yamaha F40/F70. Origine = punto di attacco sullo specchio (davanti alla staffa, in alto); il motore va verso -x (poppa)
 function mbYamaha(T, hp, o){
   o = o || {};
+  if (o.style !== "merc" && !o.vecchio && !MB.selva && hp >= 30 && hp <= 70) return mbYam40(T, hp, o);   // Selva e altre marche usano ancora la forma vecchia, ridipinta
   const s = o && o.style === "merc" ? (hp >= 80 ? 1.02 : 0.95) : (hp >= 60 ? 1 : hp >= 50 ? 0.95 : 0.88) * 1.2, G = new T.Group(), env = MB.env;
   const M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.35, metalness: 0.15, envMap: env }, o || {}));
   const cowl = o.style === "merc" ? M(0x0c0d0f, { roughness: 0.18, metalness: 0.3 }) : M(0x2a2d31, { roughness: 0.25, metalness: 0.35 }), low = o.style === "merc" ? M(0x16181b, { roughness: 0.35 }) : M(0x3a3e44, { roughness: 0.4 }), blk = M(0x15171a, { roughness: 0.55 }), alu = M(0xc3c8cd, { roughness: 0.22, metalness: 0.9 }), chrome = M(0xe8ecef, { roughness: 0.08, metalness: 1 });
@@ -15654,10 +15913,11 @@ function mbYamaha(T, hp, o){
   if (merc){
     // Mercury 2 tempi: prese d'aria davanti sul cielo, scritta MERCURY bianca con le fasce azzurre ai lati e dietro
     [-0.08, 0, 0.08].forEach(z => add(new T.BoxGeometry(0.1, 0.02, 0.05), blk, -0.04, 0.80, z, H));
-    const mt = mbMercTex(T);
+    const mt = o.verado ? mbVeradoTex(T, o.verado) : mbMercTex(T);
     [1, -1].forEach(sd => { const d = new T.Mesh(new T.PlaneGeometry(0.74, 0.3), new T.MeshStandardMaterial({ map: mt, transparent: true, roughness: 0.3, metalness: 0.1 }));
       d.position.set(-0.31, 0.56, sd * 0.252); d.rotation.y = sd > 0 ? 0 : Math.PI; H.add(d); });
-    const bt = mbMercTex(T, true), bk = new T.Mesh(new T.PlaneGeometry(0.36, 0.3), new T.MeshStandardMaterial({ map: bt, transparent: true, roughness: 0.3 }));
+    if (o.verado) [0, 1, 2].forEach(i => add(new T.BoxGeometry(0.03, 0.025, 0.3), alu, -0.71 + i * 0.012, 0.66 + i * 0.045, 0, H));   // griglie argento dietro
+    const bt = o.verado ? mbTxt(T, String(o.verado), "italic 900 120px Arial, Helvetica, sans-serif", "#e9edf0", 256, 208) : mbMercTex(T, true), bk = new T.Mesh(new T.PlaneGeometry(0.36, 0.3), new T.MeshStandardMaterial({ map: bt, transparent: true, roughness: 0.3 }));
     bk.position.set(-0.755, 0.56, 0); bk.rotation.y = -Math.PI / 2; H.add(bk);
   } else {
   add(new T.BoxGeometry(0.16, 0.02, 0.22), blk, -0.42, 0.765, 0, H);
@@ -15782,7 +16042,7 @@ function mbMT(T, b){
   const trm = add(new T.ShapeGeometry(tr, 8), gel(hullC)); trm.rotation.y = -Math.PI / 2; trm.position.x = X(0) - 0.001;
   tag = "luci";
   [1, -1].forEach(sd => { const r = add(new T.TorusGeometry(0.035, 0.009, 10, 24), chrome, X(0) - 0.01, s0.yc + 0.1, sd * (s0.w - 0.22)); r.rotation.y = Math.PI / 2;
-    add(new T.CircleGeometry(0.03, 20).rotateY(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 2.5 }), X(0) - 0.008, s0.yc + 0.1, sd * (s0.w - 0.22));
+    add(new T.CircleGeometry(0.03, 20).rotateY(-Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 2.5 }), X(0) - 0.008, s0.yc + 0.1, sd * (s0.w - 0.22)).userData.via = 0xfff1d6;
     mbGlow(T, G, new T.Vector3(X(0) - 0.06, s0.yc + 0.1, sd * (s0.w - 0.22)), 0xfff1d6, 0.28); });
   tag = "carena";
   // cofano di prua: bombato, dalla paratia (t 0,52) alla punta
@@ -15822,7 +16082,7 @@ function mbMT(T, b){
     const lc = sd > 0 ? 0x22ff55 : 0xff2a1a, lp = new T.Vector3(X(0.82), ys(0.82) - 0.13, sd * (hb(0.82) + 0.004));
     const bd = add(new T.CylinderGeometry(0.07, 0.07, 0.012, 28).rotateX(Math.PI / 2), chrome, lp.x, lp.y, lp.z); bd.lookAt(lp.x, lp.y, sd * 10); bd.scale.set(1.7, 0.55, 1);
     const ln = add(new T.CylinderGeometry(0.058, 0.058, 0.02, 28).rotateX(Math.PI / 2), new T.MeshStandardMaterial({ color: lc, emissive: lc, emissiveIntensity: 2.2, roughness: 0.2 }), lp.x, lp.y, lp.z + sd * 0.006);
-    ln.lookAt(lp.x, lp.y, sd * 10); ln.scale.set(1.7, 0.55, 1); mbGlow(T, G, lp.clone().add(new T.Vector3(0, 0, sd * 0.05)), lc, 0.5);
+    ln.lookAt(lp.x, lp.y, sd * 10); ln.scale.set(1.7, 0.55, 1); ln.userData.via = lc; mbGlow(T, G, lp.clone().add(new T.Vector3(0, 0, sd * 0.05)), lc, 0.5);
     tag = "bitte"; });
   add(new T.CapsuleGeometry(0.012, 0.1, 4, 10).rotateZ(Math.PI / 2), bitte, X(0.9), ys(0.9) + 0.1, 0); tag = "carena";
   add(new T.CylinderGeometry(0.02, 0.025, 0.05, 12), M(0xffffff, { emissive: 0x444444 }), X(0.96), ys(0.96) + 0.1, 0);
@@ -15845,7 +16105,7 @@ function mbMT(T, b){
   // motore
   const hasOb = !/Nessuno|Entrobordo|Entrofuoribordo/.test(b.engType || "");
   if (hasOb){ const hp = +b.hp || 40;
-    const E = mbIsYam(b) || !b.engBrand ? mbYamaha(T, hp, { tiller: true, prop: b.propType }) : mbGenericOb(T, b, { tiller: true, prop: b.propType });
+    const E = mbIsYam(b) || !b.engBrand ? mbYamaha(T, hp, { tiller: true, prop: b.propType, mod: b.engModel }) : mbGenericOb(T, b, { tiller: true, prop: b.propType });
     E.position.copy(mount); E.position.y += 0.02; G.add(E);
     // l'omino al timone, con la mano sulla manetta
     if (E.userData.grip){ G.updateMatrixWorld(true); mbHelm(T, G, "manetta", E.localToWorld(E.userData.grip.clone()), fy); }
@@ -15856,7 +16116,7 @@ function mbMT(T, b){
 }
 // fuoriborbo generico (altre marche) con lo stesso schema del Yamaha ma i colori della marca
 function mbGenericOb(T, b, o){
-  const E = mbYamaha(T, +b.hp || 40, o), cw = BB_COWL[b.engBrand] || ["#1b1d20", "#d95f26"];
+  const E = mbYamaha(T, +b.hp || 40, Object.assign({}, o, { vecchio: true })), cw = BB_COWL[b.engBrand] || ["#1b1d20", "#d95f26"];
   E.traverse(o => { if (o.isMesh && o.material && o.material.map){ o.visible = false; } });
   const c0 = new T.Color(cw[0]); let n = 0; E.traverse(o => { if (o.isMesh && o.material && o.material.color && n < 1 && o.geometry.type === "ExtrudeGeometry"){ o.material = o.material.clone(); o.material.color = c0; n++; } });
   E.userData.ob = true;
@@ -15932,11 +16192,11 @@ function mbPanel(kind, part){
 }
 // alone delle luci di via: luce vera + bagliore (si vede bene sullo sfondo nero)
 function mbGlow(T, G, pos, col, k){
-  const L = new T.PointLight(col, 0.9 * k, 1.6, 2); L.position.copy(pos); G.add(L);
+  const L = new T.PointLight(col, 0.9 * k, 1.6, 2); L.position.copy(pos); L.userData.part = "luci"; G.add(L);
   if (!MB.glowTex){ const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, "rgba(255,255,255,.55)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); MB.glowTex = new T.CanvasTexture(c); }
   const sp = new T.Sprite(new T.SpriteMaterial({ map: MB.glowTex, color: col, blending: T.AdditiveBlending, transparent: true, depthWrite: false, opacity: 0.9 }));
-  sp.position.copy(pos); sp.scale.setScalar(0.38 * (k / 0.5)); sp.userData.part = "luci"; G.add(sp);
+  sp.position.copy(pos); sp.scale.setScalar(0.38 * (k / 0.5)); sp.userData.part = "luci"; sp.userData.alone = col; G.add(sp); return [L, sp];
 }
 // posto di guida per GTVenice: tipo (manetta o volante), mano e sedile in coordinate della barca (anche senza avatar a bordo)
 function mbHelm(T, G, type, hand, floorY){
@@ -15972,7 +16232,7 @@ function mbSeatedMan(T, G, hand, floorY, cushC, addFn, opt){
 /* ---------- il Cofano MT 3D vero anche sulla mappa (Naviga): in acqua, al posto della barchetta a blocchetti,
    la barca di meBarca con il tuo avatar seduto al timone, nella tua posizione e direzione (livello 3D di MapLibre con three.js) ---------- */
 var MT3D = { on: false, T: null, loading: false, key: "", model: null, pos: null, h: 0, tilt: 0 };
-function mt3dBoat(){ try{ if (typeof GM !== "undefined" && GM) return null; const b = mbBoatNow(); return b && (mbIsMT(b) || mbIsRitmo(b) || mbIsElite(b) || mbIsPatana(b) || mbIsViz(b)) ? b : null; }catch(e){ return null; } }
+function mt3dBoat(){ try{ if (typeof GM !== "undefined" && GM) return null; const b = mbBoatNow(); return b && (mbIsMT(b) || mbIsRitmo(b) || mbIsElite(b) || mbIsPatana(b) || mbIsViz(b) || mbIsLavoro(b)) ? b : null; }catch(e){ return null; } }
 function mt3dSync(){
   const b = mt3dBoat(), want = !!b && manWat && map && map.getZoom() >= MAN_MINZ - 0.3;
   if (!want){ if (MT3D.on){ MT3D.on = false; map.triggerRepaint(); } return; }
@@ -16364,6 +16624,14 @@ function smkCampanile(T, M, s){
   const w = add(new T.BoxGeometry(2.2, 0.9, 0.08), M.gold, 0, 97.6, -0.25); w.rotation.z = 0.12;
   return G;
 }
+// portale del campanile (fronte verso +z): cornice di pietra, arco, battenti di legno
+const SMK_CAMP = {};   // centro (metri da SAL_O), rotta della porta, lato e modello del campanile costruito
+function smkPorta(T, M, s){
+  const G = new T.Group(), add = (geo, mat, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); G.add(m); return m; }, z = s / 2 + .4, W = new T.MeshStandardMaterial({ color: 0x4a2c1a, roughness: .8 });
+  add(new T.BoxGeometry(3.4, 4.3, .5), M.stone, 0, 2.15, z); add(new T.BoxGeometry(3.9, .3, .8), M.stone2, 0, 4.4, z); add(new T.BoxGeometry(3.4, .5, .56), M.stone2, 0, .25, z);
+  add(salArch(T, 1.9, 3.1, .12), W, 0, 0, z + .2); [-1, 1].forEach(q => { [.55, 1.5].forEach(y => add(new T.BoxGeometry(.66, .8, .05), W, q * .47, y + .1, z + .34)); add(new T.CylinderGeometry(.16, .18, 3.1, 12), M.stone2, q * 1.35, 1.95, z + .3); });
+  add(new T.BoxGeometry(.03, 3, .03), M.dark, 0, 1.5, z + .33); add(new T.BoxGeometry(3.2, .12, 1), M.stone2, 0, .06, z + .5);
+  return G; }
 // cupola della Basilica: tamburo, calotta alta in piombo, lanternino a cipolla con la croce d'oro
 function smkDome(T, M, r, base){
   const G = new T.Group(), add = (geo, mat, y) => { const m = new T.Mesh(geo, mat); m.position.y = y; G.add(m); return m; };
@@ -16402,7 +16670,11 @@ function smkBuild(T, pieces){
   // campanile: il pezzo più alto (OSM ~98 m)
   let cam = null; P.forEach(q => { if (q.p.rh >= 60 && q.A > 40 && q.A < 400 && (!cam || q.p.rh > cam.p.rh)) cam = q; });
   if (cam){ const r = cam.p.rings[0]; let L = 0, ang = 0; for (let i = 1; i < r.length; i++){ const dx = r[i][0] - r[i - 1][0], dy = r[i][1] - r[i - 1][1], l = Math.hypot(dx, dy); if (l > L){ L = l; ang = Math.atan2(dy, dx); } }
-    const s = Math.max(10, Math.min(14, Math.sqrt(cam.A))), C = smkCampanile(T, M, s); C.position.set(cam.c[0], 0, -cam.c[1]); C.rotation.y = ang; G.add(C); }
+    const s = Math.max(10, Math.min(14, Math.sqrt(cam.A))), C = smkCampanile(T, M, s); C.position.set(cam.c[0], 0, -cam.c[1]); C.rotation.y = ang; G.add(C);
+    // portale d'ingresso sul lato verso la Basilica (est); in GTVenice da qui si entra (`CMP` in gtvenice.js)
+    let k = 0; for (let i = 1; i < 4; i++) if (Math.cos(ang + i * Math.PI / 2) > Math.cos(ang + k * Math.PI / 2)) k = i;
+    const b = (90 - (ang + k * Math.PI / 2) * 180 / Math.PI + 720) % 360, D = smkPorta(T, M, s); D.rotation.y = Math.PI - b * Math.PI / 180 - ang; C.add(D);
+    if (CV_GTV) try{ salBake(T, C); }catch(e){} C.userData.fuso = true; Object.assign(SMK_CAMP, { c: cam.c, b, s, g: C }); }
   // Torre dell'Orologio: il pezzo alto più vicino al punto noto, con il fronte verso la piazza (verso il campanile)
   const tp = salEN(O, SMK_TORRE[1], SMK_TORRE[0]); let tor = null;
   P.forEach(q => { if (q === cam) return; const d = Math.hypot(q.c[0] - tp[0], q.c[1] - tp[1]); if (d < 25 && q.p.rh >= 18 && q.A < 400 && (!tor || q.p.rh > tor.p.rh)) tor = q; });
@@ -16413,15 +16685,20 @@ function smkBuild(T, pieces){
       if (dot > best){ best = dot; nb = (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360; w = l; } }
     const tw = smkTorre(T, M, w, Math.max(6, tor.A / w)); tw.position.set(tor.c[0], 0, -tor.c[1]); tw.rotation.y = (180 - nb) * Math.PI / 180; G.add(tw); }
   // gli altri: facciata secondo l'edificio più vicino
+  const nuova = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return salInPoly([SMB.fp], l[0], l[1]); }, penn = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return SMB.pen.some(p => Math.hypot(l[0] - p[0], l[1] - p[1]) < 4); };   // pezzi della Basilica; basamenti dei pennoni (diventavano palazzine)
   const anch = SMK_ANCH.map(([k, la, lo, r]) => { const e = salEN(O, lo, la); return { k, x: e[0], y: e[1], r }; });
   const bas = [];
   P.forEach(q => { hide.push(salPole(q.p.rings)); if (q === cam || q === tor) return;
     if (cam && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 9) return;   // pezzi del campanile
+    if (cam && q.p.rh < 15 && q.A < 280 && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 18) return;   // Loggetta del Sansovino: copriva il portale (in gioco lì si passa, `cmpBits` di gtvenice.js)
+    if (penn(q)) return;
     let k = "seminario", bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; k = a.k; } });
-    if (k === "basilica"){ bas.push(q); return; }
+    if (k === "basilica" || nuova(q)){ bas.push(q); return; }
     const def = { ducale: 25, procV: 17, procN: 20, seminario: 15 }[k];
     const H = q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : def; salBlock(T, G, q.p.rings, H, k, M); });
-  // Basilica: corpo con le arcate e i mosaici, e cinque cupole (dove OSM ha le parti alte e tonde, altrimenti a croce greca)
+  // Basilica semplice: si vede solo finché non arriva il modello vero (`SMB`)
+  const G0 = G, B0 = new T.Group(); G0.add(B0); { const G = B0;
+  // corpo con le arcate e i mosaici, e cinque cupole (dove OSM ha le parti alte e tonde, altrimenti a croce greca)
   const isDome = q => { const r = q.p.rings[0]; let mx = 0; r.forEach(v => mx = Math.max(mx, Math.hypot(v[0] - q.c[0], v[1] - q.c[1]))); return q.p.rh >= 26 && q.A > 50 && q.A < 700 && q.A / (Math.PI * mx * mx) > 0.5; };
   const domes = bas.filter(isDome).sort((a, b) => b.A - a.A).slice(0, 5);
   bas.forEach(q => { if (domes.length >= 3 && domes.includes(q)) return; salBlock(T, G, q.p.rings, Math.min(q.p.rh > 4 ? q.p.rh : 22, 24), "basilica", M); });
@@ -16436,7 +16713,9 @@ function smkBuild(T, pieces){
     const pr = [-ax[1], ax[0]], at = (a, s) => [cx + ax[0] * a + pr[0] * s, cy + ax[1] * a + pr[1] * s];
     [[at(2, 0), 7.2], [at(-22, 0), 6.4], [at(26, 0), 6.4], [at(2, 21), 6.2], [at(2, -21), 6.2]].forEach(([p, r]) => { const D = smkDome(T, M, r, 27); D.position.set(p[0], 0, -p[1]); G.add(D); });
   }
-  SAL.dbgSmk = { campanile: !!cam, torre: !!tor, basilica: bas.length, cupole: domes.length, pezzi: P.length };
+  }
+  if (CV_GTV) try{ salBake(T, B0); }catch(e){} B0.userData.fuso = true; SMB.old = B0; B0.visible = !SMB.fatto;
+  SAL.dbgSmk = { campanile: !!cam, torre: !!tor, basilica: bas.length, pezzi: P.length };
   return { group: G, hide };
 }
 
@@ -16445,7 +16724,7 @@ function smkBuild(T, pieces){
    le due rive (estremi) e la direzione; il modello fatto a mano si stende fra quei due punti. Gli edifici della mappa che
    toccano la sagoma del ponte (es. le botteghe di Rialto) si nascondono. */
 const BR_DEFS = {
-  rialto:    { lat: 45.43799, lng: 12.33591, L: 48, W: 22, b: 60 },
+  rialto:    { lat: 45.43799, lng: 12.33591, L: 48, W: 22, b: 129.7 },   // modello a parte: `RIA`; qui solo il riquadro
   accademia: { lat: 45.43159, lng: 12.32892, L: 48, W: 8.5, b: 345 },
   // estremi veri (e) dalla pianta OSM man_made=bridge: niente stima dalle linee (vicino ci sono i pontili ACTV segnati bridge)
   calatrava: { lat: 45.438845, lng: 12.319435, L: 102, W: 7.5, b: 37, e: [[45.43848, 12.31904], [45.43921, 12.31983]] },
@@ -16493,26 +16772,6 @@ function brMats(T){
     glass: S(0xcfe6ee, { transparent: true, opacity: 0.35, roughness: 0.1, metalness: 0.1, depthWrite: false }), steel: S(0xb9bec2, { roughness: 0.35, metalness: 0.7 }),
     bal: S(0xffffff, { map: bal, transparent: false }), shop: S(0xe9e1d0, { flatShading: true }) };
 }
-// Rialto: un arco di pietra con le due file di botteghe sotto i tetti di piombo e il portico centrale con il timpano
-function brRialto(T, M, L, W){
-  const G = new T.Group(), S = L * 0.6, top = x => 1.6 + 6.0 * (1 - Math.pow(2 * x / L, 2)), bot = x => Math.abs(x) < S / 2 ? 6.2 * Math.sqrt(Math.max(0, 1 - Math.pow(2 * x / S, 2))) : 0;
-  G.add(brBody(T, M.stone, L, W, top, bot));
-  // botteghe: due file per lato del portico centrale, a gradini, con archetti scuri verso la scalinata e tetti in piombo
-  const rowZ = W / 2 - 4.2, half = L / 2 - 4, bay = 3.0;
-  [-1, 1].forEach(sz => [-1, 1].forEach(sx => { for (let x0 = 3.6; x0 < half; x0 += bay){ const xm = sx * (x0 + bay / 2), y = top(xm);
-    const b = new T.Mesh(new T.BoxGeometry(bay - 0.08, 4.2, 5.6), M.shop); b.position.set(xm, y + 2.1, sz * rowZ); G.add(b);
-    const a = new T.Mesh(salArch(T, 1.7, 2.8, 0.1), M.dark); a.position.set(xm, y + 0.05, sz * (rowZ - 2.82)); a.rotation.y = sz > 0 ? Math.PI : 0; G.add(a);
-    const r = new T.Mesh(new T.BoxGeometry(bay + 0.04, 0.35, 6.4), M.lead); r.position.set(xm, y + 4.4, sz * rowZ); r.rotation.x = sz * 0.12; G.add(r); } }));
-  // portico centrale: blocco con il grande arco sui due lati del canale e il timpano
-  const yc = top(0); const p = new T.Mesh(new T.BoxGeometry(7, 6.4, W), M.stone2); p.position.set(0, yc + 3.2, 0); G.add(p);
-  [-1, 1].forEach(sz => { const a = new T.Mesh(salArch(T, 3.4, 5.2, 0.2), M.dark); a.position.set(0, yc, sz * (W / 2 + 0.01)); a.rotation.y = sz > 0 ? 0 : Math.PI; G.add(a);
-    const tp = new T.Shape([new T.Vector2(-3.8, 0), new T.Vector2(3.8, 0), new T.Vector2(0, 2.2)]); const t = new T.Mesh(new T.ExtrudeGeometry(tp, { depth: 0.8, bevelEnabled: false }), M.stone2);
-    t.position.set(0, yc + 6.4, sz > 0 ? W / 2 - 0.8 : -W / 2); G.add(t); });
-  const pr = new T.Mesh(new T.BoxGeometry(7.4, 0.4, W - 1), M.lead); pr.position.set(0, yc + 6.6, 0); G.add(pr);
-  // balaustre esterne
-  [-1, 1].forEach(sz => G.add(brRail(T, M.bal, L, top, sz * (W / 2 - 0.2), 1.1, 0.35)));
-  return G;
-}
 // Accademia: ponte ad arco in legno, travi ad arco sotto, montanti, piano a gradini e parapetti in legno
 function brAccademia(T, M, L, W){
   const G = new T.Group(), top = x => 1.2 + 5.6 * (1 - Math.pow(2 * x / L, 2)), arc = x => 0.2 + 4.6 * (1 - Math.pow(2 * x / (L * 0.98), 2));
@@ -16550,10 +16809,9 @@ function brScalzi(T, M, L, W){
   [-1, 1].forEach(sz => G.add(brRail(T, M.stone2, L, top, sz * (W / 2 + 0.05), 0.3, 0.2, -0.3)));
   return G;
 }
-const BR_MAKE = { rialto: brRialto, accademia: brAccademia, calatrava: brCalatrava, scalzi: brScalzi };
+const BR_MAKE = { accademia: brAccademia, calatrava: brCalatrava, scalzi: brScalzi };
 // piano su cui si cammina (stessa curva dei modelli) e larghezza percorribile: per le lastre del gioco (GTVenice), così avatar e NPC salgono sull'arco
 const BR_WALK = {
-  rialto:    { top: (x, L) => 1.6 + 6.0 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => 8 },   // passaggio centrale tra le botteghe
   accademia: { top: (x, L) => 1.2 + 5.6 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W - 0.6 },
   calatrava: { top: (x, L) => 1.0 + 8.2 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W * (0.75 + 0.25 * (1 - Math.pow(2 * x / L, 2))) - 0.3 },
   scalzi:    { top: (x, L) => 1.5 + 5.7 * (1 - Math.pow(2 * x / L, 2)), w: (x, L, W) => W - 1 },
@@ -17085,7 +17343,7 @@ function stzBuild(T, pieces){
     P.position.set(x, 0, z); L.add(P); };
   [[6, 13], [Lf * .32, 14], [Lf * .66, 14], [Lf - 6, 13]].forEach(([x, z]) => lamp(x, z));
   // imbarcaderi ACTV «Ferrovia» A e B in acqua, e la tettoia d'accesso verso la riva
-  const stop = (cx, cz, lw, lab) => { const P = new T.Group(); P.position.set(cx, 0, cz); L.add(P);
+  const stop = (cx, cz, lw, lab, gr) => { const P = new T.Group(); P.position.set(cx, 0, cz); P.rotation.y = -gr * Math.PI / 180; L.add(P);
     box(-lw / 2, lw / 2, -.6, .35, -2.7, 2.7, 0x55595c, 4, P);                                                     // pontone
     box(-lw / 2 + .3, lw / 2 - .3, .35, 3.1, -1.9, 1.9, 0xf2f2ee, 4, P);                                           // cabina bianca
     box(-lw / 2 + .28, lw / 2 - .28, 2.4, 2.9, -1.92, 1.92, 0xf2c22e, 4, P);                                       // fascia gialla
@@ -17093,8 +17351,9 @@ function stzBuild(T, pieces){
     box(-lw / 2, lw / 2, 3.1, 3.3, -2.5, 2.5, 0x8d9296, 4, P);                                                     // tetto in lamiera
     const t = stzText(T, lab, "#f2c22e", "#1b1b1b", 512, 96, "800 50px system-ui"); [-1, 1].forEach(sd => { const m = new T.Mesh(new T.PlaneGeometry(3.6, .66), new T.MeshLambertMaterial({ map: t })); m.position.set(lw / 2 - 2.3, 2.65, sd * 1.94); if (sd < 0) m.rotation.y = Math.PI; P.add(m); });
     return P; };
-  stop(92, 56, 13, "Ferrovia  A"); stop(107, 60.5, 13, "Ferrovia  B");
-  { const P = new T.Group(); P.position.set(108, 0, 48.5); L.add(P); box(-6, 6, -.4, .35, -3.5, 3.5, 0x55595c, 4, P);   // tettoia d'accesso grigia su pali
+  stop(104.4, 64.1, 13.5, "Ferrovia  A", 18.7); stop(89.6, 59.1, 13.5, "Ferrovia  B", 14.2);   // piante OSM 138842206 e 138842379 (prima erano spostati e scambiati, e sotto spuntavano gli edifici della mappa)
+  [["5033", 104.4, 64.1, 18.7], ["5032", 89.6, 59.1, 14.2]].forEach(([id, x, z, gr]) => { ACTV_PX[id] = { c: W(x, z), b: 90 - Math.atan2(u[1], u[0]) * 180 / Math.PI + gr, lw: 13.5 }; });   // passerelle: `pasTick`
+  { const P = new T.Group(); P.position.set(106.4, 0, 52.5); P.rotation.y = -21 * Math.PI / 180; L.add(P); box(-6, 6, -.4, .35, -3.5, 3.5, 0x55595c, 4, P);   // tettoia d'accesso grigia su pali
     for (const px of [-5.5, -1.8, 1.8, 5.5]) for (const pz of [-3, 3]) box(px - .08, px + .08, .35, 3.4, pz - .08, pz + .08, 0x9aa0a4, 4, P);
     box(-6.3, 6.3, 3.4, 3.65, -3.8, 3.8, 0x8d9296, 4, P); box(-6, 6, .35, 1.4, 3.42, 3.48, 0xc9cdd0, 4, P); }
   // il resto della stazione verso i binari: la pianta OSM alzata a 9 m, tagliata dietro il corpo principale
@@ -17109,7 +17368,7 @@ function stzBuild(T, pieces){
       const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++){ uv[i * 2] = (p.getX(i) + p.getZ(i)) / 8; uv[i * 2 + 1] = p.getY(i) / 8; } g.setAttribute("uv", new T.BufferAttribute(uv, 2));
       L.add(new T.Mesh(g, M.pietra)); } }
   // gli imbarcaderi della mappa (pianta OSM) si nascondono: li sostituiscono quelli in 3D
-  [[92, 56], [107, 60.5], [108, 48.5]].forEach(([x, z]) => hide.push(W(x, z)));
+  [[89.6, 59.1], [104.4, 64.1], [106.4, 52.5]].forEach(([x, z]) => hide.push(W(x, z)));
   // gradini percorribili nel gioco: una lastra per gradino (rotta verso il canale), più il pianerottolo
   const out = (Math.atan2(n[0], n[1]) * 180 / Math.PI + 360) % 360, sl = [];
   const slab = (z0, z1, top) => { const c = W(Lf / 2, (z0 + z1) / 2), ll = salLL(O, c[0], c[1]); sl.push({ lat: ll[1], lng: ll[0], out, hl: (z1 - z0) / 2, hw: (Lf - 2) / 2, bot: 0, top }); };
@@ -17239,7 +17498,7 @@ function cvcBuild(T, pieces){
 const SAL_SITES = [
   { id: "sal", box: SAL_BOX, build: (T, P) => salBuild(T, P) },     // Punta della Dogana
   { id: "smk", box: SMK_BOX, build: (T, P) => smkBuild(T, P) },     // Piazza San Marco
-].concat(Object.keys(BR_DEFS).map(k => ({ id: k, box: brBox(k), lines: true, build: (T, P, Ls) => brBuild(k, T, P, Ls) })))   // ponti
+].concat(Object.keys(BR_DEFS).filter(k => k !== "rialto").map(k => ({ id: k, box: brBox(k), lines: true, build: (T, P, Ls) => brBuild(k, T, P, Ls) })))   // ponti
  .concat(Object.keys(ZONE_DEFS).map(k => ({ id: k, box: zoneBox(k), landuse: !!ZONE_DEFS[k].stadium, build: (T, P, Ls) => zoneBuild(k, T, P, Ls) })))   // altre zone
  .concat([{ id: "stazione", box: SLU_BOX, min: 1, build: (T, P) => stzBuild(T, P) }])   // stazione di Santa Lucia
  .concat([{ id: "casino", box: CVC_BOX, min: 1, build: (T, P) => cvcBuild(T, P) }])   // Ca' Vendramin Calergi, Casinò;   // aeroporto Nicelli: si aggiunge da nicLoad quando dati/nicelli.json è arrivato
@@ -17271,9 +17530,22 @@ function actvTap(e){
     if (j && j.ok){ delete ACTV_ROT[best]; store.set("ln_actv_rot", ACTV_ROT); actvRotApply(best); toast("Direzione automatica"); closeSheet(); } else toast("Non salvato"); };
   const cl = $("#sheet"), obs = new MutationObserver(() => { if (cl.classList.contains("hidden")){ obs.disconnect(); actvRotApply(best); } }); obs.observe(cl, { attributes: true, attributeFilter: ["class"] });
   return true; }
+// cabina di un imbarcadero ACTV nella pianta della mappa: edificio piccolo (< 300 m²) che contiene il punto di una fermata, o quasi (centro entro 6 m), oppure
+// (< 160 m²) col centro entro 12 m e il bordo entro 5 m: su OSM il punto a volte è fuori dal pontone (Ferrovia «E»). Restituisce l'indice della fermata, −1 se non lo è
+let ACTV_F = null;
+function actvCab(r){ if (!ACTV_F || !r || r.length < 4 || (ACTV_F.O !== SAL_O && (ACTV_F.O = SAL_O, ACTV_F.E = ACTV_F.map(f => salEN(SAL_O, f[3], f[2])), 0))) return -1;
+  const A = salAreaR(r); if (A > 300) return -1; const c = salCtrR(r); let best = -1, bd = 1e9;
+  ACTV_F.E.forEach((s, i) => { const d = Math.hypot(c[0] - s[0], c[1] - s[1]); if (d > 30 || d >= bd) return; let ok = d < 6 || salInPoly([r], s[0], s[1]);
+    if (!ok && A < 160 && d < 12) for (let k = 1; k < r.length && !ok; k++){ const a = r[k - 1], b = r[k], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((s[0] - a[0]) * dx + (s[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); ok = Math.hypot(s[0] - a[0] - t * dx, s[1] - a[1] - t * dy) < 5; }
+    if (ok){ bd = d; best = i; } });
+  return best; }
+// edifici da dare a una zona 3D: senza le cabine degli imbarcaderi (le fa la loro zona) e senza gli edifici già rifatti a mano da un'altra zona (`casa`)
+function salPieces(z, P){ if (/^actv_|^stazione$/.test(z.id)) return P; const alt = []; SAL_SITES.forEach(q => { if (q !== z && q.casa) q.casa.forEach(c => alt.push(salEN(SAL_O, c[0], c[1]))); });
+  return P.filter(p => actvCab(p.rings[0]) < 0 && !alt.some(c => salInPoly(p.rings, c[0], c[1]))); }
 async function actvSites(){
   if (ACTV_ZONES) return; ACTV_ZONES = true; actvRotLoad();
-  let L = []; try{ const r = await fetch("fermate.json"); L = (await r.json()).p || []; }catch(e){ ACTV_ZONES = false; return; }
+  let L = []; try{ const r = await fetch("fermate.json"); L = (await r.json()).p || []; }catch(e){ ACTV_ZONES = false; ACTV_F = ACTV_F || []; return; }
+  ACTV_F = L.filter(f => /^5/.test(f[0]));
   L.forEach(([id, n, lat, lng]) => { if (!/^5/.test(id) || /^Ferrovia "[AB]"$/.test(n)) return;
     SAL_DYN.push({ id: "actv_" + id, box: [lng - 0.00035, lat - 0.00025, lng + 0.00035, lat + 0.00025], piers: true, build: (T, P, Ls) => actvBuild({ id, n, lat, lng }, T, P, Ls) }); });
 }
@@ -17292,21 +17564,21 @@ function actvBuild(f, T, pieces, lines){
   // 1) la cabina dell'imbarcadero nella pianta OSM: edificio piccolo vicino al punto
   const pip = r => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++){ const a1 = r[i], b1 = r[j]; if ((a1[1] > s[1]) !== (b1[1] > s[1]) && s[0] < (b1[0] - a1[0]) * (s[1] - a1[1]) / (b1[1] - a1[1]) + a1[0]) c = !c; } return c; };
   // solo se il punto della fermata ci sta dentro (o quasi): una casetta sulla riva non va scambiata per l'imbarcadero
-  const cab = pieces.map(p => p.rings[0]).filter(r => r && r.length > 3 && area(r) < 300 && (pip(r) || d2(cen(r)) < 6)).sort((x, y) => d2(cen(x)) - d2(cen(y)))[0];
-  if (cab){ ax = actvAxis(cab); hide.push(cen(cab)); }
+  const cab = pieces.map(p => p.rings[0]).filter(r => r && r.length > 3 && area(r) < 300 && (pip(r) || d2(cen(r)) < 6 || ((ACTV_F || [])[actvCab(r)] || [])[0] === f.id)).sort((x, y) => d2(cen(x)) - d2(cen(y)))[0];
+  if (cab){ ax = actvAxis(cab); hide.push(salPole([cab])); }
   // 2) il pontile (linea o area «pier»)
   if (!ax && lines && lines.length){ const pl = lines.filter(l => l.length > 1 && l.some(p => d2(p) < 20)).sort((x, y) => Math.min(...x.map(d2)) - Math.min(...y.map(d2)))[0]; if (pl) ax = actvAxis(pl); }
   // 3) sempre parallelo alla riva più vicina (il bordo di casa più vicino al punto dell'imbarcadero, esclusa la cabina): richiesta di Pietro, prima erano storti
   { const c0 = ax ? ax.c : s; let best = null, bd = 80; pieces.forEach(p => { const r = p.rings[0] || []; if (r === cab || (r.length > 3 && area(r) < 300 && pip(r))) return; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((c0[0] - u[0]) * dx + (c0[1] - u[1]) * dy) / LL)), dd = Math.hypot(c0[0] - u[0] - t * dx, c0[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
-    if (best){ const bb = (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360; if (ax) ax.b = bb; else ax = { c: s, b: bb, L: 13 }; } }
+    if (best){ let bb = (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360; if (cab && ax.L > 9 && Math.abs(((bb - ax.b) % 180 + 270) % 180 - 90) > 45) bb = (bb + 90) % 360;   /* vicino allo spigolo di una casa si prendeva il lato di traverso: decide la pianta della cabina */ if (ax) ax.b = bb; else ax = { c: s, b: bb, L: 13 }; } }
   if (!ax){ let best = null, bd = 60; pieces.forEach(p => { const r = p.rings[0] || []; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((s[0] - u[0]) * dx + (s[1] - u[1]) * dy) / LL)), dd = Math.hypot(s[0] - u[0] - t * dx, s[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
     ax = { c: s, b: best ? (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360 : 0, L: 13 }; }
   const auto = ax.b; if (ACTV_ROT[f.id] != null) ax.b = ACTV_ROT[f.id];   // rotta scelta da tropss
   const lw = Math.max(10, Math.min(18, ax.L || 13)), lab = f.n.replace(/\s*"([A-Z])"\s*$/, "  $1");
   const G = new T.Group(), P = new T.Group(); G.add(P); P.position.set(ax.c[0], 0, -ax.c[1]); P.rotation.y = (90 - ax.b) * Math.PI / 180;
-  ACTV_P[f.id] = { P, c: ax.c, auto, f };
+  ACTV_P[f.id] = { P, c: ax.c, auto, f, lw, cab: !!cab };
   const MC = {}, cm = c => MC[c] || (MC[c] = new T.MeshLambertMaterial({ color: c }));
   const box = (x0, x1, y0, y1, z0, z1, c) => { const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cm(c)); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); P.add(m); };
   box(-lw / 2, lw / 2, -.6, .35, -2.7, 2.7, 0x55595c);                                                     // pontone
@@ -17319,6 +17591,46 @@ function actvBuild(f, T, pieces, lines){
   [-1, 1].forEach(sd => { const m = new T.Mesh(new T.PlaneGeometry(sw, .66), new T.MeshLambertMaterial({ map: t })); m.position.set(lw / 2 - .4 - sw / 2, 2.65, sd * 1.94); if (sd < 0) m.rotation.y = Math.PI; P.add(m); });
   return { group: G, hide };
 }
+/* ---------- passerelle degli imbarcaderi (richiesta di Pietro: arrivarci a piedi; dall'imbarcadero al punto di terra più vicino) ----------
+   La riva viene dai contorni dell'acqua delle tessere (`actvShore`): il punto più vicino che ha acqua da una parte e terra dall'altra, saltando i tagli delle tessere e
+   i confini tra due acque. Chi non ha la pianta della cabina si gira parallelo a quella riva. Nel gioco pontone e passerella si calpestano e le barche ci urtano. */
+const ACTV_PX = {}, PAS = { g: null, t: 0, m: new Map(), at: null };
+function actvShore(c){
+  let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: "water" }); }catch(e){ return null; }
+  const R = 80, W = [], E = [], q = salLL(SAL_O, c[0], c[1]), dx = R / VD_KX, dy = R / VD_KY, n = 1 << 14, fx = l => { const v = (l + 180) / 360 * n; return v - Math.floor(v); }, fy = l => { const r = l * Math.PI / 180, v = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n; return v - Math.floor(v); }, bd = v => v < .022 || v > .978;
+  F.forEach(f => { const g = f.geometry; if (!g) return; (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []).forEach(P => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; P[0].forEach(p => { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; });
+    if (x0 > q[0] + dx || x1 < q[0] - dx || y0 > q[1] + dy || y1 < q[1] - dy) return; W.push(P.map(r => r.map(p => [vdE(p[0]), vdN(p[1])])));
+    P.forEach(r => { for (let i = 1; i < r.length; i++){ const a = r[i - 1], b = r[i]; if (Math.min(a[0], b[0]) > q[0] + dx || Math.max(a[0], b[0]) < q[0] - dx || Math.min(a[1], b[1]) > q[1] + dy || Math.max(a[1], b[1]) < q[1] - dy) continue;
+      if ((Math.abs(a[0] - b[0]) < 2e-7 && bd(fx(a[0]))) || (Math.abs(a[1] - b[1]) < 2e-7 && bd(fy(a[1])))) continue;
+      const A = [vdE(a[0]), vdN(a[1])], B = [vdE(b[0]), vdN(b[1])], ux = B[0] - A[0], uy = B[1] - A[1], L2 = ux * ux + uy * uy; if (L2 < .01) continue; const t = Math.max(0, Math.min(1, ((c[0] - A[0]) * ux + (c[1] - A[1]) * uy) / L2)), p = [A[0] + ux * t, A[1] + uy * t], d = Math.hypot(p[0] - c[0], p[1] - c[1]); if (d < R) E.push({ d, p, u: [ux / Math.sqrt(L2), uy / Math.sqrt(L2)], l: Math.sqrt(L2) }); } }); }); });
+  if (!W.length) return null; const wet = p => W.some(P => salInPoly(P, p[0], p[1])); E.sort((a, b) => a.d - b.d);
+  for (const e of E.slice(0, 60)){ const v = [-e.u[1], e.u[0]]; for (const s of [1, -1]){ const at = k => [e.p[0] + v[0] * s * k, e.p[1] + v[1] * s * k]; if (!wet(at(.7)) && !wet(at(2)) && wet(at(-.7))) return { p: e.p, u: e.u, l: e.l, n: [v[0] * s, v[1] * s], d: e.d }; } }
+  return { none: true }; }
+function pasGeo(T, L){   // x da 0 (pontone) a L (terra), piano a 0,35 che scende a terra
+  const list = [], box = (x0, x1, y0, y1, z0, z1, c, k) => { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0).toNonIndexed(), P = g.attributes.position, C = new T.Color(c), a = new Float32Array(P.count * 3); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); if (k) for (let i = 0; i < P.count; i++) if (P.getX(i) > (x0 + x1) / 2) P.setY(i, P.getY(i) + k); if (k) g.computeVertexNormals(); for (let i = 0; i < P.count; i++) C.toArray(a, i * 3); g.setAttribute("color", new T.BufferAttribute(a, 3)); list.push(g); };
+  const Lp = Math.max(.6, L - 1.4); box(-.5, Lp, .23, .35, -1.05, 1.05, 0x767d82); box(Lp, L + .5, .23, .35, -1.05, 1.05, 0x767d82, -.3); box(-.45, 0, .35, .362, -1, 1, 0xf2c22e); box(Lp - .4, Lp, .35, .362, -1, 1, 0xf2c22e);
+  [-1, 1].forEach(s => { const z = s * 1.08; box(-.2, Lp, .08, .4, z - .05, z + .05, 0x9aa2a7); box(-.2, Lp, 1.36, 1.43, z - .035, z + .035, 0xc3c9cc); box(-.2, Lp, .62, .66, z - .02, z + .02, 0xc3c9cc); box(-.2, Lp, .98, 1.02, z - .02, z + .02, 0xc3c9cc); const n = Math.max(1, Math.round((Lp + .2) / 1.5)); for (let i = 0; i <= n; i++){ const x = -.2 + (Lp + .2) * i / n; box(x - .03, x + .03, .35, 1.4, z - .03, z + .03, 0xaab1b5); } });
+  for (let x = 5; x < Lp - 2.5; x += 6) [-1, 1].forEach(s => box(x - .14, x + .14, -2.2, .25, s * .85 - .14, s * .85 + .14, 0x6d5b49));
+  const G = ptMerge(T, list, [["position", 3], ["normal", 3], ["color", 3]]); return G; }
+function pasTick(){
+  if (!map || !SAL.T || !SAL.scene || !SAL.site) return; const T = SAL.T, gp = window.CV_GTV && window.CV_GTV.pos, c0 = gp || map.getCenter(), ce = vdE(c0.lng), cn = vdN(c0.lat); if (!gp && map.getZoom() < 15) { if (PAS.g) PAS.g.visible = false; return; }
+  if (!PAS.g){ PAS.g = new T.Group(); PAS.g.name = "passerelle"; } if (PAS.g.parent !== SAL.scene) SAL.scene.add(PAS.g); PAS.g.visible = true;
+  let n = 0, ch = false; const all = Object.keys(ACTV_P).map(id => [id, ACTV_P[id], true]).concat(Object.keys(ACTV_PX).map(id => [id, ACTV_PX[id], false]));
+  for (const [id, o, act] of all){ const d = Math.hypot(o.c[0] - ce, o.c[1] - cn); if (o.pas && o.pas.m) o.pas.m.visible = d < 900; if (d > 650) continue;
+    let b = act ? 90 - o.P.rotation.y * 180 / Math.PI : o.b; if (o.pas && Math.abs(o.pas.b - b) < .5) continue; if (n >= 2 || (o.pasT && Date.now() < o.pasT)) continue; n++;
+    const S = o.shore || actvShore(o.c); if (!S){ o.pasT = Date.now() + 4000; continue; } if (S.none){ o.pasT = Date.now() + 60000; continue; }
+    // riva trovata lontana: spesso manca ancora un pezzo di mappa; si riprova da vicino prima di fidarsi
+    if (!o.shore && S.d > 30 && (d > 250 || (o.pasN = (o.pasN || 0) + 1) < 8)){ o.pasT = Date.now() + 4000; continue; } o.shore = S;
+    if (act && !o.cab && ACTV_ROT[id] == null && S.l > 2.5 && !o.giro){ o.giro = true; o.auto = (Math.atan2(S.u[0], S.u[1]) * 180 / Math.PI + 360) % 360; actvRotApply(id); b = 90 - o.P.rotation.y * 180 / Math.PI; }
+    // dal bordo del pontone più vicino alla riva fino a 0,9 m dentro terra
+    const r = b * Math.PI / 180, u = [Math.sin(r), Math.cos(r)], v = [u[1], -u[0]], e = [S.p[0] - o.c[0], S.p[1] - o.c[1]], hl = o.lw / 2, a = Math.max(-hl + 1.2, Math.min(hl - 1.2, e[0] * u[0] + e[1] * u[1])), w = Math.max(-2.7, Math.min(2.7, e[0] * v[0] + e[1] * v[1])), A = [o.c[0] + u[0] * a + v[0] * w, o.c[1] + u[1] * a + v[1] * w], B = [S.p[0] + S.n[0] * .9, S.p[1] + S.n[1] * .9], L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (o.pas && o.pas.m){ PAS.g.remove(o.pas.m); o.pas.m.geometry.dispose(); } const P = o.pas = { b, A, B, L, terra: salLL(SAL_O, B[0] + S.n[0] * .8, B[1] + S.n[1] * .8), h: (Math.atan2(A[0] - B[0], A[1] - B[1]) * 180 / Math.PI + 360) % 360 };
+    if (L > 1.3){ const m = P.m = new T.Mesh(pasGeo(T, L), ptMats(T).stone); m.position.set(A[0], 0, -A[1]); m.rotation.y = Math.atan2(B[1] - A[1], B[0] - A[0]); PAS.g.add(m); } ch = true; }
+  if (ch){ SAL.any = true; SAL.O = SAL.O || SAL_O; try{ map.triggerRepaint(); }catch(e){} }
+  if (gp && (ch || !PAS.at || Math.hypot(ce - PAS.at[0], cn - PAS.at[1]) > 80)){ PAS.at = [ce, cn]; const sl = [], put = (e, n, out, hl, hw, bot, top, x) => sl.push(Object.assign({ lat: SAL_O.lat + n / VD_KY, lng: SAL_O.lng + e / VD_KX, out, hl, hw, bot, top, pas: 1 }, x));
+    all.forEach(([, o]) => { const P = o.pas; if (!P || Math.hypot(o.c[0] - ce, o.c[1] - cn) > 260) return; put(o.c[0], o.c[1], P.b, o.lw / 2, 2.7, -1, .35, { hard: true, br: "ap" }); put(o.c[0], o.c[1], P.b, o.lw / 2 - .3, 1.9, .3, 3.2, {});
+      const h = (P.h + 180) % 360; put((P.A[0] + P.B[0]) / 2, (P.A[1] + P.B[1]) / 2, h, P.L / 2 + .45, 1.05, -.1, .35, { hard: true, br: "ap" }); });
+    window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => !s.pas).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; } }
 // piante dei 3D salvate sul telefono: dalla seconda volta il 3D compare subito, senza aspettare le tessere della mappa
 const SAL3D_V = 2, SAL3D_TTL = 45 * 864e5;
 const sal3dKey = id => "ln_3d_" + id;
@@ -17327,7 +17639,51 @@ function sal3dSave(id, pieces, lines){ try{
   const r = a => a.map(p => [Math.round(p[0] * 100) / 100, Math.round(p[1] * 100) / 100]);
   localStorage.setItem(sal3dKey(id), JSON.stringify({ v: SAL3D_V, t: Date.now(), P: pieces.map(p => ({ r: p.rings.map(r), h: p.rh, m: p.rmin })), L: (lines || null) && lines.map(r) }));
 }catch(e){} }
+/* GTVenice: ogni zona 3D è fatta di centinaia di pezzi (fino a ~1400) e ogni pezzo è un comando di disegno: l'iPad li regge, Chrome su Android no.
+   `salBake` fonde i pezzi fermi con lo stesso materiale (il colore va nei vertici, il resto del materiale resta uguale): da centinaia di disegni a pochi.
+   Restano com'erano trasparenti, istanze, scritte sprite e linee. Solo nel gioco: in Naviga non si tocca niente. */
+function salBake(T, root){
+  root.updateMatrixWorld(true); const inv = new T.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), done = [];
+  const tid = t => t ? t.uuid : "";
+  const sig = (m, o) => [m.type, m.side, m.alphaTest, m.flatShading, m.depthWrite, m.depthTest, m.polygonOffset, m.polygonOffsetFactor, m.polygonOffsetUnits, m.toneMapped, m.wireframe, m.blending, m.fog, m.roughness, m.metalness, m.shininess, m.specular ? m.specular.getHex() : "",
+    m.emissive ? m.emissive.getHex() + "*" + m.emissiveIntensity : "", tid(m.map), tid(m.emissiveMap), tid(m.normalMap), tid(m.bumpMap), tid(m.alphaMap), tid(m.envMap), tid(m.roughnessMap), tid(m.metalnessMap), tid(m.aoMap), tid(m.lightMap), m.customProgramCacheKey ? m.customProgramCacheKey() : "", o.renderOrder].join("|");
+  const walk = o => { if (!o.visible || o.userData.fuso) return; o.children.forEach(walk);   // fuso = modello già pronto (Gesuiti, Ca' Foscari)
+    if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || o === root) return; const g = o.geometry, P = g && g.attributes.position; if (!P || g.morphAttributes.position) return;
+    const ms = Array.isArray(o.material) ? o.material : [o.material]; if (ms.some(m => !m || m.visible === false || m.transparent || m.isShaderMaterial || m.aoMap || m.lightMap)) return;
+    const M = new T.Matrix4().multiplyMatrices(inv, o.matrixWorld); if (!(M.determinant() > 0)) return;
+    const tot = g.index ? g.index.count : P.count, dr0 = g.drawRange.start, dr1 = Math.min(tot, dr0 + g.drawRange.count);
+    const parts = Array.isArray(o.material) ? g.groups.map(q => [ms[q.materialIndex], Math.max(q.start, dr0), Math.min(q.start + q.count, dr1)]) : [[ms[0], dr0, dr1]];
+    if (parts.some(q => !q[0])) return;
+    parts.forEach(([m, a, b]) => { if (b <= a) return; const k = sig(m, o); let e = groups.get(k); if (!e) groups.set(k, e = { m, ro: o.renderOrder, L: [], n: 0 }); e.L.push([g, M, m, a, b]); e.n += b - a; });
+    done.push(o); };
+  walk(root); if (done.length < 4) return;
+  const nm = new T.Matrix3();
+  groups.forEach(e => { const n = e.n, pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = e.m.map || e.m.normalMap || e.m.bumpMap || e.m.emissiveMap || e.m.alphaMap || e.m.roughnessMap || e.m.metalnessMap ? new Float32Array(n * 2) : null; let w = 0;
+    e.L.forEach(([g0, M, m, a, b]) => { let g = g0; if (!g.attributes.normal){ g = g0.clone(); g.computeVertexNormals(); }
+      const p = g.attributes.position, q = g.attributes.normal, u = g.attributes.uv, c = m.vertexColors ? g.attributes.color : null, ix = g.index, E = M.elements; nm.getNormalMatrix(M); const Z = nm.elements, cr = m.color ? m.color.r : 1, cg = m.color ? m.color.g : 1, cb = m.color ? m.color.b : 1;
+      for (let i = a; i < b; i++, w++){ const v = ix ? ix.getX(i) : i, x = p.getX(v), y = p.getY(v), z = p.getZ(v), nx = q.getX(v), ny = q.getY(v), nz = q.getZ(v), j = w * 3;
+        pos[j] = E[0] * x + E[4] * y + E[8] * z + E[12]; pos[j + 1] = E[1] * x + E[5] * y + E[9] * z + E[13]; pos[j + 2] = E[2] * x + E[6] * y + E[10] * z + E[14];
+        const ax = Z[0] * nx + Z[3] * ny + Z[6] * nz, ay = Z[1] * nx + Z[4] * ny + Z[7] * nz, az = Z[2] * nx + Z[5] * ny + Z[8] * nz, l = Math.hypot(ax, ay, az) || 1; nor[j] = ax / l; nor[j + 1] = ay / l; nor[j + 2] = az / l;
+        col[j] = cr * (c ? c.getX(v) : 1); col[j + 1] = cg * (c ? c.getY(v) : 1); col[j + 2] = cb * (c ? c.getZ(v) : 1);
+        if (uv && u){ uv[w * 2] = u.getX(v); uv[w * 2 + 1] = u.getY(v); } } });
+    const B = new T.BufferGeometry(); B.setAttribute("position", new T.BufferAttribute(pos, 3)); B.setAttribute("normal", new T.BufferAttribute(nor, 3)); B.setAttribute("color", new T.BufferAttribute(col, 3)); if (uv) B.setAttribute("uv", new T.BufferAttribute(uv, 2));
+    const mt = e.m.clone(); mt.onBeforeCompile = e.m.onBeforeCompile; mt.customProgramCacheKey = e.m.customProgramCacheKey; mt.vertexColors = true; if (mt.color) mt.color.setRGB(1, 1, 1);
+    const R = new T.Mesh(B, mt); R.renderOrder = e.ro; root.add(R); });
+  // via i pezzi fusi (chi ha figli rimasti lascia al suo posto un gruppo vuoto con la stessa posizione), poi i gruppi rimasti vuoti
+  done.forEach(o => { const p = o.parent; if (!p) return; if (o.children.length){ const h = new T.Group(); h.position.copy(o.position); h.quaternion.copy(o.quaternion); h.scale.copy(o.scale); o.children.slice().forEach(c => h.add(c)); p.add(h); } p.remove(o); });
+  const prune = o => { o.children.slice().forEach(prune); if (o !== root && o.type === "Group" && !o.children.length && o.parent) o.parent.remove(o); }; prune(root);
+}
+// matrici solo di quello che si vede (three le rifà a ogni fotogramma anche per tutto ciò che è nascosto); usata anche da gtvenice.js
+window.GTV_MAT = function mt(o, force){
+  if (!o.visible){ o.__sk = true; return; } if (o.__sk){ o.__sk = false; force = true; }
+  if (o.matrixAutoUpdate) o.updateMatrix();
+  if (o.matrixWorldNeedsUpdate || force){ if (o.parent) o.matrixWorld.multiplyMatrices(o.parent.matrixWorld, o.matrix); else o.matrixWorld.copy(o.matrix); o.matrixWorldNeedsUpdate = false; force = true; }
+  if (o.isSkinnedMesh && o.bindMode === "attached") o.bindMatrixInverse.copy(o.matrixWorld).invert();
+  const c = o.children; for (let i = 0; i < c.length; i++) mt(c[i], force);
+};
 function salSiteDone(z, res, O){
+  if (CV_GTV) try{ const P = /^actv_/.test(z.id) && ACTV_P[z.id.slice(5)]; salBake(SAL.T, P ? P.P : res.group); }catch(e){ console.warn("fusione 3D", z.id, e); }
+  if (window.SCAT && !/^actv_/.test(z.id)) window.SCAT.passo("zona " + z.id);
   SAL.scene.add(res.group);
   SAL.site[z.id] = { group: res.group, hide: res.hide.map(p => salLL(O, p[0], p[1])),
     shapes: (res.shapes || []).map(r => ({ type: "Polygon", coordinates: [r.map(p => salLL(O, p[0], p[1]))] })) };
@@ -17337,18 +17693,19 @@ function salTryBuild(){
   if (!SAL.site) SAL.site = {};
   if (!SAL.dynInit){ SAL.dynInit = true; try{ salDynSync(); }catch(e){} }
   if (!ACTV_ZONES) actvSites();   // imbarcaderi ACTV in 3D
+  if (!ACTV_F) return;   // prima l'elenco delle fermate: le altre zone non devono rifare le cabine
   // GTVenice: al massimo ogni 2 s, solo le zone entro ~700 m dal personaggio (la visuale inclinata arriva all'orizzonte) e quelle che non si
   // riescono a fare (tessere non arrivate) si riprovano con attesa crescente: prima ogni tentativo rileggeva tutti gli edifici (50-500 ms)
   const GP = CV_GTV && window.CV_GTV && window.CV_GTV.pos, now = Date.now();
   if (GP){ if (now - (SAL.gtvT || 0) < 2000) return; SAL.gtvT = now; }
   if (!SAL.retry) SAL.retry = {};
-  const near = z => { if (!GP) return true; const k = Math.cos(GP.lat * Math.PI / 180), dx = Math.max(z.box[0] - GP.lng, 0, GP.lng - z.box[2]) * 111320 * k, dy = Math.max(z.box[1] - GP.lat, 0, GP.lat - z.box[3]) * 111320; return Math.hypot(dx, dy) < 700; };
+  const near = z => { if (z.pronta && !z.pronta()) return false; if (!GP) return true; const k = Math.cos(GP.lat * Math.PI / 180), dx = Math.max(z.box[0] - GP.lng, 0, GP.lng - z.box[2]) * 111320 * k, dy = Math.max(z.box[1] - GP.lat, 0, GP.lat - z.box[3]) * 111320; return Math.hypot(dx, dy) < Math.min(700, window.GTV_Q ? window.GTV_Q.cull : 700); };
   const b = map.getBounds(), todo = salAll().filter(z => !SAL.site[z.id] && !(GP && SAL.retry[z.id] && SAL.retry[z.id].t > now) && near(z) && (GP || !(b.getEast() < z.box[0] || b.getWest() > z.box[2] || b.getNorth() < z.box[1] || b.getSouth() > z.box[3])));
   if (!todo.length && map.getZoom() < 14.6) return;
   // prima le zone già salvate sul telefono
   const O0 = SAL_O; SAL.O = O0; let fast = false;
   todo.forEach(z => { const d = sal3dLoad(z.id); if (!d) return;
-    try{ const res = z.build(SAL.T, d.P.map(p => ({ rings: p.r, rh: p.h || 0, rmin: p.m || 0 })), d.L || (z.lines ? [] : null)); salSiteDone(z, res, O0); fast = true; }
+    try{ const res = z.build(SAL.T, salPieces(z, d.P.map(p => ({ rings: p.r, rh: p.h || 0, rmin: p.m || 0 }))), d.L || (z.lines ? [] : null)); salSiteDone(z, res, O0); fast = true; }
     catch(e){ SAL.site[z.id] = { fail: true }; } });
   if (fast){ SAL.any = true; SAL.built = salAll().every(z => SAL.site[z.id]); salHideBase(); map.triggerRepaint(); }
   if (map.getZoom() < 14.6) return;
@@ -17396,7 +17753,7 @@ function salTryBuild(){
           const ps = g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
           ps.forEach(pc => { const r0 = pc[0]; if (r0 && r0.some(q => q[0] > B[0] && q[0] < B[2] && q[1] > B[1] && q[1] < B[3])) lines.push(r0.map(q => salEN(O, q[0], q[1]))); }); }); });
     }
-    let res; try{ res = z.build(SAL.T, pieces, lines); }catch(e){ console.warn("3D " + z.id, e); SAL.site[z.id] = { fail: true }; return; }
+    let res; try{ res = z.build(SAL.T, salPieces(z, pieces), lines); }catch(e){ console.warn("3D " + z.id, e); SAL.site[z.id] = { fail: true }; return; }
     salSiteDone(z, res, O); sal3dSave(z.id, pieces, lines);
     did = true; });
   if (GP) todo.forEach(z => { if (SAL.site[z.id]) return; const r = SAL.retry[z.id] || { n: 0 }; r.n++; r.t = now + Math.min(60000, 3000 * 2 ** r.n); SAL.retry[z.id] = r; });
@@ -17423,13 +17780,16 @@ function salLayer(){
       SAL.sun = new T.DirectionalLight(0xfff4e0, 2.4); SAL.sun.position.set(-40, 80, 60); SAL.scene.add(SAL.sun);
       const s2 = new T.DirectionalLight(0xdfe8ff, 0.8); s2.position.set(50, 50, -40); SAL.scene.add(s2);
       SAL.r = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); SAL.r.autoClear = false; SAL.r.outputColorSpace = T.SRGBColorSpace;
-      SAL.r.toneMapping = T.ACESFilmicToneMapping; setTimeout(salTryBuild, 300); },
+      if (CV_GTV) SAL.r.debug.checkShaderErrors = false; SAL.r.toneMapping = T.ACESFilmicToneMapping; setTimeout(salTryBuild, 300); },
     render(gl, matrix){
       if (!SAL.any || map.getZoom() < 14.3 || !salVisible()) return;
       SAL.r.toneMappingExposure = NIGHT ? 0.5 : 0.95;
-      const mc = maplibregl.MercatorCoordinate.fromLngLat([SAL.O.lng, SAL.O.lat], 0), k = mc.meterInMercatorCoordinateUnits();
+      // un metro di salEN (111320 m per grado) in unità Mercatore: meterInMercatorCoordinateUnits di MapLibre usa 111195 m per grado e spostava tutti i 3D
+      // dell'1,1 per mille della distanza da SAL_O (1-2 m all'Arsenale, 4-5 m al Lido) rispetto alla mappa, alle lastre e al personaggio
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([SAL.O.lng, SAL.O.lat], 0), k = 1 / (360 * 111320 * Math.cos(SAL.O.lat * Math.PI / 180));
       const l = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(k, -k, k)).multiply(new T.Matrix4().makeRotationX(Math.PI / 2));
       SAL.cam.projectionMatrix = new T.Matrix4().fromArray(matrix).multiply(l);
+      if (CV_GTV && window.GTV_MAT){ SAL.scene.matrixWorldAutoUpdate = false; window.GTV_MAT(SAL.scene, false); }
       SAL.r.resetState(); SAL.r.render(SAL.scene, SAL.cam);
     } };
 }
@@ -17447,7 +17807,7 @@ function salInit(){
    tipi: g prato, p parco/giardino, w bosco/macchia, c campi, v vigne/orti, m cimitero, t filare (linea) */
 const VERDE = { d: null, polys: null, osm: null, at: null, g: null, im: null, n: 0, vis: null, night: null };
 const VD_DENS = { w: 70, p: 170, m: 90, v: 45, g: 1800, c: 0 };   // m² per albero generato dentro le aree (deterministico)
-const VD_MAX = () => window.CV_GTV ? 6000 : 9000;
+const VD_MAX = () => window.CV_GTV ? 6000 : 9000, VD_SHOW = () => window.GTV_Q ? window.GTV_Q.alb : VD_MAX();   // GTV_Q = livello di qualità del gioco (Android)
 function verdeLoad(){ if (VERDE.d || VERDE.loading) return; VERDE.loading = true;
   fetch("dati/verde.json").then(r => r.json()).then(d => { VERDE.d = d; verdeLayer(); verdePrep(); setInterval(verdeTick, 1500); verdeTick(); }).catch(() => { VERDE.loading = false; }); }
 // erba disegnata (motivo che si ripete): prato, bosco, campi
@@ -17528,14 +17888,14 @@ function verdeTick(){
   if (VERDE.g.parent !== SAL.scene){ SAL.scene.add(VERDE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; VERDE.at = null; }
   // centro: il personaggio in GTVenice, altrimenti il centro della mappa; si rifà dopo 120 m
   const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat);
-  const R = window.CV_GTV ? 650 : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
+  const R = window.CV_GTV ? (window.GTV_Q ? window.GTV_Q.albR : 650) : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
   if (map.getZoom() < 14.3){ return; }
-  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && Math.abs(R - VERDE.at[2]) < 150) return;
+  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && (window.CV_GTV ? R === VERDE.at[2] : Math.abs(R - VERDE.at[2]) < 150)) return;
   VERDE.at = [ce, cn, R];
   const L = [], add = t => { const d = Math.hypot(t.e - ce, t.n - cn); if (d < R) L.push([d, t]); };
   VERDE.osm.forEach(add);
   VERDE.polys.forEach(P => { const b = P.b; if (b[2] < ce - R || b[0] > ce + R || b[3] < cn - R || b[1] > cn + R) return; verdeGen(P).forEach(add); });
-  const cap = VD_MAX(); if (L.length > cap){ L.sort((a, b) => a[0] - b[0]); L.length = cap; }
+  const cap = VD_SHOW(); if (L.length > cap){ L.sort((a, b) => a[0] - b[0]); L.length = cap; }
   const M = new T3.Matrix4(), Q = new T3.Quaternion(), V = new T3.Vector3(), Sc = new T3.Vector3(), C = new T3.Color(), up = new T3.Vector3(0, 1, 0);
   const tr = VERDE.im.tr, cr = VERDE.im.cr;
   L.forEach(([, t], i) => { const r = t.r, h = t.h; Q.setFromAxisAngle(up, r * 6.28);
@@ -17593,7 +17953,7 @@ function ptShape(L){
   const bot = x => Math.abs(x) < S / 2 ? -.3 + (Hb + .3) * Math.sqrt(Math.max(0, 1 - Math.pow(2 * x / S, 2))) : -1.2;
   return { H, h0, p, S, Hb, top, bot, n: Math.max(6, Math.round(H / .15)) };
 }
-function ptGeos(T, L, W){
+function ptGeos(T, L, W, lite){
   const P = ptShape(L), { top, bot, H, h0, n } = P, out = { brick: [], stone: [], rail: [] };
   const WHITE = new T.Color(0xece6da), GREY = new T.Color(0x8f8b85), CAP = new T.Color(0xf4f0e8);
   const col = (g, c) => { const nv = g.attributes.position.count, a = new Float32Array(nv * 3); for (let i = 0; i < nv; i++){ a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; } g.setAttribute("color", new T.BufferAttribute(a, 3)); return g; };
@@ -17622,25 +17982,160 @@ function ptGeos(T, L, W){
     Qz.setFromAxisAngle(ZA, Math.atan2(by - ay, bx - ax)); Mx.compose(V1.set((ax + bx) / 2, (ay + by) / 2, z), Qz, S1.set(1, 1, 1)); g.applyMatrix4(Mx); out.stone.push(col(g, IRON)); };
   [-1, 1].forEach(sz => [[-L / 2 + .37, -.17], [.17, L / 2 - .37]].forEach(([x0, x1]) => { if (x1 - x0 < .3) return; const z = sz * (W / 2 - .14), m = 8;
     [[.98, .05], [.3, .03], [.12, .035]].forEach(([dy, t]) => { for (let i = 0; i < m; i++){ const a = x0 + (x1 - x0) * i / m, b = x0 + (x1 - x0) * (i + 1) / m; bar(a, top(a) + .06 + dy, b, top(b) + .06 + dy, z, t); } });
-    const n = Math.max(1, Math.round((x1 - x0) / .2)); for (let i = 1; i < n; i++){ const x = x0 + (x1 - x0) * i / n, y = top(x) + .06; bar(x, y + .12, x, y + .98, z, .022); } }));
+    const n = Math.max(1, Math.round((x1 - x0) / (lite ? .4 : .2))); for (let i = 1; i < n; i++){ const x = x0 + (x1 - x0) * i / n, y = top(x) + .06; bar(x, y + .12, x, y + .98, z, lite ? .032 : .022); } }));
   return out;
 }
+/* ---------- altri due tipi di ponticello, dalle 2 foto di Pietro, alternati a quello con la ringhiera di ferro ----------
+   `ptTipo(p)`: 0 = ringhiera di ferro (sopra), 1 = mattoni col parapetto pieno (`ptMattoni`), 2 = legno con le croci di Sant'Andrea (`ptLegno`); scelto dalla posizione, quindi sempre uguale.
+   `ptForma(L, k)` = piano su cui si cammina: salita, tratto piano in cima, discesa. Coordinate: x lungo il ponte, y in su (0 = riva, acqua del gioco a -0,5), z di lato. */
+function ptTipo(p){ const x = Math.round((p.A[0] + p.B[0]) / 2), y = Math.round((p.A[1] + p.B[1]) / 2); let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); h = ((h ^ h >>> 16) >>> 0) / 4294967296; p.sm = h;
+  return h < .34 ? 0 : h < .7 || p.L < 6 ? 1 : 2; }
+/* tipo scelto a mano da tropss toccando il ponte in Naviga (tabella ponti_tipo: id, lat, lng, tipo; RPC ponti_tipo_list / ponti_tipo_set): ogni punto vale per il ponte
+   la cui linea gli passa più vicina (entro 3 m), così è lo stesso in Naviga e nel gioco anche se le lunghezze sono diverse. Cambia solo il modello: posizione, direzione e lunghezza no */
+let PT_TIPI = store.get("ln_ponti_tipo", []) || [], ptTipiOk = false; const PT_NOMI = ["Ringhiera di ferro", "Mattoni", "Legno"];
+async function ptTipiLoad(){ try{ const j = await api("rpc/ponti_tipo_list", { method: "POST", ret: true, body: {} }); if (Array.isArray(j)){ const v = JSON.stringify(j) !== JSON.stringify(PT_TIPI); PT_TIPI = j; store.set("ln_ponti_tipo", j); if (v) ptRifai(); } }catch(e){} }
+function ptRifai(){ PONTI.keys = null; PONTI.at = null; try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }
+function ptScelti(list){ list.forEach(p => { p.k = ptTipo(p); p.ov = null; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); }
+// tocco di tropss su un ponticello 3D: foglio coi tre tipi, la scelta si vede subito e si salva da sola
+function ptTap(e){
+  if (!isTropss() || !map || map.getZoom() < 16 || !PONTI.g || !PONTI.g.visible || !PONTI.lista || LY.d3 === false || mapMode === "sat") return false;
+  let best = null, bd = 20; const P = q => map.project(salLL(SAL_O, q[0], q[1])); PONTI.lista.forEach(p => { const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], a = P([p.m[0] - u[0] * p.L / 2, p.m[1] - u[1] * p.L / 2]), b = P([p.m[0] + u[0] * p.L / 2, p.m[1] + u[1] * p.L / 2]), dx = b.x - a.x, dy = b.y - a.y, q = Math.max(0, Math.min(1, ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a.x + dx * q - e.point.x, a.y + dy * q - e.point.y); if (d < bd){ bd = d; best = p; } });
+  if (!best) return false; haptic(); const ll = salLL(SAL_O, best.m[0], best.m[1]); let id = best.ov, k = best.k, busy = false;
+  openSheet('<h3>Tipo di ponte</h3><div class="sub">Posizione e misure non cambiano</div><div id="ptK" style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
+    PT_NOMI.map((n, i) => '<button class="btn ghost" data-k="' + i + '">' + n + '</button>').join("") + '<button class="btn small ghost" data-k="">Automatico</button></div>');
+  const box = $("#ptK"), segna = () => box.querySelectorAll("button").forEach(b => { const on = b.dataset.k !== "" ? +b.dataset.k === k : id == null; b.classList.toggle("ghost", !on || b.dataset.k === ""); b.textContent = (on ? "✓ " : "") + (b.dataset.k === "" ? "Automatico" : PT_NOMI[+b.dataset.k]); }); segna();
+  box.onclick = async ev => { const b = ev.target.closest("[data-k]"); if (!b || busy) return; const v = b.dataset.k === "" ? null : +b.dataset.k; if (v === null ? id == null : v === k && id != null) return; busy = true;
+    const j = v === null && id == null ? { ok: true } : await rpc("ponti_tipo_set", { p_id: id, p_lat: +ll[1].toFixed(7), p_lng: +ll[0].toFixed(7), p_tipo: v }).catch(() => null); busy = false;
+    if (!j || !j.ok) return toast("Non salvato"); const old = PT_TIPI.find(t => t[0] === id); PT_TIPI = PT_TIPI.filter(t => t[0] !== id); if (v !== null){ PT_TIPI.push(old && j.id === id ? [id, old[1], old[2], v] : [j.id, +ll[1].toFixed(7), +ll[0].toFixed(7), v]); id = j.id; k = v; } else { id = null; k = ptTipo(best); }
+    store.set("ln_ponti_tipo", PT_TIPI); ptRifai(); segna(); };
+  return true; }
+function ptForma(L, k){ if (!k) return ptShape(L); const a = L * (k === 1 ? .14 : .23), run = L / 2 - a, h0 = .12, H = Math.min(Math.max(1.2, Math.min(2.6, .2 * L)), .62 * run);
+  return { a, run, h0, H, top: x => h0 + H * Math.max(0, Math.min(1, (L / 2 - Math.abs(x)) / run)) }; }
+function ptMats2(T, M){ if (M.muro) return M; let s = 11; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280, tela = (w, h, f) => { const c = document.createElement("canvas"); c.width = w; c.height = h; f(c.getContext("2d")); const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+  // mattoni vecchi: 1,75 × 1,625 m, file di 6 cm, qualcuno di testa, malta consumata, macchie
+  const muro = tela(512, 512, g => { g.fillStyle = "#94866f"; g.fillRect(0, 0, 512, 512); const rh = 512 / 26; for (let r = 0; r < 26; r++){ let x = -((r * 37) % 73); while (x < 512){ const w = rnd() < .16 ? 37 : 73, q = rnd(), ch = x < 0 || x + w > 512, t = ch ? .5 : q; g.fillStyle = "hsl(" + (13 + t * 9) + "," + (ch ? 36 : 28 + rnd() * 16) + "%," + (ch ? 36 : t > .95 ? 47 : t < .07 ? 26 : 32 + rnd() * 8) + "%)"; g.fillRect(x + 1.5 + rnd(), r * rh + 1.5 + rnd(), w - 3 - rnd() * 2, rh - 3 - rnd()); x += w; } }
+    for (let i = 0; i < 5200; i++){ g.fillStyle = rnd() < .55 ? "rgba(30,20,12," + rnd() * .3 + ")" : "rgba(225,205,175," + rnd() * .22 + ")"; g.fillRect(rnd() * 510, rnd() * 510, 1 + rnd() * 3, 1 + rnd() * 2); } });
+  // legno: venature lungo u (1 m), con qualche nodo e fessura
+  const legno = tela(256, 256, g => { g.fillStyle = "#94705a"; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 150; i++){ const y = rnd() * 256, a = 1 + rnd() * 3, f = 1 + Math.floor(rnd() * 2), o = rnd() * 6.28; g.strokeStyle = rnd() < .6 ? "rgba(52,32,20," + (.1 + rnd() * .3) + ")" : "rgba(205,165,130," + (.08 + rnd() * .2) + ")"; g.lineWidth = .6 + rnd() * 2.2; g.beginPath(); for (let x = 0; x <= 256; x += 16) g.lineTo(x, y + Math.sin(x / 256 * 6.2832 * f + o) * a); g.stroke(); }
+    for (let i = 0; i < 5; i++){ const x = 30 + rnd() * 196, y = 20 + rnd() * 216; for (let j = 4; j > 0; j--){ g.strokeStyle = "rgba(48,28,16,.4)"; g.lineWidth = 1.4; g.beginPath(); g.ellipse(x, y, j * 4, j * 1.7, 0, 0, 7); g.stroke(); } } });
+  // pietra d'Istria: bucherellata, venata, con le colature grigie (1 m)
+  const pietra = tela(256, 256, g => { g.fillStyle = "#e6e2d8"; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 46; i++){ const x = 24 + rnd() * 208, y = 24 + rnd() * 208, r = 8 + rnd() * 16, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, rnd() < .6 ? "rgba(120,116,104,.15)" : "rgba(255,252,242,.3)"); q.addColorStop(1, "rgba(200,196,186,0)"); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); }
+    for (let i = 0; i < 2600; i++){ g.fillStyle = rnd() < .6 ? "rgba(70,66,56," + rnd() * .3 + ")" : "rgba(255,255,250," + rnd() * .4 + ")"; g.fillRect(rnd() * 254, rnd() * 254, 1 + rnd() * 2.5, 1 + rnd() * 1.5); } });
+  M.pietra = new T.MeshLambertMaterial({ map: pietra, vertexColors: true }); M.muro = new T.MeshLambertMaterial({ map: muro, vertexColors: true }); M.legno = new T.MeshLambertMaterial({ map: legno, vertexColors: true }); return M; }
+function ptKit(T, seme){ let s = Math.floor(seme * 233279) + 1; const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280, acc = {}, K = { rnd, acc };
+  const Q = new T.Color(), lin = {}; K.c = (hex, k = 1) => { const q = lin[hex] || (lin[hex] = Q.setHex(hex).toArray()); return [q[0] * k, q[1] * k, q[2] * k]; };
+  // quadrilatero a b c d; `v` = da che parte guarda; cs = un colore o quattro
+  K.quad = (o, a, b, c, d, v, cs, uv) => { const A = acc[o] || (acc[o] = { p: [], n: [], u: [], c: [] }), e = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], f = [c[0] - a[0], c[1] - a[1], c[2] - a[2]], g = [d[0] - a[0], d[1] - a[1], d[2] - a[2]];
+    let n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]]; let l = Math.hypot(...n); if (l < 1e-9){ n = [f[1] * g[2] - f[2] * g[1], f[2] * g[0] - f[0] * g[2], f[0] * g[1] - f[1] * g[0]]; l = Math.hypot(...n); if (l < 1e-9) return; }
+    const sg = n[0] * v[0] + n[1] * v[1] + n[2] * v[2] < 0 ? -1 : 1; n = n.map(q => q / l * sg); const P = [a, b, c, d], I = sg > 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], ar = Array.isArray(cs[0]);
+    for (const i of I){ A.p.push(...P[i]); A.n.push(...n); A.c.push(...(ar ? cs[i] : cs)); const t = uv ? uv[i] : [P[i][0] + P[i][2] * .97, P[i][1] + P[i][2] * .53]; A.u.push(t[0], t[1]); } };
+  // trave da A a B: w di lato, h in altezza; `su` = colore della faccia di sopra
+  K.trave = (o, A, B, w, h, col, su) => { const d = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], L = Math.hypot(...d); if (L < .01) return; d[0] /= L; d[1] /= L; d[2] /= L; const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let u = X(Math.abs(d[2]) > .9 ? [1, 0, 0] : [0, 0, 1], d); { const l = Math.hypot(...u); u = u.map(q => q / l); if (u[1] < -.01) u = u.map(q => -q); } const z = X(d, u), pt = (e, a, b) => [0, 1, 2].map(i => (e ? B : A)[i] + u[i] * a * h / 2 + z[i] * b * w / 2), n = q => q.map(t => -t), r = rnd() * 7, r2 = rnd(), uv = t => [[r, r2], [r + L, r2], [r + L, r2 + t * 2], [r, r2 + t * 2]];
+    K.quad(o, pt(0, -1, 1), pt(1, -1, 1), pt(1, 1, 1), pt(0, 1, 1), z, col, uv(h)); K.quad(o, pt(0, -1, -1), pt(1, -1, -1), pt(1, 1, -1), pt(0, 1, -1), n(z), col, uv(h)); K.quad(o, pt(0, 1, -1), pt(1, 1, -1), pt(1, 1, 1), pt(0, 1, 1), u, su || col, uv(w)); K.quad(o, pt(0, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(0, -1, 1), n(u), col, uv(w));
+    const t = [[0, 0], [.1, 0], [.1, .1], [0, .1]]; K.quad(o, pt(0, -1, -1), pt(0, 1, -1), pt(0, 1, 1), pt(0, -1, 1), n(d), col, t); K.quad(o, pt(1, -1, -1), pt(1, 1, -1), pt(1, 1, 1), pt(1, -1, 1), d, col, t); };
+  // blocco coi capi verticali tra x0 e x1: y sotto e sopra ai due capi (in pendenza combacia col vicino)
+  K.blocco = (o, x0, x1, a0, a1, b0, b1, z0, z1, col, su) => { const r = rnd() * 5, L = x1 - x0, w = z1 - z0, f = (h0, h1) => [[r, 0], [r + L, 0], [r + L, h1 * 2], [r, h0 * 2]];
+    K.quad(o, [x0, a0, z1], [x1, a1, z1], [x1, b1, z1], [x0, b0, z1], [0, 0, 1], col, f(b0 - a0, b1 - a1)); K.quad(o, [x0, a0, z0], [x1, a1, z0], [x1, b1, z0], [x0, b0, z0], [0, 0, -1], col, f(b0 - a0, b1 - a1));
+    const g = w > L ? [[r, 0], [r, L * 2], [r + w, L * 2], [r + w, 0]] : f(w, w); K.quad(o, [x0, b0, z0], [x1, b1, z0], [x1, b1, z1], [x0, b0, z1], [0, 1, 0], su || col, g); K.quad(o, [x0, a0, z0], [x1, a1, z0], [x1, a1, z1], [x0, a0, z1], [0, -1, 0], col, g);
+    const e = [[r, 0], [r, .2], [r + w, .2], [r + w, 0]]; K.quad(o, [x0, a0, z0], [x0, b0, z0], [x0, b0, z1], [x0, a0, z1], [-1, 0, 0], col, e); K.quad(o, [x1, a1, z0], [x1, b1, z0], [x1, b1, z1], [x1, a1, z1], [1, 0, 0], col, e); };
+  K.fine = () => { const R = {}; for (const o in acc){ const A = acc[o], g = new T.BufferGeometry(); g.setAttribute("position", new T.BufferAttribute(new Float32Array(A.p), 3)); g.setAttribute("normal", new T.BufferAttribute(new Float32Array(A.n), 3)); g.setAttribute("color", new T.BufferAttribute(new Float32Array(A.c), 3)); if (o !== "stone") g.setAttribute("uv", new T.BufferAttribute(new Float32Array(A.u), 2)); R[o] = [g]; } return R; };
+  // colore di un punto di muro: umido e verde a filo d'acqua, macchie larghe, sporco dove `scuro` > 0
+  const o1 = rnd() * 9, o2 = rnd() * 9; K.muro = (x, y, scuro = 0) => { const m = .5 + .5 * Math.sin(x * 1.3 + o1) * Math.cos(y * 1.9 + x * .6 + o2), k = (.6 + .55 * m) * (1 - .45 * scuro), a = Math.max(0, Math.min(1, (.35 - y) / .75)); return [k * (1 - .66 * a), k * (1 - .56 * a), k * (1 - .7 * a)]; };
+  // parete di mattoni a z fisso (o a x fisso con `fx`), a griglia per avere le macchie
+  K.parete = (x0, x1, lo, hi, z, v, righe, sporco) => { const n = Math.max(1, Math.ceil((x1 - x0) / .55)), q = (x, j) => { const a = lo(x), b = hi(x); return a + (b - a) * j / righe; };
+    for (let i = 0; i < n; i++) for (let j = 0; j < righe; j++){ const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n, P = [[a, q(a, j)], [b, q(b, j)], [b, q(b, j + 1)], [a, q(a, j + 1)]]; K.quad("muro", ...P.map(t => [t[0], t[1], z]), v, P.map(t => K.muro(t[0] + z, t[1], sporco ? sporco(t[0], t[1]) : 0)), P.map(t => [t[0] / 1.75, t[1] / 1.625])); } };
+  return K; }
+function ptMattoni(T, L, W, lite, seme){
+  const K = ptKit(T, seme), { c, rnd, blocco, quad } = K, F = ptForma(L, 1), { a, H, h0, top } = F, t = .32, wi = W / 2 - t, PH = .8, s = Math.max(.3 * L, L / 2 - .95), Hb = h0 + H - .42, r = Math.min(Hb + .56, s * .98), R = (s * s + r * r) / (2 * r), yc = Hb - R, arc = x => yc + Math.sqrt(Math.max(0, R * R - x * x)), xs = [-L / 2, -s, -a, a, s, L / 2].sort((p, q) => p - q), hi = x => top(x) + PH;
+  for (const z of [-1, 1]){ const v = [0, 0, z], zo = z * W / 2, sp = (x, y) => Math.max(0, 1 - Math.abs(y - top(x) + .05) / .2) * .8 + (y > hi(x) - .12 ? .35 : 0);
+    // fianco: spalle, arco, parapetto pieno (coi capi del tratto piano come spigoli)
+    for (let i = 1; i < xs.length; i++){ const x0 = xs[i - 1], x1 = xs[i]; if (x1 - x0 < .02) continue; const m = Math.abs(x0 + x1) / 2 < s; K.parete(x0, x1, m ? arc : () => -.56, x => Math.max(top(x) - .28, m ? arc(x) + .05 : -1), zo, v, 4, sp); K.parete(x0, x1, x => Math.max(top(x) - .28, m ? arc(x) + .05 : -1), hi, zo, v, 4, sp); K.parete(x0, x1, x => top(x) - .1, hi, z * wi, [0, 0, -z], 2, (x, y) => y < top(x) + .1 ? .7 : .1); }
+    for (const e of [-1, 1]){ const P = [[-.56, z * wi], [-.56, zo], [h0 + PH, zo], [h0 + PH, z * wi]]; quad("muro", ...P.map(q => [e * L / 2, q[0], q[1]]), [e, 0, 0], P.map(q => K.muro(q[1], q[0])), P.map(q => [q[1] / 1.75, q[0] / 1.625])); }
+    // copertina di pietra d'Istria a pezzi, un po' in fuori
+    const cop = [[-L / 2 - .04, -a], [-a, a], [a, L / 2 + .04]]; for (const [x0, x1] of cop){ const n = Math.max(1, Math.round((x1 - x0) / 1.25)); for (let i = 0; i < n; i++){ const p = x0 + (x1 - x0) * i / n + (i ? .006 : 0), q = x0 + (x1 - x0) * (i + 1) / n - (i < n - 1 ? .006 : 0), k = .86 + rnd() * .2; blocco("pietra", p, q, hi(p), hi(q), hi(p) + .15, hi(q) + .15, zo - (z > 0 ? t + .05 : .06), zo + (z > 0 ? .06 : t + .05), c(0xc3baa9, k), c(0xd6cfc0, k)); } }
+    // blocchi bianchi ai capi del parapetto
+    for (const e of [-1, 1]) for (const [y, h, w] of [[.42, .36, .62], [-.12, .34, .46]]){ const p = e * (L / 2 + .02), q = p - e * w, k = .85 + rnd() * .15; blocco("pietra", Math.min(p, q), Math.max(p, q), top(p) + y, top(p) + y, top(p) + y + h, top(p) + y + h, zo - .1, zo + .1 - (z > 0 ? .075 : .0), c(0xbdb4a3, k)); }
+    // ghiera dell'arco: conci di pietra, con chiave, reni e imposte più grossi che sporgono
+    const f0 = Math.asin(s / R), S0 = R * f0, pz = [], kk = [[0, .3, .56], [S0 * .5, .2, .45], [S0 - .2, .2, .45]]; for (const sg of [-1, 1]){ let fin = kk[0][1]; for (let i = 1; i < 3; i++){ const [m, w, h] = kk[i], da = m - w, n = Math.max(1, Math.round((da - fin) / .85)); if (da - fin > .12) for (let j = 0; j < n; j++) pz.push([sg * (fin + (da - fin) * j / n), sg * (fin + (da - fin) * (j + 1) / n), .33, .04]); if (da > kk[0][1] - .05) pz.push([sg * da, sg * (m + w), h, .075]); fin = Math.max(fin, m + w); } } pz.push([-.3, .3, .56, .085]);
+    for (let [p, q, h, sp2] of pz){ if (p > q) [p, q] = [q, p]; p += .008; q -= .008; const k = .84 + rnd() * .24, n = q - p > .5 ? 3 : 1, at = (l, rr) => [Math.sin(l / R) * rr, yc + Math.cos(l / R) * rr], zi = zo - z * .06, zf = zo + z * sp2, tn = y => { const g = Math.max(0, Math.min(1, (.25 - y) / .7)); return c(0xb9b0a0, k).map((x, i) => x * (1 - [.68, .58, .72][i] * g)); }, cl = P => P.map(w => tn(w[1]));
+      for (let j = 0; j < n; j++){ const l0 = p + (q - p) * j / n, l1 = p + (q - p) * (j + 1) / n, A = at(l0, R - .015), B = at(l1, R - .015), C = at(l1, R + h), D = at(l0, R + h), Z = (w, y) => [w[0], w[1], y], nn = [Math.sin((l0 + l1) / 2 / R), Math.cos((l0 + l1) / 2 / R), 0]; quad("pietra", Z(A, zf), Z(B, zf), Z(C, zf), Z(D, zf), v, cl([A, B, C, D])); quad("pietra", Z(D, zi), Z(C, zi), Z(C, zf), Z(D, zf), nn, cl([D, C, C, D])); quad("pietra", Z(A, zi), Z(B, zi), Z(B, zf), Z(A, zf), nn.map(x => -x), cl([A, B, B, A]));
+        if (!j) quad("pietra", Z(A, zi), Z(D, zi), Z(D, zf), Z(A, zf), [-1, 0, 0], cl([A, D, D, A])); if (j === n - 1) quad("pietra", Z(B, zi), Z(C, zi), Z(C, zf), Z(B, zf), [1, 0, 0], cl([B, C, C, B])); } } }
+  // sotto l'arco: intonaco grigio, verde e scuro verso l'acqua
+  { const n = 14, f0 = Math.asin(s / R), nz = 3; for (let i = 0; i < n; i++) for (let j = 0; j < nz; j++){ const x0 = Math.sin(-f0 + 2 * f0 * i / n) * R, x1 = Math.sin(-f0 + 2 * f0 * (i + 1) / n) * R, z0 = -W / 2 + W * j / nz, z1 = -W / 2 + W * (j + 1) / nz, C = (x, z) => { const m = K.muro(x * 1.4 + z, arc(x)); return c(0x8d8975).map((q, u) => q * m[u]); }; quad("pietra", [x0, arc(x0), z0], [x1, arc(x1), z0], [x1, arc(x1), z1], [x0, arc(x0), z1], [-(x0 + x1) / 2, -R, 0], [C(x0, z0), C(x1, z0), C(x1, z1), C(x0, z1)]); } }
+  ptGradini(K, L, F, wi, "pietra", (x0, x1, y, i) => { const k = .9 + rnd() * .14; blocco("pietra", x0, x1, y - .45, y - .45, y, y, -wi, wi, c(0x9b958b, k), c(0xaaa49a, k)); });
+  { const n = Math.max(2, Math.round(2 * a / .7)); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++){ const k = .9 + rnd() * .16, x0 = -a + 2 * a * i / n, z0 = -wi + 2 * wi * j / 3; blocco("pietra", x0, x0 + 2 * a / n - .008, h0 + H - .4, h0 + H - .4, h0 + H, h0 + H, z0, z0 + 2 * wi / 3 - .008, c(0xa39d93, k)); } }
+  // corrimano d'acciaio sopra la copertina, da un lato
+  if (!lite){ const z = (seme * 97 % 1 < .5 ? 1 : -1) * (W / 2 - .3), y = x => top(x) + PH + .24, col = c(0x8f959a); K.trave("pietra", [a, y(a), z], [L / 2 - .1, y(L / 2 - .1), z], .045, .045, col); for (let i = 0; i < 4; i++){ const x = a + .1 + (L / 2 - a - .3) * i / 3; K.trave("pietra", [x, y(x) - .1, z], [x, y(x), z], .025, .025, col); } }
+  return K.fine(); }
+// gradini dei due capi: f(x0, x1, quota della pedata, numero)
+function ptGradini(K, L, F, wi, o, f){ const n = Math.max(3, Math.round(F.H / .155)), dx = F.run / n; for (const e of [-1, 1]) for (let i = 0; i < n; i++){ const x = L / 2 - i * dx, y = F.h0 + F.H * (i + .5) / n, p = e * x, q = e * (x - dx); f(Math.min(p, q), Math.max(p, q), y, i, e); } }
+function ptLegno(T, L, W, lite, seme){
+  const K = ptKit(T, seme), { c, rnd, blocco, quad, trave } = K, F = ptForma(L, 2), { a, run, H, h0, top } = F, zr = W / 2 + .02, yt = h0 + H, br = L / 2 - .95, LEG = 0xd8c6ba, w = k => c(LEG, (k || 1) * (.82 + rnd() * .36)), musco = () => rnd() < .45 ? c(0x9cab78, .7 + rnd() * .5) : w(.95), FER = 0xb4ada0;
+  const pos = []; { const n = Math.max(2, Math.round(2 * a / 1.15)), m = Math.max(1, Math.round((run - .15) / 1.1)); for (let i = 0; i <= n; i++) pos.push(-a + 2 * a * i / n); for (let i = 1; i <= m; i++) pos.push(a + (run - .15) * i / m, -a - (run - .15) * i / m); pos.sort((p, q) => p - q); }
+  const bul = (x, y, z, sz) => { if (!lite) trave("stone", [x, y, z], [x, y, z + sz * .03], .034, .034, c(0x8b857b)); };
+  for (const z of [-1, 1]){ const zp = z * (zr + .08), zf = zp + z * .078;
+    pos.forEach((x, i) => { const y = top(x); trave("legno", [x, y - .42, zp], [x, y + 1.0, zp], .15, .15, w());   // montante
+      { const zz = zf + z * .006, P = (dx, y0, y1) => blocco("stone", x - dx, x + dx, y0, y0, y1, y1, Math.min(zf - z * .004, zz + z * .004), Math.max(zf - z * .004, zz + z * .004), c(FER, .85 + rnd() * .2)); P(.1, y - .33, y - .07); P(.028, y + .72, y + 1.13);   // piastra e staffa di ferro
+        for (const [p, q] of [[-.06, -.14], [.06, -.14], [-.06, -.27], [.06, -.27], [0, .8]]) bul(x + p, y + q, zz, z); }
+      if (!i) return; const x0 = pos[i - 1], y0 = top(x0), g = .06;   // un campo: corrente basso, croce, corrimano
+      blocco("legno", x0, x, y0 + .13, y + .13, y0 + .25, y + .25, zp - .045, zp + .045, w(), musco()); trave("legno", [x0 + g, y0 + .27, zp + .028], [x - g, y + .98, zp + .028], .055, .115, w(1.05)); trave("legno", [x0 + g, y0 + .98, zp - .028], [x - g, y + .27, zp - .028], .055, .115, w(1.05)); });
+    for (const [x0, x1] of [[-L / 2 + .06, -a], [-a, a], [a, L / 2 - .06]]){ blocco("legno", x0, x1, top(x0) + .99, top(x1) + .99, top(x0) + 1.12, top(x1) + 1.12, zp - .085, zp + .085, w(1.02), w(1.12)); } }
+  // travi lunghe sotto il piano
+  for (const z of [-W / 2 + .1, 0, W / 2 - .1]) for (const [x0, x1] of [[-L / 2, -a], [-a, a], [a, L / 2]]) blocco("legno", x0, x1, top(x0) - .42, top(x1) - .42, top(x0) - .11, top(x1) - .11, z - .09, z + .09, w(.62));
+  // tavolato in cima e gradini col bordo di ferro e l'alzata in rete
+  { const n = Math.round(2 * a / .2), d = 2 * a / n; for (let i = 0; i < n; i++) blocco("legno", -a + i * d + .006, -a + (i + 1) * d - .006, yt - .06, yt - .06, yt, yt, -W / 2 - .02, W / 2 + .02, w(.7), rnd() < .14 ? c(0x9aa283, .75) : c(0xc9beb2, .7 + rnd() * .22)); }
+  ptGradini(K, L, F, W / 2, "legno", (x0, x1, y, i, e) => { blocco("legno", x0 - .02, x1 + .02, y - .055, y - .055, y, y, -W / 2 - .03, W / 2 + .03, w(.7), rnd() < .2 ? c(0x9aa283, .75) : c(0xc9beb2, .7 + rnd() * .22)); const xf = e > 0 ? x1 : x0; blocco("stone", xf - .022, xf + .022, y - .05, y - .05, y + .004, y + .004, -W / 2 - .032, W / 2 + .032, c(0x8a8172)); quad("stone", [xf - e * .03, y - .23, -W / 2 + .12], [xf - e * .03, y - .23, W / 2 - .12], [xf - e * .03, y - .05, W / 2 - .12], [xf - e * .03, y - .05, -W / 2 + .12], [e, 0, 0], c(0x6d6a63)); });
+  // spalle di mattoni sulle rive
+  for (const e of [-1, 1]){ const x0 = Math.min(e * br, e * L / 2), x1 = Math.max(e * br, e * L / 2), hi = x => top(x) - .4, P = [[-W / 2], [W / 2]]; for (const z of [-1, 1]) K.parete(x0, x1, () => -.56, hi, z * W / 2, [0, 0, z], 3); const zz = [-W / 2, -W / 6, W / 6, W / 2]; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++){ const y0 = -.56 + (hi(br) + .56) * j / 3, y1 = -.56 + (hi(br) + .56) * (j + 1) / 3, Z = [[y0, zz[i]], [y0, zz[i + 1]], [y1, zz[i + 1]], [y1, zz[i]]]; quad("muro", ...Z.map(q => [e * br, q[0], q[1]]), [-e, 0, 0], Z.map(q => K.muro(q[1], q[0])), Z.map(q => [q[1] / 1.75, q[0] / 1.625])); } }
+  // cavalletto in acqua: tre pali su un basamento di pietra coi capi tondi, tiranti di ferro, saette verso il centro; dall'altra parte saette dalla riva
+  const cav = F.cav = ptCavalletti(L, seme); for (const e of [-1, 1]){ const x = e * a, zs = [-W / 2 + .1, 0, W / 2 - .1], yb = yt - .42;
+    if (cav.includes(e)){ for (const z of zs){ trave("legno", [x, -.3, z], [x, yb, z], .25, .25, w(.8)); const l = Math.min(1, yb - .35); if (l > .4) trave("legno", [x - e * .1, yb - l, z], [x - e * (.1 + l * .8), yb + .03, z], .15, .2, w(.85), musco()); for (const s of [-1, 1]) for (const [y0, h] of [[-.24, .26], [yb - .3, .28]]) blocco("stone", x - .11, x + .11, y0, y0, y0 + h, y0 + h, z + s * .128 - .006, z + s * .128 + .006, c(0x8f7a60, .9)); }
+      for (let i = 0; i < 2; i++) for (const s of [0, 1]) trave("stone", [x + .02 * s, s ? -.1 : yb - .15, zs[i]], [x + .02 * s, s ? yb - .15 : -.1, zs[i + 1]], .022, .022, c(0x6f6256));
+      const pt = [], zl = W / 2 + .12, hx = .4; for (let i = 0; i <= 8; i++){ const t = Math.PI * i / 8; pt.push([Math.cos(t) * hx, zl + Math.sin(t) * hx]); } for (let i = 0; i <= 8; i++){ const t = Math.PI + Math.PI * i / 8; pt.push([Math.cos(t) * hx, -zl + Math.sin(t) * hx]); }
+      pt.forEach((p, i) => { const q = pt[(i + 1) % pt.length], v = [(p[0] + q[0]) / 2, 0, Math.abs(p[1]) > zl ? (p[1] + q[1]) / 2 - Math.sign(p[1]) * zl : 0]; quad("pietra", [x + p[0], -.56, p[1]], [x + q[0], -.56, q[1]], [x + q[0], -.27, q[1]], [x + p[0], -.27, p[1]], v, [c(0x3d4433), c(0x3d4433), c(0x77735f), c(0x77735f)]); quad("pietra", [x, -.27, 0], [x + p[0], -.27, p[1]], [x + q[0], -.27, q[1]], [x, -.27, 0], [0, 1, 0], c(0x8a8676)); }); }
+    else if (br - a > .35) for (const z of zs){ const y0 = Math.max(-.1, yb - 1.25); trave("legno", [e * (br + .02), y0, z], [e * (a - .25), yb + .03, z], .15, .2, w(.7), musco()); blocco("stone", Math.min(e * br, e * (br - .1)), Math.max(e * br, e * (br - .1)), y0 - .2, y0 - .2, y0 + .06, y0 + .06, z - .14, z + .14, c(0xbdb4a3)); } }
+  return K.fine(); }
+const ptCavalletti = (L, seme) => L >= 12.5 ? [-1, 1] : L >= 8.5 ? [seme * 53 % 1 < .5 ? -1 : 1] : [];
 // fonde geometrie (non indicizzate) con gli attributi in comune
 function ptMerge(T, list, attrs){
   let n = 0; list.forEach(g => n += g.attributes.position.count); const G = new T.BufferGeometry();
   attrs.forEach(([k, sz]) => { const a = new Float32Array(n * sz); let o = 0; list.forEach(g => { const s = g.attributes[k]; if (s) a.set(s.array.subarray(0, s.count * sz), o); o += g.attributes.position.count * sz; }); G.setAttribute(k, new T.BufferAttribute(a, sz)); });
   return G; }
+/* su OpenStreetMap un ponte è spesso diviso in più linee (scale, piano, scale) e ogni pezzo diventava un ponte intero, uno sopra l'altro:
+   `ptChain` riunisce i pezzi che si toccano e vanno nella stessa direzione in una linea sola, da un capo all'altro */
+function ptChain(S, max){
+  const ang = (a, b) => { let d = Math.abs(a - b) % (2 * Math.PI); return d > Math.PI ? 2 * Math.PI - d : d; }, dir = (a, b) => Math.atan2(b[1] - a[1], b[0] - a[0]);
+  S.sort((x, y) => y.len - x.len); const out = [];
+  S.forEach(s => { if (s.used) return; s.used = true; const ps = [s]; let P = s.P.slice();
+    for (const back of [false, true]){ if (back) P.reverse(); for (let go = true; go;){ go = false; const e = P[P.length - 1], h = dir(P[P.length - 2], e); let best = null, bd = .6;
+        S.forEach(q => { if (q.used) return; for (const rv of [false, true]){ const Z = rv ? q.P.slice().reverse() : q.P; if (Math.hypot(Z[0][0] - e[0], Z[0][1] - e[1]) > .8) continue; const d = ang(h, dir(Z[0], Z[1])); if (d < bd){ bd = d; best = { q, Z }; } } });
+        if (best){ best.q.used = true; ps.push(best.q); P = P.concat(best.Z.slice(1)); go = true; } } }
+    const len = ps.reduce((a, q) => a + q.len, 0), L = Math.hypot(P[0][0] - P[P.length - 1][0], P[0][1] - P[P.length - 1][1]);
+    if (ps.length === 1 || (L <= max && len <= L * 1.12)) out.push({ P, len, ps }); else { let main = false; ps.sort((x, y) => y.len - x.len).forEach(q => { const e = q.P[q.P.length - 1], l = Math.hypot(q.P[0][0] - e[0], q.P[0][1] - e[1]), ok = l >= PT_MIN && l <= PT_MAX && q.len <= l * 1.12; out.push({ P: q.P, len: q.len, extra: main || !ok }); if (ok) main = true; }); } });
+  return out; }
+// quanto si sovrappongono due ponti: parte della superficie del più piccolo coperta dall'altro (campioni su una griglia)
+function ptOver(p, q){ if (p.L > q.L) [p, q] = [q, p]; if (Math.hypot(p.m[0] - q.m[0], p.m[1] - q.m[1]) > (p.L + q.L) / 2 + PT_W) return 0;
+  const u = b => [Math.sin(b * Math.PI / 180), Math.cos(b * Math.PI / 180)], a = u(p.b), c = u(q.b); let n = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 4; j++){ const s = ((i + .5) / 12 - .5) * p.L, t = ((j + .5) / 4 - .5) * PT_W, x = p.m[0] + a[0] * s + a[1] * t - q.m[0], y = p.m[1] + a[1] * s - a[0] * t - q.m[1];
+    if (Math.abs(x * c[0] + y * c[1]) < q.L / 2 && Math.abs(x * c[1] - y * c[0]) < PT_W / 2) n++; }
+  return n / 48; }
 // ponti da fare: linee «bridge» delle tessere attorno, dritte e corte, fuori dalle zone già fatte e lontane dagli imbarcaderi
 function ptFind(c, R){
   let F = []; try{ F = map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation", filter: ["==", ["get", "brunnel"], "bridge"] }); }catch(e){ return null; }
   const ce = vdE(c.lng), cn = vdN(c.lat), list = [], WET = window.CV_GTV && typeof window.GTV_WET === "function" ? window.GTV_WET : null;
-  const skipBox = Object.keys(BR_DEFS).map(brBox).concat([SLU_BOX]);
+  const skipBox = Object.keys(BR_DEFS).map(brBox).concat([SLU_BOX, ARS.ponte, CDA.ponte, CAF.ponte]);
   const stops = SAL_DYN.filter(z => /^actv_/.test(z.id)).map(z => [vdE((z.box[0] + z.box[2]) / 2), vdN((z.box[1] + z.box[3]) / 2)]);
+  const seg = [];
   F.forEach(f => { const g = f.geometry; if (!g) return; const Ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
     const cl = f.properties && f.properties.class; if (/rail|motorway|trunk|primary|ferry|pier/.test(cl || "")) return;
-    Ls.forEach(cs => { if (!cs || cs.length < 2) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]);
+    Ls.forEach(cs => { if (!cs || cs.length < 2) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]).filter((q, i, Z) => !i || Math.hypot(q[0] - Z[i - 1][0], q[1] - Z[i - 1][1]) > .05); if (P.length < 2 || Math.hypot(P[0][0] - ce, P[0][1] - cn) > R + 40) return;
       let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
-      const A = P[0], B = P[P.length - 1]; let L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2 || L > 30 || len > L * 1.12) return;
+      const e = P[P.length - 1], same = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1]) < .5; if (seg.some(q => { const z = q.P[q.P.length - 1]; return (same(q.P[0], P[0]) && same(z, e)) || (same(q.P[0], e) && same(z, P[0])); })) return;   // stessa linea in due tessere
+      seg.push({ P, len }); }); });
+  ptChain(seg, WET ? 30 : 36).forEach(({ P, len, extra, ps }) => { { if (extra && !WET) return;
+      const A = P[0], B = P[P.length - 1]; let L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 2 || L > (WET ? 30 : 36) || len > L * 1.12) return; if (!WET && ps && ps.length > 1) L = Math.min(L, PT_MAX);   // in Naviga le scale lunghe sulle rive non contano
+     
       let m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2]; if (Math.hypot(m[0] - ce, m[1] - cn) > R) return;
       // nel gioco: lunghezza = larghezza vera del canale sotto il ponte (acqua delle tessere) + 0,9 m di spalla per parte, centrato sul canale
       if (WET){ const ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, at = t => WET(SAL_O.lat + (m[1] + uy * t) / VD_KY, SAL_O.lng + (m[0] + ux * t) / VD_KX);
@@ -17652,40 +18147,58 @@ function ptFind(c, R){
       else if (L < PT_MIN || L > PT_MAX) return;
       const ll = [SAL_O.lng + m[0] / VD_KX, SAL_O.lat + m[1] / VD_KY];
       if (skipBox.some(b => ll[0] > b[0] && ll[0] < b[2] && ll[1] > b[1] && ll[1] < b[3])) return;
-      if (stops.some(s => Math.hypot(s[0] - m[0], s[1] - m[1]) < 30)) return;
-      list.push({ A, B, m, L, b: (Math.atan2(B[0] - A[0], B[1] - A[1]) * 180 / Math.PI + 360) % 360 }); }); });
-  // doppioni (lo stesso ponte in due tessere, o spezzato): tiene il più lungo
-  list.sort((x, y) => y.L - x.L); const ok = [];
-  list.forEach(p => { if (ok.some(q => { const dx = q.B[0] - q.A[0], dy = q.B[1] - q.A[1], LL = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.m[0] - q.A[0]) * dx + (p.m[1] - q.A[1]) * dy) / LL));
+      // vicino agli imbarcaderi le linee «bridge» sono pontili; un ponte vero ha almeno un pezzo più lontano
+      const nearStop = z => stops.some(s => Math.hypot(s[0] - z[0], s[1] - z[1]) < 30); if (nearStop(m) && !(ps && ps.length > 1 && ps.some(q => { const e = q.P[q.P.length - 1]; return !nearStop([(q.P[0][0] + e[0]) / 2, (q.P[0][1] + e[1]) / 2]); }))) return;
+      list.push({ A, B, m, L, len, b: (Math.atan2(B[0] - A[0], B[1] - A[1]) * 180 / Math.PI + 360) % 360 }); } });
+  // doppioni (lo stesso ponte in due tessere, o due linee affiancate): mai due ponti uno sull'altro, vince quello con la linea più lunga
+  list.sort((x, y) => y.len - x.len || y.L - x.L); const ok = [];
+  list.forEach(p => { if (ok.some(q => { if (ptOver(p, q) > .1) return true; const dx = q.B[0] - q.A[0], dy = q.B[1] - q.A[1], LL = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.m[0] - q.A[0]) * dx + (p.m[1] - q.A[1]) * dy) / LL));
     return Math.hypot(p.m[0] - q.A[0] - t * dx, p.m[1] - q.A[1] - t * dy) < 2.5; })) return; ok.push(p); });
   return ok;
 }
 function pontiTick(){
-  if (!map || !SAL.T || !SAL.scene) return; const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
+  if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
   if (!gtv && map.getZoom() < 15.5){ if (PONTI.g) PONTI.g.visible = false; return; }
   if (PONTI.g){ PONTI.g.visible = true; if (PONTI.g.parent !== SAL.scene){ SAL.scene.add(PONTI.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } }
-  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? 320 : 600, now = Date.now();
+  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? (window.GTV_Q ? window.GTV_Q.ponti : 320) : 600, now = Date.now();
+  if (PONTI.job) return;   // una ricostruzione a pezzi è già in corso
   // si rifà dopo 70 m, o ogni 5 s finché arrivano tessere nuove
-  if (PONTI.at && Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) < 70 && now - PONTI.t < 5000) return;
+  if (PONTI.at && Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) < 70 && now - PONTI.t < 5000 * (gtv ? 2 ** Math.min(3, PONTI.same || 0) : 1)) return;   // in gioco, se non cambia niente, si guarda sempre più di rado
   PONTI.t = now; const list = ptFind(c, R); if (!list) return;
   const key = list.map(p => Math.round(p.m[0]) + "," + Math.round(p.m[1])).sort().join(";");
-  PONTI.at = [ce, cn]; if (key === PONTI.keys) return; PONTI.keys = key;
-  const M = ptMats(T), acc = { brick: [], stone: [], rail: [] }, Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [];
-  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), parts = ptGeos(T, L, PT_W);
-    Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1));
-    ["brick", "stone", "rail"].forEach(k => parts[k].forEach(g => { g.applyMatrix4(Mx); acc[k].push(g); }));
+  const mv = !PONTI.at || Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) >= 70;
+  PONTI.at = [ce, cn]; if (key === PONTI.keys){ PONTI.same = mv ? 0 : (PONTI.same || 0) + 1; return; } PONTI.keys = key; PONTI.same = 0;
+  PONTI.job = { list, ce, cn, gtv, lite: !!(window.GTV_Q && window.GTV_Q.l) }; pontiJob();
+}
+/* ogni ponte si costruisce una volta sola e resta in `PONTI.C`; quando cambiano i ponti vicini si riuniscono solo quelli già pronti. Prima si rifacevano tutti
+   da capo ogni 70 m (150 ms su iPad, 1-5 s su Android). Nel gioco i ponti nuovi si fanno pochi per volta, tra un fotogramma e l'altro */
+function pontiJob(){
+  const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
+  const AT = { brick: [["position", 3], ["normal", 3], ["uv", 2]], stone: [["position", 3], ["normal", 3], ["color", 3]], rail: [["position", 3], ["normal", 3], ["uv", 2]] }; AT.muro = AT.legno = AT.pietra = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
+  try{ if (!J.k){ J.k = 1; ptScelti(list); }
+   for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k].join(); use.add(k); if (C.has(k)) continue;
+    if (gtv && performance.now() - t0 > 5){ setTimeout(pontiJob, 30); return; }
+    const parts = p.k === 1 ? ptMattoni(T, L, PT_W, lite, p.sm) : p.k === 2 ? ptLegno(T, L, PT_W, lite, p.sm) : ptGeos(T, L, PT_W, lite); Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1)); const r = {};
+    ORD.forEach(q => { if (!parts[q] || !parts[q].length) return; const L1 = parts[q].map(g => g.index ? g.toNonIndexed() : g); r[q] = ptMerge(T, L1, AT[q]); r[q].applyMatrix4(Mx); }); C.set(k, r); }
+  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
     // lastre per camminarci sopra nel gioco (stessa curva del piano)
-    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const S = ptShape(L), u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / .6), dx = L / n;
+    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const S = ptForma(L, p.k), u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / (p.k ? .5 : .6)), dx = L / n;
       for (let i = 0; i < n; i++){ const x = -L / 2 + (i + .5) * dx, e = p.m[0] + u[0] * x, nn = p.m[1] + u[1] * x;
-        slabs.push({ lat: SAL_O.lat + nn / VD_KY, lng: SAL_O.lng + e / VD_KX, out: p.b, hl: dx / 2 + .03, hw: PT_W / 2 - .35, bot: S.top(x) - .6, top: S.top(x), br: "p" }); } } });
+        slabs.push({ lat: SAL_O.lat + nn / VD_KY, lng: SAL_O.lng + e / VD_KX, out: p.b, hl: dx / 2 + .03, hw: PT_W / 2 - (p.k === 2 ? 0 : .35), bot: S.top(x) - .6, top: S.top(x), br: "p" }); }
+      // parapetti e ringhiere dei due tipi nuovi: non ci si passa attraverso sopra l'acqua (sulla riva sì, così si sale sempre anche se una casa è attaccata al capo); il basamento del cavalletto ferma le barche
+      if (p.k){ const lst = (x, z, hl, hw, bot, top, o) => slabs.push(Object.assign({ lat: SAL_O.lat + (p.m[1] + u[1] * x - u[0] * z) / VD_KY, lng: SAL_O.lng + (p.m[0] + u[0] * x + u[1] * z) / VD_KX, out: p.b, hl, hw, bot, top, pt: 1 }, o || {})), Lw = Math.max(.6, L - 1.9), m = Math.ceil(Lw), d = Lw / m, zz = p.k === 1 ? PT_W / 2 - .27 : PT_W / 2 + .05;
+        for (let i = 0; i < m; i++){ const x = -Lw / 2 + (i + .5) * d, y = Math.min(S.top(x - d / 2), S.top(x + d / 2)); for (const z of [-1, 1]) lst(x, z * zz, d / 2, p.k === 1 ? .27 : .25, y - .25, S.top(x) + (p.k === 1 ? .95 : 1.1)); }
+        if (p.k === 2) for (const e of ptCavalletti(L, p.sm)) lst(e * S.a, 0, .4, PT_W / 2 + .5, -1.2, -.27, { hard: 1 }); } } });
+  }catch(e){ PONTI.job = null; PONTI.keys = null; throw e; }
+  PONTI.job = null; if (C.size > 160) for (const k of C.keys()) if (!use.has(k)) C.delete(k);
   const old = PONTI.g; const G = new T.Group(); G.name = "ponti";
-  if (acc.brick.length){ G.add(new T.Mesh(ptMerge(T, acc.brick, [["position", 3], ["normal", 3], ["uv", 2]]), M.brick));
+  for (const q of ["muro", "legno", "pietra"]) if (acc[q].length) G.add(new T.Mesh(ptMerge(T, acc[q], AT[q]), M[q]));
+  if (acc.brick.length || acc.stone.length){ if (acc.brick.length) G.add(new T.Mesh(ptMerge(T, acc.brick, [["position", 3], ["normal", 3], ["uv", 2]]), M.brick));
     G.add(new T.Mesh(ptMerge(T, acc.stone, [["position", 3], ["normal", 3], ["color", 3]]), M.stone));
     if (acc.rail.length) G.add(new T.Mesh(ptMerge(T, acc.rail, [["position", 3], ["normal", 3], ["uv", 2]]), M.rail)); }
-  ["brick", "stone", "rail"].forEach(k => acc[k].forEach(g => g.dispose()));
   if (old){ SAL.scene.remove(old); old.children.forEach(m => m.geometry.dispose()); }
-  PONTI.g = G; PONTI.n = list.length; SAL.scene.add(G); SAL.O = SAL.O || SAL_O; SAL.any = true;
-  if (gtv) try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== "p").concat(slabs); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
+  PONTI.g = G; PONTI.n = list.length; PONTI.lista = list; SAL.scene.add(G); SAL.O = SAL.O || SAL_O; SAL.any = true;
+  if (gtv) try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== "p" && !s.pt).concat(slabs); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
   try{ map.triggerRepaint(); }catch(e){}
 }
 /* ---------- nave da crociera ormeggiata alla Stazione Marittima (modello «CruiseShip» del LowPoly Ship Pack di Quaternius, CC0, OpenGameArt) ----------
@@ -17706,25 +18219,52 @@ function naveTick(){
     try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave).concat([{ lat: NAVE.lat, lng: NAVE.lng, out: NAVE.h, hl: 121, hw: 17, bot: -NAVE.draft, top: 13, hard: 1, nave: 1 }]); }catch(e){}
   }).catch(e => { console.warn("nave", e); setTimeout(() => { NAVE.loading = false; }, 30000); });
 }
-/* ---------- traghetto ormeggiato alla Marittima, a nord della nave da crociera lungo la stessa banchina (Bacino Stazione Marittima, OSM way 306834561) ----------
-   navi/traghetto.glb = «Viking Line M/S Viking Grace (2013)» di FHA_studios (Sketchfab, CC BY 4.0): prua verso +x, scala 218 m / 2,17 unità,
-   linea di galleggiamento a y −0,117 del modello (pescaggio ~7,6 m). Scritta della compagnia sulle fiancate (Object_49) e logo sul fumaiolo (Object_62) nascosti.
-   Gli interni (si sale dalla passerella sulla banchina) sono in gtvenice.js (`SHIP`): lì si usano lo stesso centro e la stessa rotta. */
-const NAVE2 = { lat: 45.437795, lng: 12.31046, h: 30.9, L: 218, g: null, loading: false };
+/* Nave ristorante Michelangelo (110 × 11,4 m, dalle foto di Pietro): sempre ormeggiata, dritta alla riva, subito dopo il ponte di Riva Ca' di Dio (davanti a Ca' di Dio c'è l'imbarcadero
+   Arsenale). Modello gtvenice/michelangelo-fuori.glb fatto da strumenti/michelangelo/mich.py: x verso prua, y dal pelo dell'acqua, z verso la riva. Dentro: `MIC` in gtvenice.js. */
+const NAVE3 = { lat: 45.4325 - 36.5 / 111320, lng: 12.3490 + 68.5 / (111320 * Math.cos(45.4325 * Math.PI / 180)), h: 306.1, g: null, loading: false };
+function nave3Tick(){
+  if (!map || !SAL.T || !SAL.scene) return;
+  if (NAVE3.g){ if (NAVE3.g.parent !== SAL.scene){ SAL.scene.add(NAVE3.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } return; }
+  if (NAVE3.loading || map.getZoom() < 14) return;
+  const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(); if (!c || Math.hypot((c.lng - NAVE3.lng) * 78100, (c.lat - NAVE3.lat) * 111320) > 1300) return;
+  NAVE3.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/michelangelo-fuori.glb?v=1")).then(gl => {
+    const T = SAL.T, P = new T.Group(); P.name = "michelangelo"; P.userData.fuso = true;
+    gl.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; o.material = new T.MeshLambertMaterial({ color: m.color, map: m.map || null, vertexColors: true, transparent: m.transparent, depthWrite: !m.transparent, side: T.DoubleSide }); });
+    P.add(gl.scene); P.position.set(vdE(NAVE3.lng), -.5, -vdN(NAVE3.lat)); P.rotation.y = (90 - NAVE3.h) * Math.PI / 180;
+    NAVE3.g = P; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
+    // solida nel gioco (la prua si stringe) + passerella dalla riva, che si sale a piedi
+    const h = NAVE3.h * Math.PI / 180, k = 111320, kx = k * Math.cos(NAVE3.lat * Math.PI / 180), L = (x, z, hl, hw, bot, top, o) => Object.assign({ lng: NAVE3.lng + (x * Math.sin(h) + z * Math.cos(h)) / kx, lat: NAVE3.lat + (x * Math.cos(h) - z * Math.sin(h)) / k, out: NAVE3.h, hl, hw, bot, top, mich: 1 }, o);
+    const Q = [L(-9.5, 0, 45.5, 5.7, -2, 5, { hard: 1 }), L(40, 0, 4, 4.7, -2, 5, { hard: 1 }), L(47, 0, 3, 2.9, -2, 5, { hard: 1 }), L(51.5, 0, 1.5, 1.2, -2, 5, { hard: 1 })];
+    for (let i = 0; i < 4; i++) Q.push(L(-26, 9.4 - .46 - i * .925, .7, .47, -.6, .13 + .14 * i));
+    window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.mich).concat(Q); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1;
+  }).catch(e => { console.warn("michelangelo", e); setTimeout(() => { NAVE3.loading = false; }, 30000); });
+}
+/* ---------- yacht «Serenissima» (90 × 15 m, modello originale) ormeggiato alla Marittima, a nord della nave da crociera lungo la stessa banchina (prima c'era un traghetto) ----------
+   gtvenice/yacht-fuori.glb (da strumenti/yacht/fuori.py): prua +x, dritta +z, y 0 = pelo dell'acqua. Nodi: yacht_* (completo), yacht_lontano* (leggero), porta_* (vetrate di poppa, una per ponte:
+   il gioco le nasconde quando si vede l'interno), portellone e bracci del garage, passerella, tender ed elicottero (li usa solo gtvenice.js: `CRO`, `ELI`). In Naviga elicottero fermo sull'eliporto. */
+const NAVE2 = { lat: 45.4378328, lng: 12.3103697, h: 30.9, L: 90, g: null, loading: false, N: {}, lod: null };   // 3 m dalla banchina
+function nave2Lod(c, q){   // versione completa da vicino, leggera da lontano
+  const P = NAVE2; if (!P.g || !c) return; q = q || P; const d = Math.hypot((c.lng - q.lng) * 78100, (c.lat - q.lat) * 111320), far = d > (window.GTV_Q ? 170 : 300) + (P.lod ? -20 : 20);
+  if (far === P.lod) return; P.lod = far; for (const k in P.N) if (/^(yacht_|porta_|portellone|bracci)/.test(k)) P.N[k].visible = /lontano/.test(k) === far; }
 function nave2Tick(){
   if (!map || !SAL.T || !SAL.scene) return;
-  if (NAVE2.g){ if (NAVE2.g.parent !== SAL.scene){ SAL.scene.add(NAVE2.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } return; }
+  if (NAVE2.g){ if (NAVE2.g.parent !== SAL.scene){ SAL.scene.add(NAVE2.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } if (!NAVE2.gioco) nave2Lod(map.getCenter()); return; }
   if (NAVE2.loading || map.getZoom() < 13.5) return; NAVE2.loading = true;
-  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("navi/traghetto.glb?v=1")).then(gl => {
-    const T = SAL.T, P = new T.Group(), M = gl.scene; P.name = "traghetto";
-    M.traverse(o => { if (!o.isMesh) return; if (o.name === "Object_49" || o.name === "Object_62"){ o.visible = false; return; }
-      const m0 = o.material; o.material = new T.MeshLambertMaterial({ color: m0.color ? m0.color.clone() : 0xffffff, map: m0.map || null, transparent: !!m0.transparent, alphaTest: m0.transparent ? .3 : 0, side: m0.side }); });
-    const bb = new T.Box3().setFromObject(M), k = NAVE2.L / (bb.max.x - bb.min.x);
-    M.scale.setScalar(k); M.position.set(-(bb.min.x + bb.max.x) / 2 * k, .117 * k, -(bb.min.z + bb.max.z) / 2 * k);
-    P.add(M); P.position.set(vdE(NAVE2.lng), 0, -vdN(NAVE2.lat)); P.rotation.y = (90 - NAVE2.h) * Math.PI / 180;
-    NAVE2.g = P; if (window.GTV_SHIP_IN) P.visible = false; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
-    try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave2).concat([{ lat: NAVE2.lat, lng: NAVE2.lng, out: NAVE2.h, hl: 108, hw: 15.8, bot: -7.6, top: 12, hard: 1, nave2: 1 }]); }catch(e){}
-  }).catch(e => { console.warn("traghetto", e); setTimeout(() => { NAVE2.loading = false; }, 30000); });
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/yacht-fuori.glb?v=2")).then(gl => {
+    const T = SAL.T, P = new T.Group(), MT = {}; P.name = "yacht"; P.userData.fuso = true;
+    const mat = m0 => MT[m0.name] || (MT[m0.name] = m0.name === "vetro" ? new T.MeshLambertMaterial({ color: 0x9fc4d6, transparent: true, opacity: .3, side: T.DoubleSide, depthWrite: false })
+      : new T.MeshPhongMaterial({ map: m0.map, vertexColors: true, specular: m0.name === "finestre" || m0.name === "acqua" ? 0x555555 : m0.name === "teak" ? 0x080808 : 0x222222, shininess: 50 }));
+    gl.scene.children.slice().forEach(o => { if (!o.isMesh){ return; } const g = o.geometry; if (o.material.map) o.material.map.anisotropy = 4;
+      if (!g.attributes.color && o.material.name !== "vetro"){ const n = g.attributes.position.count; g.setAttribute("color", new T.BufferAttribute(new Uint8Array(n * 3).fill(255), 3, true)); }
+      o.material = mat(o.material); NAVE2.N[o.name] = o; if (!/^tender/.test(o.name)) P.add(o); });   // il tender in acqua è una barca del gioco
+    NAVE2.mat = MT; NAVE2.lod = null; Object.values(NAVE2.N).forEach(o => { if (/lontano/.test(o.name)) o.visible = false; });
+    P.position.set(vdE(NAVE2.lng), -.5, -vdN(NAVE2.lat)); P.rotation.y = (90 - NAVE2.h) * Math.PI / 180;
+    NAVE2.g = P; SAL.scene.add(P); SAL.O = SAL.O || SAL_O; SAL.any = true; try{ map.triggerRepaint(); }catch(e){}
+    // solida nel gioco: scafo, prua che si stringe, spiaggetta di poppa (`ox` = distanza dal centro lungo la rotta: in viaggio le sposta croTick)
+    const h = NAVE2.h * Math.PI / 180, kx = 111320 * Math.cos(NAVE2.lat * Math.PI / 180), L = (ox, hl, hw, top) => ({ lat: NAVE2.lat + ox * Math.cos(h) / 111320, lng: NAVE2.lng + ox * Math.sin(h) / kx, out: NAVE2.h, hl, hw, bot: -3, top, hard: 1, nave2: 1, ox });
+    window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.nave2).concat([L(-6, 32.5, 7.6, 12), L(30, 3.5, 6, 12), L(36.5, 3, 4.3, 12), L(42, 2.6, 1.9, 12), L(-41.85, 3.35, 6.8, .45)]); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1;
+  }).catch(e => { console.warn("yacht", e); setTimeout(() => { NAVE2.loading = false; }, 30000); });
 }
 /* ---------- Ponte della Libertà in 3D (dalle 4 foto di Pietro): ponte ferroviario (1846) e ponte stradale (1933) affiancati, ~3,6 km di arcate in mattoni ----------
    Asse della ferrovia = `ponte` di dati/binari.json (da Venezia a Mestre, rotta ~308,7°); il ponte stradale sta subito a sud-ovest (affiancato, 17,5 m dall'asse)
@@ -18189,6 +18729,720 @@ function carcBuild(T, pieces){
   SAL.dbg_carcere = { muri: d.walls.length, nascosti: hide.length, torre: !!south };
   return { group: G, hide };
 }
+/* ---------- Passerella di ferro dell'Arsenale, dalla Celestia ai Bacini (5 foto di Pietro) ----------
+   Tracciato vero da OpenStreetMap (vie «metal» 217625506, 207546164, 218723109, 217912310), muro dai barrier=wall 138998879/138998826/491410405/1102539414
+   e dai fronti nord delle Galeazze e delle Novissime. Metri da ARS.O (e, n), da ovest a est. La passerella è attaccata al muro di mattoni coi merli, sale sopra
+   l'arco della darsena (bocca d'acqua navigabile larga 8 m) e scende sulla riva in pietra davanti ai capannoni coi finestroni ad arco. */
+const ARS = { O: [45.4385, 12.354], box: [12.3497, 45.4379, 12.3568, 45.4390], ponte: [12.34965, 45.4386, 12.35018, 45.4391], HW: 1, AX: -174, AR: 4, H1: 11.7, H2: 7.6,
+  P: [[-328, 41.1], [-324.1, 39.9], [-309.2, 39.2], [-276.6, 30.9], [-208.8, 13.8], [-145.4, -1.9], [-78.9, -18.5], [-53.3, -26.2], [12, -46.8], [27.3, -48], [36.2, -43.4], [41.1, -40.7], [73.7, -33.5], [143, -16.8]],
+  W1: [[-308.4, 37.8], [-265.1, 26.9], [-208.9, 12], [-143.9, -4.2], [-141, -4.2], [-80.4, -19.1], [-53.5, -27.5], [-29.1, -35], [-6.8, -41.8], [17.3, -49.3], [28, -49.7]],
+  W2: [[57.6, -38.6], [71.5, -35.4], [100.4, -28.8], [127.8, -22.5], [156.2, -16], [186, -9.2], [195.3, -6.9]],
+  gab: [66, 81.5, 104.6, 118.4, 131.8, 145.5, 160.2, 175.2, 190.6],
+  // quota del piano: ponte sul rio della Celestia, tratto piano, gobba sopra l'arco, rampa finale
+  h: [[-328, 0], [-319, 2], [-313, 2], [-305, 1.2], [-186.3, 1.2], [-176.1, 4.2], [-171.9, 4.2], [-161.7, 1.2], [130, 1.2], [143, .05]] };
+function arsH(x){ const h = ARS.h; for (let i = 1; i < h.length; i++) if (x <= h[i][0]) return h[i - 1][1] + (h[i][1] - h[i - 1][1]) * Math.max(0, x - h[i - 1][0]) / (h[i][0] - h[i - 1][0]); return h[h.length - 1][1]; }
+function arsTex(T, kind){
+  const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d"); let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  if (kind === "matt"){   // 4 × 4 m di mattoni vecchi: file di 6,7 cm, colori misti, chiazze di salso e qualche pietra bianca
+    x.fillStyle = "#8d6a55"; x.fillRect(0, 0, 512, 512); const n = 60, hh = 512 / n;
+    for (let r = 0; r < n; r++) for (let k = -1; k < 16; k++){ const v = R(), a = v < .5 ? [168, 92, 62] : v < .8 ? [150, 78, 54] : v < .93 ? [186, 128, 92] : [120, 70, 56], q = .85 + R() * .3; x.fillStyle = `rgb(${a.map(t => t * q | 0)})`; x.fillRect(k * 34 + (r % 2) * 17, r * hh, 32, hh - 1.6); }
+    for (let i = 0; i < 26; i++){ const px = 60 + R() * 392, py = 60 + R() * 392, rr = 18 + R() * 40, g = x.createRadialGradient(px, py, 2, px, py, rr); g.addColorStop(0, i % 3 ? "rgba(205,190,172,.4)" : "rgba(70,60,52,.35)"); g.addColorStop(1, "rgba(200,185,170,0)"); x.fillStyle = g; x.fillRect(px - rr, py - rr, rr * 2, rr * 2); }
+    x.fillStyle = "#e6dfd2"; for (let i = 0; i < 5; i++) x.fillRect(R() * 480, R() * 490, 22, 9); }
+  else {   // piano: 2,4 m con un pannello di lamiera mandorlata e uno di grigliato
+    x.fillStyle = "#6d6c69"; x.fillRect(0, 0, 512, 512); x.fillStyle = "#83827e"; for (let j = 0; j < 20; j++) for (let i = 0; i < 40; i++) x.fillRect(i * 13 + (j % 2) * 6, j * 13, 7, 3);
+    x.fillStyle = "#2f2e2d"; x.fillRect(0, 262, 512, 250); x.fillStyle = "#77736d"; for (let i = 0; i < 26; i++) x.fillRect(i * 20, 262, 5, 250); for (let j = 0; j < 5; j++) x.fillRect(0, 262 + j * 60, 512, 5); x.fillStyle = "#4a3a33"; x.fillRect(0, 256, 512, 6); x.fillRect(0, 506, 512, 6); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+function arsBuild(T){
+  const G = new T.Group(), kx = 111320 * Math.cos(ARS.O[0] * Math.PI / 180), E = p => salEN(SAL_O, ARS.O[1] + p[0] / kx, ARS.O[0] + p[1] / 111200), matt = arsTex(T, "matt"), L = (c, m) => new T.MeshLambertMaterial({ color: c, map: m || null, side: T.DoubleSide });
+  const M = { matt: L(0xffffff, matt), piano: L(0xffffff, arsTex(T, "piano")), ferro: L(0x4b2f28), ring: L(0x9a9d9c), pietra: L(0xe9e4d8), cotto: L(0xb4603f), vetro: L(0x2b3438), legno: L(0x4a3b2e), lamp: L(0xf4f4f0) }, B = {};
+  const quad = (m, a, b, c, d, ua, ub, uc, ud) => { const o = B[m] || (B[m] = { p: [], n: [], u: [] }), v = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).cross(new T.Vector3(d[0] - a[0], d[1] - a[1], d[2] - a[2])).normalize(), Z = [0, 0];
+    [[a, ua], [b, ub], [c, uc], [a, ua], [c, uc], [d, ud]].forEach(([q, w]) => { o.p.push(q[0], q[1], q[2]); o.n.push(v.x, v.y, v.z); w = w || Z; o.u.push(w[0], w[1]); }); };
+  // parallelepipedo: da A a B (metri e, n), quote alle due estremità, larghezza w spostata di lato di off; coordinate della trama in quarti di metro
+  const bar = (m, A, C, ya0, ya1, yb0, yb1, w, off, u0) => { const l = Math.hypot(C[0] - A[0], C[1] - A[1]) || 1, nx = -(C[1] - A[1]) / l, ny = (C[0] - A[0]) / l, o1 = off + w / 2, o0 = off - w / 2, P = (q, o, y) => [q[0] + nx * o, y, -(q[1] + ny * o)], a = (u0 || 0) / 4, b = a + l / 4;
+    quad(m, P(A, o1, ya0), P(C, o1, yb0), P(C, o1, yb1), P(A, o1, ya1), [a, ya0 / 4], [b, yb0 / 4], [b, yb1 / 4], [a, ya1 / 4]); quad(m, P(C, o0, yb0), P(A, o0, ya0), P(A, o0, ya1), P(C, o0, yb1), [b, yb0 / 4], [a, ya0 / 4], [a, ya1 / 4], [b, yb1 / 4]);
+    quad(m, P(A, o1, ya1), P(C, o1, yb1), P(C, o0, yb1), P(A, o0, ya1), [a, 0], [b, 0], [b, w / 4], [a, w / 4]); quad(m, P(A, o0, ya0), P(C, o0, yb0), P(C, o1, yb0), P(A, o1, ya0), [a, 0], [b, 0], [b, w / 4], [a, w / 4]);
+    quad(m, P(A, o0, ya0), P(A, o1, ya0), P(A, o1, ya1), P(A, o0, ya1), [0, ya0 / 4], [w / 4, ya0 / 4], [w / 4, ya1 / 4], [0, ya1 / 4]); quad(m, P(C, o1, yb0), P(C, o0, yb0), P(C, o0, yb1), P(C, o1, yb1), [0, yb0 / 4], [w / 4, yb0 / 4], [w / 4, yb1 / 4], [0, yb1 / 4]); };
+  const lerp = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], sl = [];
+  const slab = (A, C, w, off, bot, top, o) => { const l = Math.hypot(C[0] - A[0], C[1] - A[1]), nx = -(C[1] - A[1]) / l, ny = (C[0] - A[0]) / l, q = salLL(SAL_O, (A[0] + C[0]) / 2 + nx * off, (A[1] + C[1]) / 2 + ny * off);
+    sl.push(Object.assign({ lat: q[1], lng: q[0], out: (Math.atan2(C[0] - A[0], C[1] - A[1]) * 180 / Math.PI + 360) % 360, hl: l / 2 + .05, hw: w / 2, bot, top, ars: 1 }, o || {})); };
+  // 1) punti lungo la passerella: fitti dove sale o scende
+  const S = [], cut = ARS.h.map(h => h[0]); for (let i = 1; i < ARS.P.length; i++){ const a = ARS.P[i - 1], b = ARS.P[i], ts = [0]; cut.forEach(x => { const t = (x - a[0]) / (b[0] - a[0]); if (t > .001 && t < .999) ts.push(t); }); ts.push(1); ts.sort((p, q) => p - q);
+    for (let j = 1; j < ts.length; j++){ const l = (ts[j] - ts[j - 1]) * Math.hypot(b[0] - a[0], b[1] - a[1]), xa = a[0] + (b[0] - a[0]) * ts[j - 1], xb = a[0] + (b[0] - a[0]) * ts[j], n = Math.max(1, Math.ceil(l / (Math.abs(arsH(xa) - arsH(xb)) > .05 ? .7 : 8)));
+      for (let k = 0; k < n; k++) S.push(lerp(a, b, ts[j - 1] + (ts[j] - ts[j - 1]) * k / n)); } } S.push(ARS.P[ARS.P.length - 1]);
+  const Q = S.map(p => { const e = E(p); return { x: p[0], e, y: arsH(p[0]) }; }); let s = 0;
+  Q.forEach((q, i) => { const a = Q[Math.max(0, i - 1)].e, b = Q[Math.min(Q.length - 1, i + 1)].e, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; q.n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; if (i) s += Math.hypot(q.e[0] - Q[i - 1].e[0], q.e[1] - Q[i - 1].e[1]); q.s = s; });
+  const at = (q, o, y) => [q.e[0] + q.n[0] * o, y, -(q.e[1] + q.n[1] * o)], W = ARS.HW;
+  const rail = (a, b, o) => { const A = [a.e[0] + a.n[0] * o, a.e[1] + a.n[1] * o], C = [b.e[0] + b.n[0] * o, b.e[1] + b.n[1] * o]; bar("ring", A, C, a.y + 1.05, a.y + 1.1, b.y + 1.05, b.y + 1.1, .07, 0); [.28, .54, .8].forEach(h => bar("ring", A, C, a.y + h, a.y + h + .025, b.y + h, b.y + h + .025, .025, 0)); };
+  for (let i = 1; i < Q.length; i++){ const a = Q[i - 1], b = Q[i], y0 = a.y, y1 = b.y, d = .42;
+    quad("piano", at(a, W, y0), at(a, -W, y0), at(b, -W, y1), at(b, W, y1), [0, a.s / 2.4], [1, a.s / 2.4], [1, b.s / 2.4], [0, b.s / 2.4]);
+    quad("ferro", at(a, W, y0 - d), at(b, W, y1 - d), at(b, W, y1 + .06), at(a, W, y0 + .06)); quad("ferro", at(b, -W, y1 - d), at(a, -W, y0 - d), at(a, -W, y0 + .06), at(b, -W, y1 + .06)); quad("ferro", at(a, W, y0 - d), at(a, -W, y0 - d), at(b, -W, y1 - d), at(b, W, y1 - d));
+    rail(a, b, W - .06); const solo = a.x < -309 || (a.x >= 28 && a.x < 57); if (solo) rail(a, b, .06 - W);   // sul rio e dove manca il muro: ringhiera da tutti e due i lati
+    slab(a.e, b.e, W * 2, 0, Math.min(y0, y1) - .5, (y0 + y1) / 2, { br: "ars" }); [1].concat(solo ? [-1] : []).forEach(g => { if (y0 > .5) slab(a.e, b.e, .16, g * (W - .02), Math.min(y0, y1) - .4, Math.max(y0, y1) + 1); }); }
+  // montanti della ringhiera ogni 1,6 m e mensole di ferro sotto il piano ogni 3,2 m
+  let j = 1; for (let d = .2, k = 0; d < s; d += 1.6, k++){ while (Q[j].s < d) j++; const a = Q[j - 1], b = Q[j], t = (d - a.s) / (b.s - a.s || 1), e = lerp(a.e, b.e, t), y = a.y + (b.y - a.y) * t, x = a.x + (b.x - a.x) * t, u = [a.n[1], -a.n[0]], n = a.n;
+    const post = o => { const c = [e[0] + n[0] * o, e[1] + n[1] * o]; bar("ring", [c[0] - u[0] * .03, c[1] - u[1] * .03], [c[0] + u[0] * .03, c[1] + u[1] * .03], y, y + 1.06, y, y + 1.06, .06, 0); }; post(W - .06); if (x < -309 || (x >= 28 && x < 57)) post(.06 - W);
+    if (k % 2 && y > 1) bar("ferro", [e[0] - u[0] * .08, e[1] - u[1] * .08], [e[0] + u[0] * .08, e[1] + u[1] * .08], y - .75, y - .4, y - .75, y - .4, W * 2.5, -.25); }
+  // 2) muro di mattoni: faccia verso l'acqua 12 cm fuori dalla linea vera, cordone bianco, merli; nell'arco della darsena si apre la bocca
+  const merl = [[], []], TH = .8, OFF = .12 - TH / 2, muro = (R, H, kind) => { let u = 0; for (let i = 1; i < R.length; i++){ const a0 = R[i - 1], b0 = R[i], A = E(a0), C = E(b0), l = Math.hypot(C[0] - A[0], C[1] - A[1]), dx = (C[0] - A[0]) / l, dy = (C[1] - A[1]) / l, X = d => [A[0] + dx * d, A[1] + dy * d], pz = (d0, d1) => { bar("matt", X(d0), X(d1), -2, H, -2, H, TH, OFF, u + d0); bar("pietra", X(d0), X(d1), -2, .3, -2, .3, .4, .3); slab(X(d0), X(d1), 1, OFF, -3, H, { hard: 1 }); };
+      const arco = a0[0] < ARS.AX && b0[0] > ARS.AX; if (!arco) pz(0, l);
+      else { const r = ARS.AR, dc = l * (ARS.AX - a0[0]) / (b0[0] - a0[0]), y0 = -.8, N = 14, nx = -dy, ny = dx, P = (d, o, y) => { const q = X(d); return [q[0] + nx * o, y, -(q[1] + ny * o)]; }, o1 = OFF + TH / 2, o0 = OFF - TH / 2; pz(0, dc - r); pz(dc + r, l); slab(X(dc - r), X(dc + r), 1, OFF, y0 + r - .3, H);
+        for (let k = 0; k < N; k++){ const t0 = Math.PI * (1 - k / N), t1 = Math.PI * (1 - (k + 1) / N), p = (t, R2) => [dc + Math.cos(t) * R2, y0 + Math.sin(t) * R2], a = p(t0, r), b = p(t1, r), a2 = p(t0, r + .55), b2 = p(t1, r + .55), w = q => [(u + q[0]) / 4, q[1] / 4];
+          [o1, o0].forEach(o => { quad("matt", P(a[0], o, a[1]), P(b[0], o, b[1]), P(b[0], o, H), P(a[0], o, H), w(a), w(b), w([b[0], H]), w([a[0], H])); const g = o === o1 ? o + .07 : o - .07; quad("pietra", P(a[0], g, a[1]), P(b[0], g, b[1]), P(b2[0], g, b2[1]), P(a2[0], g, a2[1])); });
+          quad("pietra", P(a[0], o1 + .07, a[1]), P(a[0], o0 - .07, a[1]), P(b[0], o0 - .07, b[1]), P(b[0], o1 + .07, b[1])); }
+        bar("matt", X(dc - r), X(dc + r), H - .1, H, H - .1, H, TH, OFF); }
+      bar("pietra", A, C, H - .12, H + .06, H - .12, H + .06, TH + .22, OFF);
+      const n = Math.max(1, Math.round(l / 1.5)), an = Math.atan2(dy, dx); for (let k = 0; k < n; k++){ const q = X((k + .5) * l / n); merl[kind].push([q[0] - dy * OFF, H + .05, q[1] + dx * OFF, an]); } u += l; } };
+  muro(ARS.W1, ARS.H1, 0); muro(ARS.W2, ARS.H2, 1);
+  // 3) capannoni: finestroni ad arco con la cornice di cotto e timpani di mattoni sopra i merli
+  const suW2 = x => { for (let i = 1; i < ARS.W2.length; i++){ const a = ARS.W2[i - 1], b = ARS.W2[i]; if (x <= b[0] || i === ARS.W2.length - 1){ const A = E(a), C = E(b), l = Math.hypot(C[0] - A[0], C[1] - A[1]), t = (x - a[0]) / (b[0] - a[0]); return { e: lerp(A, C, t), d: [(C[0] - A[0]) / l, (C[1] - A[1]) / l] }; } } };
+  ARS.gab.forEach(gx => { const g = suW2(gx), P = (d, o, y) => [g.e[0] + g.d[0] * d - g.d[1] * o, y, -(g.e[1] + g.d[1] * d + g.d[0] * o)];
+    [-5.2, -1.9, 1.5, 5.1].forEach(c => { if (gx + c < 58.6 || gx + c > 194) return; const win = (m, w, y0, y1, o) => { const N = 8; quad(m, P(c - w, o, y0), P(c + w, o, y0), P(c + w, o, y1), P(c - w, o, y1)); for (let k = 0; k < N; k++){ const a = Math.PI * k / N, b = Math.PI * (k + 1) / N; quad(m, P(c, o, y1), P(c + Math.cos(a) * w, o, y1 + Math.sin(a) * w), P(c + Math.cos(b) * w, o, y1 + Math.sin(b) * w), P(c, o, y1)); } };
+      win("cotto", 1.02, 1.2, 4.3, .15); win("vetro", .72, 1.45, 4.3, .18); for (let k = -1; k <= 1; k++) quad("ring", P(c + k * .36 - .03, .2, 1.45), P(c + k * .36 + .03, .2, 1.45), P(c + k * .36 + .03, .2, 4.8), P(c + k * .36 - .03, .2, 4.8)); [2.4, 3.35, 4.3].forEach(y => quad("ring", P(c - .7, .2, y - .03), P(c + .7, .2, y - .03), P(c + .7, .2, y + .03), P(c - .7, .2, y + .03))); });
+    const y0 = ARS.H2 - .1, w = 6.7, top = ARS.H2 + 3.4; [-.9, -6].forEach(o => quad("matt", P(-w, o, y0), P(w, o, y0), P(0, o, top), P(0, o, top), [0, 0], [w / 2, 0], [w / 4, .9], [w / 4, .9])); [-1, 1].forEach(k => quad("cotto", P(k * (w + .3), -.7, y0), P(k * (w + .3), -6, y0), P(0, -6, top + .12), P(0, -.7, top + .12))); });
+  // 4) due bricole col lampione ai lati dell'arco
+  if (CV_GTV) window.ARS_BRIC = [];   // nel gioco si usa il modello delle bricole di Pietro (briRefresh in gtvenice.js), qui solo la posizione
+  [-1, 1].forEach(k => { const x = ARS.AX + k * 5.4, a = ARS.P[4], b = ARS.P[5], t = (x - a[0]) / (b[0] - a[0]), p = E(lerp(a, b, t)), q = [p[0] + .24 * 2.3, p[1] + .97 * 2.3];
+    if (CV_GTV){ const l = salLL(SAL_O, q[0], q[1]); window.ARS_BRIC.push({ lat: l[1], lng: l[0], col: "", luce: 1 }); return; }
+    [[-.28, -.2], [.28, -.2], [0, .3]].forEach(([i, f]) => { const c = [q[0] + i, q[1] + f]; bar("legno", [c[0] - .14, c[1]], [c[0] + .14, c[1]], -2, 1.7, -2, 1.7, .28, 0); }); bar("ring", [q[0] - .05, q[1]], [q[0] + .05, q[1]], 1.5, 4.6, 1.5, 4.6, .1, 0); bar("lamp", [q[0] - .22, q[1]], [q[0] + .22, q[1]], 4.6, 5, 4.6, 5, .44, 0);
+    slab([q[0] - .4, q[1]], [q[0] + .4, q[1]], .8, 0, -3, 1.7, { hard: 1 }); });
+  Object.keys(B).forEach(m => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(B[m].p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(B[m].n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(B[m].u, 2)); G.add(new T.Mesh(g, M[m])); });
+  // merli: tondi sul muro alto, a coda di rondine sui capannoni
+  merl.forEach((list, k) => { const f = new T.Shape(), H = k ? 1.35 : 1.7; f.moveTo(-.52, 0); f.lineTo(.52, 0); if (k){ f.lineTo(.56, H); f.lineTo(0, H - .35); f.lineTo(-.56, H); } else { f.lineTo(.52, H - .4); f.lineTo(.36, H - .1); f.lineTo(0, H); f.lineTo(-.36, H - .1); f.lineTo(-.52, H - .4); }
+    const g = new T.ExtrudeGeometry(f, { depth: .45, bevelEnabled: false }), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4); g.translate(0, 0, -.225);
+    const im = new T.InstancedMesh(g, M.matt, list.length), Mx = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), V = new T.Vector3(), one = new T.Vector3(1, 1, 1); list.forEach(([x, y, n, a], i) => { q.setFromAxisAngle(up, a); Mx.compose(V.set(x, y, -n), q, one); im.setMatrixAt(i, Mx); }); im.computeBoundingSphere && im.computeBoundingSphere(); G.add(im); });
+  try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.ars).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
+  SAL.dbg_ars = { lung: Math.round(s), lastre: sl.length, merli: merl[0].length + merl[1].length };
+  return { group: G, hide: [] };
+}
+SAL_SITES.push({ id: "arsenale", box: ARS.box, piers: true, build: T => arsBuild(T) });
+/* ---------- Campo dell'Arsenale: ponte di legno, Porta Magna coi leoni, le due torri (3 foto di Pietro) ----------
+   Posizioni vere da OpenStreetMap (ponte 555838876, ponte interno 555839483, torri 174985246 e 174985249, terrazza 556019320, muri 491410448/491410452,
+   edifici r2369079, r2373363, r2373311, 138801111). Metri (e, n) da CDA.O; altezze misurate dalle foto sulla larghezza vera delle torri (4 m). */
+const CDA = { O: [45.4348, 12.3498], box: [12.3491, 45.4339, 12.3506, 45.4352], ponte: [12.34984, 45.43452, 12.35037, 45.43491],
+  // punti dentro gli edifici rifatti: lì il gioco non mette le sue case comuni
+  casa: [[-30, 14], [60, -60], [-25, -4], [-13, -40], [21.2, 5], [41.3, 2.7]],
+  A: [[[-42.5, 55.8], [-45.5, 46.6], [-50.3, 48.4], [-49.5, 44], [-51.2, 43.7], [-50.2, 40.9], [-50.3, 39.7], [-46.2, 38.3], [-40.5, 55], [-5.2, 41.9], [-13.5, 19.6], [5.2, 13.6], [13, 12.8], [12.6, 3.3], [4.1, 3.8], [-63.4, 9.8], [-68.4, 35.7], [-50.1, 53.9], [-48.7, 58.1], [-42.5, 55.8]],
+    [[-47.2, 23.4], [-49.8, 37.5], [-48.1, 38], [-46.7, 37], [-47.5, 34.3], [-38, 31.6], [-37.4, 33.5], [-28.3, 29.8], [-28.9, 27.9], [-23.3, 26], [-24.2, 23.2], [-19.7, 21.8], [-20.1, 20.8], [-47.2, 23.4]]],
+  C: [[[71.5, -3.2], [84.9, -7.6], [81.7, -89.5], [70.9, -88.2], [68.8, -101.1], [66.4, -100.7], [62.3, -115.2], [80.2, -119.3], [79.8, -130.8], [73.8, -129.2], [72.8, -134.1], [70.2, -133.9], [69.6, -138], [53.9, -132.9], [57.3, -121.6], [56.9, -121.3], [52.3, -132.7], [47.6, -131.1], [48, -129.7], [45.1, -128.7], [44.6, -130.1], [41.7, -129.1], [40.3, -134.1], [35.3, -146.2], [28.4, -143.5], [34, -129.5], [34.8, -127.4], [47.3, -96.3], [32.9, -92.7], [34.2, -81.7], [39.2, -33.5], [44.1, -34.5], [48.6, 0], [44.4, .6], [44.7, 4], [71.5, -3.2]],
+    [[50.2, -23.6], [51.8, -17.4], [71.9, -23.3], [71.6, -29.2], [50.2, -23.6]], [[53.1, -89.2], [59.8, -90.4], [58.6, -96.1], [53.7, -95], [54.1, -92.5], [52.6, -92.3], [53.1, -89.2]]],
+  B1: [[[-51.6, .4], [-10.7, -.8], [-12, -18.7], [-39.6, -18.4], [-47.3, -18.9], [-47.2, -8.3], [-51.7, -7.3], [-51.6, .4]], [[-31.4, -8], [-28.6, -8], [-15.9, -8.7], [-16, -11], [-31.6, -10.6], [-31.4, -8]]],
+  B2: [[[-15.6, -20.7], [-12, -20.8], [-11.9, -17.5], [-3.4, -18], [-9.8, -49.5], [-11.3, -49.2], [-12.6, -67.6], [-23.2, -66], [-15.6, -20.7]]],
+  // muro merlato verso la Fondamenta dell'Arsenale, dalla torre di destra verso sud
+  W: [[43.2, .6], [48.6, 0], [46.7, -13.8], [45.6, -22.4], [44.1, -34.5], [39.2, -33.5], [37.6, -49.1], [35.9, -65.3], [34.2, -81.7]] };
+const cdaEN = p => { const kx = 111320 * Math.cos(CDA.O[0] * Math.PI / 180); return salEN(SAL_O, CDA.O[1] + p[0] / kx, CDA.O[0] + p[1] / 111320); };
+function cdaClock(T, blu){   // orologio della torre di sinistra: corona di marmo con le ore, quadrante blu col sole d'oro; a destra il tondo di pietra
+  const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"), disc = (r, col) => { x.fillStyle = col; x.beginPath(); x.arc(128, 128, r, 0, 7); x.fill(); };
+  disc(128, "#d9d3c6"); disc(122, "#efebe1"); x.fillStyle = blu ? "#3b3a40" : "#a9a294"; x.font = "bold 20px serif"; x.textAlign = "center"; x.textBaseline = "middle";
+  if (blu){ for (let i = 0; i < 24; i++){ const a = i / 24 * Math.PI * 2; x.save(); x.translate(128 + Math.sin(a) * 105, 128 - Math.cos(a) * 105); x.rotate(a); x.fillText(["XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI"][i % 12], 0, 0); x.restore(); }
+    disc(86, "#c9a24a"); disc(82, "#1d2f7c"); x.fillStyle = "#e2bd5e"; for (let i = 0; i < 12; i++){ const a = i / 12 * Math.PI * 2; x.beginPath(); x.arc(128 + Math.sin(a) * 62, 128 - Math.cos(a) * 62, 4, 0, 7); x.fill(); }
+    x.beginPath(); for (let i = 0; i < 32; i++){ const a = i / 32 * Math.PI * 2, r = i % 2 ? 18 : 38; x.lineTo(128 + Math.sin(a) * r, 128 - Math.cos(a) * r); } x.fill(); x.save(); x.translate(128, 128); x.rotate(.7); x.fillRect(-3, -78, 6, 78); x.restore(); }
+  else { for (let i = 0; i < 24; i++){ const a = i / 24 * Math.PI * 2; x.beginPath(); x.arc(128 + Math.sin(a) * 104, 128 - Math.cos(a) * 104, 6, 0, 7); x.fill(); } disc(80, "#cfc8b9"); disc(74, "#e6e1d5"); disc(30, "#cfc8b9"); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/* attrezzi comuni ai 3D costruiti a mano (Campo dell'Arsenale, San Simeon Piccolo): riferimenti locali, scatole, cilindri, finestre, statue e lastre per il gioco.
+   M = materiali per nome, en = metri locali → metri da SAL_O, tag = nome delle lastre; alla fine `fine(G)` fa una geometria per materiale e mette le lastre in SAL_SLABS */
+function kit3d(T, M, en, tag){
+  const B = {}, sl = [], V = new T.Vector3();
+  // riferimento locale: x lungo la facciata, y in su, z verso chi guarda (a = angolo della facciata sull'est, in gradi)
+  const fr = (p, a) => { const e = en(p), r = a * Math.PI / 180; return new T.Matrix4().makeRotationY(r).setPosition(e[0], 0, -e[1]); };
+  const add = (m, F, geo) => { const g = geo.index ? geo.toNonIndexed() : geo, o = B[m] || (B[m] = { p: [], n: [], u: [] }), P = g.attributes.position, N = g.attributes.normal;
+    for (let i = 0; i < P.count; i++){ const x = P.getX(i), y = P.getY(i), z = P.getZ(i), nx = Math.abs(N.getX(i)), ny = Math.abs(N.getY(i)), nz = Math.abs(N.getZ(i));
+      if (nx > nz && nx > ny) o.u.push(z / 4, y / 4); else if (nz >= ny) o.u.push(x / 4, y / 4); else o.u.push(x / 4, z / 4);
+      V.set(x, y, z).applyMatrix4(F); o.p.push(V.x, V.y, V.z); V.set(N.getX(i), N.getY(i), N.getZ(i)).transformDirection(F); o.n.push(V.x, V.y, V.z); } };
+  // scatola; con yb0/yb1 le quote al capo x1 sono diverse (travi e ringhiere in pendenza)
+  const box = (m, F, x0, x1, y0, y1, z0, z1, yb0, yb1) => { const g = new T.BoxGeometry(x1 - x0, 1, z1 - z0).toNonIndexed(), P = g.attributes.position; for (let i = 0; i < P.count; i++){ const r = P.getX(i) > 0, u = P.getY(i) > 0; P.setXYZ(i, P.getX(i) + (x0 + x1) / 2, r && yb0 !== undefined ? (u ? yb1 : yb0) : (u ? y1 : y0), P.getZ(i) + (z0 + z1) / 2); } if (yb0 !== undefined) g.computeVertexNormals(); add(m, F, g); };
+  const cyl = (m, F, x, z, y0, y1, r0, r1, n) => add(m, F, new T.CylinderGeometry(r1, r0, y1 - y0, n || 8).translate(x, (y0 + y1) / 2, z));
+  const ball = (m, F, x, y, z, a, b, c, rz) => { const g = new T.SphereGeometry(1, 9, 7).scale(a, b, c); if (rz) g.rotateZ(rz); add(m, F, g.translate(x, y, z)); };
+  // lastra per il gioco nel riferimento F
+  const lastra = (F, x0, x1, z0, z1, bot, top, o) => { const c = new T.Vector3((x0 + x1) / 2, 0, (z0 + z1) / 2).applyMatrix4(F), d = new T.Vector3(1, 0, 0).transformDirection(F), q = salLL(SAL_O, c.x, -c.z);
+    sl.push(Object.assign({ lat: q[1], lng: q[0], out: (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360, hl: (x1 - x0) / 2, hw: (z1 - z0) / 2, bot, top, [tag]: 1 }, o || {})); };
+  // finestra ad arco o quadra con la cornice di pietra, sulla faccia z = z0
+  const arco = (w, h, d) => salArch(T, w, h, d), fin = (F, x, y, w, h, z, kind) => { if (kind){ add("pietra", F, arco(w + .5, h + .28, .1).translate(x, y - .12, z)); add(kind, F, arco(w, h, .14).translate(x, y, z)); } else { box("pietra", F, x - w / 2 - .2, x + w / 2 + .2, y - .2, y + h + .2, z, z + .1); box("scuro", F, x - w / 2, x + w / 2, y, y + h, z, z + .14); } };
+  // statua drappeggiata
+  const statua = (F, x, y, z, h) => { cyl("marmo", F, x, z, y, y + h * .5, h * .17, h * .11, 7); cyl("marmo", F, x, z, y + h * .48, y + h * .8, h * .1, h * .15, 7); ball("marmo", F, x, y + h * .91, z, h * .075, h * .095, h * .08); ball("marmo", F, x + h * .16, y + h * .66, z + h * .06, h * .05, h * .17, h * .06, .5); ball("marmo", F, x - h * .15, y + h * .62, z + h * .08, h * .05, h * .16, h * .06, -.35); };
+  const fine = G => { Object.keys(B).forEach(m => { const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(B[m].p, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(B[m].n, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(B[m].u, 2)); G.add(new T.Mesh(g, M[m])); });
+    try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x[tag]).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){} };
+  return { fr, add, box, cyl, ball, lastra, arco, fin, statua, sl, fine };
+}
+function cdaBuild(T, pieces){
+  const G = new T.Group(), Z = zoneMats(T), matt = arsTex(T, "matt"), L = (c, m) => new T.MeshLambertMaterial({ color: c, map: m || null, side: T.DoubleSide });
+  { const x = matt.image.getContext("2d"); x.fillStyle = "rgba(232,190,160,.42)"; x.fillRect(0, 0, 512, 512); matt.needsUpdate = true; }   // mattoni chiari e slavati come nelle foto
+  const M = { matt: L(0xffffff, matt), pietra: L(0xefebe1), marmo: L(0xdedbd3), ombra: L(0xb9b4a8), legno: L(0x7d5238), legno2: L(0x61402c), verde: L(0x1f3a2c), scuro: L(0x23262a), ferro: L(0x26282b), lampv: L(0x2c5a44), luce: new T.MeshBasicMaterial({ color: 0xfff0c8 }), rosso: L(0xc8281f), bronzo: L(0x3f6b57),
+    persiane: L(0x24523a), tela: L(0xf1e8d2), bianco: L(0xf4f4f0), blu: L(0x1f3f9c), giallo: L(0xf0b820), palo: L(0x8d8578) }, merl = [], V = new T.Vector3(), K = kit3d(T, M, cdaEN, "cda"), { fr, add, box, cyl, ball, lastra, arco, fin, statua, sl } = K;
+  // fila di merli a coda di rondine tra due punti locali (s = grandezza)
+  const merli = (F, xa, za, xb, zb, y, s) => { const l = Math.hypot(xb - xa, zb - za), n = Math.max(1, Math.round(l / (.92 * s))), d = new T.Vector3(xb - xa, 0, zb - za).transformDirection(F), an = Math.atan2(-d.z, d.x);
+    for (let k = 0; k < n; k++){ const t = (k + .5) / n; V.set(xa + (xb - xa) * t, y, za + (zb - za) * t).applyMatrix4(F); merl.push([V.x, V.y, V.z, an, s]); } };
+  // leoni di marmo
+  const leone = (F, x, z, y0, s, giu) => { const b = (X, Y, zz, a, c, d, r) => { const g = new T.SphereGeometry(1, 10, 8).scale(a * s, c * s, d * s); if (r) g.rotateX(r); add("marmo", F, g.translate(x + X * s, y0 + Y * s, z + zz * s)); };   // guarda verso +z
+    if (giu){ b(0, .42, -.55, .36, .4, .95); b(0, .72, .42, .4, .46, .4); b(0, 1.02, .72, .24, .26, .28); b(0, .93, .98, .13, .12, .13); [-1, 1].forEach(k => { b(k * .24, .13, .85, .12, .13, .5); b(k * .34, .25, -.95, .2, .28, .42); }); }
+    else { b(0, .85, -.2, .4, .85, .45, .28); b(0, .42, -.5, .5, .45, .55); b(0, 1.62, .12, .46, .52, .42); b(0, 1.72, .38, .25, .29, .3); b(0, 1.6, .64, .14, .13, .16); [-1, 1].forEach(k => { b(k * .22, .62, .3, .12, .66, .14); b(k * .23, .08, .46, .14, .09, .24); b(k * .42, .3, -.12, .16, .32, .42); b(k * .22, 1.98, .28, .07, .1, .06); }); } };
+  const clocks = [cdaClock(T, true), cdaClock(T, false)], tondo = (F, y, z, i) => { const m = new T.Mesh(new T.CylinderGeometry(1.12, 1.12, .16, 28).rotateX(Math.PI / 2), [M.pietra, new T.MeshLambertMaterial({ map: clocks[i] }), M.pietra]); m.applyMatrix4(F.clone().multiply(new T.Matrix4().makeTranslation(0, y, z))); G.add(m); };
+  // 1) ponte di legno: due falde dritte con lo spigolo in cima, tre travi sotto, gradini, ringhiera coi montanti e tre traversi, spalle di pietra
+  { const F = fr([28.45, -23.85], -8.13), H = 12.4, W = 1.38, N = 20, r = H / N, h0 = .45, k = .246, top = x => h0 + (H - Math.abs(x)) * k;
+    [-1, 1].forEach(s => { const P = (m, a, b, d0, d1, z0, z1) => { const xa = Math.min(s * a, s * b), xb = Math.max(s * a, s * b); box(m, F, xa, xb, top(xa) + d0, top(xa) + d1, z0, z1, top(xb) + d0, top(xb) + d1); };
+      [-W, -.09, W - .18].forEach(z => P("legno", 0, H, -.72, -.1, z, z + .18)); P("legno2", 0, H, -.5, -.42, -W, W);
+      for (let i = 0; i < N; i++){ const a = i * r, b = a + r, xa = Math.min(s * a, s * b), y = top(b) + k * r * .5 + .02; box("legno2", F, xa - .03, xa + r + .03, y - .07, y, -W + .1, W - .1); lastra(F, xa - .03, xa + r + .03, -W, W, y - .75, y, { br: "cda" }); [-1, 1].forEach(q => lastra(F, xa, xa + r, q * W - .08, q * W + .08, y - .7, y + 1.05)); }
+      [-1, 1].forEach(q => { const z = q * (W + .03); [[.98, 1.08, .09], [.66, .74, .05], [.36, .44, .05]].forEach(([a, b, w]) => P("legno", 0, H, a, b, z - w, z + w));
+        for (let i = 0; i <= 6; i++){ if (!i && s < 0) continue; const x = s * Math.min(H - .08, i * H / 6); box("legno", F, x - .08, x + .08, top(x) - .7, top(x) + 1.02, z + q * .05 - .08, z + q * .05 + .08); }
+        // corrimano di ferro sui gradini di pietra
+        const xe = s * (H + 1.5); box("palo", F, Math.min(s * H, xe), Math.max(s * H, xe), s > 0 ? h0 + .95 : .95, s > 0 ? h0 + 1 : 1, z - .03, z + .03, s > 0 ? .95 : h0 + .95, s > 0 ? 1 : h0 + 1); cyl("palo", F, xe, z, 0, 1, .03, .03, 6); });
+      // spalla di pietra fino al filo dell'acqua e tre gradini a ventaglio
+      const i0 = s < 0 ? 7.2 : 6.7, xa = Math.min(s * i0, s * 10.8), xb = Math.max(s * i0, s * 10.8), u = x => top(x) - .7; box("pietra", F, xa, xb, -2, u(xa), -W - .22, W + .22, -2, u(xb)); lastra(F, xa, xb, -W - .22, W + .22, -2, u(s * 10.8)); lastra(F, Math.min(s * i0, s * 9), Math.max(s * i0, s * 9), -W - .22, W + .22, -2, u(s * 9), { hard: 1 });
+      [3.2, 2.65, 2.1].forEach((R, i) => { const y = .15 * (i + 1); add(i % 2 ? "marmo" : "pietra", F, new T.CylinderGeometry(R, R, y, 20, 1, false, s > 0 ? 0 : Math.PI, Math.PI).translate(s * (H - .05), y / 2, 0)); [[.55, .82], [.88, .45]].forEach(([l, w]) => lastra(F, Math.min(s * (H - .6), s * (H + R * l)), Math.max(s * (H - .6), s * (H + R * l)), -R * w, R * w, -.5, y, { br: "cda" })); }); }); }
+  // 2) ponte interno tra le torri: legno scuro a gobba su due gruppi di pali, coi cartelli gialli
+  { const F = fr([31.9, 7.65], -6.2), H = 10.6, W = 1.15, C = [[-H, .05], [-4.2, 2.35], [0, 2.6], [4.2, 2.35], [H, .05]], top = x => { for (let i = 1; i < 5; i++) if (x <= C[i][0]) return C[i - 1][1] + (C[i][1] - C[i - 1][1]) * (x - C[i - 1][0]) / (C[i][0] - C[i - 1][0]); return .05; };
+    for (let i = 1; i < 5; i++){ const [a, ya] = C[i - 1], [b, yb] = C[i]; box("legno2", F, a, b, ya - .45, ya, -W, W, yb - .45, yb); [-1, 1].forEach(q => [[.95, 1.05], [.62, .69], [.32, .39]].forEach(([p, t]) => box("legno", F, a, b, ya + p, ya + t, q * W - .05, q * W + .05, yb + p, yb + t))); }
+    for (let x = -H; x < H - .1; x += .53){ const y = (top(x) + top(x + .53)) / 2; lastra(F, x, x + .55, -W, W, y - .5, y, { br: "cda" }); [-1, 1].forEach(q => lastra(F, x, x + .53, q * W - .08, q * W + .08, y - .45, y + 1)); }
+    for (let i = 0; i <= 12; i++){ const x = -H + i * H / 6; [-1, 1].forEach(q => box("legno", F, x - .07, x + .07, top(x) - .4, top(x) + 1, q * W - .07, q * W + .07)); }
+    [-4.2, 4.2].forEach(x => { [-1, 1].forEach(q => { [-.35, .35].forEach(d => cyl("legno2", F, x + d, q * .95, -3, 2.1, .15, .15, 7)); cyl("palo", F, x + 1, q * 1.5, -3, 1, .17, .15, 7); }); box("legno2", F, x - .5, x + .5, 1.75, 2.05, -1.1, 1.1); box("giallo", F, x + .55, x + 1.45, .95, 1.5, 1.66, 1.7); lastra(F, x - .55, x + 1.2, -1.6, 1.6, -3, 1.6, { hard: 1 }); });
+  }
+  // 3) le due torri: scarpa di pietra, mattoni coi cantonali bianchi, orologio e lapide, beccatelli, merli, torretta aperta, pennone con la bandiera
+  const torre = (p, sx) => { const F = fr(p, -4.2), a = 1.98; add("pietra", F, new T.CylinderGeometry(a * Math.SQRT2 + .03, (a + .55) * Math.SQRT2, 5.2, 4, 1).rotateY(Math.PI / 4).translate(0, .6, 0).toNonIndexed()); box("pietra", F, -a - .12, a + .12, 3.1, 3.35, -a - .12, a + .12);
+    box("matt", F, -a, a, 3.2, 13, -a, a); for (let i = 0; i < 17; i++){ const y = 3.4 + i * .54, l = i % 2 ? .75 : .42, w = i % 2 ? .42 : .75; [-1, 1].forEach(x => [-1, 1].forEach(z => { const X = x * (a + .04), Zz = z * (a + .04); box("pietra", F, Math.min(X, X - x * l), Math.max(X, X - x * l), y, y + .5, Math.min(Zz, Zz - z * w), Math.max(Zz, Zz - z * w)); })); }
+    box("pietra", F, -a - .1, a + .1, 12.6, 12.85, -a - .1, a + .1); for (let i = 0; i < 6; i++){ const t = -a - .1 + i * (2 * a + .2) / 5; [-1, 1].forEach(s => { box("pietra", F, t - .14, t + .14, 12.85, 13.65, s > 0 ? a : -a - .42, s > 0 ? a + .42 : -a); box("pietra", F, s > 0 ? a : -a - .42, s > 0 ? a + .42 : -a, 12.85, 13.65, t - .14, t + .14); }); }
+    const b = a + .5; box("ombra", F, -a, a, 12.9, 13.7, -a, a); box("pietra", F, -b, b, 13.6, 13.85, -b, b); box("matt", F, -b + .04, b - .04, 13.85, 14.45, -b + .04, b - .04);
+    const giro = (c, y, s) => { [[-c, c, c, c], [c, c, c, -c], [c, -c, -c, -c], [-c, -c, -c, c]].forEach(q => merli(F, q[0], q[1], q[2], q[3], y, s)); }; giro(b - .2, 14.42, .62);
+    const c = 1.38; box("matt", F, -c, c, 14.4, 17.9, -c, c); [0, 1, 2, 3].forEach(i => { const Q = F.clone().multiply(new T.Matrix4().makeRotationY(i * Math.PI / 2)); box("pietra", Q, -.72, .72, 15.1, 17, c, c + .06); box("scuro", Q, -.5, .5, 15.3, 16.8, c, c + .08); [-1, 1].forEach(s => box("pietra", Q, Math.min(s * c, s * (c - .24)), Math.max(s * c, s * (c - .24)), 14.4, 17.7, c, c + .04)); });
+    box("pietra", F, -c - .1, c + .1, 17.6, 17.8, -c - .1, c + .1); box("matt", F, -c - .16, c + .16, 17.8, 18.35, -c - .16, c + .16); giro(c, 18.32, .56);
+    cyl("rosso", F, 0, 0, 18, 24, .07, .05, 6); const ban = sx < 0 ? ["lampv", "bianco", "rosso"] : ["blu", "blu", "blu"]; ban.forEach((m, i) => box(m, F, -.06 - (i + 1) * .5, -.06 - i * .5, 22.5 - i * .08, 23.6 - i * .08, -.02, .02));
+    // orologio e lapide sul fronte e sul fianco verso il canale
+    [F, F.clone().multiply(new T.Matrix4().makeRotationY(sx < 0 ? Math.PI / 2 : -Math.PI / 2))].forEach((Q, i) => { tondo(Q, 11, a + .06, sx < 0 ? 0 : 1); if (!i){ box("marmo", Q, -1.15, 1.15, 7.6, 9.2, a, a + .08); box("pietra", Q, -1, 1, 7.75, 9.05, a, a + .12); } });
+  };
+  torre([21.25, 5], -1); torre([41.3, 2.7], 1);
+  // 4) Porta Magna: arco di marmo tra colonne doppie, portone verde, trabeazione, attico col leone di San Marco, timpano, statue
+  { const F = fr([8.35, 3.5], -4.2), t0 = .35;
+    { const s = new T.Shape(); s.moveTo(-4.3, 0); s.lineTo(4.3, 0); s.lineTo(4.3, 7.3); s.lineTo(-4.3, 7.3); s.lineTo(-4.3, 0); const h = new T.Path(); h.moveTo(-1.95, .02); h.lineTo(-1.95, 4.2); h.absarc(0, 4.2, 1.95, Math.PI, 0, true); h.lineTo(1.95, .02); h.lineTo(-1.95, .02); s.holes.push(h); add("marmo", F, new T.ExtrudeGeometry(s, { depth: .6, bevelEnabled: false, curveSegments: 14 }).translate(0, 0, .02)); }
+    { const g = new T.TorusGeometry(2.12, .17, 6, 18, Math.PI).translate(0, 4.2, .62); add("pietra", F, g); [-1, 1].forEach(s => box("pietra", F, s * 2.12 - .17, s * 2.12 + .17, t0, 4.2, .55, .74)); box("pietra", F, -.28, .28, 5.95, 6.75, .6, .95); }
+    add("verde", F, arco(3.9, 6.15, .1).translate(0, 0, .04)); box("ferro", F, -1.95, 1.95, 4.05, 4.25, .1, .24); box("ferro", F, -.05, .05, t0, 4.1, .1, .22);
+    [-1, 1].forEach(s => { for (let j = 0; j < 4; j++) for (let i = 0; i < 2; i++){ const x = s * (.5 + i * .85); box("bronzo", F, x - .32, x + .32, .7 + j * .84, 1.36 + j * .84, .12, .17); } }); for (let i = 1; i < 8; i++){ const a = i / 8 * Math.PI, x = Math.cos(a) * 1.75, y = Math.sin(a) * 1.75; box("ferro", F, Math.min(0, x), Math.max(.001, x), x < 0 ? 4.2 + y : 4.2, x < 0 ? 4.26 + y : 4.26, .13, .2, x < 0 ? 4.2 : 4.2 + y, x < 0 ? 4.26 : 4.26 + y); }
+    [-1, 1].forEach(s => { [2.72, 3.85].forEach(x => { box("pietra", F, s * x - .42, s * x + .42, t0, 1.3, .6, 1.4); cyl("pietra", F, s * x, 1, 1.3, 1.5, .4, .36, 12); cyl("marmo", F, s * x, 1, 1.5, 6.45, .33, .27, 12); cyl("pietra", F, s * x, 1, 6.35, 6.9, .28, .46, 10); box("pietra", F, s * x - .45, s * x + .45, 6.85, 7.02, .6, 1.42); }); lastra(F, Math.min(s * 1.95, s * 4.4), Math.max(s * 1.95, s * 4.4), -.2, 1.45, -1, 7); });
+    box("marmo", F, -4.5, 4.5, 7, 7.45, -.3, 1.45); box("pietra", F, -4.45, 4.45, 7.45, 8.15, -.3, 1.38); box("marmo", F, -4.75, 4.75, 8.15, 8.35, -.3, 1.7); box("pietra", F, -4.95, 4.95, 8.35, 8.55, -.3, 1.9);
+    box("matt", F, -2.9, 2.9, 8.5, 11.4, -1.3, .5); box("marmo", F, -2.95, 2.95, 8.5, 11.4, .4, .72); [-1, 1].forEach(s => { box("pietra", F, s * 2.65 - .3, s * 2.65 + .3, 8.55, 11.4, .7, .92); add("pietra", F, new T.CylinderGeometry(.62, .62, .4, 14).rotateX(Math.PI / 2).translate(s * 3.5, 9.15, .5)); }); box("ombra", F, -2.3, 2.3, 8.75, 11.1, .72, .75);
+    // leone di San Marco in rilievo: corpo, criniera, zampe, ala, libro
+    [[.25, 9.75, 1.15, .42, 0], [1.05, 9.7, .42, .5, 0], [-.95, 10.05, .5, .56, 0], [-1.12, 10.25, .3, .33, 0], [-1.38, 10.12, .17, .15, 0], [-.75, 9.2, .15, .5, .15], [.95, 9.2, .16, .48, -.2], [1.3, 9.2, .15, .46, .12], [-1.35, 9.4, .42, .13, .5], [.35, 10.45, .85, .24, .45], [.65, 10.25, .8, .2, .3], [1.55, 10.1, .1, .55, -.4]].forEach(([x, y, a, b, r]) => ball("pietra", F, x, y, .8, a, b, .2, r)); box("pietra", F, -1.95, -1.45, 8.95, 9.55, .74, .95);
+    box("pietra", F, -3.2, 3.2, 11.4, 11.62, -1.3, 1.1); { const s = new T.Shape(); s.moveTo(-3.2, 0); s.lineTo(3.2, 0); s.lineTo(0, 1.55); s.lineTo(-3.2, 0); add("marmo", F, new T.ExtrudeGeometry(s, { depth: 2, bevelEnabled: false }).translate(0, 11.6, -1.2)); } [-1, 1].forEach(s => box("pietra", F, s < 0 ? -3.4 : 0, s < 0 ? 0 : 3.4, s < 0 ? 11.58 : 13.18, s < 0 ? 11.8 : 13.4, -1.3, 1.12, s < 0 ? 13.18 : 11.58, s < 0 ? 13.4 : 11.8));
+    box("pietra", F, -.4, .4, 13.1, 13.75, -.1, .7); statua(F, 0, 13.75, .3, 2.2); [-1, 1].forEach(s => { box("pietra", F, s * 3.1 - .2, s * 3.1 + .2, 11.8, 12.1, .2, .7); statua(F, s * 3.1, 12.1, .45, .95); });
+    // terrazza rialzata, cancellata di ferro coi pilastrini e le statue (al centro resta aperta)
+    box("pietra", F, -4.35, 4.35, -1, t0, 0, 6.1); box("pietra", F, -2.9, 2.9, -1, t0, 6.1, 8); box("marmo", F, -2.9, 2.9, -1, .17, 8, 8.45); lastra(F, -4.35, 4.35, -.3, 6.1, -1, t0, { br: "cda" }); lastra(F, -2.9, 2.9, 6, 8, -1, t0, { br: "cda" }); lastra(F, -2.9, 2.9, 7.9, 8.45, -1, .17, { br: "cda" });
+    const rec = (x0, z0, x1, z1) => { const l = Math.hypot(x1 - x0, z1 - z0), n = Math.round(l / .2), X = Math.abs(x1 - x0) > .1; [.55, 1.75].forEach(y => box("ferro", F, Math.min(x0, x1) - (X ? 0 : .02), Math.max(x0, x1) + (X ? 0 : .02), y, y + .05, Math.min(z0, z1) - (X ? .02 : 0), Math.max(z0, z1) + (X ? .02 : 0)));
+      for (let i = 1; i < n; i++){ const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; box("ferro", F, x - .018, x + .018, t0, 2.15, z - .018, z + .018); } lastra(F, Math.min(x0, x1) - .06, Math.max(x0, x1) + .06, Math.min(z0, z1) - .06, Math.max(z0, z1) + .06, 0, 2.2); };
+    [-1, 1].forEach(s => { rec(s * 4.15, 1.4, s * 4.15, 5.9); rec(s * 4.15, 5.9, s * 2.7, 5.9); rec(s * 2.7, 5.9, s * 2.7, 7.8); rec(s * 2.7, 7.8, s * 1.35, 7.8); [[4.15, 3.4], [4.15, 5.9], [2.7, 5.9], [2.7, 7.8], [1.35, 7.8]].forEach(([x, z], i) => { box("pietra", F, s * x - .3, s * x + .3, 0, 2.05, z - .3, z + .3); box("marmo", F, s * x - .38, s * x + .38, 2.05, 2.22, z - .38, z + .38); statua(F, s * x, 2.22, z, 1.45); lastra(F, s * x - .3, s * x + .3, z - .3, z + .3, -.5, 2.2); }); });
+    // i leoni di marmo: quello grande del Pireo a sinistra, tre verso la torre
+    [[-6.4, 5.2, .9, 1.45, 0], [6, 5, .8, .95, 0], [8.7, 4.9, .55, .85, 1], [11.2, 4.7, .45, .55, 0]].forEach(([x, z, h, s, giu]) => { const w = .62 * s + .1, d = (giu ? 1.35 : .95) * s; box("pietra", F, x - w, x + w, 0, h, z - d, z + d); box("marmo", F, x - w - .07, x + w + .07, 0, .18, z - d - .07, z + d + .07); leone(F, x, z, h, s, giu); lastra(F, x - w, x + w, z - d, z + d, -.5, h + (giu ? .8 : 1.9) * s); });
+    // paracarri con le catene davanti ai leoni
+    const par = [[-8.4, 7.2], [-6.4, 7.6], [-4.4, 7.6], [4.4, 7.4], [6.3, 7.1], [8.2, 6.9], [10.1, 6.6], [12, 6.2]]; par.forEach(([x, z], i) => { cyl("pietra", F, x, z, 0, .8, .15, .11, 8); const n = par[i + 1]; if (n && i !== 2){ const P = q => new T.Vector3(x + (n[0] - x) * q, .72 - 1.1 * q * (1 - q), z + (n[1] - z) * q); add("ferro", F, new T.TubeGeometry(new T.CatmullRomCurve3([0, .25, .5, .75, 1].map(P)), 8, .025, 4, false)); } });
+    // muro merlato tra la porta e la torre, finestrella, nicchia col busto e lapide
+    box("matt", F, 4.3, 11, -2, 7.4, -3.9, 0); box("pietra", F, 4.3, 11, 7.3, 7.5, -.1, .1); merli(F, 4.5, -.25, 10.9, -.25, 7.45, .75); fin(F, 6.7, 4.4, .55, .95, 0); add("pietra", F, arco(1, 1.7, .12).translate(8.7, 3.1, 0)); add("scuro", F, arco(.75, 1.45, .14).translate(8.7, 3.2, 0)); ball("bronzo", F, 8.7, 3.85, .22, .17, .24, .17); ball("bronzo", F, 8.7, 3.45, .2, .32, .25, .18); box("marmo", F, 8.1, 9.3, 2.1, 2.9, 0, .1); }
+  // 5) corpo di mattoni a sinistra della porta, lungo il rio, con le finestre ad arco e il tetto di coppi
+  const coppi = new T.MeshStandardMaterial({ color: 0xb4563c, roughness: .95, side: T.DoubleSide, flatShading: true }), ring = R => R.map(r => r.map(cdaEN)), corn = new T.MeshLambertMaterial({ color: 0xefebe1 });
+  M.matt.userData = { fl: 4, bay: 4 }; const casa = (R, H, m, d, up) => { const q = ring(R); salBlock(T, G, q, H, "_x", Object.assign({}, Z, { _x: m, cornice: corn, roof: coppi })); nicRoof(T, G, q, H + .05, coppi, d, up); };
+  casa(CDA.A, 8.2, M.matt, 5, 2.6); { const F = fr([4.1, 3.8], -5.08), z = .02; box("pietra", F, -67, -.3, 7.15, 7.35, 0, .1);
+    [-4.9, -13, -21, -30, -39, -48, -57].forEach((x, i) => { fin(F, x, 3.7, 1.35, 2.5, z, "persiane"); fin(F, x - 1.6, .9, 1.9, 1.3, z); if (i < 3) add("pietra", F, new T.TorusGeometry(1.3, .12, 4, 12, Math.PI).translate(x - 4, 5.2, .05)); }); box("marmo", F, -3.2, -1.3, 4.2, 5.2, 0, .1); }
+  // 6) edificio merlato a destra, verso la fondamenta: finestre quadre, edicola di pietra
+  casa(CDA.C, 8.6, M.matt, 6, 2); for (let i = 1; i < CDA.W.length; i++){ const a = CDA.W[i - 1], b = CDA.W[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), F = fr(b, Math.atan2(a[1] - b[1], a[0] - b[0]) * 180 / Math.PI), s = i === 1 || i === 5 ? 1 : -1;
+    // il fronte guarda la fondamenta (ovest) per i tratti nord-sud, sud per i due tratti corti: z locale = a destra di b → a
+    const F2 = fr(i === 1 || i === 5 ? a : b, Math.atan2(i === 1 || i === 5 ? b[1] - a[1] : a[1] - b[1], i === 1 || i === 5 ? b[0] - a[0] : a[0] - b[0]) * 180 / Math.PI), Q = s > 0 ? F2 : fr(a, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI);
+    box("pietra", Q, 0, l, 8.35, 8.6, -.2, .12); merli(Q, 0, -.1, l, -.1, 8.55, .95); if (l > 8) for (let x = 2.4; x < l - 1.4; x += 3.9){ fin(Q, x, 4.9, 1.15, 1.45, .02); fin(Q, x, 1.5, 1.05, 1.35, .02); }
+    if (i === 4){ box("marmo", Q, 5, 7.6, 0, 1.2, 0, .8); add("pietra", Q, arco(2.2, 3.4, .5).translate(6.3, 1.2, 0)); add("ombra", Q, arco(1.4, 2.6, .53).translate(6.3, 1.4, 0)); statua(Q, 6.3, 1.4, .6, 1.8); lastra(Q, 5, 7.6, 0, .85, -.5, 4); } }
+  // 7) case del campo: rosa a ovest, arancio in fondo
+  [[CDA.B1, 10.2, 0xd39263], [CDA.B2, 13.4, 0xdd9d92]].forEach(([R, H, c]) => { casa(R, H, L(c), 4, 1.7); const o = R[0]; let A = 0; for (let i = 1; i < o.length; i++) A += o[i - 1][0] * o[i][1] - o[i][0] * o[i - 1][1];
+    // finestre con la cornice bianca e le persiane verdi su ogni lato, porte e botteghe a terra, zoccolo di pietra
+    for (let i = 1; i < o.length; i++){ const a = A > 0 ? o[i - 1] : o[i], b = A > 0 ? o[i] : o[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 5) continue; const F = fr(a, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI), n = Math.floor(l / 3.3), st = l / n; box("ombra", F, 0, l, 0, .8, 0, .05);
+      for (let k = 0; k < n; k++){ const x = (k + .5) * st; if (k % 3 === 1) fin(F, x, .1, 1.15, 2.4, .02, "persiane"); else fin(F, x, 1.1, 1, 1.3, .02);
+        for (let y = 4.2; y < H - 1.9; y += 3.1){ fin(F, x, y, .95, 1.5, .02); if ((k * 7 + i + Math.round(y)) % 4) [-1, 1].forEach(s => box("persiane", F, x + s * .86 - .27, x + s * .86 + .27, y, y + 1.5, .1, .16)); else box("persiane", F, x - .47, x + .47, y, y + 1.5, .1, .18); } } } });
+  // 8) lampioni verdi a tre lanterne, pennone rosso con la base di bronzo, tavolini e ombrelloni del bar
+  const U = fr([0, 0], 0), E0 = (x, n) => [x, -n];
+  [[19.6, -13], [38.4, -11.5]].forEach(p => { const [x, z] = E0(p[0], p[1]); cyl("pietra", U, x, z, 0, .4, .42, .4, 8); cyl("lampv", U, x, z, .4, 1.1, .26, .16, 8); cyl("lampv", U, x, z, 1.1, 4.6, .09, .06, 8); [[0, 5], [.8, 4.35], [-.8, 4.35]].forEach(([d, y]) => { if (d) box("lampv", U, Math.min(x, x + d), Math.max(x, x + d), y - .3, y - .24, z - .03, z + .03); cyl("luce", U, x + d, z, y - .2, y + .25, .11, .19, 6); cyl("lampv", U, x + d, z, y + .25, y + .5, .24, .03, 6); }); lastra(U, x - .3, x + .3, z - .3, z + .3, -.5, 4.6); });
+  { const [x, z] = E0(2, -21); cyl("pietra", U, x, z, 0, .2, 1.25, 1.2, 16); cyl("pietra", U, x, z, .2, .4, .9, .85, 16); cyl("bronzo", U, x, z, .4, 1.1, .55, .38, 12); ball("bronzo", U, x, 1.45, z, .46, .42, .46); cyl("bronzo", U, x, z, 1.75, 2.5, .3, .22, 12); cyl("rosso", U, x, z, 2.4, 14.5, .15, .08, 10); ball("giallo", U, x, 14.6, z, .16, .16, .16); lastra(U, x - .5, x + .5, z - .5, z + .5, -.5, 2.5); }
+  [[-6.5, -6], [-3.6, -8.4], [-6.8, -10.4], [-3.4, -12.6], [-6.4, -14.6]].forEach(p => { const [x, z] = E0(p[0], p[1]); cyl("palo", U, x, z, 0, 2.5, .035, .035, 6); add("tela", U, new T.ConeGeometry(1.65, .55, 4, 1, true).rotateY(Math.PI / 4).translate(x, 2.65, z));
+    [[-.75, -.6], [.75, .6]].forEach(([a, b]) => { cyl("bianco", U, x + a, z + b, .7, .74, .4, .4, 10); cyl("palo", U, x + a, z + b, 0, .7, .04, .04, 5); [-1, 1].forEach(s => { const c = x + a + s * .62, d = z + b; box("bianco", U, c - .2, c + .2, .42, .47, d - .2, d + .2); box("bianco", U, c + s * .2 - .02, c + s * .2 + .02, .42, .88, d - .2, d + .2); [-.16, .16].forEach(q => box("palo", U, c + q - .02, c + q + .02, 0, .42, d - .02, d + .02)); }); }); });
+  // geometrie: una per materiale; merli in un solo disegno
+  K.fine(G);
+  { const f = new T.Shape(); f.moveTo(-.33, 0); f.lineTo(.33, 0); f.lineTo(.4, 1.3); f.lineTo(.2, 1.12); f.lineTo(0, 1); f.lineTo(-.2, 1.12); f.lineTo(-.4, 1.3); f.lineTo(-.33, 0); const g = new T.ExtrudeGeometry(f, { depth: .4, bevelEnabled: false }).translate(0, 0, -.2), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4);
+    const im = new T.InstancedMesh(g, M.matt, merl.length), X = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), P = new T.Vector3(), S = new T.Vector3(); merl.forEach(([x, y, z, a, s], i) => { q.setFromAxisAngle(up, a); X.compose(P.set(x, y, z), q, S.set(s, s, s)); im.setMatrixAt(i, X); }); G.add(im); }
+  // si nascondono gli edifici della mappa rifatti qui
+  const pt = CDA.casa.map(cdaEN), hide = []; pieces.forEach(p => { if (pt.some(q => salInPoly(p.rings, q[0], q[1]))) hide.push(salPole(p.rings)); });
+  SAL.dbg_cda = { lastre: sl.length, merli: merl.length, nascosti: hide.length };
+  return { group: G, hide };
+}
+SAL_SITES.push({ id: "campoars", box: CDA.box, min: 4, casa: CDA.casa.map(p => [CDA.O[1] + p[0] / (111320 * Math.cos(CDA.O[0] * Math.PI / 180)), CDA.O[0] + p[1] / 111320]), build: (T, P) => cdaBuild(T, P) });
+/* ---------- San Simeon Piccolo e la stazione delle gondole davanti (3 foto di Pietro) ----------
+   Piante e quote vere da OpenStreetMap (chiesa 138841179 con le sue parti: tamburo 17 m, cupola fino a 30 m, pronao 15 m, scalinata di 18 gradini; Palazzo Adoldo
+   r4163142, case 138843138 e 332274477, riva del Canal Grande 173196996). Metri (e, n) da SSP.O. Lanterna, statua e stazione delle gondole misurate a occhio dalle foto. */
+const SSP = { O: [45.44, 12.3218], box: [12.3218, 45.4400, 12.3228, 45.4408],
+  casa: [[48, 34], [56.5, 24.7], [41.7, 41.7], [38.7, 45.5], [56.4, 40.4], [56.4, 16.9], [70.8, 60.5], [36, 25], [24, 22], [48.2, 62]],
+  chiesa: [[58.3, 37.7], [57.6, 37.1], [57.5, 32.7], [62.2, 29.8], [64.4, 24], [57.5, 18.1], [58.7, 16.6], [56.2, 14.6], [53.7, 18.9], [49.5, 21.4], [48.3, 24.9], [42.9, 26], [38.1, 32.2], [37.8, 35.2], [31.5, 44], [41.3, 52.4], [46.9, 44.4], [54.1, 43.7], [58.3, 37.7]],
+  adoldo: [[[66, 54.3], [64, 52.8], [53, 66.5], [65.1, 76.9], [76.2, 62.7], [66, 54.3]], [[64.5, 64.1], [68, 67.1], [69.8, 65.1], [66.1, 62.2], [64.5, 64.1]]],
+  casetta: [[[30.2, 25.4], [38.1, 32.2], [39.4, 29.1], [40.9, 27.5], [40.2, 26.8], [41.2, 25.8], [39.1, 24.2], [40.8, 22.3], [44.4, 25.4], [47.5, 24.9], [49.3, 22.7], [50.5, 19.7], [53.7, 18.9], [54.5, 16.6], [53.1, 15.5], [54, 14.5], [52.4, 13], [51.5, 14], [50.1, 12.9], [45.3, 18.7], [39.5, 14.4], [30.2, 25.4]]],
+  hotel: [[[25.5, 11.7], [14.4, 25.6], [21.6, 33.4], [23.6, 30.9], [28.4, 24.9], [33.7, 18.9], [25.5, 11.7]]] };
+const sspEN = p => salEN(SAL_O, SSP.O[1] + p[0] / (111320 * Math.cos(SSP.O[0] * Math.PI / 180)), SSP.O[0] + p[1] / 111320);
+function sspRame(T){   // rame verde della cupola: spicchi con le nervature, giunti orizzontali e colature di ruggine
+  const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d"); let s = 11; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  x.fillStyle = "#86b793"; x.fillRect(0, 0, 512, 512); for (let i = 0; i < 16; i++){ x.fillStyle = `rgba(${R() < .5 ? "150,200,165" : "95,150,120"},.35)`; x.fillRect(i * 32, 0, 32, 512); }
+  for (let i = 0; i < 22; i++){ const g = x.createLinearGradient(0, 0, 0, 200 + R() * 312); g.addColorStop(0, "rgba(140,115,70,.4)"); g.addColorStop(1, "rgba(140,115,70,0)"); x.fillStyle = g; x.fillRect(R() * 512, 0, 3 + R() * 9, 512); }
+  x.fillStyle = "rgba(50,95,75,.45)"; for (let j = 0; j < 12; j++) x.fillRect(0, j * 43, 512, 2); x.fillStyle = "#5f9478"; for (let i = 0; i < 16; i++) x.fillRect(i * 32, 0, 4, 512);
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.repeat.set(3, 1); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+/* ---------- stazione delle gondole (modello dalla foto di San Simeon Piccolo), usata a San Simeon e negli altri stazi ----------
+   F = riferimento locale (x lungo la riva, z verso l'acqua, z 0 = bordo della riva); o: n gondole, lato (1 a destra, -1 a sinistra del pontile), stretta. */
+function gondInsegna(T, G, F, x0, y, z, k){ const c = document.createElement("canvas"); c.width = 512; c.height = 160; const x = c.getContext("2d"); x.fillStyle = "#17402c"; x.fillRect(0, 0, 512, 160); x.strokeStyle = "#d9b24a"; x.lineWidth = 6; x.strokeRect(8, 8, 496, 144); x.fillStyle = "#e6c565"; x.textAlign = "center"; x.font = "700 34px serif"; x.fillText("SERVIZIO", 256, 56); x.font = "700 62px serif"; x.fillText("GONDOLE", 256, 120); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; const m = new T.Mesh(new T.PlaneGeometry(2.6 * k, .82 * k), new T.MeshLambertMaterial({ map: t, side: T.DoubleSide })); m.applyMatrix4(F.clone().multiply(new T.Matrix4().makeTranslation(x0, y, z))); G.add(m); }
+/* gondole: modello di Pietro `gtvenice/gondole.glb` (scafo, arredo «damasco» o «rosso», telo blu, remo, due versioni leggere da lontano; prua a +x, dritta a +z, y 0 = pelo dell'acqua,
+   10,8 m), usato dagli stazi qui e da tutte le gondole di GTVenice (`gondModel`). `gondForma(tipo, lontana)` = geometria unica; tipo: damasco, rosso, telo. */
+const GON = { p: null, N: null, mat: null, C: {}, L: [] };
+function gondCarica(){ return GON.p || (GON.p = import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/gondole.glb?v=1")).then(gl => { const N = {}; gl.scene.updateMatrixWorld(true);
+  gl.scene.traverse(o => { if (o.isMesh){ N[o.name] = o.geometry; GON.map = o.material.map; } else if (/^punto_/.test(o.name)) N[o.name] = o.position.clone(); }); if (!N.gondola_scafo || !N.remo) throw new Error("gondole.glb incompleto"); GON.map.anisotropy = 4; GON.N = N; return GON; })
+  .catch(e => { console.warn("gondole", e); setTimeout(() => { GON.p = null; }, 15000); throw e; })); }
+function gondForma(T, tipo, lon){ const k = tipo + (lon ? "L" : ""); if (GON.C[k]) return GON.C[k]; if (!GON.mat) GON.mat = new T.MeshLambertMaterial({ map: GON.map }); const N = GON.N, P = [], U = [], O = [];
+  // del modello leggero col telo si tolgono sedili e poltrone, che spunterebbero dal telo
+  const metti = (g, no) => { const p = g.attributes.position, n = g.attributes.normal, u = g.attributes.uv, I = g.index; for (let i = 0; i < I.count; i += 3){ const v = [I.getX(i), I.getX(i + 1), I.getX(i + 2)]; if (no && no(v.reduce((s, j) => s + p.getX(j) / 3, 0), Math.max(...v.map(j => p.getY(j))), v.reduce((s, j) => s + p.getZ(j) / 3, 0))) continue;
+    v.forEach(j => { P.push(p.getX(j), p.getY(j), p.getZ(j)); O.push(n.getX(j), n.getY(j), n.getZ(j)); U.push(u.getX(j), u.getY(j)); }); } };
+  if (lon) metti(N["gondola_lontana_" + (tipo === "rosso" ? "rossa" : "damasco")], tipo === "telo" ? (x, y, z) => x > -1.6 && x < 2 && y > .66 && Math.abs(z + .06) < .56 : null); else metti(N.gondola_scafo); if (tipo === "telo") metti(N.telo_blu); else if (!lon) metti(N["arredo_" + tipo]);
+  const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new T.Float32BufferAttribute(O, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); return GON.C[k] = g; }
+// gondole ormeggiate agli stazi: L = [matrice, tipo]; si aggiungono quando il modello è arrivato, da lontano la versione leggera (`gondDet`)
+function gondOrmeggia(T, G, L){ gondCarica().then(() => { const V = new T.Group(), D = new T.Group(); V.userData.fuso = D.userData.fuso = true;
+    [...new Set(L.map(q => q[1]))].forEach(tp => { const A = L.filter(q => q[1] === tp); [[V, 0], [D, 1]].forEach(([g, lon]) => { const I = new T.InstancedMesh(gondForma(T, tp, lon), GON.mat, A.length); A.forEach((q, i) => I.setMatrixAt(i, q[0])); I.frustumCulled = false; g.add(I); }); });
+    const c = new T.Vector3().setFromMatrixPosition(L[0][0]), q = salLL(SAL_O, c.x, -c.z); V.visible = false; G.add(V, D); GON.L.push({ V, D, lng: q[0], lat: q[1] }); gondDet(); try{ map.triggerRepaint(); }catch(e){} })
+  .catch(() => setTimeout(() => gondOrmeggia(T, G, L), 30000)); }
+function gondDet(){ if (!GON.L.length || !map) return; const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || map.getCenter(), z = P || map.getZoom() > 16, R = window.GTV_Q ? 70 : 140; let r = false;
+  GON.L.forEach(s => { const v = z && Math.hypot((c.lng - s.lng) * 78100, (c.lat - s.lat) * 111320) < R; if (s.V.visible !== v){ s.V.visible = v; s.D.visible = !v; r = true; } }); if (r && !P) try{ map.triggerRepaint(); }catch(e){} }
+function gondStazione(T, G, K, M, F, o){
+  const gonde = [], giro = new T.Matrix4().makeRotationY(-Math.PI / 2), posa = (Q, i) => gonde.push([Q.clone().multiply(giro).multiply(new T.Matrix4().makeScale(.85, .85, .85)), o.n ? ["telo", "rosso", "telo", "damasco"][i % 4] : "telo"]);   // San Simeon: tutte col telo blu come nella foto
+  const L = (c, m) => new T.MeshLambertMaterial({ color: c, map: m || null, side: T.DoubleSide });
+  if (o.stretta){   // rii e Bacino Orseolo: pontile basso lungo la riva e gondole in fila parallele
+    const D = 2.5, y0 = .5, acqua = CV_GTV ? -.46 : 0, { box, cyl, lastra } = K;
+    box("legno2", F, -4.3, 4.3, y0 - .22, y0 - .06, .1, D); for (let i = 0; i < 21; i++) box("legno", F, -4.3 + i * .41, -4.3 + i * .41 + .38, y0 - .06, y0, .1, D); lastra(F, -4.3, 4.3, -.6, D, -.2, y0, { br: "ssp" }); lastra(F, -4.3, 4.3, .8, D, -3, y0 - .25, { hard: 1 });
+    box("legno", F, -1.4, 1.4, 0, .27, -.5, .1); lastra(F, -1.6, 1.6, -1, -.55, -.5, .25, { br: "ssp" });
+    [-4.2, 0, 4.2].forEach(x => [.4, D - .1].forEach(z => cyl("palo", F, x, z, -3, y0 - .1, .13, .12, 7))); [-2.2, 2.2].forEach(x => [.3, D - .2].forEach(z => cyl("legno", F, x, z, y0, 2.9, .07, .07, 6)));
+    box("legno2", F, -2.5, 2.5, 2.85, 2.98, .1, D); box("lamiera", F, -2.8, 2.8, 2.98, 3.07, -.1, D + .2); [-.12, D + .16].forEach(z => box("lamiera", F, -2.8, 2.8, 2.75, 3.07, z, z + .05)); gondInsegna(T, G, F, 0, 2.42, D + .02, .62);
+    for (let i = 0; i < (o.n || 1); i++){ const Q = F.clone().multiply(new T.Matrix4().makeTranslation(0, acqua, 3.95 + i * 1.4)).multiply(new T.Matrix4().makeRotationY(Math.PI / 2)); posa(Q, i); lastra(Q, -.62, .62, -4.6, 4.6, -1, acqua + .5, { hard: 1 }); } gondOrmeggia(T, G, gonde);
+    [-4.9, 4.9].forEach(x => { cyl("palo", F, x, D + .3, -3, 2.4, .12, .1, 7); lastra(F, x - .15, x + .15, D + .15, D + .45, -3, 2.4, { hard: 1 }); }); return; }
+  const { box, cyl, lastra } = K, ng = o.n ?? 4, lato = o.lato || 1;
+  const y0 = .5, acqua = CV_GTV ? -.46 : 0;
+    box("legno2", F, -4.6, 4.6, y0 - .22, y0 - .06, .1, 5.6); for (let i = 0; i < 23; i++) box("legno", F, -4.6 + i * .4, -4.6 + i * .4 + .37, y0 - .06, y0, .1, 5.6); lastra(F, -4.6, 4.6, -.6, 5.6, -.2, y0, { br: "ssp" }); box("legno", F, -1.4, 1.4, 0, .27, -.5, .1); lastra(F, -1.6, 1.6, -1, -.55, -.5, .25, { br: "ssp" });
+    [-4.5, -2.25, 0, 2.25, 4.5].forEach(x => [.5, 3, 5.4].forEach(z => cyl("palo", F, x, z, -3, y0 - .1, .14, .13, 7))); lastra(F, -4.6, 4.6, .8, 5.6, -3, y0 - .25, { hard: 1 });
+    [-4.4, -1.5, 1.5, 4.4].forEach(x => [.3, 5.4].forEach(z => { cyl("legno", F, x, z, y0, 3.2, .08, .08, 6); [-1, 1].forEach(s => { if (Math.abs(x + s * .7) < 4.5) box("legno", F, s < 0 ? x - .7 : x, s < 0 ? x : x + .7, s < 0 ? 3.1 : 2.5, s < 0 ? 3.18 : 2.58, z - .03, z + .03, s < 0 ? 2.5 : 3.1, s < 0 ? 2.58 : 3.18); }); }));
+    box("legno2", F, -4.7, 4.7, 3.15, 3.3, .1, 5.7); box("lamiera", F, -5, 5, 3.3, 3.4, -.2, 6); [-.22, 5.96].forEach(z => box("lamiera", F, -5, 5, 3.05, 3.4, z, z + .06)); [-5, 4.95].forEach(x => box("lamiera", F, x, x + .05, 3.05, 3.4, -.2, 6));
+    box("legno", F, -2.7, .1, y0, 2.95, 1.3, 3.7); box("legno2", F, -1.9, -.9, y0, 2.6, 3.7, 3.75); box("scuro", F, .1, .14, 1.4, 2.4, 1.9, 3.1); lastra(F, -2.7, .1, 1.3, 3.7, -.2, 3);
+    // parapetto a croci: davanti tra le due scalette e sui fianchi
+    const par = (Q, a, b, z) => { [1.45, y0 + .1].forEach(y => box("legno", Q, a, b, y, y + .08, z - .04, z + .04)); const n = Math.round((b - a) / 1.15), d = (b - a) / n; for (let i = 0; i <= n; i++) box("legno", Q, a + i * d - .04, a + i * d + .04, y0, 1.55, z - .04, z + .04); for (let i = 0; i < n; i++){ box("legno", Q, a + i * d, a + i * d + d, y0 + .12, y0 + .19, z - .02, z + .02, 1.4, 1.47); box("legno", Q, a + i * d, a + i * d + d, 1.4, 1.47, z - .02, z + .02, y0 + .12, y0 + .19); } lastra(Q, a, b, z - .06, z + .06, 0, 1.55); };
+    par(F, -2.9, 2.9, 5.5); const S = F.clone().multiply(new T.Matrix4().makeRotationY(Math.PI / 2)); par(S, -5.5, -.3, 4.5); par(S, -5.5, -.3, -4.5);
+    gondInsegna(T, G, F, 0, 1, 5.62, 1);
+    [-3.7, 3.7].forEach(x => { for (let i = 0; i < 6; i++){ const y = y0 - .2 - i * .2, z = 5.6 + i * .36; box("legno", F, x - .65, x + .65, y - .06, y, z, z + .4); lastra(F, x - .65, x + .65, z, z + .4, y - .3, y, { br: "ssp" }); } [-.68, .68].forEach(d => { box("legno2", F, x + d - .04, x + d + .04, -.9, -.6, 7.5, 7.7); cyl("palo", F, x + d, 7.75, -3, 1.9, .1, .09, 6); }); });
+    const Zg = 7;
+    [7.4, 9.9, 12.4, 14.9].slice(0, ng).forEach((x0, i) => { const x = x0 * lato; const Q = F.clone().multiply(new T.Matrix4().makeTranslation(x, acqua, Zg)).multiply(new T.Matrix4().makeRotationY(x0 > 11 ? .05 : -.04)); posa(Q, i); lastra(Q, -.62, .62, -4.6, 4.6, -1, acqua + .5, { hard: 1 }); }); if (gonde.length) gondOrmeggia(T, G, gonde);
+    [6.1, 8.65, 11.15, 13.65, 16.2].slice(0, ng + 1).forEach((x0, i) => [2.2, 11.6].forEach((z, j) => { const x = x0 * lato, h = 2.2 + ((i * 3 + j) % 4) * .25; cyl("palo", F, x, z, -3, h, .13, .1, 7); cyl("legno2", F, x, z, -3, -.1, .14, .14, 7); lastra(F, x - .15, x + .15, z - .15, z + .15, -3, h, { hard: 1 }); })); if (!o.n) [-6, -7.6].forEach((x, i) => { cyl("palo", F, x, 5.5 + i, -3, 2.7, .14, .11, 7); lastra(F, x - .15, x + .15, 5.35 + i, 5.65 + i, -3, 2.7, { hard: 1 }); });
+}
+// altri stazi: posizioni sui pontili veri delle gondole (OpenStreetMap), lato della riva dai contorni dell'acqua: [nome, lat, lng, angolo della riva, lato, gondole, stretta]
+const GOND_STAZI = [
+  ["Molo", 45.433154, 12.33994, 20.9, 1, 4, 0],
+  ["Danieli", 45.4335, 12.341357, 12.3, -1, 4, 0],
+  ["S. Maria del Giglio", 45.431622, 12.332997, 1.1, 1, 4, 0],
+  ["S. Moise", 45.43262, 12.335758, 289.3, 1, 2, 1],
+  ["Bacino Orseolo", 45.434322, 12.337029, 309.6, 1, 2, 1],
+  ["S. Toma", 45.435491, 12.328269, 37.9, -1, 4, 0],
+  ["S. Sofia", 45.440441, 12.334535, 324.6, 1, 4, 0],
+  ["Riva del Carbon", 45.437055, 12.335006, 215.7, -1, 3, 0],
+  ["Accademia", 45.431731, 12.329535, 335.0, 1, 4, 0],
+  ["Ferrovia", 45.441205, 12.322303, 30.6, 1, 4, 0],
+  ["P.le Roma", 45.438599, 12.31946, 182.7, -1, 4, 0]];
+function gondStazBuild(z, i, T){
+  const G = new T.Group(), L = c => new T.MeshLambertMaterial({ color: c, side: T.DoubleSide }), M = { legno: L(0x6b4630), legno2: L(0x4e3323), palo: L(0x8a7560), lamiera: L(0x3f7d57), blu: L(0x1f4fa8), scuro: L(0x23262a), pietra: L(0xefebe1), marmo: L(0xdedbd3) };
+  const K = kit3d(T, M, () => salEN(SAL_O, z[2], z[1]), "gs" + i); gondStazione(T, G, K, M, K.fr([0, 0], z[3]), { lato: z[4], n: z[5], stretta: z[6] }); K.fine(G);
+  return { group: G, hide: [] };
+}
+GOND_STAZI.forEach((z, i) => SAL_SITES.push({ id: "gond" + i, box: [z[2] - .00012, z[1] - .00009, z[2] + .00012, z[1] + .00009], piers: true, casa: [], build: T => gondStazBuild(z, i, T) }));
+function sspBuild(T, pieces){
+  const G = new T.Group(), Z = zoneMats(T), L = (c, m) => new T.MeshLambertMaterial({ color: c, map: m || null, side: T.DoubleSide }), rame = L(0xffffff, sspRame(T));
+  const M = { pietra: L(0xefebe1), marmo: L(0xdedbd3), ombra: L(0xb9b4a8), muro: L(0xe6dccd), scuro: L(0x23262a), rame: L(0x7fb08d), persiane: L(0x24523a), ferro: L(0x26282b), lampv: L(0x2c5a44), luce: new T.MeshBasicMaterial({ color: 0xfff0c8 }),
+    legno: L(0x6b4630), legno2: L(0x4e3323), palo: L(0x8a7560), lamiera: L(0x3f7d57), blu: L(0x1f4fa8), tenda: L(0x9c5a3c), bronzo: L(0x6f8f7a) }, K = kit3d(T, M, sspEN, "ssp"), { fr, add, box, cyl, ball, lastra, arco, fin, statua } = K;
+  // 1) chiesa: riferimento sul fronte del pronao (z verso il canale, x verso destra per chi guarda dall'acqua)
+  { const F = fr([36.4, 48.2], 220.6), FL = 2.9, zc = -17.75, R = 9.9;
+    // tamburo tondo con le finestre alte, cornice coi dentelli, cupola di rame, lanterna a colonnine, cupolino e Redentore
+    cyl("muro", F, 0, zc, 0, 16.4, R, R, 40); cyl("pietra", F, 0, zc, 0, 1.6, R + .2, R + .15, 40); cyl("pietra", F, 0, zc, 11, 11.25, R + .1, R + .1, 40); cyl("pietra", F, 0, zc, 16.3, 16.75, R + .15, R + .3, 40); cyl("pietra", F, 0, zc, 16.95, 17.3, R + .45, R + .5, 40);
+    for (let i = 0; i < 64; i++){ const a = i / 64 * Math.PI * 2, Q = F.clone().multiply(new T.Matrix4().makeTranslation(0, 0, zc)).multiply(new T.Matrix4().makeRotationY(a)); box("pietra", Q, -.2, .2, 16.7, 17, R, R + .45); if (i % 8 === 4 && i !== 4 && i !== 60) fin(Q, 0, 12.3, 1.15, 2.7, R - .04); }
+    { const P = []; for (let i = 0; i <= 18; i++){ const t = i / 18 * 1.47; P.push(new T.Vector2(Math.cos(t) * (R + .1), 17.2 + 13 * Math.pow(Math.sin(t), .96))); } const m = new T.Mesh(new T.LatheGeometry(P, 48), rame); m.applyMatrix4(F.clone().multiply(new T.Matrix4().makeTranslation(0, 0, zc))); G.add(m); }
+    cyl("rame", F, 0, zc, 29.9, 30.5, 1.75, 1.6, 20); cyl("scuro", F, 0, zc, 30.4, 34, .95, .95, 12); for (let i = 0; i < 8; i++){ const a = (i + .5) / 8 * Math.PI * 2; cyl("bronzo", F, Math.sin(a) * 1.3, zc + Math.cos(a) * 1.3, 30.4, 34, .19, .16, 7); }
+    cyl("rame", F, 0, zc, 33.9, 34.4, 1.65, 1.85, 20); add("rame", F, new T.SphereGeometry(1.6, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.15, 1).translate(0, 34.4, zc)); cyl("rame", F, 0, zc, 36.1, 36.7, .35, .25, 8);
+    cyl("bronzo", F, 0, zc, 36.6, 38.1, .42, .27, 8); cyl("bronzo", F, 0, zc, 38, 38.9, .25, .36, 8); ball("bronzo", F, 0, 39.2, zc, .2, .26, .2); ball("bronzo", F, .38, 39.2, zc, .1, .5, .1, -.5); cyl("bronzo", F, -.5, zc, 37.4, 40, .04, .04, 5); box("bronzo", F, -1.15, -.5, 39.5, 39.95, zc - .02, zc + .02);
+    // presbiterio dietro con la cupola piccola, e il campanile
+    cyl("muro", F, 0, -30.9, 0, 16.5, 6, 6, 28); cyl("pietra", F, 0, -30.9, 16.4, 16.9, 6.2, 6.35, 28); add("rame", F, new T.ConeGeometry(6.3, 2.4, 28).translate(0, 18.1, -30.9)); cyl("muro", F, 0, -30.9, 17, 21, 3.5, 3.5, 24); cyl("pietra", F, 0, -30.9, 20.9, 21.2, 3.7, 3.8, 24); add("rame", F, new T.SphereGeometry(3.6, 24, 9, 0, Math.PI * 2, 0, Math.PI / 2).translate(0, 21.1, -30.9));
+    box("muro", F, 3.6, 6.6, 0, 17.4, -38.5, -35.5); box("pietra", F, 3.4, 6.8, 17.3, 17.6, -38.7, -35.3); [0, 1, 2, 3].forEach(i => { const Q = F.clone().multiply(new T.Matrix4().makeTranslation(5.1, 0, -37)).multiply(new T.Matrix4().makeRotationY(i * Math.PI / 2)); add("scuro", Q, arco(1.2, 2.4, .06).translate(0, 14.4, 1.5)); }); add("rame", F, new T.SphereGeometry(1.75, 14, 7, 0, Math.PI * 2, 0, Math.PI / 2).translate(5.1, 17.6, -37));
+    // attico tra pronao e tamburo, parete di fondo del pronao con la porta e il suo timpano
+    box("muro", F, -5.8, 5.8, 0, 16.4, -11, -7.1); box("pietra", F, -6.1, 6.1, 16.3, 17.1, -11.2, -6.9); [-5.6, 0, 5.6].forEach(x => box("pietra", F, x - .5, x + .5, 17.1, 17.9, -7.9, -7));
+    box("muro", F, -6.35, 6.35, FL, 10.9, -8, -7); box("pietra", F, -1.45, 1.45, FL, 7.6, -7, -6.8); box("scuro", F, -.98, .98, FL, 7.05, -6.82, -6.74); box("pietra", F, -1.75, 1.75, 7.6, 7.9, -7, -6.5); { const s = new T.Shape(); s.moveTo(-1.75, 0); s.lineTo(1.75, 0); s.lineTo(0, .85); s.lineTo(-1.75, 0); add("pietra", F, new T.ExtrudeGeometry(s, { depth: .45, bevelEnabled: false }).translate(0, 7.9, -7)); }
+    // basamento, scalinata coi muretti in pendenza
+    box("marmo", F, -6.5, 6.5, -.2, FL, -8, .02); const n = 18, r = 5.8 / n; for (let i = 0; i < n; i++){ const y = FL * (n - i) / n - .02, z = i * r; box(i % 2 ? "marmo" : "pietra", F, -5.75, 5.75, -.2, y, z, z + r); lastra(F, -5.75, 5.75, z, z + r, -.5, y, { br: "ssp" }); }
+    [-1, 1].forEach(s => { const x0 = Math.min(s * 5.75, s * 6.5), x1 = Math.max(s * 5.75, s * 6.5), g = new T.Shape(); g.moveTo(0, -.2); g.lineTo(0, FL + .3); g.lineTo(-.9, FL + .3); g.lineTo(-6.1, .55); g.lineTo(-6.1, -.2); add("pietra", F, new T.ExtrudeGeometry(g, { depth: .75, bevelEnabled: false }).rotateY(Math.PI / 2).translate(x0, 0, 0)); for (let k = 0; k < 3; k++) lastra(F, x0, x1, k * 2.03, k * 2.03 + 2.03, -.5, [FL + .3, 2.4, 1.4][k]); });
+    // colonne corinzie: sei sul fronte (doppie agli angoli), una dietro per lato, pilastri in fondo
+    const col = (x, z) => { box("pietra", F, x - .62, x + .62, FL, FL + .22, z - .62, z + .62); cyl("pietra", F, x, z, FL + .2, FL + .5, .62, .52, 14); cyl("marmo", F, x, z, FL + .45, 9.85, .5, .42, 14); cyl("pietra", F, x, z, 9.75, 10.6, .4, .66, 10); for (let i = 0; i < 8; i++){ const a = i / 8 * 6.283; ball("ombra", F, x + Math.sin(a) * .52, 10.15 + (i % 2) * .22, z + Math.cos(a) * .52, .12, .2, .12); } box("pietra", F, x - .66, x + .66, 10.6, 10.9, z - .66, z + .66); };
+    [-5.75, -4.25, -1.45, 1.45, 4.25, 5.75].forEach(x => col(x, -.75)); [-1, 1].forEach(s => { col(s * 5.75, -2.6); box("muro", F, s * 5.8 - .3, s * 5.8 + .3, FL, 10.9, -7, -4.4); [-4.6, -6.4].forEach(z => box("pietra", F, s * 5.8 - .45, s * 5.8 + .45, FL, 10.9, z - .4, z + .4)); });
+    // trabeazione, timpano col rilievo, tetto di rame
+    box("pietra", F, -6.5, 6.5, 10.9, 11.5, -7.5, 0); box("marmo", F, -6.42, 6.42, 11.5, 12, -7.5, -.06); box("pietra", F, -6.8, 6.8, 12, 12.35, -7.5, .4); for (let x = -6.5; x <= 6.5; x += .5) box("pietra", F, x - .13, x + .13, 11.8, 12, -.1, .25);
+    { const s = new T.Shape(); s.moveTo(-6.5, 0); s.lineTo(6.5, 0); s.lineTo(0, 2.55); s.lineTo(-6.5, 0); add("ombra", F, new T.ExtrudeGeometry(s, { depth: 6.8, bevelEnabled: false }).translate(0, 12.35, -7)); }
+    [-1, 1].forEach(s => { const q = (m, z0, z1, d, t) => box(m, F, s < 0 ? -7 : 0, s < 0 ? 0 : 7, (s < 0 ? 12.3 : 15.05) + d, (s < 0 ? 12.3 : 15.05) + d + t, z0, z1, (s < 0 ? 15.05 : 12.3) + d, (s < 0 ? 15.05 : 12.3) + d + t); q("pietra", -.5, .45, .02, .38); q("rame", -7.4, -.5, .1, .18); });
+    { let k = 5; const R1 = () => (k = (k * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 26; i++){ const x = (i - 12.5) / 12.5 * 4.9, h = 2.1 * (1 - Math.abs(x) / 6.3); ball("marmo", F, x, 12.5 + h * (.25 + R1() * .5), -.18, .16 + R1() * .12, .22 + h * .2, .14, (R1() - .5) * 1.4); } }
+    [[0, 15.3], [-6.5, 12.75], [6.5, 12.75]].forEach(([x, y]) => box("pietra", F, x - .4, x + .4, y - .1, y + .55, -.5, .3)); }
+  // 2) case attorno: Palazzo Adoldo arancio a sinistra, casetta bianca col timpano e albergo bianco a destra
+  const coppi = new T.MeshStandardMaterial({ color: 0xb4563c, roughness: .95, side: T.DoubleSide, flatShading: true }), corn = new T.MeshLambertMaterial({ color: 0xefebe1 });
+  const casa = (R, H, c, passo, piani, stone) => { const q = R.map(r => r.map(sspEN)); salBlock(T, G, q, H, "_x", Object.assign({}, Z, { _x: L(c), cornice: corn, roof: coppi })); nicRoof(T, G, q, H + .05, coppi, 3, 1.2); const o = R[0]; let A = 0; for (let i = 1; i < o.length; i++) A += o[i - 1][0] * o[i][1] - o[i][0] * o[i - 1][1];
+    for (let i = 1; i < o.length; i++){ const a = A > 0 ? o[i - 1] : o[i], b = A > 0 ? o[i] : o[i - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nz = [b[1] - a[1], a[0] - b[0]]; if (l < 4.5) continue; const F = fr(a, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI), n = Math.max(1, Math.round(l / passo)), st = l / n, canale = -nz[0] * .7 + nz[1] * .7 > l * .8;
+      box("pietra", F, 0, l, 0, stone, 0, .06); box("pietra", F, 0, l, stone, stone + .2, 0, .14); piani.forEach(([y, w, h, kind, per, fascia]) => { if (fascia) box("pietra", F, 0, l, y - .75, y - .55, 0, .12);
+        for (let k = 0; k < n; k++){ const x = (k + .5) * st, due = canale && kind && n > 2 && k === n >> 1; (due ? [x - w * .68, x + w * .68] : [x]).forEach(X => fin(F, X, y, w, h, .02, kind)); if (due && h > 2){ box("marmo", F, x - 1.9, x + 1.9, y - .35, y - .15, 0, .85); box("marmo", F, x - 1.9, x + 1.9, y + .65, y + .78, .7, .85); for (let q = -8; q <= 8; q++) box("marmo", F, x + q * .22 - .05, x + q * .22 + .05, y - .15, y + .65, .74, .82); }
+          if (per) [-1, 1].forEach(s => box("persiane", F, x + s * (w / 2 + .42) - .22, x + s * (w / 2 + .42) + .22, y, y + h, .1, .15)); } });
+      for (let k = 0; k < n; k++){ const x = (k + .5) * st; if (canale && k % 2){ box("scuro", F, x - 1, x + 1, .05, 2.6, .05, .1); box("tenda", F, x - 1.25, x + 1.25, 2.6, 2.75, .05, 1.25); } else fin(F, x, 1.5, 1, 1.3, .06); } } };
+  casa(SSP.adoldo, 15, 0xd98a5f, 3.3, [[5, 1.15, 2.5, "scuro", 0, 0], [8.9, 1.1, 2.3, "scuro", 0, 1], [13, .9, 1, "", 0, 1]], 4);
+  casa(SSP.casetta, 11.6, 0xe9e1d0, 3.4, [[4.6, 1, 1.9, "", 0, 0], [8, 1, 1.5, "", 1, 1]], 3.3); { const F = fr([38.1, 32.2], 220.7); box("muro", F, 3, 7.4, 11.4, 13.6, -3, .05); const s = new T.Shape(); s.moveTo(2.8, 0); s.lineTo(7.6, 0); s.lineTo(5.2, 1.1); s.lineTo(2.8, 0); add("pietra", F, new T.ExtrudeGeometry(s, { depth: 3.1, bevelEnabled: false }).translate(0, 13.6, -3)); fin(F, 5.2, 12, .9, 1.1, .07); }
+  casa(SSP.hotel, 17.4, 0xf1e7d8, 3.5, [[4.4, 1, 1.6, "", 1, 0], [7.6, 1, 2.1, "scuro", 0, 1], [11.3, 1, 2.1, "scuro", 0, 1], [15, .8, 1, "scuro", 0, 1]], 3.4);
+  // 3) stazione delle gondole: pontile di legno su pali con la tettoia dal bordo verde, la cabina, le scalette in acqua e l'insegna; a destra le gondole coi teli blu
+  gondStazione(T, G, K, M, fr([13.2, 36.1], 237), {});
+  // 4) banchetto di souvenir e lampioni verdi
+  { const F = fr([48.2, 62], 222.8); box("lamiera", F, -1.7, 1.7, 0, .9, -1.7, 1.5); box("scuro", F, -1.6, 1.6, .9, 2.3, -1.6, .6); box("lamiera", F, -2.1, 2.1, 2.3, 2.42, -1.9, 2.1); ["blu", "tenda", "pietra", "persiane", "blu", "tenda"].forEach((m, i) => box(m, F, -1.5 + i * .5, -1.08 + i * .5, 1.1, 2.1, .6, .75)); }
+  const U = fr([0, 0], 0); [[23.4, 49.6], [30.6, 57.2], [40, 66.5]].forEach(([e, n]) => { const x = e, z = -n; cyl("pietra", U, x, z, 0, .3, .32, .3, 8); cyl("lampv", U, x, z, .3, 1, .2, .13, 8); cyl("lampv", U, x, z, 1, 4.1, .08, .055, 8); cyl("luce", U, x, z, 4.1, 4.6, .12, .21, 6); cyl("lampv", U, x, z, 4.6, 4.9, .27, .03, 6); lastra(U, x - .22, x + .22, z - .22, z + .22, -.5, 4.1); });
+  K.fine(G);
+  const pt = SSP.casa.map(sspEN), ch = [SSP.chiesa.map(sspEN)], hide = []; pieces.forEach(p => { const c = salPole(p.rings); if (pt.some(q => salInPoly(p.rings, q[0], q[1])) || salInPoly(ch, c[0], c[1])) hide.push(c); });
+  SAL.dbg_ssp = { lastre: K.sl.length, nascosti: hide.length };
+  return { group: G, hide };
+}
+SAL_SITES.push({ id: "simeon", box: SSP.box, min: 4, casa: SSP.casa.map(p => [SSP.O[1] + p[0] / (111320 * Math.cos(SSP.O[0] * Math.PI / 180)), SSP.O[0] + p[1] / 111320]), build: (T, P) => sspBuild(T, P) });
+/* ---------- Chiesa dei Gesuiti (Santa Maria Assunta) in 3D (dalle 6 foto di Pietro) ----------
+   Modello già pronto in gtvenice/gesuiti-fuori.glb (fatto da strumenti/gesuiti: pianta e basamenti delle colonne da OpenStreetMap 138803921, campanile 138804232),
+   nodi «base» (edificio) e «det» (statue, capitelli: solo da vicino). Riferimento locale: x lungo la facciata (0 = asse del portale), z verso il campo, piano della facciata a z ~0,4.
+   Si scarica solo avvicinandosi (`gesTick`); la zona `gesuiti` è in SAL_SITES da subito (per `casa`) ma si costruisce solo quando il modello c'è (`pronta`).
+   L'interno sta in gtvenice.js (`CHI`). */
+const GES = { O: [45.4432, 12.3392], C: [-34.15, 22.15], rt: 195.5, ax: -.22, box: [12.33845, 45.44325, 12.33985, 45.44385],
+  fp: [[11.77, -57.51], [11.61, -46.03], [16.29, -45.79], [16.29, -15.8], [13.62, -15.87], [13.56, -11.48], [12.8, -11.5], [12.8, 2.2], [-13.2, 2.2], [-13.2, -9.25], [-15.14, -9.19], [-15.14, -30.02], [-20.9, -29.97], [-21.04, -40.87], [-23.37, -40.95], [-23.65, -59.44]] };
+// metri locali (x, z) → [lng, lat]
+function gesLL(x, z){ const r = GES.rt * Math.PI / 180, e = GES.C[0] + Math.sin(r) * (x + GES.ax) + Math.cos(r) * z, n = GES.C[1] + Math.cos(r) * (x + GES.ax) - Math.sin(r) * z; return [GES.O[1] + e / (111320 * Math.cos(GES.O[0] * Math.PI / 180)), GES.O[0] + n / 111320]; }
+function gesTick(){
+  if (GES.gl || GES.loading || !map || !SAL.T || !SAL.scene) return;
+  const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || map.getCenter(), d = Math.hypot((c.lng - 12.3391) * 78100, (c.lat - 45.4435) * 111320);
+  if (P ? d > Math.min(560, window.GTV_Q ? window.GTV_Q.cull : 560) : (map.getZoom() < 15 || d > 600 || !LY.d3)) return;
+  GES.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/gesuiti-fuori.glb?v=1")).then(gl => {
+    const T = SAL.T; gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; o.material = new T.MeshLambertMaterial({ color: m0.color.clone(), map: m0.map || null, vertexColors: true, side: m0.side }); if (m0.map) m0.map.anisotropy = 4; });
+    GES.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("gesuiti", e); setTimeout(() => { GES.loading = false; }, 30000); }); }
+// statue e capitelli solo da vicino
+function gesDet(){ if (!GES.det) return; const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || map.getCenter(), d = Math.hypot((c.lng - 12.3388) * 78100, (c.lat - 45.4434) * 111320), v = P ? d < (window.GTV_Q ? 130 : 260) : map.getZoom() > 16; if (GES.det.visible !== v){ GES.det.visible = v; try{ map.triggerRepaint(); }catch(e){} } }
+function gesBuild(T, pieces){
+  const G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "ges"), F = K.fr(gesLL(0, 0), 90 - GES.rt), M = GES.gl;
+  M.matrixAutoUpdate = false; M.matrix.copy(F); M.matrixWorldNeedsUpdate = true; G.add(M); GES.det = M.getObjectByName("det"); GES.g = G;
+  // gioco: gradini del portale calpestabili, basamenti delle colonne solidi
+  [[4.35, 3.55], [3.95, 3.18], [3.55, 2.82], [3.15, 2.46]].forEach(([w, z], i) => K.lastra(F, -w, w, -.5, z, 0, .155 * (i + 1)));
+  [[3.77, 1.22], [7.24, 1.22], [8.73, -.2], [11.86, .17]].forEach(([u, z]) => [-1, 1].forEach(S => { K.lastra(F, S * u - .72, S * u + .72, z - .8, z + .78, 0, 1.9); K.lastra(F, S * u - .5, S * u + .5, z - .5, z + .5, 1.9, 15); }));
+  K.fine(new T.Group());
+  const fp = [GES.fp.map(q => { const l = gesLL(q[0], q[1]); return salEN(SAL_O, l[0], l[1]); })], hide = [];
+  pieces.forEach(p => { const c = salPole(p.rings), r = p.rings[0]; let k = 0; r.forEach(q => { if (salInPoly(fp, q[0], q[1])) k++; }); if (salInPoly(fp, c[0], c[1]) || k > r.length * .6) hide.push(c); });
+  SAL.dbg_ges = { nascosti: hide.length }; return { group: G, hide }; }
+SAL_SITES.push({ id: "gesuiti", box: GES.box, min: 1, pronta: () => !!GES.gl, fp: GES.fp.concat([GES.fp[0]]).map(q => gesLL(q[0], q[1])), casa: [gesLL(0, -20), gesLL(-16.5, -34), gesLL(8, -50), gesLL(-10, -50), gesLL(-9, -20)], build: (T, P) => gesBuild(T, P) });
+/* ---------- Ca' Foscari, sede centrale dell'università, in 3D (dalle 6 foto di Pietro) ----------
+   Modello già pronto in gtvenice/foscari.glb (fatto da strumenti/foscari/caf.py; piante OpenStreetMap: palazzo 138843741, Ca' Giustinian 138843161, ala sulla corte 314636456,
+   muri 138985886, ponte 569419786). Riferimento locale: x verso nord lungo la facciata (0 = centro), z verso il Canal Grande. Nodo «det» solo da vicino.
+   Come i Gesuiti: si scarica avvicinandosi (`cafTick`), la zona `foscari` si costruisce quando il modello c'è (`pronta`). */
+const CAF = { O: [45.4345, 12.3267], C: [7.2648, 4.7311], rt: -.6843, box: [12.32555, 45.4337, 12.3270, 45.43505],
+  fp: [[-55.4, 3], [13.3, .4], [16.2, -37.1], [17.9, -65.6], [5.9, -67], [-12.5, -70.7], [-23.1, -72.1], [-36.9, -65], [-36, -52], [-49, -52], [-62.8, -51.2], [-62.6, -49]] };
+function cafLL(x, z){ const r = CAF.rt * Math.PI / 180, e = CAF.C[0] + Math.sin(r) * x + Math.cos(r) * z, n = CAF.C[1] + Math.cos(r) * x - Math.sin(r) * z; return [CAF.O[1] + e / (111320 * Math.cos(CAF.O[0] * Math.PI / 180)), CAF.O[0] + n / 111320]; }
+CAF.ponte = (() => { const L = [[12.8, -71], [12.8, -63], [38.5, -71], [38.5, -63]].map(q => cafLL(q[0], q[1])); return [Math.min(...L.map(q => q[0])), Math.min(...L.map(q => q[1])), Math.max(...L.map(q => q[0])), Math.max(...L.map(q => q[1]))]; })();
+function cafTick(){
+  const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || (map && map.getCenter()); if (!c) return;
+  const d = Math.hypot((c.lng - 12.3263) * 78100, (c.lat - 45.4344) * 111320);
+  if (CAF.det){ const v = P ? d < (window.GTV_Q ? 110 : 230) : map.getZoom() > 16; if (CAF.det.visible !== v){ CAF.det.visible = v; try{ map.triggerRepaint(); }catch(e){} } return; }
+  if (CAF.gl || CAF.loading || !SAL.T || !SAL.scene) return;
+  if (P ? d > Math.min(560, window.GTV_Q ? window.GTV_Q.cull : 560) : (map.getZoom() < 15 || d > 600 || !LY.d3)) return;
+  CAF.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/foscari.glb?v=1")).then(gl => {
+    const T = SAL.T; gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; o.material = new T.MeshLambertMaterial({ color: m0.color.clone(), map: m0.map || null, vertexColors: true, side: m0.side, alphaTest: m0.alphaTest || 0 }); if (m0.map) m0.map.anisotropy = 4; });
+    CAF.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("foscari", e); setTimeout(() => { CAF.loading = false; }, 30000); }); }
+function cafBuild(T, pieces){
+  const G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "caf"), F = K.fr(cafLL(0, 0), 90 - CAF.rt), M = CAF.gl;
+  M.matrixAutoUpdate = false; M.matrix.copy(F); M.matrixWorldNeedsUpdate = true; G.add(M); CAF.det = M.getObjectByName("det");
+  // riferimento lungo il tratto p → q (metri locali): x lungo il tratto, z a destra
+  const lungo = (p, q) => K.fr(cafLL(p[0], p[1]), 90 - CAF.rt - Math.atan2(q[1] - p[1], q[0] - p[0]) * 180 / Math.PI), len = (p, q) => Math.hypot(q[0] - p[0], q[1] - p[1]);
+  // tetti: palazzo 24,6 m, Giustinian 19,9, ala sulla corte 17,9
+  K.lastra(F, -12.6, 13.1, -36.8, -.2, 0, 24.6); K.lastra(lungo([-55.2, 2.7], [-13.08, 0]), .2, 42, -14, -.2, 0, 19.9); K.lastra(F, -22, -12.9, -69.5, -37.2, 0, 17.9);
+  // muri della corte (7,4 m), aperti nel portale
+  const A = [15.97, -37.15], B = [17.54, -65.33], C = [13.75, -65.69], D = [5.97, -66.64], E = [-12.46, -70.3], H = 7.4;
+  K.lastra(lungo(A, B), 0, len(A, B), -.5, 0, -2, H, { hard: 1 }); K.lastra(lungo(B, C), 0, len(B, C), -.5, 0, -2, H, { hard: 1 }); K.lastra(lungo(D, E), 0, len(D, E), -.5, 0, 0, H);
+  const W = lungo(C, D); K.lastra(W, 0, 2.55, -.5, 0, 0, H); K.lastra(W, 5.15, len(C, D), -.5, 0, 0, H); K.lastra(W, 2.55, 5.15, -.5, 0, 4, 10);
+  // corte: vera da pozzo, albero, colonne del portico, panche
+  K.lastra(F, .1, 1.7, -48, -46.4, 0, 1.1); K.lastra(F, -1.75, -1.45, -48.45, -48.15, 0, 2.4); [-3.55, -1.18, 1.18, 3.55].forEach(u => K.lastra(F, 1.67 + u - .28, 1.67 + u + .28, -39.2, -38.7, 0, 4.4));
+  const N = lungo(B, A); [3, 7.5, 24].forEach(u => K.lastra(N, u - 1.1, u + 1.1, .7, 1.2, 0, .5));
+  // Ponte Foscari: gradini, piano, gradini; parapetti che non fanno cadere; sotto passano le barche
+  const b0 = [13.75, -68], b1 = [37.5, -66.15], Q = lungo(b0, b1), L = len(b0, b1), sa = 5.95, sb = 14.95, h = 2.75, w = 2.02, alt = s => s < sa ? h * s / sa : s < sb ? h : h * (L - s) / (L - sb);
+  for (let i = 0; i < 16; i++) K.lastra(Q, sa * i / 16, sa * (i + 1) / 16 + .02, -w, w, -.6, h * (i + 1) / 16, { br: "caf" });
+  K.lastra(Q, sa, sb, -w, w, h - .6, h, { br: "caf" });
+  for (let i = 0; i < 17; i++) K.lastra(Q, sb + (L - sb) * i / 17 - .02, sb + (L - sb) * (i + 1) / 17, -w, w, i < 9 ? h * (1 - i / 17) - .6 : -.6, h * (1 - i / 17), { br: "caf" });
+  for (let i = 0; i < 16; i++){ const a = L * i / 16, b = L * (i + 1) / 16, y = Math.max(alt(a), alt(b)); [-1, 1].forEach(S => K.lastra(Q, a, b, Math.min(S * w, S * (w + .28)), Math.max(S * w, S * (w + .28)), y - .7, y + 1)); }
+  K.lastra(Q, 0, 1.4, -2.3, 2.3, -2, .12, { hard: 1 }); K.lastra(Q, L - 5.2, L, -2.3, 2.3, -2, .12, { hard: 1 });
+  // pontile di legno e pali davanti alla porta d'acqua
+  K.lastra(F, -13, 2.6, .3, 2.32, -2, .27, { hard: 1 }); [-8.1, -4.1, .6, 4.5, 8.4].forEach(x => K.lastra(F, x - .16, x + .16, 3.24, 3.56, -2, 3.3, { hard: 1 }));
+  [-10.9, -9.6, -5.9, -3.1, -2.2, 2.3, 3.4, 6.6, 9.6, 10.9].forEach((x, i) => { const z = i === 9 ? 2.9 : 2.75 + .35 * (i % 2); K.lastra(F, x - .14, x + .14, z - .14, z + .14, -2, 2, { hard: 1 }); });
+  K.fine(new T.Group());
+  const fp = [CAF.fp.map(q => { const l = cafLL(q[0], q[1]); return salEN(SAL_O, l[0], l[1]); })], hide = [];
+  pieces.forEach(p => { const c = salPole(p.rings), r = p.rings[0]; let k = 0; r.forEach(q => { if (salInPoly(fp, q[0], q[1])) k++; }); if (salInPoly(fp, c[0], c[1]) || k > r.length * .8) hide.push(c); });
+  SAL.dbg_caf = { nascosti: hide.length }; return { group: G, hide }; }
+SAL_SITES.push({ id: "foscari", box: CAF.box, min: 1, pronta: () => !!CAF.gl, fp: CAF.fp.concat([CAF.fp[0]]).map(q => cafLL(q[0], q[1])), casa: [cafLL(0, -10), cafLL(0, -32), cafLL(-34, -5), cafLL(-17, -60), cafLL(-55, -30)], build: (T, P) => cafBuild(T, P) });
+
+/* ---------- Ponte di Rialto (`RIA`, `riaLL`, `riaTick`, `riaBuild`; dalle 5 foto di Pietro) ----------
+   Modello già pronto `gtvenice/rialto.glb` da strumenti/rialto/rialto.py, sulla pianta di OpenStreetMap. Riferimento locale in metri: x lungo il ponte
+   da San Polo (−) a San Marco (+), z verso Riva del Vin (sud-ovest), y 0 = fondamenta. Le quote (`alto`, `sot`) sono le stesse dello script. */
+const RIA = { O: [45.43799, 12.33591], C: [1.65, 6.98], b: 129.7, W: 11.4, YT: 7.8, YL: 1.6, X0: 3.8, X1: 25, NG: 43, LB: 23.8, ZA: 3.2, ZB: 8.1,
+  alto: x => { const a = Math.abs(x); return a <= RIA.X0 ? RIA.YT : a >= RIA.X1 ? RIA.YL : RIA.YT - (RIA.YT - RIA.YL) * (a - RIA.X0) / (RIA.X1 - RIA.X0); },
+  sot: x => { const R = (14.4 * 14.4 + 49) / 14; return Math.abs(x) < 14.4 ? 6.65 - R + Math.sqrt(R * R - x * x) : -2; } };   // sotto l'arco
+function riaLL(x, z){ const a = RIA.b * Math.PI / 180, e = RIA.C[0] + x * Math.sin(a) + z * Math.cos(a), n = RIA.C[1] + x * Math.cos(a) - z * Math.sin(a); return [RIA.O[1] + e / (111320 * Math.cos(RIA.O[0] * Math.PI / 180)), RIA.O[0] + n / 111320]; }
+function riaXZ(lng, lat){ const a = RIA.b * Math.PI / 180, e = (lng - RIA.O[1]) * 111320 * Math.cos(RIA.O[0] * Math.PI / 180) - RIA.C[0], n = (lat - RIA.O[0]) * 111320 - RIA.C[1]; return [e * Math.sin(a) + n * Math.cos(a), e * Math.cos(a) - n * Math.sin(a)]; }
+// pezzi della mappa che sono il ponte stesso (botteghe, portico, sagoma): il gioco non li usa come case
+window.RIA_VIA = (lng, lat) => { if (!RIA.fatto) return false; const [x, z] = riaXZ(lng, lat); return Math.abs(x) < 26.5 && Math.abs(z) < 11.8; };
+function riaTick(){
+  const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || (map && map.getCenter()); if (!c) return;
+  const d = Math.hypot((c.lng - RIA.O[1]) * 78100, (c.lat - RIA.O[0]) * 111320);
+  if (RIA.det){ const v = P ? d < (window.GTV_Q ? 90 : 190) : map.getZoom() > 16.4; if (RIA.det.visible !== v){ RIA.det.visible = v; RIA.lon.visible = !v; try{ map.triggerRepaint(); }catch(e){} }
+    if (RIA.nt !== NIGHT){ RIA.nt = NIGHT; RIA.mat.forEach(m => { const k = !NIGHT ? 0 : m.name === "pietra" || m.name === "liscia" ? .52 : m.name === "atl" ? .36 : .16; m.emissive.setRGB(k, k * .93, k * .8); }); try{ map.triggerRepaint(); }catch(e){} }   // di notte il ponte è illuminato
+    return; }
+  if (RIA.gl || RIA.loading || !SAL.T || !SAL.scene) return;
+  if (P ? d > Math.min(620, window.GTV_Q ? window.GTV_Q.cull : 620) : (map.getZoom() < 14.5 || d > 900 || !LY.d3)) return;
+  RIA.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/rialto.glb?v=1")).then(gl => {
+    const T = SAL.T, L = new Map(); gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; let m = L.get(m0);
+      if (!m){ const luce = m0.name === "vetrina" || m0.name === "lampada"; m = luce ? new T.MeshBasicMaterial({ map: m0.map }) : new T.MeshLambertMaterial({ map: m0.map, vertexColors: true, emissive: 0, emissiveMap: m0.map }); m.name = m0.name; if (m0.map) m0.map.anisotropy = 8; L.set(m0, m); }
+      o.material = m; });
+    RIA.mat = [...L.values()].filter(m => m.emissive); RIA.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("rialto", e); setTimeout(() => { RIA.loading = false; }, 30000); }); }
+function riaBuild(T, pieces){
+  const R = RIA, G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "ria"), F = K.fr(riaLL(0, 0), 90 - R.b), M = R.gl, W = R.W, L = (x0, x1, z0, z1, bot, top, o) => K.lastra(F, Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1), bot, top, o), cam = { br: "ria" };
+  M.matrixAutoUpdate = false; M.matrix.copy(F); M.matrixWorldNeedsUpdate = true; G.add(M); R.det = M.getObjectByName("det"); R.lon = M.getObjectByName("lon"); R.lon.visible = false;
+  const DX = (R.X1 - R.X0) / R.NG, DY = (R.YT - R.YL) / R.NG, bot = x => R.sot(x) - .1, NL = 10, HL = R.YL / NL;
+  L(-R.X0, R.X0, -W, W, 6.2, R.YT, cam);
+  for (const q of [-1, 1]){
+    for (let i = 0; i < R.NG; i++){ const a = R.X0 + DX * i; L(q * a, q * (a + DX + .02), -W, W, bot(a + DX), R.YT - DY * (i + 1), cam); }          // gradini, su tutta la larghezza
+    L(q * R.X1, q * 27, -W, W, -2, R.YL, cam); L(q * 14.6, q * 27, -W, W, -3, .1, { hard: 1 });                                                       // pianerottolo; spalla che ferma le barche
+    for (const s of [-1, 1]){
+      for (let i = 0; i < 6; i++){ const a = R.X0 + 10 / 3 * i; L(q * a, q * (a + 10 / 3), s * R.ZA, s * R.ZB, R.alto(a + 10 / 3) - .3, R.alto(a + 5 / 3) + 4.9); }   // botteghe
+      L(q * 1.85, q * R.X0, s * 2.6, s * 8.9, R.YT - .5, R.YT + 5.6);                                                                               // piloni del portico
+      for (let i = 0; i < 14; i++){ const a = R.X0 + (R.X1 - R.X0) * i / 14, b = a + (R.X1 - R.X0) / 14; L(q * a, q * Math.min(b, 23.9), s * (W - .42), s * W, bot(b), R.alto(a) + 1.1); }   // balaustre
+    } }
+  for (const s of [-1, 1]){ L(-R.X0, R.X0, s * (W - .42), s * W, 6.2, R.YT + 1.15); L(-R.X0, R.X0, s * 2.6, s * 8.9, R.YT + 4.75, R.YT + 5.7); }
+  // balaustre dei pianerottoli e scale verso le rive, coi muretti di fianco (posizioni da OpenStreetMap)
+  [[-27, -26.7, -W, -8], [-27, -26.7, 2.4, W], [26.7, 27, 3.4, W], [26.7, 27, -W, -3.1], [-27, -23.8, -W, -W + .4]].forEach(q => L(q[0], q[1], q[2], q[3], -2, R.YL + 1.1));
+  [[25, 27, -2.9, 3.2, "x", 1, .6], [-27, -25, -7.8, 2.2, "x", -1, .6], [23.5, 26.8, -W, 0, "z", -1, .44], [23.8, 27, 0, W, "z", 1, .44], [-26.8, -23.5, 0, W, "z", 1, .47]].forEach(([x0, x1, z0, z1, asse, q, run]) => {
+    const e = asse === "x" ? (q > 0 ? x1 : x0) : (q > 0 ? z1 : z0); for (let i = 0; i < NL - 1; i++){ const a = e + q * run * i, b = a + q * (run + .02), y = R.YL - HL * (i + 1); asse === "x" ? L(a, b, z0, z1, -1, y, cam) : L(x0, x1, a, b, -1, y, cam); }
+    for (let i = 0; i < 3; i++){ const t = run * NL / 3, a = e + q * t * i, b = a + q * t, y = R.YL * (1 - i / 3) + .9; [[asse === "x" ? z0 : x0, -1], [asse === "x" ? z1 : x1, 1]].forEach(([w, s]) => asse === "x" ? L(a, b, w, w + s * .3, -1, y) : L(w, w + s * .3, a, b, -1, y)); } });
+  K.fine(new T.Group()); R.fatto = true; R.nt = null;
+  const q = (x, z) => riaLL(x, z), hide = []; pieces.forEach(p => { const c = salPole(p.rings), l = riaXZ(...salLL(SAL_O, c[0], c[1])); if (Math.abs(l[0]) < 26.5 && Math.abs(l[1]) < 11.8) hide.push(c); });
+  const E = (x, z) => { const l = q(x, z); return salEN(SAL_O, l[0], l[1]); };
+  SAL.dbg_rialto = { nascosti: hide.length }; return { group: G, hide, shapes: [[E(-21, -10), E(21, -10), E(21, 10), E(-21, 10), E(-21, -10)]] }; }
+SAL_SITES.push({ id: "rialto", box: brBox("rialto"), pronta: () => !!RIA.gl, casa: [], fp: [[-27, -11.6], [27, -11.6], [27, 11.6], [-27, 11.6], [-27, -11.6]].map(q => riaLL(q[0], q[1])), build: (T, P) => riaBuild(T, P) });
+
+/* ---------- Basilica di San Marco (`SMB`, `smbLL`, `smbXZ`, `smbTick`, `smbBuild`; dalle 8 foto di Pietro) ----------
+   Modello già pronto `gtvenice/sanmarco-fuori.glb` da strumenti/sanmarco/fuori.py, sulla pianta di OpenStreetMap; l'interno è in gtvenice.js (`CHC.smb`).
+   Riferimento locale in metri: origine sotto la cupola centrale, x verso sud, z verso la Piazza, y 0 = pavimento. Finché il modello non arriva resta la Basilica semplice di `smkBuild`. */
+const SMB = { O: [45.43455, 12.33975], C: [12.1, 1.4], rt: 163.6, T0: 10.3, pen: [[-13.7, 73.8], [.6, 71.3], [14.9, 68.8]], fp: [[-25.6,-15.7],[-25.5,-12.8],[-15.5,-12.8],[-15.6,-19.2],[-15.7,-24.6],[-15.7,-34.8],[-15.2,-34.9],[-15.3,-35.4],[-13.4,-35.5],[-13.4,-39.9],[-11.4,-39.9],[-11.4,-43.4],[-2.2,-43.2],[-1.8,-32.0],[1.5,-32.0],[3.9,-31.2],[6.1,-29.6],[13.7,-29.5],[15.2,-29.4],[15.1,-13.3],[20.6,-13.3],[20.6,-14.1],[21.4,-14.1],[21.5,-13.7],[21.7,-13.4],[22.0,-13.3],[22.4,-13.2],[23.0,-13.2],[23.6,-13.3],[23.9,-13.4],[24.1,-13.8],[24.2,-14.1],[24.1,-14.4],[25.9,-14.3],[25.8,-13.8],[25.9,-13.4],[26.2,-13.2],[26.7,-13.2],[27.4,-13.1],[27.9,-13.2],[28.2,-13.5],[28.3,-14.0],[28.4,-14.4],[31.4,-14.4],[31.4,-13.3],[31.3,-6.4],[31.1,5.7],[30.9,18.4],[31.6,18.3],[31.5,24.3],[27.7,24.3],[23.3,24.2],[23.4,25.9],[23.8,25.9],[23.8,28.2],[23.3,28.2],[23.2,32.9],[23.5,32.9],[23.3,43.3],[23.0,43.2],[22.9,45.7],[21.1,45.7],[21.0,44.8],[20.9,44.2],[20.8,43.5],[20.3,43.1],[20.0,42.8],[19.3,42.6],[18.7,42.6],[16.4,42.7],[15.8,42.8],[15.2,43.2],[14.8,43.8],[14.5,44.3],[14.5,45.0],[14.5,45.6],[13.3,45.6],[13.4,42.6],[6.8,42.6],[6.7,45.7],[4.4,45.7],[4.5,45.0],[4.3,44.3],[4.2,43.9],[4.0,43.5],[3.6,43.1],[3.3,42.9],[2.9,42.7],[2.5,42.6],[1.8,42.5],[1.2,42.6],[-2.6,42.6],[-3.3,42.7],[-4.1,42.8],[-4.7,43.2],[-5.0,43.6],[-5.4,44.1],[-5.6,44.6],[-5.7,45.3],[-5.7,46.0],[-8.1,46.0],[-8.1,42.9],[-14.6,43.0],[-14.5,46.1],[-15.7,46.2],[-15.7,45.4],[-15.7,45.0],[-15.8,44.6],[-16.0,44.2],[-16.2,43.8],[-16.5,43.6],[-16.9,43.3],[-17.2,43.1],[-17.7,43.1],[-18.3,43.1],[-18.6,43.0],[-19.8,43.1],[-20.4,43.1],[-21.1,43.2],[-21.8,43.4],[-22.2,43.8],[-22.6,44.3],[-22.8,44.9],[-22.8,45.6],[-22.7,46.2],[-24.9,46.3],[-24.9,43.8],[-26.8,43.8],[-26.8,42.3],[-25.6,42.3],[-25.7,36.2],[-26.9,36.2],[-27.0,34.5],[-25.6,34.5],[-25.7,29.6],[-27.2,29.5],[-27.1,28.1],[-25.6,28.0],[-25.6,23.3],[-27.2,23.3],[-27.3,21.7],[-25.6,21.8],[-25.7,14.9],[-27.4,15.0],[-27.5,12.8],[-32.0,12.6],[-32.4,12.9],[-32.4,7.4],[-34.7,7.4],[-34.8,5.2],[-33.0,5.2],[-33.1,4.5],[-32.5,4.5],[-32.3,-3.8],[-32.4,-3.9],[-33.0,-3.9],[-33.1,-4.5],[-34.8,-4.6],[-34.8,-6.6],[-34.8,-7.3],[-32.4,-7.3],[-32.3,-9.4],[-32.3,-13.3],[-32.0,-13.3],[-32.1,-15.4],[-31.8,-15.4],[-25.6,-15.7]] };
+function smbLL(x, z){ const r = SMB.rt * Math.PI / 180, e = SMB.C[0] + Math.sin(r) * x + Math.cos(r) * z, n = SMB.C[1] + Math.cos(r) * x - Math.sin(r) * z; return [SMB.O[1] + e / (111320 * Math.cos(SMB.O[0] * Math.PI / 180)), SMB.O[0] + n / 111320]; }
+function smbXZ(lng, lat){ const r = SMB.rt * Math.PI / 180, e = (lng - SMB.O[1]) * 111320 * Math.cos(SMB.O[0] * Math.PI / 180) - SMB.C[0], n = (lat - SMB.O[0]) * 111320 - SMB.C[1]; return [e * Math.sin(r) + n * Math.cos(r), e * Math.cos(r) - n * Math.sin(r)]; }
+// pezzi della Basilica nella mappa: 1 = da togliere dalle case del gioco (ci sono le lastre), 2 = la pianta intera, alta come la terrazza
+window.SMB_VIA = (lng, lat, area) => { if (!SMB.fatto) return 0; const [x, z] = smbXZ(lng, lat); if (SMB.pen.some(p => Math.hypot(x - p[0], z - p[1]) < 4)) return 1; if (Math.abs(x) > 36 || z < -46 || z > 47) return 0; if (area > 2500 && area < 5000) return 2; return salInPoly([SMB.fp], x, z) ? 1 : 0; };
+function smbTick(){
+  const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || (map && map.getCenter()); if (!c) return;
+  const d = Math.hypot((c.lng - 12.3394) * 78100, (c.lat - 45.4345) * 111320);
+  if (SMB.det){ const v = P ? d < (window.GTV_Q ? 95 : 210) : map.getZoom() > 16.6; if (SMB.det.visible !== v){ SMB.det.visible = v; SMB.lon.visible = !v; try{ map.triggerRepaint(); }catch(e){} }
+    if (SMB.nt !== NIGHT){ SMB.nt = NIGHT; SMB.mat.forEach(m => { const k = !NIGHT ? 0 : /^(atl|oro|stelle)$/.test(m.name) ? .75 : /^(marmo|liscia|marmoc|fregio|capit)$/.test(m.name) ? .55 : .14; m.emissive.setRGB(k, k * .92, k * .76); }); try{ map.triggerRepaint(); }catch(e){} }   // di notte la facciata è illuminata
+    return; }
+  if (SMB.gl || SMB.loading || !SAL.T || !SAL.scene) return;
+  if (P ? d > Math.min(620, window.GTV_Q ? window.GTV_Q.cull : 620) : (map.getZoom() < 15 || d > 700 || !LY.d3)) return;
+  SMB.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/sanmarco-fuori.glb?v=2")).then(gl => {
+    const T = SAL.T, L = new Map(); gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; let m = L.get(m0); if (!m){ m = new T.MeshLambertMaterial({ map: m0.map, vertexColors: true, emissive: 0, emissiveMap: m0.map }); m.name = m0.name; if (m0.map) m0.map.anisotropy = 8; L.set(m0, m); } o.material = m; });
+    SMB.mat = [...L.values()]; SMB.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("san marco", e); setTimeout(() => { SMB.loading = false; }, 30000); }); }
+function smbBuild(T, pieces){
+  const G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "smb"), F = K.fr(smbLL(0, 0), 90 - SMB.rt), M = SMB.gl, t = SMB.T0, L = (x0, x1, z0, z1, bot, top, o) => K.lastra(F, x0, x1, z0, z1, bot, top, o);
+  M.matrixAutoUpdate = false; M.matrix.copy(F); M.matrixWorldNeedsUpdate = true; G.add(M); SMB.det = M.getObjectByName("det"); SMB.lon = M.getObjectByName("lon"); SMB.lon.visible = false; SMB.g = G;
+  // terrazza (anche sopra le nicchie dei portali), parapetti, piano dei cavalli
+  L(-27.3, 24.9, 41.2, 46.1, 9.6, t); L(-27.3, -25.6, 12.7, 41.2, 9.6, t); L(23.3, 24.9, 24.3, 41.2, 9.6, t); L(-6.9, 5.6, 41.4, 46.1, t - .3, 12);
+  [[-27.3, 24.9, 45.8, 46.3], [-27.5, -27.1, 12.7, 46.1], [24.7, 25.1, 24.3, 46.1], [-32.6, -32.2, -15.4, 12.8], [-32.4, -27.3, 12.6, 13], [24.9, 31.6, 24.1, 24.5], [31.4, 31.8, -14.3, 24.3]].forEach(q => L(q[0], q[1], q[2], q[3], t - .5, t + 1.1)); L(-6.9, 5.6, 45.9, 46.4, t, 13.1);
+  [-3.6, -1.55, .35, 2.4].forEach(x => L(x - .3, x + .3, 43, 45.4, 12, 14));
+  // corpo superiore, bracci e cupole
+  L(-19.6, 18.3, 12.8, 41.6, 9, 16.2); L(-8.5, 8.5, 9, 41.4, 9, 20.5); L(-32.2, 31.2, -13, 12.8, 9, 15.6); L(-32.2, 31.2, -8.5, 8.5, 9, 20.5); L(-15.6, 15.2, -35, -13, 9, 16.5); L(-8.5, 8.5, -29, -8, 9, 20.5);
+  [[0, 18.8, 6.4, 34], [0, 0, 6.4, 36], [20.1, 0, 5.4, 33], [-20.1, 0, 5.5, 33], [.3, -18, 6.4, 33]].forEach(([x, z, r, h]) => { L(x - r, x + r, z - r * .7, z + r * .7, 20, h - 3); L(x - r * .7, x + r * .7, z - r, z + r, 20, h - 3); });
+  SMB.pen.forEach(([x, z]) => { L(x - 1.35, x + 1.35, z - 1.35, z + 1.35, 0, .42); L(x - .75, x + .75, z - .75, z + .75, 0, 4); L(x - .2, x + .2, z - .2, z + .2, 0, 25); });   // pennoni
+  K.fine(new T.Group()); SMB.fatto = true; SMB.nt = null; if (SMB.old) SMB.old.visible = false;
+  const hide = []; pieces.forEach(p => { const c = salPole(p.rings), l = smbXZ(...salLL(SAL_O, c[0], c[1])); if (salInPoly([SMB.fp], l[0], l[1])) hide.push(c); });
+  SAL.dbg_smb = { nascosti: hide.length }; return { group: G, hide }; }
+SAL_SITES.push({ id: "basilica", box: [12.33935, 45.43425, 12.34035, 45.4349], min: 1, pronta: () => !!SMB.gl, casa: [], fp: SMB.fp.map(q => smbLL(q[0], q[1])), build: (T, P) => smbBuild(T, P) });
+/* ---------- Vigili del Fuoco sul rio di Ca' Foscari, con la cavana, in 3D (dalle 4 foto di Pietro) ----------
+   Modello pronto in gtvenice/pompieri.glb (strumenti/foscari/vvf.py; pianta OpenStreetMap, relazione 2375846), stesso riferimento locale di CAF (`cafLL`).
+   Facciata della cavana da `VVF.a` a `VVF.b`: quattro archi (centri `VVF.arc`, luce 5,1 m) dove si entra davvero in barca; l'acqua dentro la dà `cavBits` di gtvenice.js. */
+const VVF = { a: [32.34, -55.7], b: [33.48, -21.01], L: 34.71, arc: [6.2, 12.85, 19.4, 29.3], box: [12.32568, 45.43466, 12.32715, 45.43556], fp: [[52.78,3.52],[53.14,1.65],[53.58,1.73],[55.44,-4.49],[53.66,-4.98],[53.55,-4.36],[49.11,-5.82],[47.26,0.17],[44.04,-0.57],[45.78,-6.95],[44.56,-7.28],[42.45,-7.93],[40.82,-1.39],[32.93,-2.65],[33.48,-21.01],[32.34,-55.7],[34.78,-64.5],[37.22,-63.77],[42.44,-62.3],[42.2,-61.52],[47.42,-60.06],[47.65,-60.99],[68.41,-55.43],[69.96,-55.02],[74.85,-54.42],[74.62,-53.79],[95.71,-48.23],[95.59,-47.68],[100.8,-46.22],[101.03,-46.84],[108.8,-44.79],[107.4,-39.65],[94.24,-18.33],[64.16,-26.34],[58.39,-27.9],[49.62,-30.11],[47.07,-30.84],[44.93,-18.99],[44.11,-15.72],[46.99,-14.83],[47.45,-15.92],[55.43,-13.32],[58.7,-26.02],[73.79,-21.77],[76.34,-21.04],[97.87,-15.16],[94.91,-9.26],[91.49,-3.05],[82.84,-5.96],[85.4,-14.76],[80.18,-16.15],[79.95,-15.37],[72.62,-16.87],[71.55,-11.49],[77.33,-10.33],[75.03,-4.65],[72.86,0.4],[69.64,9.35],[62.31,7.31],[61.33,5.5],[60.11,5.25],[59.66,5.71],[58.46,3.82],[54.31,6.12]] };
+// s lungo la facciata, z verso il rio (dentro è negativo) → [lng, lat]
+function vvfLL(s, z){ const c = (VVF.b[0] - VVF.a[0]) / VVF.L, d = (VVF.b[1] - VVF.a[1]) / VVF.L; return cafLL(VVF.a[0] + c * s - d * z, VVF.a[1] + d * s + c * z); }
+function vvfTick(){
+  const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || (map && map.getCenter()); if (!c) return;
+  const d = Math.hypot((c.lng - 12.3264) * 78100, (c.lat - 45.4349) * 111320);
+  if (VVF.det){ const v = P ? d < (window.GTV_Q ? 90 : 200) : map.getZoom() > 16; if (VVF.det.visible !== v){ VVF.det.visible = v; try{ map.triggerRepaint(); }catch(e){} } return; }
+  if (VVF.gl || VVF.loading || !SAL.T || !SAL.scene) return;
+  if (P ? d > Math.min(560, window.GTV_Q ? window.GTV_Q.cull : 560) : (map.getZoom() < 15 || d > 600 || !LY.d3)) return;
+  VVF.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/pompieri.glb?v=1")).then(gl => {
+    const T = SAL.T; gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; o.material = new T.MeshLambertMaterial({ color: m0.color.clone(), map: m0.map || null, vertexColors: true, side: m0.side }); if (m0.map) m0.map.anisotropy = 4; });
+    VVF.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("pompieri", e); setTimeout(() => { VVF.loading = false; }, 30000); }); }
+function vvfBuild(T, pieces){
+  const G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "vvf"), M = VVF.gl, lungo = Math.atan2(VVF.b[1] - VVF.a[1], VVF.b[0] - VVF.a[0]) * 180 / Math.PI, F = K.fr(vvfLL(0, 0), 90 - CAF.rt - lungo);
+  M.matrixAutoUpdate = false; M.matrix.copy(K.fr(cafLL(0, 0), 90 - CAF.rt)); M.matrixWorldNeedsUpdate = true; G.add(M); VVF.det = M.getObjectByName("det"); const nav = M.getObjectByName("nav"); if (nav) nav.visible = !CV_GTV;
+  // solidi: pilastri della facciata tra gli archi, setti interni coi pilastri, fianchi, passerelle; sopra i 5,35 m il corpo pieno
+  const H = { hard: 1 }; [[0, 3.65], [8.75, 10.3], [15.4, 16.85], [21.95, 26.75], [31.85, 34.7]].forEach(([a, b]) => K.lastra(F, a, b, -1.1, .15, -2, 16.9, H));
+  K.lastra(F, 0, 2.6, -13, -1.1, -2, 16.9, H); K.lastra(F, 32.7, 34.7, -13, -1.1, -2, 16.9, H); K.lastra(F, 2.6, 32.7, -13, 0, 5.35, 16.9); K.lastra(F, 0, 34.7, -13.2, -12.9, -2, 16.9);
+  [9.52, 16.12, 24.35].forEach(s => [[-1.65, -1.1], [-6.25, -5.15], [-13, -9.75]].forEach(([a, b]) => K.lastra(F, s - .32, s + .32, a, b, -2, 5.35, H)));
+  [[2.6, 3.55], [16.44, 17.37], [24.67, 25.65]].forEach(([a, b]) => K.lastra(F, a, b, -10.6, -2, -2, .055, H));
+  K.fine(new T.Group());
+  const fp = [VVF.fp.map(q => { const l = cafLL(q[0], q[1]); return salEN(SAL_O, l[0], l[1]); })], hide = [];
+  pieces.forEach(p => { const c = salPole(p.rings), r = p.rings[0]; let k = 0; r.forEach(q => { if (salInPoly(fp, q[0], q[1])) k++; }); if (salInPoly(fp, c[0], c[1]) || k > r.length * .8) hide.push(c); });
+  SAL.dbg_vvf = { nascosti: hide.length }; return { group: G, hide }; }
+SAL_SITES.push({ id: "pompieri", box: VVF.box, min: 1, pronta: () => !!VVF.gl, fp: VVF.fp.concat([VVF.fp[0]]).map(q => cafLL(q[0], q[1])), casa: [vvfLL(17, -6), vvfLL(5, -16), cafLL(38, -10), cafLL(70, -48), cafLL(90, -48), cafLL(62, -5), cafLL(68, -19)], build: (T, P) => vvfBuild(T, P) });
+/* ---------- Squero di San Trovaso in 3D, visitabile (`SQU`; dalle 3 foto di Pietro) ----------
+   Modello gtvenice/squero.glb fatto da strumenti/squero/squ.py sulla pianta vera (OpenStreetMap 138841864): cortile con le barche sui cavalletti e lo scivolo, tesa di legno aperta (ci si entra),
+   casa col camino, ala col ballatoio, casotto sull'acqua. Riferimento `squLL`: x lungo la riva verso nord-est, z verso il rio, y 0 = cortile. Inventati: passaggio col portone verso il campo, retro, disposizione degli attrezzi.
+   Nel gioco i muri sono le lastre `squ` (gli edifici della mappa lì non contano: `squBits` in gtvenice.js). */
+const SQU = { O: [45.43065 - 57.2 / 111320, 12.32655 - 51.4 / (111320 * Math.cos(45.43065 * Math.PI / 180))], a: 53.4, gl: null, on: false, loading: false };
+function squLL(x, z){ const r = SQU.a * Math.PI / 180; return [SQU.O[1] + (x * Math.cos(r) + z * Math.sin(r)) / (111320 * Math.cos(SQU.O[0] * Math.PI / 180)), SQU.O[0] + (x * Math.sin(r) - z * Math.cos(r)) / 111320]; }
+SQU.fp = [[-1.6, -28.6], [28.2, -28.6], [28.2, 2.2], [20.6, 2.2], [20.6, 0], [-1.6, 0]];
+function squTick(){
+  if (SQU.gl || SQU.loading || !SAL.T || !SAL.scene) return; const P = CV_GTV && window.CV_GTV && window.CV_GTV.pos, c = P || (map && map.getCenter()); if (!c) return;
+  const d = Math.hypot((c.lng - SQU.O[1]) * 78100, (c.lat - SQU.O[0]) * 111320); if (P ? d > Math.min(560, window.GTV_Q ? window.GTV_Q.cull : 560) : (map.getZoom() < 15 || d > 600 || !LY.d3)) return;
+  SQU.loading = true;
+  import(new URL("vendor/GLTFLoader.js", location.href).href).then(m => new m.GLTFLoader().loadAsync("gtvenice/squero.glb?v=2")).then(gl => {
+    const T = SAL.T; gl.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material; o.material = m0.name === "luce" ? new T.MeshBasicMaterial({ color: 0xfdfaf0, side: T.DoubleSide }) : new T.MeshLambertMaterial({ color: m0.color.clone(), map: m0.map || null, vertexColors: true, side: T.DoubleSide }); if (m0.map) m0.map.anisotropy = 4; });
+    SQU.gl = gl.scene; gl.scene.userData.fuso = true; try{ salTryBuild(); }catch(e){} })
+    .catch(e => { console.warn("squero", e); setTimeout(() => { SQU.loading = false; }, 30000); }); }
+function squBuild(T, pieces){
+  const G = new T.Group(), K = kit3d(T, {}, p => salEN(SAL_O, p[0], p[1]), "squ"), F = K.fr(squLL(0, 0), SQU.a), M = SQU.gl, H = { hard: 1 };
+  M.matrixAutoUpdate = false; M.matrix.copy(F); M.matrixWorldNeedsUpdate = true; G.add(M);
+  gondOrmeggia(T, G, [[F.clone().multiply(new T.Matrix4().makeTranslation(9.4, .88, -2.7)), "rosso"]]);   // gondola in lavorazione sui cavalletti
+  // muri e case piene [x0, x1, z0, z1, sotto, sopra]
+  [[-.78, -.55, -27.5, -14, -1, 3.2], [-.78, 5.8, -27.6, -27.2, -1, 3.2], [5.5, 5.72, -27.5, -14, -1, 3.2], [-.78, 1, -14.12, -13.94, -1, 3.2], [5.2, 5.72, -14.3, -13.9, -1, 3.2],   // tesa
+   [5.6, 6.7, -27.9, -23.85, -1, 4.6], [8.9, 10.3, -27.9, -23.85, -1, 4.6], [6.7, 8.9, -27.9, -23.85, 2.5, 4.6],                                                                          // passaggio verso il campo
+   [10.2, 17, -27.9, -18.95, -1, 6.2], [12.4, 14.2, -19, -17.7, -1, 9], [17, 21, -27.9, -19.4, -1, 8.3], [17, 27.7, -19.4, -11.95, -1, 5], [21, 27.7, -27.9, -19.4, -1, 5],
+   [22.2, 27.7, -12, -3.3, -1, 4.6], [21.1, 27.7, -3.3, 1.8, -1, 2.8], [20.75, 22.2, -12, -3.4, 2.5, 2.62],
+   [4.1, 14.8, -3.4, -2, 0, 1.4], [7.4, 8.8, -12.2, -6.2, 0, .95], [17.8, 19.4, -10.5, -5.1, 0, 1], [12.7, 14.1, -17.3, -7.9, 0, 1.05],                                                    // barche sui cavalletti
+   [-.5, 1.15, -21.6, -15.2, 0, .9], [1, 2.05, -23.5, -20.9, 0, .95], [2.85, 4.7, -25.8, -20, 0, 1.3], [-.35, .4, -15.1, -14.4, 0, .9], [8.85, 10.1, -23.7, -15.7, 0, .9], [20.8, 22.2, -11.9, -9, 0, .6], [20.9, 21.8, -7.7, -3.3, 0, .6]].forEach(q => K.lastra(F, ...q, H));
+  [[-1.15, .7, 1.5], [-.35, 1.25, 1.7], [.75, 1, 1.55], [2.7, 1.1, 1.75], [3.9, .9, 1.5], [-1.4, -6, 1.3], [-1.4, -10, 1.3], [5.85, -15.4, 2.7], [8, -15.4, 2.7], [10, -15.4, 2.7]].forEach(([x, z, h]) => K.lastra(F, x - .15, x + .15, z - .15, z + .15, -2, h, H));
+  K.fine(new T.Group()); SQU.on = true;
+  const fp = [SQU.fp.map(q => { const l = squLL(q[0], q[1]); return salEN(SAL_O, l[0], l[1]); })], hide = [];
+  pieces.forEach(p => { const c = salPole(p.rings), r = p.rings[0]; let k = 0; r.forEach(q => { if (salInPoly(fp, q[0], q[1])) k++; }); if (salInPoly(fp, c[0], c[1]) || k > r.length * .7) hide.push(c); });
+  SAL.dbg_squ = { nascosti: hide.length }; return { group: G, hide }; }
+{ const q = SQU.fp.map(p => squLL(p[0], p[1])), X = q.map(p => p[0]), Y = q.map(p => p[1]); SQU.box = [Math.min(...X), Math.min(...Y), Math.max(...X), Math.max(...Y)]; }
+SAL_SITES.push({ id: "squero", box: SQU.box, min: 1, pronta: () => !!SQU.gl, fp: SQU.fp.concat([SQU.fp[0]]).map(q => squLL(q[0], q[1])), casa: [squLL(2, -20), squLL(13, -24), squLL(24, -16)], build: (T, P) => squBuild(T, P) });
+/* ---------- San Pietro di Castello, cantieri e ingresso nord dell'Arsenale in 3D (dalle 5 foto di Pietro) ----------
+   Piante e altezze da OpenStreetMap, in metri da `SPC.O`: basilica 138800730 (navata 26 m, tamburo e cupola fino a 40), campanile 138802522 (46 m), ponte 173629661,
+   capannoni 138801552/138803589/138803785/138804184, torri 138803774/138800782/138803778, Torre di Porta Nuova 138804157, mura 138998975. A occhio dalle foto: facciate, finestre, gru, cabina, barche a secco, bricole. */
+const SPC = { O: [45.4348, 12.359], box: [12.3576, 45.4337, 12.3612, 45.4357], box2: [12.3574, 45.4348, 12.3613, 45.4378],
+  casa: [[60, -30], [-4, -61], [100, 35], [114, -4], [142, 9], [50, 50], [84, -11]], casa2: [[4, 134], [18, 196], [165, 308], [-92, 214]] };
+const spcEN = p => salEN(SAL_O, SPC.O[1] + p[0] / (111320 * Math.cos(SPC.O[0] * Math.PI / 180)), SPC.O[0] + p[1] / 111320);
+const spcLL = p => [SPC.O[1] + p[0] / (111320 * Math.cos(SPC.O[0] * Math.PI / 180)), SPC.O[0] + p[1] / 111320];
+function spcMats(T){ const L = (c, m) => new T.MeshLambertMaterial({ color: c, map: m || null, side: T.DoubleSide }), matt = arsTex(T, "matt"), cop = document.createElement("canvas"); cop.width = cop.height = 128;
+  { const x = cop.getContext("2d"); x.fillStyle = "#b5583a"; x.fillRect(0, 0, 128, 128); let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++){ x.fillStyle = `hsl(${12 + r() * 10},${45 + r() * 12}%,${40 + r() * 14}%)`; x.fillRect(i * 16 + 1, j * 16, 12, 15); x.fillStyle = "rgba(60,20,10,.35)"; x.fillRect(i * 16 + 13, j * 16, 3, 16); } }
+  const ct = new T.CanvasTexture(cop); ct.wrapS = ct.wrapT = T.RepeatWrapping; ct.colorSpace = T.SRGBColorSpace;
+  return { matt: L(0xffffff, matt), coppi: L(0xffffff, ct), pietra: L(0xefebe1), marmo: L(0xdedbd3), ombra: L(0xb9b4a8), muro: L(0xc98b6c), muro2: L(0xb87556), piombo: L(0xb4bbbd), piombo2: L(0x969ea1), scuro: L(0x23262a), ferro: L(0x3c4246), luce: new T.MeshBasicMaterial({ color: 0xfff0c8 }), lampv: L(0x2c5a44),
+    legno: L(0x7d5238), legno2: L(0x4a241b), palo: L(0x8a7560), bianco: L(0xeeeeea), grigio: L(0xb3b1ab), verde: L(0x4d7a78), verdeg: L(0x3a8a68), blu: L(0x1c2f78), giallo: L(0xd9a93c), rosso: L(0xb3261e), masegni: L(0xb9b4ab), erba: L(0x5e8a45) }; }
+// tetto a due falde col colmo lungo z (asse "z") o lungo x, con i timpani del colore del muro
+function spcTetto(T, K, F, x0, x1, z0, z1, y, h, muro, asse){ let Q = F, a0 = x0, a1 = x1, b0 = z0, b1 = z1;
+  if (asse === "x"){ Q = F.clone().multiply(new T.Matrix4().makeRotationY(Math.PI / 2)); a0 = -z1; a1 = -z0; b0 = x0; b1 = x1; }
+  const c = (a0 + a1) / 2, g = .35, w = (a1 - a0) / 2, k = h / w, s = new T.Shape(); s.moveTo(a0, 0); s.lineTo(a1, 0); s.lineTo(c, h); s.lineTo(a0, 0);
+  K.add(muro, Q, new T.ExtrudeGeometry(s, { depth: b1 - b0, bevelEnabled: false }).translate(0, y, b0));
+  K.box("coppi", Q, a0 - g, c, y - g * k + .02, y - g * k + .26, b0 - g, b1 + g, y + h + .02, y + h + .26); K.box("coppi", Q, c, a1 + g, y + h + .02, y + h + .26, b0 - g, b1 + g, y - g * k + .02, y - g * k + .26); }
+function spcBuild(T, pieces){
+  const G = new T.Group(), M = spcMats(T), K = kit3d(T, M, spcEN, "spc"), { fr, add, box, cyl, ball, lastra, arco, fin } = K, tr = (F, x, y, z, ry) => F.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)).multiply(new T.Matrix4().makeRotationY(ry || 0));
+  const tri = (m, F, x0, x1, xc, y, h, z0, d) => { const s = new T.Shape(); s.moveTo(x0, 0); s.lineTo(x1, 0); s.lineTo(xc, h); s.lineTo(x0, 0); add(m, F, new T.ExtrudeGeometry(s, { depth: d, bevelEnabled: false }).translate(0, y, z0)); };
+  // finestra termale: mezzaluna scura con la cornice e due montanti
+  const terme = (F, y, r) => { const half = (m, q, z) => { const s = new T.Shape(); s.absarc(0, 0, q, 0, Math.PI, false); s.lineTo(q, 0); add(m, F, new T.ExtrudeGeometry(s, { depth: .1, bevelEnabled: false, curveSegments: 18 }).translate(0, y, z)); };
+    half("pietra", r + .32, .02); box("pietra", F, -r - .45, r + .45, y - .3, y, .02, .2); half("scuro", r, .08); [-1, 1].forEach(s => box("pietra", F, s * r * .36 - .12, s * r * .36 + .12, y, y + r * .92, .15, .24)); for (let i = -3; i <= 3; i++) if (Math.abs(i) !== 1) box("ferro", F, i * r / 4 - .03, i * r / 4 + .03, y, y + r * Math.sqrt(1 - i * i / 16) - .05, .15, .2); box("ferro", F, -r * .9, r * .9, y + r * .4, y + r * .4 + .05, .15, .2); };
+  // 1) basilica: x verso destra guardando la facciata dal campo, z verso il campo
+  { const F = fr([39.64, -15.47], -116.64), HN = 21.5;
+    box("muro", F, -8.2, 8.2, 0, HN, -58, -.3); spcTetto(T, K, F, -8.2, 8.2, -58, -.3, HN, 3.6, "muro"); box("pietra", F, -8.45, 8.45, HN - .5, HN, -58, -.2);
+    [-1, 1].forEach(s => { const a = Math.min(s * 8.2, s * 16.8), b = Math.max(s * 8.2, s * 16.8); box("muro", F, a, b, 0, 11.6, -55.4, -.3); box("coppi", F, a - (s < 0 ? .4 : 0), b + (s > 0 ? .4 : 0), s < 0 ? 11.5 : 15.3, s < 0 ? 11.8 : 15.6, -55.6, -.2, s < 0 ? 15.3 : 11.5, s < 0 ? 15.6 : 11.8); box("pietra", F, Math.min(s * 16.8, s * 17), Math.max(s * 16.8, s * 17), 11.1, 11.5, -55.5, 0);
+      const Q = z => tr(F, s * 8.2, 0, z, s * Math.PI / 2); [-6, -13.6, -21.2, -50.5].forEach(z => terme(Q(z), 16.6, 2.5)); const Q2 = z => tr(F, s * 16.8, 0, z, s * Math.PI / 2); if (s > 0) [-7, -14, -21, -50].forEach(z => fin(Q2(z), 0, 6.4, 1.3, 2.4, .02)); else [-6, -13, -20, -50].forEach(z => fin(Q2(z), 0, 6.4, 1.3, 2.4, .02));
+      box("muro", F, a, b, 0, HN - 1, -44, -28.2); terme(tr(F, s * 16.8, 0, -36.1, s * Math.PI / 2), 13.4, 4.4); box("pietra", F, Math.min(s * 16.8, s * 17.05), Math.max(s * 16.8, s * 17.05), 11.7, 12.1, -44.1, -28.1); });
+    spcTetto(T, K, F, -16.8, 16.8, -44, -28.2, HN - 1, 3.4, "muro", "x"); box("pietra", F, -17, 17, HN - 1.4, HN - 1, -44.2, -28);
+    // tamburo con le finestre, cupola a spicchi di piombo, lanterna, croce
+    const zc = -36.2; cyl("muro", F, .2, zc, 20, 25.4, 8.1, 8.1, 40); cyl("pietra", F, .2, zc, 25.2, 25.9, 8.3, 8.6, 40); for (let i = 0; i < 8; i++) fin(tr(F, .2, 0, zc, i * Math.PI / 4 + Math.PI / 8), 0, 22.8, 1.1, 1.7, 8);
+    { const P = []; for (let i = 0; i <= 16; i++){ const t = i / 16 * 1.45; P.push(new T.Vector2(Math.cos(t) * 8.1, 25.9 + 8.6 * Math.sin(t))); } add("piombo", F, new T.LatheGeometry(P, 40).translate(.2, 0, zc)); for (let i = 0; i < 32; i++){ const Q = []; for (let j = 0; j <= 9; j++){ const k = j / 9 * 1.42; Q.push(new T.Vector3(Math.cos(k) * 8.12, 25.9 + 8.62 * Math.sin(k), 0)); } add("piombo2", tr(F, .2, 0, zc, i / 32 * Math.PI * 2), new T.TubeGeometry(new T.CatmullRomCurve3(Q), 12, .09, 4, false)); } }
+    cyl("pietra", F, .2, zc, 34.2, 34.8, 1.7, 1.6, 16); cyl("scuro", F, .2, zc, 34.8, 37.2, .95, .95, 10); for (let i = 0; i < 8; i++){ const a = i / 8 * 6.283; cyl("pietra", F, .2 + Math.sin(a) * 1.2, zc + Math.cos(a) * 1.2, 34.8, 37.2, .16, .14, 6); } cyl("pietra", F, .2, zc, 37.2, 37.6, 1.6, 1.5, 16); add("piombo", F, new T.SphereGeometry(1.35, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 1.2, 1).translate(.2, 37.6, zc)); ball("giallo", F, .2, 39.5, zc, .25, .25, .25); cyl("ferro", F, .2, zc, 39.6, 41.3, .05, .05, 5); box("ferro", F, -.25, .65, 40.5, 40.6, zc - .04, zc + .04);
+    // abside e sagrestia
+    cyl("muro", F, .3, -58.2, 0, 19, 8.2, 8.2, 30); cyl("pietra", F, .3, -58.2, 18.6, 19.1, 8.4, 8.5, 30); cyl("coppi", F, .3, -58.2, 19.1, 22, 8.7, .4, 30); [150, 210].forEach(a => fin(tr(F, .3, 0, -58.2, a * Math.PI / 180), 0, 11, 1.4, 3.4, 8.1));
+    box("muro2", F, -23.3, -16.8, 0, 10, -40.5, -24.4); spcTetto(T, K, F, -23.3, -16.8, -40.5, -24.4, 10, 1.6, "muro2"); [-27, -31, -35, -39].forEach(z => { fin(tr(F, -23.3, 0, z, -Math.PI / 2), 0, 2, 1, 1.5, .02); fin(tr(F, -23.3, 0, z, -Math.PI / 2), 0, 6.4, 1, 1.5, .02); });
+    // facciata bianca: quattro semicolonne giganti su piedistalli col timpano, ali basse coi mezzi timpani, portale
+    box("pietra", F, -16.8, 16.8, 0, 10.9, -.4, .25); box("pietra", F, -8.6, 8.6, 0, 19.4, -.4, .45); box("marmo", F, -17, 17, 0, 1.6, -.3, .5);
+    [-7.4, -4.1, 4.1, 7.4].forEach(x => { box("pietra", F, x - .95, x + .95, 0, 2.6, .3, 1.75); box("marmo", F, x - 1.1, x + 1.1, 2.6, 2.95, .3, 1.9); cyl("pietra", F, x, .85, 2.95, 3.4, .95, .82, 18); cyl("marmo", F, x, .85, 3.4, 16.2, .8, .66, 18); cyl("pietra", F, x, .85, 16.1, 17.2, .66, 1, 12); for (let i = 0; i < 8; i++){ const a = i / 8 * 6.283; ball("ombra", F, x + Math.sin(a) * .82, 16.6 + (i % 2) * .25, .85 + Math.cos(a) * .82, .16, .24, .16); } box("pietra", F, x - 1.05, x + 1.05, 17.2, 17.45, .3, 1.85); });
+    box("pietra", F, -8.8, 8.8, 17.45, 18.2, -.3, 1.7); box("marmo", F, -8.75, 8.75, 18.2, 18.9, -.3, 1.6); box("pietra", F, -9.2, 9.2, 18.9, 19.4, -.3, 2.2); for (let x = -8.7; x <= 8.7; x += .62) box("pietra", F, x - .16, x + .16, 18.68, 18.9, 1.6, 2);
+    tri("marmo", F, -8.6, 8.6, 0, 19.4, 3.7, -.3, 1.7); [-1, 1].forEach(s => { box("pietra", F, s < 0 ? -9.4 : 0, s < 0 ? 0 : 9.4, s < 0 ? 19.3 : 23.3, s < 0 ? 19.8 : 23.8, -.4, 2.3, s < 0 ? 23.3 : 19.3, s < 0 ? 23.8 : 19.8); });
+    [-1, 1].forEach(s => { const a = Math.min(s * 8.6, s * 17), b = Math.max(s * 8.6, s * 17); [9.8, 15.7].forEach(x => { box("marmo", F, s * x - .6, s * x + .6, 1.6, 9, .25, .6); box("pietra", F, s * x - .75, s * x + .75, 9, 9.7, .25, .75); }); box("pietra", F, a, b, 9.7, 10.9, -.3, .75); box("pietra", F, a, b, 10.9, 11.2, -.3, 1.05);
+      tri("pietra", F, a, b, s * 8.6, 11.2, 3.6, -.3, .75); box("marmo", F, a - (s < 0 ? .3 : 0), b + (s > 0 ? .3 : 0), s < 0 ? 11.2 : 14.8, s < 0 ? 11.55 : 15.15, -.4, 1.05, s < 0 ? 14.8 : 11.2, s < 0 ? 15.15 : 11.55); box("scuro", F, s * 12.7 - .95, s * 12.7 + .95, .5, 4.6, .3, .34); box("marmo", F, s * 12.7 - 1.25, s * 12.7 + 1.25, 4.6, 5, .25, .7); tri("marmo", F, s * 12.7 - 1.4, s * 12.7 + 1.4, s * 12.7, 5, .75, .25, .4); box("marmo", F, s * 12.7 - 1.2, s * 12.7 + 1.2, 6.4, 8.2, .25, .34);
+      fin(F, s * 5.75, 5, 1.1, 2.6, .42, "ombra"); box("marmo", F, s * 5.75 - .8, s * 5.75 + .8, 10.4, 13.4, .45, .55); });
+    box("marmo", F, -2.35, 2.35, .4, 8, .4, .75); box("scuro", F, -1.55, 1.55, .5, 7, .7, .8); box("legno2", F, -1.5, 1.5, .5, 6.95, .78, .84); box("pietra", F, -.05, .05, .5, 6.95, .84, .88); box("pietra", F, -2.8, 2.8, 8, 8.5, .4, 1.3); tri("pietra", F, -2.8, 2.8, 0, 8.5, 1.3, .4, .8); box("ombra", F, -2.2, 2.2, 10.8, 14, .45, .55);
+    for (let i = 0; i < 4; i++){ const y = .56 - i * .14, z = 2.2 + i * .42; box(i % 2 ? "marmo" : "pietra", F, -9.6 - i * .4, 9.6 + i * .4, -.1, y, .2, z); lastra(F, -9.6 - i * .4, 9.6 + i * .4, i ? z - .42 : .4, z, -.4, y, { br: "spc" }); }
+    lastra(F, -17, 17, -55.6, .4, -.5, 11.5, {}); }
+  // 2) campanile bianco in pietra d'Istria, un po' inclinato come il vero: tre arcate per lato, tamburo ottagonale
+  { const F = fr([-3.95, -61.2], -24.2).multiply(new T.Matrix4().makeRotationZ(-.012)), a = 3.75; box("marmo", F, -a - .35, a + .35, 0, 2.2, -a - .35, a + .35); box("pietra", F, -a, a, 2.2, 28.4, -a, a);
+    for (let y = 3; y < 28; y += .62) box("ombra", F, -a - .012, a + .012, y, y + .045, -a - .012, a + .012); [9.5, 18.5].forEach(y => box("marmo", F, -a - .16, a + .16, y, y + .45, -a - .16, a + .16)); box("marmo", F, -a - .45, a + .45, 28.2, 28.9, -a - .45, a + .45);
+    [-1, 1].forEach(p => [-1, 1].forEach(q => box("pietra", F, p * (a - .35) - .4, p * (a - .35) + .4, 28.9, 36, q * (a - .35) - .4, q * (a - .35) + .4))); box("scuro", F, -a + .7, a - .7, 28.9, 35.8, -a + .7, a - .7);
+    for (let i = 0; i < 4; i++){ const Q = tr(F, 0, 0, 0, i * Math.PI / 2); box("pietra", Q, -a, a, 28.9, 30.2, a - .55, a - .05); box("pietra", Q, -a, a, 34.8, 36, a - .55, a - .05); [-1.15, 1.15].forEach(x => cyl("marmo", Q, x, a - .3, 30.2, 34, .26, .24, 10)); [-2.25, 0, 2.25].forEach(x => { for (let k = 0; k < 7; k++){ const t = (k + .5) / 7 * Math.PI; box("pietra", Q, x + Math.cos(t) * 1.02 - .22, x + Math.cos(t) * 1.02 + .22, 34 + Math.sin(t) * .8 - .12, 34.9, a - .52, a - .08); } }); [4.5, 13, 22].forEach(y => box("scuro", Q, -.25, .25, y, y + 1.5, a - .02, a + .02)); }
+    box("marmo", F, -a - .5, a + .5, 36, 36.8, -a - .5, a + .5); const ot = (m, y0, y1, r0, r1) => add(m, F, new T.CylinderGeometry(r1, r0, y1 - y0, 8).rotateY(Math.PI / 8).translate(0, (y0 + y1) / 2, 0)); ot("marmo", 36.8, 37.6, 3.5, 3.4); ot("pietra", 37.6, 42.6, 3, 2.95); ot("marmo", 42.6, 43.2, 3.35, 3.45); ot("pietra", 43.2, 44.9, 2.7, 2.6); ot("piombo", 44.9, 46, 2.7, .5); for (let i = 0; i < 8; i++) fin(tr(F, 0, 0, 0, i * Math.PI / 4), 0, 39.2, .7, 1.8, 2.75, "scuro"); cyl("ferro", F, 0, 0, 46, 48, .06, .05, 5); box("ferro", F, -.5, .5, 47.2, 47.3, -.04, .04); lastra(F, -a - .35, a + .35, -a - .35, a + .35, -.5, 36.8, {}); }
+  // 3) campo: vialetti in pietra sull'erba, pozzo, panchine e lampioni
+  { const U = fr([0, 0], 0), via = (P, w) => { for (let i = 1; i < P.length; i++){ const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), Q = fr(a, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI); box("masegni", Q, -w / 2 * .5, l + w / 2 * .5, 0, .035 + i * .002, -w / 2, w / 2); box("pietra", Q, 0, l, 0, .05, -w / 2 - .12, -w / 2); box("pietra", Q, 0, l, 0, .05, w / 2, w / 2 + .12); } };
+    via([[-26, -42], [-20, -37], [36.5, -14.8]], 3); via([[-26, -42.5], [19.5, -47]], 2.4); via([[3, 2.5], [36.5, -14.2]], 2.4); via([[42, -3], [36.5, -14.5], [20, -47.5], [13, -60.5]], 3.4); via([[-24, -44], [-11, -67]], 2.4);
+    cyl("pietra", U, 6, 32, 0, .16, 1.9, 1.9, 8); cyl("marmo", U, 6, 32, .16, 1.05, .85, .95, 10); cyl("ferro", U, 6, 32, 1.05, 1.12, .8, .8, 10); lastra(U, 5.1, 6.9, 31.1, 32.9, -.2, 1.1, {});
+    [[-8, -27, 24], [10, -20, 24], [2, -48.5, -5], [22, -34, 63], [26, -4, -27]].forEach(([e, n, a]) => { const Q = fr([e, n], a); [0, .16, .32].forEach(z => box("rosso", Q, -.9, .9, .44, .49, z - .22, z - .1)); [.62, .78].forEach(y => box("rosso", Q, -.9, .9, y, y + .1, -.3, -.26)); [-.7, .7].forEach(x => box("ferro", Q, x - .03, x + .03, 0, .85, -.28, .2)); });
+    [[-18, -33], [8, -23], [30, -24], [14, -54], [4, -2], [-20, -52]].forEach(([e, n]) => { cyl("pietra", U, e, -n, 0, .3, .3, .28, 8); cyl("lampv", U, e, -n, .3, 4, .09, .055, 8); cyl("luce", U, e, -n, 4, 4.5, .12, .21, 6); cyl("lampv", U, e, -n, 4.5, 4.8, .27, .03, 6); lastra(U, e - .2, e + .2, -n - .2, -n + .2, -.3, 4, {}); }); }
+  // 4) ponte San Pietro: lungo, di ferro col piano di legno, due pile in acqua
+  { const F = fr([-56.6, -34.9], -15.35), H = 28.6, W = 1.7, top = x => .3 + 2.7 * (1 - Math.pow(x / H, 2)), n = 40, d = 2 * H / n; for (let i = 0; i < n; i++){ const a = -H + i * d, b = a + d, ya = top(a), yb = top(b), s = (m, d0, d1, z0, z1) => box(m, F, a, b + .01, ya + d0, ya + d1, z0, z1, yb + d0, yb + d1); s("legno", -.12, 0, -W, W); [-1, 1].forEach(q => { const z = q * W; s("ferro", -.75, -.05, z - .09, z + .09); s("ferro", 1, 1.07, z - .05, z + .05); s("ferro", .5, .54, z - .02, z + .02); box("ferro", F, a - .03, a + .03, ya - .1, ya + 1.05, z - .03, z + .03); box("ferro", F, a + d / 2 - .015, a + d / 2 + .015, (ya + yb) / 2, (ya + yb) / 2 + 1, z - .015, z + .015); lastra(F, a, b, z - .08, z + .08, Math.min(ya, yb) - .7, Math.max(ya, yb) + 1.05, {}); }); lastra(F, a - .02, b + .02, -W, W, (ya + yb) / 2 - .75, (ya + yb) / 2, { br: "spc" }); }
+    [-10, 10].forEach(x => { [-1.3, 1.3].forEach(z => cyl("pietra", F, x, z, -2, top(x) - .7, .42, .38, 12)); box("ferro", F, x - .25, x + .25, top(x) - .95, top(x) - .7, -1.9, 1.9); lastra(F, x - .45, x + .45, -1.7, 1.7, -2, top(x) - .8, { hard: true }); }); [-1, 1].forEach(s => box("pietra", F, Math.min(s * H, s * (H + 1.6)), Math.max(s * H, s * (H + 1.6)), -1, .3, -2.1, 2.1)); }
+  // 5) cantieri lungo il canale: tre capannoni col timpano verso l'acqua, capannone aperto, gru blu, gru a torre verde, cabina, barche a secco
+  const HA = fr([41.9, 65], 206.2), barca = (F, x, z, y, L, m, r) => { const Q = tr(F, x, y, z, r || 0), s = new T.Shape(); s.moveTo(-L / 2, -.95); s.lineTo(L * .18, -1); s.quadraticCurveTo(L * .42, -.7, L / 2, 0); s.quadraticCurveTo(L * .42, .7, L * .18, 1); s.lineTo(-L / 2, .95); s.lineTo(-L / 2, -.95);
+      const g = new T.ExtrudeGeometry(s, { depth: 1, steps: 4, bevelEnabled: false, curveSegments: 6 }).rotateX(-Math.PI / 2), P = g.attributes.position; for (let i = 0; i < P.count; i++){ const t = P.getY(i); P.setXYZ(i, P.getX(i) * (.86 + .14 * t), .55 + t, P.getZ(i) * (.35 + .65 * Math.sqrt(Math.max(0, t)))); } g.computeVertexNormals(); add(m, Q, g); box("bianco", Q, -L * .1, L * .22, 1.5, 2.05, -.55, .55); box("scuro", Q, L * .1, L * .23, 1.65, 2, -.5, .5); [-1, 1].forEach(k => { box("ferro", Q, -L * .3, L * .35, .4, .5, k * .5 - .05, k * .5 + .05); add("scuro", Q, new T.CylinderGeometry(.3, .3, .2, 12).rotateX(Math.PI / 2).translate(-L * .12, .3, k * .85)); }); lastra(Q, -L / 2, L / 2, -1, 1, -.2, 1.6, {}); };
+  { const cap = (x, w, h, r, muro, f) => { box(muro, HA, x - w / 2, x + w / 2, 0, h, -35.5, 0); spcTetto(T, K, HA, x - w / 2, x + w / 2, -35.5, 0, h, r, muro); f(tr(HA, x, 0, 0, 0)); lastra(HA, x - w / 2, x + w / 2, -35.5, 0, -.5, h, {}); };
+    cap(10.7, 10.4, 4.9, 3, "matt", Q => { box("grigio", Q, -1.9, 1.9, 0, 3.6, .02, .1); for (let i = -3; i <= 3; i++) box("ferro", Q, i * .6 - .02, i * .6 + .02, 0, 3.6, .1, .13); box("bianco", Q, -5.1, -3, 0, 4, .02, .06); box("bianco", Q, 3, 5.1, 0, 4, .02, .06); const m = new T.Mesh(new T.PlaneGeometry(6.4, 1.25), new T.MeshLambertMaterial({ map: stzText(T, "CANTIERI S. PIETRO", "#d9d7cf", "#3a3a3a", 640, 125, "700 58px Arial") })); m.applyMatrix4(tr(Q, 0, 4.7, .12)); G.add(m); });
+    cap(.1, 10.4, 6.2, 2.8, "grigio", Q => { box("scuro", Q, -2.4, 1.6, 0, 3.4, .02, .1); fin(Q, 1.6, 5, 1.6, 1.5, .02); box("verdeg", Q, -1.6, 1.6, 7, 7.35, .02, .1); for (let i = 0; i < 12; i++) box("ferro", Q, -5 + i * .24, -4.76 + i * .24, i * .32, i * .32 + .06, .2, 1.1); [.2, 1.1].forEach(z => box("ferro", Q, -5, -2.1, .85, .93, z - .03, z + .03, 4.6, 4.68)); });
+    cap(-10.5, 10.4, 5, 2.4, "bianco", Q => { [-1, 1].forEach(s => box("verde", Q, s < 0 ? -3.6 : .1, s < 0 ? -.1 : 3.6, 0, 4.2, .02, .1)); box("bianco", Q, .8, 2.6, 2, 3.1, .1, .13); box("matt", Q, -5.15, 5.15, 0, .9, .02, .05); box("blu", Q, -4.9, -4, 1.4, 2.6, .05, .1); });
+    { const R = [[49.8, 31.4], [77.2, 34], [76.8, 32.1], [60.9, 24.7], [43.8, 15.6], [33.1, 23.7], [36.2, 25.2], [49.8, 31.4]].map(spcEN); salBlock(T, G, [R], 4.6, "_x", { _x: M.matt, cornice: M.pietra, roof: M.coppi }); }
+    // capannone lungo aperto verso l'acqua coi pannelli gialli
+    const HB = fr([95.3, 43.1], 190.6); box("bianco", HB, -14.2, 13.9, 0, 4.4, -15, -14.7); box("bianco", HB, -14.2, -13.9, 0, 4.4, -15, 0); box("bianco", HB, 13.6, 13.9, 0, 4.4, -15, 0); box("scuro", HB, -13.9, 13.6, .05, 4.3, -9, -8.9); for (let i = 0; i <= 6; i++) box("legno", HB, -14 + i * 4.6, -13.75 + i * 4.6, 0, 4.4, -.25, 0); [-4, 0, 3].forEach(i => box("giallo", HB, i * 3.1 - 1.3, i * 3.1 + 1.3, 2.2, 4.2, -.2, -.1)); spcTetto(T, K, HB, -14.2, 13.9, -15, 0, 4.4, 2, "bianco", "x"); lastra(HB, -14.2, 13.9, -15, -.2, -.5, 4.4, {});
+    // officina e rimessa
+    [[fr([106.9, -1.6], 242.9), 9.4, 15, 4.6, 2, "matt"], [fr([137.6, 19], 209.8), 10.3, 20, 4.4, 2, "bianco"]].forEach(([F, w, d, h, r, m]) => { box(m, F, -w, w, 0, h, -d, 0); spcTetto(T, K, F, -w, w, -d, 0, h, r, m, "x"); [-.55, .1, .6].forEach((k, i) => box(i === 1 ? "verde" : "grigio", F, k * w - 1.5, k * w + 1.5, 0, 3.3, .02, .1)); });
+    // gru blu a bandiera: colonna, cabina motori, braccio col paranco e il telaio delle fasce
+    const gruBlu = (F, x, z, ry, L) => { const Q = tr(F, x, 0, z, ry); cyl("grigio", Q, 0, 0, 0, .5, 1.3, 1.3, 16); cyl("blu", Q, 0, 0, .5, 9.6, .72, .62, 18); cyl("blu", Q, 0, 0, 9.4, 10, 1.2, 1.2, 18); box("blu", Q, -3.4, 2, 10, 11.5, -1, 1); box("ferro", Q, -3.4, 2, 12.4, 12.46, -1, -.94); box("ferro", Q, -3.4, 2, 12.4, 12.46, .94, 1); [-3.4, -1.6, .2, 1.9].forEach(X => [-1, 1].forEach(s => box("ferro", Q, X, X + .05, 11.5, 12.45, s * .97 - .03, s * .97 + .03))); box("blu", Q, 2, L, 10.1, 11.2, -.38, .38, 9.9, 10.5); box("bianco", Q, -3, -.6, 10.4, 11.1, 1, 1.03);
+      const X = L * .82; box("giallo", Q, X - .5, X + .5, 9.5, 10.1, -.5, .5); [-.1, .1].forEach(k => cyl("scuro", Q, X + k, 0, 5.4, 9.6, .025, .025, 4)); ball("giallo", Q, X, 5.3, 0, .28, .36, .28); [-1.1, 1.1].forEach(k => { box("ferro", Q, X - 1.6, X + 1.6, 4.6, 4.72, k - .06, k + .06); box("ferro", Q, X + k * 1.4 - .06, X + k * 1.4 + .06, 4.6, 4.72, -1.1, 1.1); }); [-1, 1].forEach(a => [-1, 1].forEach(b => { for (let i = 0; i < 5; i++) box("scuro", Q, X + a * (.1 + i * .28) - .03, X + a * (.1 + i * .28) + .03, 5.1 - i * .09, 5.2 - i * .09, b * (.1 + i * .2) - .03, b * (.1 + i * .2) + .03); })); for (let y = .6; y < 9.4; y += .4) box("ferro", Q, -.95, -.72, y, y + .04, -.25, .25); lastra(Q, -.8, .8, -.8, .8, -.5, 9.8, {}); };
+    gruBlu(HA, 13, 5, -1.1, 9.5); gruBlu(HB, 3, 6, -.4, 8.5);
+    // gru a torre verde
+    { const F = fr([121, 28], 20), tral = (m, x0, x1, y0, y1, z, p) => { for (let x = x0; x < x1 - .01; x += p) box(m, F, x, x + p, y0, y0 + .1, z - .05, z + .05, y1 - .1, y1); }; [-.7, .7].forEach(x => [-.7, .7].forEach(z => box("verdeg", F, x - .08, x + .08, 0, 27, z - .08, z + .08))); for (let y = 0; y < 27; y += 1.5) [-1, 1].forEach(s => { box("verdeg", F, -.7, .7, y, y + .08, s * .7 - .04, s * .7 + .04, y + 1.5, y + 1.58); const Q = tr(F, 0, 0, 0, Math.PI / 2); box("verdeg", Q, -.7, .7, y, y + .08, s * .7 - .04, s * .7 + .04, y + 1.5, y + 1.58); }); box("verdeg", F, -1, 1, 27, 28.4, -1, 1); cyl("verdeg", F, 0, 0, 28.4, 33, .25, .1, 6); [-.5, .5].forEach(z => { box("grigio", F, -9, 26, 28.4, 28.52, z - .06, z + .06); tral("grigio", 1, 26, 28.4, 29.6, z / 2, 1.25); }); box("grigio", F, 1, 26, 29.6, 29.72, -.06, .06); box("masegni", F, -9, -6.8, 26.6, 28.4, -.8, .8); box("scuro", F, 0, 20, 32.8, 32.85, -.02, .02, 29.7, 29.75); box("scuro", F, -8, 0, 28.5, 28.55, -.02, .02, 32.8, 32.85); box("masegni", F, -2, 2, 0, .8, -2, 2); lastra(F, -2, 2, -2, 2, -.5, .8, {}); lastra(F, -.8, .8, -.8, .8, -.5, 27, {}); }
+    // cabina di legno bruno col distributore, barche sui carrelli, taniche
+    { const F = tr(HA, 1, 0, 9.5, 0); box("legno2", F, -2.4, 2.4, 0, 2.5, -1.6, 1.2); box("scuro", F, -2.8, 2.8, 2.5, 2.72, -2, 1.7); box("bianco", F, -1.5, 1.2, 1.1, 2, 1.2, 1.24); lastra(F, -2.4, 2.4, -1.6, 1.2, -.4, 2.6, {}); [3.4, 4.4].forEach(x => { box("bianco", F, x - .3, x + .3, 0, 1.6, .2, .7); box("blu", F, x - .3, x + .3, 1.6, 1.95, .2, .7); lastra(F, x - .3, x + .3, .2, .7, -.3, 1.9, {}); }); }
+    barca(HA, -8.5, 3.6, 0, 6.2, "bianco", .12); barca(HA, -1.4, 3.4, 0, 6.6, "bianco", -.1); barca(HB, -7, 4, 0, 5.8, "blu", 2.9); barca(HB, 9.5, 4.2, 0, 6.4, "rosso", .3); barca(fr([90, 60], 100), 0, 0, 0, 6, "verde", 0);
+    const U = fr([0, 0], 0); [[14, 50], [18, 62], [27, 73], [37, 81], [49, 91], [63, 91], [74, 85], [84, 76], [97, 72], [110, 63], [123, 58]].forEach(([e, n], i) => { const h = 2.4 + (i * 7 % 5) * .22; cyl(i % 4 === 2 ? "verde" : "palo", U, e, -n, -2.5, h, .24, .2, 9); cyl("scuro", U, e, -n, h, h + .12, .21, .12, 9); lastra(U, e - .25, e + .25, -n - .25, -n + .25, -2.5, h, { hard: true, climb: "pole" }); }); }
+  K.fine(G);
+  const pt = SPC.casa.map(spcEN), hide = []; pieces.forEach(p => { const c = salPole(p.rings), q = salCtrR(p.rings[0]); if (pt.some(k => salInPoly(p.rings, k[0], k[1])) || Math.hypot(q[0] - pt[0][0], q[1] - pt[0][1]) < 38 || Math.hypot(q[0] - pt[1][0], q[1] - pt[1][1]) < 6) hide.push(c); });
+  SAL.dbg_spc = { lastre: K.sl.length, nascosti: hide.length }; return { group: G, hide };
+}
+SAL_SITES.push({ id: "sanpietro", box: SPC.box, min: 4, casa: SPC.casa.map(spcLL), build: (T, P) => spcBuild(T, P) });
+/* ingresso nord dell'Arsenale (Porta Nuova): due torri esagonali coi merli, mura di mattoni, torretta tonda sullo spigolo, Torre di Porta Nuova */
+function spnBuild(T, pieces){
+  const G = new T.Group(), M = spcMats(T), K = kit3d(T, M, spcEN, "spn"), { fr, add, box, cyl, lastra, arco, fin } = K, tr = (F, x, y, z, ry) => F.clone().multiply(new T.Matrix4().makeTranslation(x, y, z)).multiply(new T.Matrix4().makeRotationY(ry || 0));
+  const torre = (c, a0) => { const F = fr(c, a0), esa = (m, y0, y1, r0, r1) => add(m, F, new T.CylinderGeometry(r1, r0, y1 - y0, 6).translate(0, (y0 + y1) / 2, 0)), R = 4.7, r = 3.3, corona = (q, y) => { for (let i = 0; i < 6; i++){ const Q = tr(F, 0, 0, 0, i * Math.PI / 3 + Math.PI / 6), ap = q * Math.cos(Math.PI / 6), n = Math.round(q / .8); for (let k = 0; k < n; k++){ const x = ((k + .5) / n - .5) * q; box("matt", Q, x - .28, x + .28, y, y + .85, ap - .4, ap); } } };
+    esa("matt", 0, 10.6, R, R); esa("pietra", -.5, 1, R + .15, R + .12); esa("pietra", 7, 7.2, R + .06, R + .06); esa("matt", 10.6, 11.4, R + .1, R + .75); esa("matt", 11.4, 12.2, R + .75, R + .75); esa("pietra", 11.3, 11.45, R + .82, R + .82); corona(R + .75, 12.2); esa("matt", 11.8, 17.2, r, r); esa("pietra", 16.6, 16.85, r + .1, r + .1); esa("matt", 17.2, 17.9, r + .1, r + .45); corona(r + .45, 17.9);
+    for (let i = 0; i < 6; i++){ const V = tr(F, 0, 0, 0, i * Math.PI / 3); for (let y = 1; y < 10.4; y += .5) box("pietra", V, -(y % 1 ? .42 : .6), y % 1 ? .42 : .6, y, y + .46, R - .42, R + .05); const Q = tr(F, 0, 0, 0, i * Math.PI / 3 + Math.PI / 6), ap = R * Math.cos(Math.PI / 6), ap2 = r * Math.cos(Math.PI / 6); add("pietra", Q, arco(1.5, 2.6, .1).translate(0, 3.2, ap)); add("scuro", Q, arco(.95, 2.1, .14).translate(0, 3.4, ap)); add("pietra", Q, new T.CylinderGeometry(.72, .72, .12, 20).rotateX(Math.PI / 2).translate(0, 8.9, ap + .04)); add("scuro", Q, new T.CylinderGeometry(.42, .42, .16, 16).rotateX(Math.PI / 2).translate(0, 8.9, ap + .05)); add("pietra", Q, arco(1.7, 3, .1).translate(0, 13, ap2)); add("scuro", Q, arco(1.15, 2.6, .14).translate(0, 13.1, ap2)); }
+    lastra(F, -4, 4, -4, 4, -.6, 12.2, { hard: true }); };
+  torre([4.2, 134.4], 10); torre([18, 196.2], 20); torre([164.5, 307.4], 35);
+  // mura: mattoni, zoccolo e cordone di pietra, merli
+  const muro = (P, H, lato) => { for (let i = 1; i < P.length; i++){ const a = P[i - 1], b = P[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), F = fr(a, Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI); box("matt", F, 0, l, -.6, H, -.4, .4); box("pietra", F, 0, l, -.6, .55, -.5, .5); box("pietra", F, 0, l, H - .95, H - .8, -.46, .46); const n = Math.round(l / 1.05); for (let k = 0; k < n; k++){ const x = (k + .5) / n * l; box("matt", F, x - .3, x + .3, H, H + .7, -.3, .3); } lastra(F, 0, l, -.45, .45, -.7, H, { hard: true }); } };
+  muro([[-69, -1], [-27.3, 64.3], [24.7, 104.9], [7.1, 131]], 7.2); muro([[22.3, 197.6], [41.2, 209.6]], 7.2); muro([[72.6, 233.6], [81, 239.8]], 6.4); muro([[102, 255.6], [108.6, 260.6]], 6.4); muro([[141.4, 285.4], [161, 300]], 6.4);
+  { const F = fr([24.7, 104.9], 80); for (let y = 0; y < 7; y += .5) box("pietra", F, -(y % 1 ? .75 : 1), y % 1 ? .75 : 1, y, y + .47, -(y % 1 ? .75 : 1), y % 1 ? .75 : 1); cyl("pietra", F, 0, 0, 7, 7.5, .8, 1.15, 16); cyl("matt", F, 0, 0, 7.5, 10.4, .95, .95, 16); cyl("pietra", F, 0, 0, 10.4, 10.7, 1.1, 1.1, 16); cyl("scuro", F, 0, 0, 10.7, 11.2, 1, .5, 16); }
+  // Torre di Porta Nuova: corpo alto di mattoni con poche finestre e il blocco scuro rientrato in cima
+  { const R = [[-99.4, 225.9], [-104.7, 208.5], [-91.7, 204.7], [-80.1, 219.7], [-99.4, 225.9]].map(spcEN), H = 21; salBlock(T, G, [R], H, "_x", { _x: M.matt, cornice: M.pietra, roof: M.masegni }); const F = fr([-98.2, 206.6], -16.3); [2, 11.5].forEach(y => [-3.2, 3.2].forEach(x => fin(F, x, y, 1.1, 1.8, .05))); box("pietra", F, -6.7, 6.7, 8, 8.25, 0, .12); box("scuro", F, -5, 5.5, H, H + 4, -13, -1.6); box("legno2", F, -5.3, 5.8, H + 4, H + 4.3, -13.3, -1.3); box("matt", F, 1, 4, H + 4.3, H + 5.6, -8, -5); }
+  K.fine(G); const pt = SPC.casa2.map(spcEN), hide = []; pieces.forEach(p => { if (pt.some(k => salInPoly(p.rings, k[0], k[1]) || Math.hypot(salCtrR(p.rings[0])[0] - k[0], salCtrR(p.rings[0])[1] - k[1]) < 6)) hide.push(salPole(p.rings)); });
+  SAL.dbg_spn = { lastre: K.sl.length, nascosti: hide.length }; return { group: G, hide };
+}
+SAL_SITES.push({ id: "portanuova", box: SPC.box2, min: 1, casa: SPC.casa2.map(spcLL), build: (T, P) => spnBuild(T, P) });
 /* ---------- Tullio Abbate Ritmo Mare (la barca di tropss, foto dicembre 2026) e Mercury 90 2 tempi ---------- */
 const mbIsRitmo = b => /abbate/i.test((b && b.bbBrand) || "") && /ritmo/i.test((b && b.model) || "");
 const mbIsMerc = b => /mercury|mariner/i.test((b && b.engBrand) || "");
@@ -18201,6 +19455,12 @@ function mbMercTex(T, back){
     band(120, 30, "#2a8fd8"); band(156, 16, "#7cc8f5"); band(176, 8, "#2a8fd8");
     x.fillStyle = "#ffffff"; x.font = "italic 900 84px Arial, Helvetica, sans-serif"; x.fillText("MERCURY", 30, 100);
   }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// Mercury Verado: MERCURY argento in salita e i cavalli in fondo
+function mbVeradoTex(T, hp){
+  const c = document.createElement("canvas"); c.width = 640; c.height = 260; const x = c.getContext("2d"); x.fillStyle = "#e9edf0"; x.font = "italic 900 92px Arial, Helvetica, sans-serif"; x.save(); x.translate(110, 150); x.rotate(-0.1); x.fillText("MERCURY", 0, 0, 470); x.restore();
+  x.font = "italic 900 70px Arial, Helvetica, sans-serif"; x.fillText(String(hp), 60, 238); x.strokeStyle = "#aab2b8"; x.lineWidth = 6; x.beginPath(); x.moveTo(220, 226); x.quadraticCurveTo(430, 224, 600, 160); x.stroke();
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 function mbScriptTex(T, txt){
@@ -18697,6 +19957,340 @@ function mbVizianello(T, b){
   return G;
 }
 
+/* =========================================================
+   Barche da lavoro e di servizio dalle 8 foto di Pietro (dic 2026):
+   - Mototopo veneziano (mbMototopo): scafo bianco e blu, doppio bottazzo d'alluminio, stiva di legno, tuga col posto di guida, timone blu esterno
+   - Tullio Abbate della Guardia di Finanza (mbFinanza): scafo grigio azzurro, bottazzo nero, parabrezza fumé, Mercury Verado 275
+   - Barca della spazzatura (mbSpazzatura): scafo verde tondo coi bottazzi neri, cassone coi coperchi, gruetta, cabina bianca
+   Misure stimate dalle foto. y = 0 è il pelo dell'acqua, prua verso +x, dritta verso +z. `b.crew` = equipaggio loro (barche in giro nel gioco),
+   altrimenti a bordo c'è il tuo avatar (`noAvatar` = nessuno). Sulla barca della spazzatura niente logo dell'azienda: solo scritte e numero.
+   ========================================================= */
+const mbNome = b => ((b && b.bbBrand) || "") + " " + ((b && b.model) || "");
+const mbIsFinanza = b => /guardia di finanza/i.test(mbNome(b));
+const mbIsTopo = b => /mototopo veneziano/i.test((b && b.model) || "");
+const mbIsSpazz = b => /spazzatura/i.test((b && b.model) || "");
+const mbIsPomp = b => /vigili del fuoco/i.test((b && b.model) || "");
+const mbIsLavoro = b => mbIsPomp(b) || mbIsFinanza(b) || mbIsTopo(b) || mbIsSpazz(b);
+// colori, motore e misure di partenza scegliendo il modello in meBarca
+const mbLivrea = b => mbIsFinanza(b) ? { colorHull: "#a9bccb", colorStripe: "#15171a", engType: "Fuoribordo", engBrand: "Mercury", engModel: "Verado 275", hp: 275, loa: 7.8, beam: 2.5 }
+  : mbIsTopo(b) ? { colorHull: "#1b46b4", colorStripe: "#e9ebea", engType: "Entrobordo", engBrand: "", engModel: "", hp: 130, loa: 10.5, beam: 2.4 }
+  : mbIsSpazz(b) ? { colorHull: "#45c81f", colorStripe: "#17191b", engType: "Entrobordo", engBrand: "", engModel: "", hp: 160, loa: 13, beam: 3.1 } : null;
+const MB_TXT = {};
+// scritta su fondo trasparente (una tela per scritta, in comune tra le barche); wave = onda bianca sotto come sulle barche verdi
+function mbTxt(T, txt, font, col, w, h, wave){
+  const k = [txt, font, col, w, h].join("|"); if (MB_TXT[k]) return MB_TXT[k];
+  const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = col; x.font = font; x.textAlign = "center"; x.textBaseline = "middle";
+  x.fillText(txt, w / 2, h * (wave ? .36 : .52), w * .98);
+  if (wave){ x.strokeStyle = col; x.lineWidth = h * .055; x.lineCap = "round"; x.beginPath(); for (let i = 0; i <= 80; i++){ const u = i / 80, X = w * (.04 + .92 * u), Y = h * .82 + Math.sin(u * Math.PI * 9) * h * .06; i ? x.lineTo(X, Y) : x.moveTo(X, Y); } x.stroke(); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return MB_TXT[k] = t;
+}
+// attrezzi comuni: materiali, pezzi, scafo descritto da funzioni di t (0 poppa → 1 prua)
+function mbKit(T){
+  const env = MB.env, G = new T.Group(), K = { G, tag: "carena" };
+  const C = c => new T.Color(typeof c === "string" ? bbHex(c) : c);
+  K.C = C;
+  K.gel = (c, o) => new T.MeshPhysicalMaterial(Object.assign({ color: C(c), roughness: .25, metalness: 0, clearcoat: .8, clearcoatRoughness: .12, envMap: env, envMapIntensity: .7, side: T.DoubleSide }, o || {}));
+  K.M = (c, o) => new T.MeshStandardMaterial(Object.assign({ color: C(c), roughness: .6, metalness: .05, envMap: env, side: T.DoubleSide }, o || {}));
+  K.chrome = K.M("#eef2f5", { roughness: .1, metalness: 1 }); K.black = K.M("#141619", { roughness: .7 });
+  K.add = (geo, mat, x, y, z, P) => { const m = new T.Mesh(geo, mat); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; m.receiveShadow = true; m.userData.part = K.tag; (P || G).add(m); return m; };
+  K.box = (w, h, d, mat, x, y, z, P) => K.add(new T.BoxGeometry(w, h, d), mat, x, y, z, P);
+  K.cyl = (r0, r1, h, mat, x, y, z, P, n) => K.add(new T.CylinderGeometry(r0, r1, h, n || 14), mat, x, y, z, P);
+  K.tube = (pts, r, mat, n, close) => K.add(new T.TubeGeometry(new T.CatmullRomCurve3(pts.map(p => p.isVector3 ? p : new T.Vector3(p[0], p[1], p[2])), !!close), n || 60, r, 8, !!close), mat);
+  // superficie da righe di punti [x, y, z]; mirror = anche l'altro lato; uv per le scritte
+  K.skin = (rows, mat, mirror, uv) => { const pos = [], idx = [], U = [], n = rows[0].length;
+    (mirror ? [1, -1] : [1]).forEach(sd => { const o = pos.length / 3; rows.forEach((r, i) => r.forEach((p, j) => { pos.push(p[0], p[1], p[2] * sd); if (uv) U.push(sd > 0 ? i / (rows.length - 1) : 1 - i / (rows.length - 1), j / (n - 1)); }));
+      for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < n - 1; j++){ const a = o + i * n + j, b = a + 1, c = a + n, d = c + 1; if (sd > 0) idx.push(a, c, b, b, c, d); else idx.push(a, b, c, b, d, c); } });
+    const g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); if (uv) g.setAttribute("uv", new T.Float32BufferAttribute(U, 2)); g.setIndex(idx); g.computeVertexNormals(); return K.add(g, mat); };
+  K.quad = (a, b, c, d, mat) => K.skin([[a, b], [d, c]], mat);
+  // lastra spessa tra quattro punti
+  K.st = (t0, t1, n) => { const L = []; for (let i = 0; i <= n; i++){ const u = i / n, e0 = t0 < .02, e1 = t1 > .98, k = e0 && e1 ? .5 - .5 * Math.cos(u * Math.PI) : e0 ? 1 - Math.cos(u * Math.PI / 2) : e1 ? Math.sin(u * Math.PI / 2) : u; L.push(t0 + (t1 - t0) * k); } return L; };
+  K.hull = H => { const L = H.L, X = t => -L / 2 + L * t, sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+    H.X = X; H.sm = sm;
+    H.P = (t, y, out) => { const k = H.ky(t), s = H.ys(t), v = Math.max(0, Math.min(1, (y - k) / Math.max(.01, s - k))), w = H.hb(t), bow = sm((t - H.bow0) / (1 - H.bow0)), st = sm((H.st0 - t) / H.st0);
+      const mid = Math.pow(1 - Math.pow(1 - v, H.a || 3.2), .5), end = Math.pow(v, H.fl || .8), f = mid + (end - mid) * Math.max(bow * (H.bowV ?? 1), st * (H.stV ?? .8));
+      const r = bow * H.rake * Math.pow(1 - v, 1.2) - st * (H.rake2 || 0) * Math.pow(1 - v, 1.2);
+      return [X(t) - r + (out && t > .97 ? out * (t - .97) / .03 : 0) - (out && t < .03 ? out * (.03 - t) / .03 : 0), y, w * f + (out || 0) * Math.min(1, w * 5)]; };
+    // fascia di scafo tra due quote (funzioni di t)
+    H.band = (y0, y1, mat, n, t0, t1, out) => K.skin(K.st(t0 ?? 0, t1 ?? 1, 72).map(t => { const k = H.ky(t), s = H.ys(t), a = Math.max(k, Math.min(s, y0(t))), b = Math.max(a, Math.min(s, y1(t))), R = []; for (let j = 0; j <= n; j++) R.push(H.P(t, a + (b - a) * j / n, out)); return R; }), mat, true);
+    // bottazzo tutt'intorno, da prua a poppa e ritorno
+    H.rail = (y, r, mat, out, squash) => { const L1 = K.st(0, 1, 60).reverse(), p = L1.map(t => H.P(t, y(t), out)), q = p.slice(0, -1).reverse().map(a => [a[0], a[1], -a[2]]); p[0][2] = 0; p[p.length - 1][2] = 0;
+      return K.tube(p.concat(q.slice(0, -1)), r, mat, 260, true); };
+    H.txt = (t0, t1, y0, y1, tex, o) => K.skin(K.st(t0, t1, 14).map(t => { const R = []; for (let j = 0; j <= 4; j++) R.push(H.P(t, y0(t) + (y1(t) - y0(t)) * j / 4, .012)); return R; }), new T.MeshStandardMaterial(Object.assign({ map: tex, transparent: true, roughness: .5, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }, o || {})), true, true);
+    // coperta: striscia tra il bordo e zIn (dal bordo verso l'interno), bombata al centro di cam
+    H.deck = (t0, t1, zIn, y, mat, cam, n) => K.skin(K.st(t0, t1, n || 26).map(t => { const w = Math.max(0, H.hb(t) - .01), z = Math.max(0, Math.min(w, zIn(t))), R = []; for (let j = 0; j <= 6; j++){ const zz = w + (z - w) * j / 6; R.push([X(t), y(t) + (cam || 0) * (1 - Math.pow(zz / Math.max(.01, w), 2)) * Math.min(1, w * 1.5), zz]); } return R; }), mat, true);
+    return H; };
+  // bitta doppia d'acciaio
+  K.bitta = (x, y, z, mat, s) => { s = s || 1; [-.13, .13].forEach(d => { K.cyl(.05 * s, .06 * s, .2 * s, mat, x, y + .1 * s, z + d * s); K.cyl(.085 * s, .07 * s, .035 * s, mat, x, y + .21 * s, z + d * s); }); K.box(.16 * s, .02, .46 * s, mat, x, y + .01, z); };
+  // bandiera italiana su asta
+  K.bandiera = (x, y, z, h, s) => { K.cyl(.012, .014, h, K.chrome, x, y + h / 2, z, null, 6); ["#1e8c45", "#f4f5f0", "#cd212a"].forEach((c, i) => K.quad([x - .02 - s * i / 3, y + h - .02 - i * .03, z], [x - .02 - s * i / 3, y + h - .02 - s * .62 - i * .03, z + .02], [x - .02 - s * (i + 1) / 3, y + h - .05 - s * .62 - i * .03, z + .03], [x - .02 - s * (i + 1) / 3, y + h - .05 - i * .03, z + .01], K.M(c, { roughness: .9 }))); };
+  // persona dell'equipaggio (part «avatar»: nel gioco si stacca e si può colpire): in piedi o seduta, guarda la prua
+  K.uomo = (x, y, z, o) => { const old = K.tag; K.tag = "avatar"; const g = new T.Group(); g.position.set(x, y, z); G.add(g);
+    const sk = K.M("#d9a883", { roughness: .8 }), sh = K.M(o.shirt), lg = K.M(o.legs), h = o.sit ? -.42 : 0;
+    const limb = (a, b2, r, mat) => { const A = new T.Vector3(...a), B = new T.Vector3(...b2), d = B.clone().sub(A), m = K.add(new T.CapsuleGeometry(r, Math.max(.01, d.length() - r), 4, 9), mat, 0, 0, 0, g); m.position.copy(A.add(B).multiplyScalar(.5)); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); };
+    [-1, 1].forEach(s => { if (o.sit){ limb([0, .5, s * .1], [.42, .5, s * .12], .075, lg); limb([.42, .48, s * .12], [.45, .08, s * .12], .06, lg); } else limb([0, .9, s * .1], [0, .08, s * .12], .078, lg);
+      K.box(.26, .09, .1, K.black, (o.sit ? .5 : .04), .045, s * .12, g);
+      limb([0, 1.42 + h, s * .2], [.16, 1.16 + h, s * .27], .055, sh); limb([.16, 1.16 + h, s * .27], [.42, 1.18 + h, s * .16], .047, o.bare ? sk : sh); K.add(new T.SphereGeometry(.05, 8, 7), sk, .44, 1.18 + h, s * .16, g); });
+    const to = K.add(new T.CapsuleGeometry(.165, .32, 5, 12), sh, 0, 1.2 + h, 0, g); to.scale.set(.75, 1, 1.12);
+    if (o.vest){ const v = K.add(new T.CapsuleGeometry(.172, .2, 5, 12), K.M(o.vest), 0, 1.22 + h, 0, g); v.scale.set(.78, 1, 1.13); }
+    K.cyl(.05, .055, .1, sk, 0, 1.52 + h, 0, g, 10); const hd = K.add(new T.SphereGeometry(.105, 14, 11), sk, .01, 1.64 + h, 0, g); hd.scale.set(1, 1.15, .9);
+    const cap = K.add(new T.SphereGeometry(.116, 14, 8, 0, Math.PI * 2, 0, Math.PI * .5), K.M(o.hat || "#2b2118"), 0, 1.665 + h, 0, g); cap.scale.set(1.02, 1, .95);
+    if (o.peak) K.box(.12, .014, .15, K.M(o.hat), .14, 1.675 + h, 0, g);
+    K.tag = old; return g; };
+  K.volante = (x, y, z, r, tilt, mat) => { const w = new T.Group(); w.position.set(x, y, z); w.rotation.z = tilt; G.add(w); const t = new T.Mesh(new T.TorusGeometry(r, .016, 8, 28), mat || K.black); t.rotation.y = Math.PI / 2; t.userData.part = K.tag; w.add(t);
+    [0, 2.1, 4.2].forEach(a => { const s = new T.Mesh(new T.BoxGeometry(.012, r, .02), K.chrome); s.position.set(0, Math.cos(a) * r / 2, Math.sin(a) * r / 2); s.rotation.x = -a; s.userData.part = K.tag; w.add(s); });
+    const hb = new T.Mesh(new T.CylinderGeometry(.03, .04, .2, 10).rotateZ(Math.PI / 2), K.black); hb.position.x = .1; hb.userData.part = K.tag; w.add(hb);
+    G.updateMatrixWorld(true); const hand = w.localToWorld(new T.Vector3(0, -r * .6, -r * .75)); return { hand, c: new T.Vector3(x, y, z) }; };
+  // luci di via rossa, verde e bianca
+  K.luci = (pr, pv, pb) => { K.tag = "luci"; [[pv, 0x22ff55], [pr, 0xff2a1a], [pb, 0xfff1d6]].forEach(([p, c]) => { if (!p) return; const v = new T.Vector3(...p); K.add(new T.SphereGeometry(.03, 10, 8), new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 2 }), v.x, v.y, v.z); mbGlow(T, G, v, c, .22); }); };
+  return K;
+}
+// tavolato di legno (una tela in comune)
+function mbTavole(T, a, b){ const k = "tav" + a; if (MB_TXT[k]) return MB_TXT[k]; const c = document.createElement("canvas"); c.width = 256; c.height = 256; const x = c.getContext("2d");
+  for (let i = 0; i < 8; i++){ x.fillStyle = i % 2 ? a : b; x.fillRect(0, i * 32, 256, 32); for (let j = 0; j < 26; j++){ x.fillStyle = "rgba(40,22,10," + (.03 + ((i * 7 + j * 13) % 9) / 130) + ")"; x.fillRect((j * 67 + i * 31) % 256, i * 32 + (j * 11) % 30, 60 + (j * 17) % 90, 1.5); } x.fillStyle = "rgba(20,10,5,.65)"; x.fillRect(0, i * 32, 256, 2.4); }
+  const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping; t.anisotropy = 4; return MB_TXT[k] = t; }
+
+/* ---------- Mototopo veneziano ---------- */
+function mbMototopo(T, b){
+  const K = mbKit(T), { G, M, gel, box, cyl, add } = K, L = +b.loa >= 7 ? +b.loa : 10.5, B = +b.beam >= 1.8 ? +b.beam : 2.4;
+  const white = gel(b.colorStripe || "#e9ebea"), blue = gel(b.colorHull || "#1b46b4"), red = M("#8a3426", { roughness: .85 }), alu = M("#a9afb3", { roughness: .4, metalness: .55 }), grey = gel(b.colorCop || "#b3babd", { roughness: .5, clearcoat: .3 }), wood = M("#8a4a2c", { roughness: .7 });
+  const sm0 = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const H = K.hull({ L, bow0: .66, st0: .2, rake: .95, rake2: .22, bowV: 1, stV: .55, fl: .95, a: 3.4,
+    ys: t => .8 + .1 * Math.pow(1 - t, 3) + .42 * Math.pow(Math.max(0, (t - .35) / .65), 2.1),
+    ky: t => -.42 + .1 * sm0((.15 - t) / .15) + .16 * Math.pow(Math.max(0, (t - .7) / .3), 2),
+    hb: t => B / 2 * (t < .17 ? Math.pow(Math.max(0, 1 - Math.pow((.17 - t) / .17, 2.5)), .5) * (.93 + .07 * t / .17) : t < .52 ? 1 : Math.pow(Math.max(0, Math.cos((t - .52) / .48 * Math.PI / 2)), .66)) });
+  const X = H.X, ys = H.ys, hb = H.hb, yB = t => .47 - .4 * Math.pow(Math.max(0, (t - .62) / .38), 1.25);
+  K.tag = "carena";
+  H.band(() => -9, () => .1, red, 5); H.band(() => .1, yB, blue, 5); H.band(yB, () => 9, white, 5);
+  K.tag = "bottazzo";
+  H.rail(t => ys(t) - .03, .05, alu, .03); H.rail(t => ys(t) - .25, .032, alu, .022);
+  // dritto di prua in alluminio
+  { const p = []; for (let i = 0; i <= 12; i++){ const y = H.ky(1) + .12 + (ys(1) - H.ky(1) - .12) * i / 12, q = H.P(1, y); p.push([q[0] + .015, y, 0]); } K.tube(p, .045, alu, 24); }
+  // coperte: prua a triangolo, poppa tonda, falchette ai lati della stiva
+  K.tag = "coperta"; const tA = .17, tC = .37, tH = .75, yD = t => ys(t) + .012;
+  H.deck(tH, 1, () => 0, yD, grey, .05); H.deck(0, tA, () => 0, yD, grey, .04); H.deck(tA, tH, t => t < tC ? hb(t) - .3 : hb(t) - .17, yD, grey, 0, 30);
+  // capo di banda rialzato a prua e a poppa
+  K.tag = "bottazzo"; H.rail(t => ys(t) - .001, .03, alu, -.03);
+  // stiva: fianchi e paratie di legno con le ordinate, pagliolo di tavole
+  K.tag = "interni"; const fy = .08, zf = t => Math.min(hb(t) - .33, H.P(t, .1)[2] - .1), tv = K.st(tC, tH, 18), tav = M("#ffffff", { map: mbTavole(T, "#9a7a5a", "#a88663"), roughness: .9 });
+  K.skin(tv.map(t => [[X(t), ys(t), hb(t) - .17], [X(t), .45, hb(t) - .2], [X(t), fy, zf(t)]]), wood, true);
+  { const f = K.skin(tv.map(t => [[X(t), fy + .01, zf(t)], [X(t), fy + .01, 0]]), tav, true), p = f.geometry.attributes.position, u = []; for (let i = 0; i < p.count; i++) u.push(p.getZ(i) / 1.6, p.getX(i) / 1.6); f.geometry.setAttribute("uv", new T.Float32BufferAttribute(u, 2)); }
+  for (let t = tC + .035; t < tH; t += .055) [1, -1].forEach(s => { const o = box(.06, ys(t) - .4, .05, M("#6f3a22"), X(t), (ys(t) + .4) / 2, s * (hb(t) - .2)); o.rotation.x = s * .1; });
+  [tC, tH].forEach(t => K.quad([X(t), ys(t), .15 - hb(t)], [X(t), ys(t), hb(t) - .15], [X(t), fy, zf(t) + .02], [X(t), fy, -zf(t) - .02], wood));
+  box(.12, .05, (hb(tH) - .1) * 2, alu, X(tH), ys(tH) + .03, 0); box(.1, .05, (hb(tC) - .1) * 2, alu, X(tC), ys(tC) + .03, 0);
+  // tuga a poppa: fronte verso la stiva, visiera curva, sportelli laterali inclinati, posto di guida incassato
+  K.tag = "coperta"; const xF = X(tC) - .05, xA = X(tA) + .05, y0 = ys(.27), cab = gel("#dfe3e4", { roughness: .4 }), z0 = B / 2 - .3, z1 = .56;
+  K.quad([xF, y0, -z0 + .05], [xF, y0, z0 - .05], [xF - .1, y0 + .46, z1 + .14], [xF - .1, y0 + .46, -z1 - .14], cab);
+  { const pr = [[0, .44], [.02, .5], [-.12, .68], [-.36, .78], [-.7, .8]], rows = pr.map(([dx, dy], i) => { const w = z1 + .16 - i * .012, R = []; for (let j = 0; j <= 10; j++){ const u = -1 + j / 5; R.push([xF - .1 + dx, y0 + dy - .05 * u * u, w * u]); } return R; });
+    K.skin(rows, cab); [1, -1].forEach(s => { const q = pr.map(([dx, dy], i) => [xF - .1 + dx, y0 + dy - .05, s * (z1 + .16 - i * .012)]); K.skin(q.map((a, i) => [a, [a[0], y0 + .43, a[2]]]), cab); }); K.tube(rows[4].map(p => [p[0], p[1], p[2]]), .02, alu, 20); }
+  [1, -1].forEach(s => { K.quad([xF, y0, s * z0], [xA, y0, s * (z0 - .06)], [xA + .12, y0 + .22, s * z1], [xF - .1, y0 + .46, s * (z1 + .14)], cab);
+    K.tube([[xF - .1, y0 + .47, s * (z1 + .14)], [xA + .12, y0 + .23, s * z1], [xA, y0 + .02, s * (z0 - .07)]].map(p => p), .018, alu, 20);
+    // targhetta e sfiato sul fianco della tuga
+    const h = box(.62, .015, .34, M("#cfd4d6"), (xF + xA) / 2 + .1, y0 + .2, s * (z0 + z1) / 2 + s * .04); h.rotation.x = s * .86; h.rotation.y = 0; });
+  box(.05, .22, z1 * 2, cab, xA + .1, y0 + .1, 0); box(.05, y0 - .3, 2 * hb(tA) - .12, wood, X(tA) + .02, (y0 + .3) / 2, 0); K.quad([X(tA), y0 + .012, -z0], [X(tA), y0 + .012, z0], [xA + .1, y0 + .012, z1], [xA + .1, y0 + .012, -z1], grey);
+  K.tag = "interni"; const fl = .34;
+  box(xF - xA + .1, .04, z0 * 2.04, M("#5d4030"), (xF + xA) / 2, fl, 0); [1, -1].forEach(s => box(xF - xA + .08, y0 - fl + .02, .04, wood, (xF + xA) / 2, (y0 + fl) / 2, s * (z0 - .02)));
+  box(.3, y0 + .36 - fl, z1 * 2 + .1, wood, xF - .3, (y0 + .36 + fl) / 2, 0); box(.05, .3, z1 * 1.9, M("#33383c"), xF - .47, y0 + .2, 0);
+  [[-.36, .06], [-.2, .06], [.24, .05], [.38, .05]].forEach(([z, r]) => { cyl(r, r, .02, K.M("#f2f2ee"), xF - .5, y0 + .24, z).rotation.z = Math.PI / 2; const t = add(new T.TorusGeometry(r, .01, 6, 18), K.chrome, xF - .505, y0 + .24, z); t.rotation.y = Math.PI / 2; });
+  cyl(.012, .012, .3, K.chrome, xF - .6, y0 + .32, .45, null, 6).rotation.z = .4; add(new T.SphereGeometry(.03, 8, 8), M("#b3221c"), xF - .66, y0 + .46, .45);
+  const W = K.volante(xF - .68, y0 + .2, 0, .23, .25); mbHelm(T, G, "volante", W.hand, fl); G.userData.helm.wheel = W.c; G.userData.helm.floor = fl + .4;   // nel gioco si guida col busto fuori dalla tuga
+  // bitte, parabordi di pneumatici, cime
+  K.tag = "bitte"; K.bitta(X(.9), ys(.9) + .05, 0, K.chrome, .95); K.bitta(X(.07), ys(.07) + .04, 0, K.chrome, .95); cyl(.05, .05, .05, K.chrome, X(.13), ys(.13) + .06, .35);
+  const tire = M("#17181a", { roughness: .95 }); [.045, .29, .53, .71].forEach((t, i) => [1, -1].forEach(s => { const p = H.P(t, .62 + (i === 3 ? .12 : 0), .15), q = H.P(t + .02, p[1], .15), a = add(new T.TorusGeometry(.25, .1, 9, 20), tire, p[0], p[1] - .06, s * p[2]); a.rotation.y = -s * Math.atan2(q[2] - p[2], q[0] - p[0]);
+    const r = cyl(.014, .014, .35, M("#2b8f8a"), p[0], p[1] + .3, s * (p[2] - .04), null, 6); r.rotation.x = s * -.25; }));
+  // carico
+  const cx = X(.47); K.tag = "interni";
+  if (b.carico === "cassone"){ box(2.3, 1.12, 1.45, gel("#f1f2f0"), cx + .25, fy + .6, 0); box(2.34, .04, 1.49, M("#d9dcdb"), cx + .25, fy + 1.17, 0); box(.5, .9, .9, M("#a9743f"), cx + 2.1, fy + .47, .2); }
+  if (b.carico === "bancali"){ const pal = M("#c98f56", { roughness: .9 }); for (let k = 0; k < 6; k++) for (let i = 0; i < 2; i++){ const x = cx + i * 1.3, y = fy + .08 + k * .15; for (let j = 0; j < 6; j++) box(.13, .025, 1.2, pal, x - .48 + j * .19, y + .06, 0); [-.52, 0, .52].forEach(z => box(1.12, .09, .1, pal, x, y, z)); }
+    [[1, "#7d5b3a"], [-1, "#c4b48e"]].forEach(([s, c]) => box(.55, .42, .5, M(c), cx + 2.35, fy + .22, s * .4)); }
+  // timone esterno blu con la testa bianca e la punta rossa: nel gioco gira con la guida
+  K.tag = "carena"; const R = new T.Group(); R.position.set(X(0) - .05, .2, 0);
+  const pala = (pts, mat) => { const s = new T.Shape(); pts.forEach((p, i) => i ? s.lineTo(p[0], p[1]) : s.moveTo(p[0], p[1])); add(new T.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelSize: .015, bevelThickness: .015, bevelSegments: 1 }).translate(0, 0, -.035), mat, 0, 0, 0, R); };
+  pala([[0, .72], [-.28, .72], [-.4, -.22], [0, -.22]], blue); pala([[0, -.22], [-.4, -.22], [-.44, -.62], [.02, -.62]], red); pala([[.03, .72], [-.28, .72], [-.24, .98], [.03, 1.0]], white);
+  cyl(.03, .03, .2, alu, -.08, 1.06, 0, R); R.userData.ob = true; R.userData.timone = true; G.add(R);
+  K.tag = "bitte"; K.bandiera(X(.012), ys(0) + .02, .16, .95, .42);
+  // targa, nome e scritta sui fianchi
+  K.tag = "carena"; const F = "900 84px Georgia, 'Times New Roman', serif", yt = d => t => ys(t) - d;
+  H.txt(.765, .845, yt(.23), yt(.08), mbTxt(T, "RV 00312", F, "#23272b", 448, 100)); H.txt(.87, .945, yt(.24), yt(.07), mbTxt(T, "Jacopo", "italic 700 88px Georgia, 'Times New Roman', serif", "#23272b", 360, 104));
+  H.txt(.335, .485, yt(.215), yt(.085), mbTxt(T, "TRASPORTI VENEZIA", "700 72px Georgia, 'Times New Roman', serif", "#3f464b", 900, 90));
+  if (b.crew) K.uomo(xF - 1.12, fl + .02, 0, { shirt: b.crewCol || "#c0231d", legs: "#26313f", hat: "#2a211b" });
+  else if (!b.noAvatar) mbSeatedMan(T, G, W.hand, fl + .35, K.C("#33383c"), null, { noSeat: true });
+  K.luci([X(.93), ys(.93) + .1, -.16], [X(.93), ys(.93) + .1, .16], [X(.03), ys(.03) + .35, -.2]);
+  return G;
+}
+
+/* ---------- Tullio Abbate della Guardia di Finanza ---------- */
+function mbFinanza(T, b){
+  const K = mbKit(T), { G, M, gel, box, cyl, add, skin } = K, env = MB.env, L = +b.loa >= 6 ? +b.loa : 7.8, B = +b.beam >= 2 ? +b.beam : 2.5;
+  const hull = gel(b.colorHull || "#a9bccb"), blk = M("#15171a", { roughness: .6 }), dark = M("#3b424a", { roughness: .85 }), lt = gel("#dfe5e9"), seat = M("#8d959d", { roughness: .75 }), seat2 = M("#b4bbc1", { roughness: .8 });
+  const X = t => -L / 2 + L * t, sm = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const yr = t => .4 + .2 * t + .36 * Math.pow(t, 2.2), yt = t => yr(t) + (.1 + .36 * sm(t / .16)) * Math.pow(Math.max(0, 1 - Math.pow(t, 6)), .6) * (1 + .1 * Math.sin(t * Math.PI)) - .04 * t + .02;
+  const hb = t => B / 2 * (t < .4 ? .92 + .08 * Math.sin(t / .4 * Math.PI / 2) : Math.pow(Math.max(0, Math.cos((t - .4) / .6 * Math.PI / 2)), .7));
+  const ky = t => t < .5 ? -.42 : -.42 + (yr(1) - .06 + .42) * Math.pow((t - .5) / .5, 2.3), beta = t => (20 + 28 * Math.pow(Math.max(0, (t - .2) / .8), 1.3)) * Math.PI / 180;
+  const ts = K.st(.3, 1, 60).filter(t => t > .3), all = [0, .02, .04, .06, .08, .1, .13, .16, .2, .24, .27, .3].concat(ts);
+  const S = all.map(t => { const w = hb(t), y0 = ky(t), tb = Math.tan(beta(t)), yc = Math.min(y0 + w * .84 * tb, yr(t) - .16 * Math.min(1, w * 3) - .01), hc = Math.max(0, Math.min(w * .84, (yc - y0) / tb)); return { t, w, y0, yc, hc, k: Math.min(1, w * 4) }; });
+  K.tag = "carena";
+  const side = (s, f) => { const a = s.hc + .06 * s.k; return [X(s.t), s.yc - .008 + (yr(s.t) - s.yc) * f, a + (s.w - a) * (1 - Math.pow(1 - f, 1.5))]; };
+  // antivegetativa nera fino a poco sopra l'acqua (a prua un po' più su), il resto grigio azzurro
+  const yb = t => .07 + .16 * Math.pow(Math.max(0, (t - .55) / .45), 1.2), cut = (y0, y1, y) => Math.max(0, Math.min(1, (y - y0) / Math.max(.001, y1 - y0))), F5 = [0, .25, .5, .75, 1];
+  const bot = (s, f) => [X(s.t), s.y0 + (s.yc - s.y0) * f, s.hc * f];
+  skin(S.map(s => { const c = cut(s.y0, s.yc, yb(s.t)); return F5.map(f => bot(s, f * c)); }), blk, true); skin(S.map(s => { const c = cut(s.y0, s.yc, yb(s.t)); return F5.map(f => bot(s, c + (1 - c) * f)); }), hull, true);
+  skin(S.map(s => [[X(s.t), s.yc, s.hc], [X(s.t), s.yc - .008, s.hc + .06 * s.k]]), hull, true);
+  skin(S.map(s => { const c = cut(s.yc, yr(s.t), yb(s.t)); return F5.map(f => side(s, f * c)); }), blk, true); skin(S.map(s => { const c = cut(s.yc, yr(s.t), yb(s.t)); return F5.map(f => side(s, c + (1 - c) * f)); }), hull, true);
+  // murata alta tonda sopra il bottazzo
+  const up = (t, f) => { const w = hb(t), h = yt(t) - yr(t), k = Math.min(1, w * 3), a = f * Math.PI / 2; return [X(t), yr(t) + h * Math.sin(a), Math.max(0, w - .2 * k * (1 - Math.cos(a)))]; };
+  skin(all.map(t => [0, .2, .4, .6, .8, 1].map(f => up(t, f))), hull, true);
+  const zd = t => up(t, 1)[2];
+  // bottazzo nero spesso
+  K.tag = "bottazzo"; [1, -1].forEach(s => K.tube(all.map(t => [X(t) + (t > .99 ? .03 : 0), yr(t), s * (hb(t) + .02)]), .042, blk, 140));
+  // specchio, plancette ai lati del motore
+  K.tag = "carena"; { const s0 = S[0], sh = new T.Shape(); [[-s0.hc, s0.yc], [0, s0.y0], [s0.hc, s0.yc], [s0.w, yr(0)], [s0.w, yr(0) + .02], [-s0.w, yr(0) + .02], [-s0.w, yr(0)]].forEach((p, i) => i ? sh.lineTo(p[0], p[1]) : sh.moveTo(p[0], p[1])); const m = add(new T.ShapeGeometry(sh), hull, X(0), 0, 0); m.rotation.y = -Math.PI / 2; }
+  const tb = .1; [1, -1].forEach(s => { box(.75, .07, .6, hull, X(0) - .1, yr(0) - .03, s * (hb(0) - .36)); box(.68, .012, .5, dark, X(0) - .1, yr(0) + .012, s * (hb(0) - .36)); });
+  box(X(tb) - X(0), .04, 2 * hb(0) - .06, hull, (X(0) + X(tb)) / 2, yr(0) + .01, 0);
+  // coperta di prua lunga e bombata
+  K.tag = "coperta"; const tD = .56, dt = K.st(tD, 1, 34); skin(dt.map(t => { const w = zd(t), y = yt(t), c = .1 * Math.min(1, w * 1.4); return [1, .8, .6, .4, .2, 0].map(f => [X(t), y + c * (1 - f * f), w * f]); }), hull, true);
+  // pozzetto
+  const fy = .12, ct = K.st(tb, tD, 24); skin(ct.map(t => [[X(t), yt(t), zd(t)], [X(t), yt(t) + .012, zd(t) - .05], [X(t), yt(t) - .02, zd(t) - .1]]), hull, true);
+  K.tag = "interni"; skin(ct.map(t => [[X(t), yt(t) - .02, zd(t) - .1], [X(t), fy + .3, zd(t) - .13], [X(t), fy, zd(t) - .2]]), dark, true); skin(ct.map(t => [[X(t), fy, zd(t) - .2], [X(t), fy, 0]]), M("#565e66", { roughness: .95 }), true);
+  box(.32, yt(tb) - fy - .02, 2 * zd(tb) + .06, lt, X(tb) + .16, (yt(tb) + fy) / 2, 0); box(.3, .02, 2 * zd(tb) - .3, seat, X(tb) + .16, yt(tb), 0);
+  // cruscotto con gli strumenti chiari
+  const xd = X(tD) - .22, wD = 2 * zd(tD - .04) - .3, yD = yt(tD) - .03; box(.5, yD - fy, wD, dark, xd + .1, (yD + fy) / 2, 0); box(.44, .05, wD + .06, hull, xd + .14, yD + .02, 0);
+  const wz = wD / 2 - .42; [[-.28, .055], [-.13, .055], [.13, .055], [.28, .055]].forEach(([z, r]) => { cyl(r, r, .02, M("#f4f3ea"), xd - .155, yD - .1, wz + z, null, 20).rotation.z = Math.PI / 2; add(new T.TorusGeometry(r, .008, 6, 20), K.chrome, xd - .165, yD - .1, wz + z).rotation.y = Math.PI / 2; });
+  box(.02, .2, .3, M("#0c1a26", { roughness: .2 }), xd - .155, yD - .16, wz - .62);
+  const W = K.volante(xd - .36, yD - .14, wz, .18, .45); mbHelm(T, G, "volante", W.hand, fy); G.userData.helm.wheel = W.c;
+  // quattro sedili a guscio grigi con lo schienale alto
+  K.tag = "cuscini"; const guscio = (x, z) => { cyl(.05, .13, .34, K.chrome, x, fy + .17, z); box(.46, .12, .52, seat, x + .04, fy + .4, z); const s = new T.Shape(); s.moveTo(-.25, 0); s.lineTo(-.27, .42); s.quadraticCurveTo(-.27, .66, -.1, .68); s.lineTo(.1, .68); s.quadraticCurveTo(.27, .66, .27, .42); s.lineTo(.25, 0); s.closePath();
+    const g = new T.ExtrudeGeometry(s, { depth: .07, bevelEnabled: true, bevelSize: .025, bevelThickness: .025, bevelSegments: 2, curveSegments: 8 }).rotateY(-Math.PI / 2); add(g, seat, x - .15, fy + .42, z).rotation.z = .12;
+    [-.11, .11].forEach(d => { const p = box(.02, .44, .15, seat2, x - .275, fy + .76, z + d); p.rotation.z = .12; }); [-1, 1].forEach(d => box(.3, .16, .05, seat, x + .02, fy + .54, z + d * .25)); };
+  const sx = xd - 1.02, sz = wz; guscio(sx, sz); guscio(sx, -sz); guscio(sx - .98, sz * .95); guscio(sx - .98, -sz * .95);
+  // parabrezza avvolgente fumé violetto che scende verso poppa, col bordo inox
+  K.tag = "carena"; const bt = [], tp = []; for (let i = 0; i <= 44; i++){ const u = -1 + i / 22, a = Math.abs(u), q = Math.min(1, a / .45), t = a < .45 ? tD + .06 - .06 * Math.pow(q, 2.2) : tD - (a - .45) / .55 * .25, z = a < .45 ? Math.sign(u) * (zd(tD) - .04) * Math.sin(q * Math.PI / 2) : Math.sign(u) * (zd(t) - .04), h = .35 * (a < .45 ? 1 : 1 - Math.pow((a - .45) / .55, 1.1) * .97);
+    const y = yt(t) + .015 + .09 * (a < .45 ? Math.cos(q * Math.PI / 2) : 0); bt.push([X(t), y, z]); tp.push([X(t) - h * .95 * (a < .45 ? 1 : .8), y + h, z * (1 - h * .22)]); }
+  skin(bt.map((p, i) => [p, tp[i]]), new T.MeshPhysicalMaterial({ color: 0x4a4560, transparent: true, opacity: .5, roughness: .05, envMap: env, side: T.DoubleSide, depthWrite: false })).castShadow = false;
+  K.tag = "bitte"; K.tube(tp, .015, K.chrome, 90); K.tube(bt, .014, K.chrome, 90); [14, 30].forEach(i => K.tube([bt[i], tp[i]], .01, K.chrome, 4));
+  // palo inox col lampeggiante blu e la bandiera, faretto, antenne, gallocce
+  K.bandiera(X(tb) + .1, yt(tb), -.42, .55, .4); cyl(.018, .02, 1.05, K.chrome, X(tb) + .1, yt(tb) + .52, -.36); cyl(.09, .1, .05, blk, X(tb) + .1, yt(tb) + 1.06, -.36); add(new T.CylinderGeometry(.06, .075, .12, 14), new T.MeshStandardMaterial({ color: 0x1746ff, emissive: 0x1238e0, emissiveIntensity: 1.2 }), X(tb) + .1, yt(tb) + 1.14, -.36).userData.lampB = true;
+  const yc = t => yt(t) + .1 * Math.min(1, zd(t) * 1.4); cyl(.03, .04, .08, blk, X(.8), yc(.8) + .03, 0); box(.14, .11, .17, blk, X(.8), yc(.8) + .12, 0); box(.01, .08, .13, M("#eef3f5"), X(.8) + .075, yc(.8) + .12, 0);
+  [[.66, -.3], [.7, .28]].forEach(([t, z]) => { const a = cyl(.004, .009, 1.1, M("#dfe3e6"), X(t) - .12, yc(t) + .5, z, null, 5); a.rotation.z = .22; cyl(.03, .035, .05, blk, X(t), yc(t), z); });
+  [[.93, 0], [.14, 1], [.14, -1], [.6, 1], [.6, -1]].forEach(([t, s]) => add(new T.CapsuleGeometry(.014, .14, 3, 8).rotateZ(Math.PI / 2), K.chrome, X(t), s ? yt(t) + .035 : yc(t) + .03, s * (zd(t) - .02)));
+  // scritte sui fianchi
+  K.tag = "carena"; const patch = (t0, t1, fn, tex) => skin(K.st(t0, t1, 14).map(t => [0, .25, .5, .75, 1].map(f => { const p = fn(t, f); return [p[0], p[1], p[2] + .012]; })), new T.MeshStandardMaterial({ map: tex, transparent: true, roughness: .5, side: T.DoubleSide }), true, true);
+  const SA = t => { const w = hb(t), y0 = ky(t), tn = Math.tan(beta(t)), yc2 = Math.min(y0 + w * .84 * tn, yr(t) - .16 * Math.min(1, w * 3) - .01); return { t, w, y0, yc: yc2, hc: Math.max(0, Math.min(w * .84, (yc2 - y0) / tn)), k: Math.min(1, w * 4) }; };
+  const low = (y0, y1) => (t, f) => { const s = SA(t), y = yr(t) - y0 + (y0 - y1) * f; return side(s, Math.max(0, Math.min(1, (y - s.yc + .008) / (yr(t) - s.yc)))); };
+  patch(.4, .665, low(.24, .08), mbTxt(T, "GUARDIA di FINANZA", "900 100px Arial, Helvetica, sans-serif", "#14171b", 1120, 118));
+  const hi = (a, c) => (t, f) => up(t, a + (c - a) * f); patch(.1, .19, hi(.12, .46), mbTxt(T, b.numero || "MSF 2", "900 96px Arial, Helvetica, sans-serif", "#14171b", 340, 118));
+  patch(.53, .62, hi(.2, .5), mbTxt(T, "Tullio Abbate", "italic 400 92px 'Brush Script MT', 'Segoe Script', 'Snell Roundhand', cursive", "#5d6b78", 480, 120));
+  // Mercury Verado
+  K.tag = "lift"; const hp = +b.hp || 275; if (!/Nessuno/i.test(b.engType || "")){ box(.12, .5, .5, blk, X(0) - .06, .2, 0); const E = mbYamaha(T, hp, { style: "merc", verado: !b.engModel || /verado/i.test(b.engModel) ? hp : 0 }); E.scale.setScalar(hp >= 150 ? 1.22 : 1); E.position.set(X(0) - .14, .3, 0); G.add(E); }
+  if (b.crew){ const u = { shirt: "#3c4248", legs: "#2c3136", hat: "#23272b", peak: true, sit: true }; K.uomo(sx + .02, fy, sz, u); K.uomo(sx + .02, fy, -sz, u); }
+  else if (!b.noAvatar) mbSeatedMan(T, G, W.hand, fy, K.C("#8d959d"), null, { noSeat: true });
+  K.luci([X(.9), yt(.9) + .06, -zd(.9) * .8], [X(.9), yt(.9) + .06, zd(.9) * .8], null);
+  return G;
+}
+
+/* ---------- Barca dei Vigili del Fuoco (dalle foto di Pietro): scafo rosso col fondo blu, bottazzo nero, scritta, coperte grigie, parabrezza di legno ---------- */
+function mbPompieri(T, b){
+  const K = mbKit(T), { G, M, gel, box, cyl, add } = K, L = +b.loa >= 6 ? +b.loa : 10, B = +b.beam >= 2 ? +b.beam : 2.6;
+  const red = gel(b.colorHull || "#d3170f", { roughness: .3 }), blu = M("#1b6fc0", { roughness: .7 }), blk = M("#15171a", { roughness: .7 }), dk = M("#4c4944", { roughness: .95 }), gr = M("#a3a19a", { roughness: .9 }), leg = M("#9a5a2c", { roughness: .5 }), pag = M("#7d5a3c", { roughness: .9 }), or = M("#ff5a14", { roughness: .6 });
+  const H = K.hull({ L, bow0: .62, st0: .04, rake: 1.15, rake2: .06, bowV: .75, stV: .1, fl: .85, a: 4,
+    ys: t => .84 + .30 * Math.pow(t, 1.7), ky: t => -.42 + .34 * Math.pow(Math.max(0, (t - .7) / .3), 2),
+    hb: t => B / 2 * (t < .5 ? .93 + .07 * Math.sin(t * Math.PI) : Math.pow(Math.max(0, 1 - Math.pow((t - .5) / .5, 2.5)), .72)) });
+  const X = H.X, ys = H.ys, hb = H.hb;
+  K.tag = "carena"; H.band(() => -9, t => .13 + .05 * t, blu, 6); H.band(t => .13 + .05 * t, () => 9, red, 6);
+  { const w = hb(0), y0 = H.ky(0), q = [0, .2, .4, .6, .8, 1].map(f => { const p = H.P(0, y0 + (ys(0) - y0) * f, 0); return [[p[0], p[1], p[2]], [p[0], p[1], -p[2]]]; }); K.skin(q.slice(0, 4), blu); K.skin(q.slice(3), red); }   // specchio di poppa
+  K.tag = "bottazzo"; H.rail(t => ys(t) - .03, .055, blk, .025);
+  [1, -1].forEach(s => K.tube([.01, .1, .2, .3, .4, .5, .58].map(t => { const p = H.P(t, ys(t) - .36, .015); return [p[0], p[1], s * p[2]]; }), .022, blk, 30));
+  // scritte: bianche sui fianchi e a poppa
+  const txt = (w, h, sz) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.font = "italic 800 " + sz + "px Arial, sans-serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = "#fff"; x.fillText("VIGILI DEL FUOCO", w / 2, h / 2, w * .97); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t; };
+  K.tag = "scritte"; const tx = MB_TXT.vvf || (MB_TXT.vvf = txt(1024, 96, 88)); H.txt(.24, .60, t => ys(t) - .32, t => ys(t) - .10, tx);
+  { const m = K.add(new T.PlaneGeometry(1.7, .17), new T.MeshStandardMaterial({ map: tx, transparent: true, roughness: .5, polygonOffset: true, polygonOffsetFactor: -2 }), H.P(0, .6, 0)[0] - .02, ys(0) - .2, 0); m.rotation.y = -Math.PI / 2; }
+  // coperta di poppa piatta e scura coi portelli, coperta di prua grigia bombata
+  K.tag = "coperta"; const d = t => ys(t) - .02, ta = .42, tb = .70; H.deck(0, ta, () => 0, d, dk, .03); H.deck(tb, 1, () => 0, d, gr, .10);
+  box(2.6, .05, 1.5, M("#5b574f", { roughness: .95 }), X(.2), d(.2) + .045, 0); box(.02, .055, 1.5, blk, X(.2), d(.2) + .05, 0); [-1, 1].forEach(s => { K.bitta(X(.03), d(.03) + .02, s * .95, K.chrome, .55); K.bitta(X(.36), d(.36) + .02, s * 1.05, K.chrome, .55); }); K.bitta(X(.93), d(.93) + .07, 0, K.chrome, .7);
+  // pozzetto col pagliolo di legno, fianchi e bordo
+  K.tag = "interni"; const fy = .16, ct = K.st(ta, tb, 14), zi = t => hb(t) - .22; K.skin(ct.map(t => [[X(t), d(t), hb(t) - .01], [X(t), d(t) + .03, zi(t) + .03], [X(t), d(t), zi(t)], [X(t), fy, zi(t) - .06]]), leg, true); K.skin(ct.map(t => [[X(t), fy, zi(t) - .06], [X(t), fy, 0]]), pag, true);
+  K.quad([X(ta), fy, -zi(ta)], [X(ta), fy, zi(ta)], [X(ta), d(ta), zi(ta)], [X(ta), d(ta), -zi(ta)], leg); K.quad([X(tb), fy, -zi(tb)], [X(tb), fy, zi(tb)], [X(tb), d(tb) + .08, zi(tb)], [X(tb), d(tb) + .08, -zi(tb)], leg);
+  box(.42, .42, 1.7, leg, X(ta) + .25, fy + .21, 0); box(.44, .07, 1.72, M("#2d3034", { roughness: .85 }), X(ta) + .25, fy + .45, 0); [-1, 1].forEach(s => box(1.3, .38, .34, leg, X(.55), fy + .19, s * (zi(.55) - .25)));
+  // plancia e parabrezza inclinato col telaio di legno
+  const xp = X(tb) - .05; box(.34, .62, 1.7, leg, xp - .15, fy + .42, 0); const W = K.volante(xp - .52, fy + .72, .5, .19, .45); mbHelm(T, G, "volante", W.hand, fy); G.userData.helm.wheel = W.c;
+  const gl = new T.MeshPhysicalMaterial({ color: 0x9fb8bd, transparent: true, opacity: .3, roughness: .05, envMap: MB.env, side: T.DoubleSide, depthWrite: false }), y0 = d(tb) + .08, P0 = [xp + .55, y0, 0], w0 = zi(tb) - .08, tp = (x, z, h) => [x, y0 + h, z];
+  const A = [tp(xp + .5, -w0 * .62, 0), tp(xp + .5, w0 * .62, 0), tp(xp + .02, w0 * .55, .52), tp(xp + .02, -w0 * .55, .52)]; K.tag = "vetro"; K.quad(...A, gl); [1, -1].forEach(s => { const q = [tp(xp + .5, s * w0 * .62, 0), tp(xp - .45, s * (w0 + .05), 0), tp(xp - .5, s * w0 * .92, .42), tp(xp + .02, s * w0 * .55, .52)]; K.quad(...q, gl); K.tube([q[0], q[1], q[2], q[3], q[0]].map((p, i, a) => p), .025, leg, 40); });
+  K.tag = "coperta"; [[A[0], A[1]], [A[1], A[2]], [A[2], A[3]], [A[3], A[0]], [[A[0][0], A[0][1], 0], [A[2][0], A[2][1], 0]]].forEach(([p, q]) => K.tube([p, q], .025, leg, 4));
+  // salvagente arancio sulla coperta, faro a prua, cannone ad acqua, lampeggiante blu, bozzello
+  const sv = add(new T.TorusGeometry(.33, .085, 10, 26), or, X(.80), d(.8) + .19, 0); sv.rotation.x = Math.PI / 2; [0, 1, 2, 3].forEach(i => { const a = i * Math.PI / 2 + .6; box(.13, .19, .19, M("#f2f2ee"), X(.80) + .33 * Math.cos(a), d(.8) + .19, .33 * Math.sin(a)).rotation.y = -a; });
+  cyl(.03, .03, .2, K.chrome, X(.965), d(.965) + .17, 0); { const f = cyl(.11, .08, .16, K.chrome, X(.965) + .02, d(.965) + .32, 0); f.rotation.z = -Math.PI / 2; }
+  const cx = X(.37); cyl(.12, .16, .12, K.chrome, cx, d(.37) + .08, .35); cyl(.05, .05, .3, K.chrome, cx, d(.37) + .26, .35); { const c = cyl(.045, .075, .7, K.chrome, cx + .22, d(.37) + .46, .35); c.rotation.z = -1.15; }
+  cyl(.035, .035, .16, K.chrome, cx, d(.37) + .1, -.55); cyl(.075, .085, .15, new T.MeshStandardMaterial({ color: 0x1746d8, emissive: 0x0a2aa8, emissiveIntensity: .7, roughness: .3 }), cx, d(.37) + .25, -.55).userData.lampB = true; cyl(.08, .08, .3, M("#c8161a"), X(.3), d(.3) + .18, .8);
+  // piede poppiero
+  K.tag = "motore"; { const x0 = H.P(0, 0, 0)[0]; box(.3, .5, .42, blk, x0 - .14, .12, 0); box(.2, .6, .14, blk, x0 - .3, -.3, 0); const e = cyl(.17, .17, .05, M("#8a9298", { metalness: .7 }), x0 - .46, -.5, 0); e.rotation.z = Math.PI / 2; }
+  return G; }
+/* ---------- Barca della spazzatura ---------- */
+function mbSpazzatura(T, b){
+  const K = mbKit(T), { G, M, gel, box, cyl, add } = K, L = +b.loa >= 9 ? +b.loa : 13, B = +b.beam >= 2.4 ? +b.beam : 3.1;
+  const green = gel(b.colorHull || "#45c81f", { roughness: .4, clearcoat: .4 }), low = M("#16463a", { roughness: .8 }), blk = M("#17191b", { roughness: .85 }), alu = M("#c9ced1", { roughness: .5 }), grey = M("#7f898f", { roughness: .7 }), white = gel("#f2f4f3", { roughness: .4 });
+  const sm0 = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const H = K.hull({ L, bow0: .78, st0: .16, rake: 1.0, rake2: .55, bowV: .55, stV: .5, fl: .7, a: 3.6,
+    ys: t => .98 + .3 * Math.pow(Math.max(0, (t - .6) / .4), 1.8) + .1 * Math.pow(Math.max(0, (.2 - t) / .2), 1.5), ky: t => -.55 + .3 * Math.pow(Math.max(0, (t - .75) / .25), 2) + .25 * Math.pow(Math.max(0, (.18 - t) / .18), 2),
+    hb: t => B / 2 * (t < .13 ? Math.pow(Math.max(0, 1 - Math.pow((.13 - t) / .13, 2.8)), .42) : t < .76 ? 1 : Math.pow(Math.max(0, 1 - Math.pow((t - .76) / .24, 2.3)), .56)) });
+  const X = H.X, ys = H.ys, hb = H.hb, y1 = t => ys(t) - .2, y2 = t => .3 + .1 * Math.pow(Math.max(0, (t - .7) / .3), 2);
+  K.tag = "carena"; H.band(() => -9, () => .12, low, 6); H.band(() => .12, () => 9, green, 6);
+  // due bottazzi neri uniti dai traversi diagonali
+  K.tag = "bottazzo"; H.rail(y1, .075, blk, .035); H.rail(y2, .065, blk, .035);
+  [.1, .245, .4, .55, .7, .84].forEach(t => [1, -1].forEach(s => { const p = [0, 1, 2, 3, 4].map(i => { const tt = t + .032 * i / 4, q = H.P(tt, y2(tt) + (y1(tt) - y2(tt)) * i / 4, .02); return [q[0], q[1], s * q[2]]; }); K.tube(p, .055, blk, 8); }));
+  // coperte verdi a prua e a poppa col bordo, corridoi ai lati del cassone
+  K.tag = "coperta"; const tC0 = .41, tC1 = .83, d0 = t => ys(t) - .1, deckG = M(b.colorCop || "#5ecb36", { roughness: .7 });
+  H.deck(tC1, 1, () => 0, d0, deckG, .02); H.deck(0, .3, () => 0, d0, deckG, .02); H.deck(.3, tC1, () => 0, d0, M("#5f676c", { roughness: .9 }), 0, 30);
+  K.skin(K.st(0, 1, 72).map(t => { const w = hb(t), k = Math.min(1, w * 3); return [[X(t), ys(t), w], [X(t), ys(t) + .015, Math.max(0, w - .05 * k)], [X(t), d0(t), Math.max(0, w - .09 * k)]]; }), green, true);
+  // cassone grigio con le costole e i coperchi in lamiera
+  K.tag = "interni"; const xa = X(tC0), xb = X(tC1), cl = xb - xa, cw = B - .62, cy0 = .8, cy1 = 1.62, cx = (xa + xb) / 2;
+  box(cl, cy1 - cy0, cw, grey, cx, (cy0 + cy1) / 2, 0); [cy1 - .04, cy0 + .22].forEach(y => box(cl + .08, .08, cw + .12, M("#98a2a8", {}), cx, y, 0));
+  const nr = 8; for (let i = 0; i <= nr; i++) [1, -1].forEach(s => box(.09, cy1 - cy0, .08, M("#98a2a8", {}), xa + cl * i / nr, (cy0 + cy1) / 2, s * (cw / 2 + .03)));
+  for (let i = 0; i < nr; i += 2) [1, -1].forEach(s => box(.3, .2, .03, M("#30363a"), xa + cl * (i + .5) / nr, cy0 + .5, s * (cw / 2 + .01)));
+  const nl = 9, col = { 3: "#2f7fc4", 4: "#efc12e" }; for (let i = 0; i < nl; i++) [1, -1].forEach(s => { const l = box(cl / nl - .04, .035, cw / 2 + .02, col[i] ? M(col[i], { roughness: .6 }) : alu, xa + cl * (i + .5) / nl, cy1 + .08, s * (cw / 4 + .01)); l.rotation.x = s * .07;
+    box(cl / nl - .1, .02, .05, M("#8d969b"), xa + cl * (i + .5) / nl, cy1 + .105, s * cw * .28).rotation.x = s * .07; });
+  box(cl, .05, .1, M("#8d969b"), cx, cy1 + .13, 0); [.18, .8].forEach(f => [1, -1].forEach(s => { cyl(.1, .1, .01, M("#f4f4f2"), xa + cl * f, 1.3, s * (cw / 2 + .035), null, 18).rotation.x = Math.PI / 2; const r = add(new T.TorusGeometry(.085, .016, 6, 20), M("#c9211d"), xa + cl * f, 1.3, s * (cw / 2 + .045)); }));
+  // gruetta bianca ripiegata tra il cassone e la cabina
+  K.tag = "lift"; const gx = X(.355), arm = (a, c, r, mat) => { const A = new T.Vector3(...a), D = new T.Vector3(...c), d = D.clone().sub(A), m = add(new T.BoxGeometry(r, d.length(), r), mat); m.position.copy(A.add(D).multiplyScalar(.5)); m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()); };
+  cyl(.24, .3, .35, M("#5a6268"), gx, 1.0, 0); cyl(.13, .16, .8, white, gx, 1.45, 0); arm([gx, 1.8, 0], [gx - .1, 2.2, .1], .2, white); arm([gx - .1, 2.2, .1], [gx + .75, 1.98, .18], .17, white); arm([gx + .75, 1.98, .18], [gx - .05, 1.55, .3], .14, white);
+  arm([gx + .02, 1.55, .12], [gx + .4, 2.02, .2], .06, K.chrome); arm([gx - .05, 1.55, .3], [gx - .05, 1.2, .3], .08, M("#3b4248")); [-1, 1].forEach(s => { const q = box(.3, .34, .07, M("#3b4248"), gx - .05, 1.12, .3 + s * .13); q.rotation.x = s * .3; });
+  // cabina bianca: base, piano alto più largo coi finestroni dagli angoli tondi
+  K.tag = "coperta"; const c0 = X(.16), c1 = X(.315), cz = 1.5, ccx = (c0 + c1) / 2, cL = c1 - c0, yb = d0(.2), ym = 1.75, yt = 2.95;
+  box(cL, ym - yb, cz, white, ccx, (ym + yb) / 2, 0);
+  const zu = cz / 2 + .12, xu0 = c0 - .05, xu1 = c1 + .22, ov = .2;   // il vetro davanti pende in fuori verso l'alto
+  const pt = (x, y, z) => [x, y, z], fr = y => xu1 - ov + ov * (y - ym) / (yt - ym);
+  K.quad(pt(c0, ym, -cz / 2), pt(c1, ym, -cz / 2), pt(fr(ym), ym + .1, -zu), pt(xu0, ym + .1, -zu), white); K.quad(pt(c0, ym, cz / 2), pt(c1, ym, cz / 2), pt(fr(ym), ym + .1, zu), pt(xu0, ym + .1, zu), white); K.quad(pt(c1, ym, -cz / 2), pt(c1, ym, cz / 2), pt(fr(ym), ym + .1, zu), pt(fr(ym), ym + .1, -zu), white); K.quad(pt(c0, ym, -cz / 2), pt(c0, ym, cz / 2), pt(xu0, ym + .1, zu), pt(xu0, ym + .1, -zu), white);
+  // pareti bucate dai finestroni: forma con i fori tondi
+  const rr = (P, x, y, w, h, r) => { P.moveTo(x + r, y); P.lineTo(x + w - r, y); P.quadraticCurveTo(x + w, y, x + w, y + r); P.lineTo(x + w, y + h - r); P.quadraticCurveTo(x + w, y + h, x + w - r, y + h); P.lineTo(x + r, y + h); P.quadraticCurveTo(x, y + h, x, y + h - r); P.lineTo(x, y + r); P.quadraticCurveTo(x, y, x + r, y); };
+  const glass = new T.MeshPhysicalMaterial({ color: 0x24313a, transparent: true, opacity: .42, roughness: .05, envMap: MB.env, side: T.DoubleSide, depthWrite: false });
+  const parete = (w, h, wins, slant) => { const g = new T.Group(); const s = new T.Shape(); s.moveTo(0, 0); s.lineTo(w - (slant || 0), 0); s.lineTo(w, h); s.lineTo(0, h); s.closePath(); wins.forEach(q => { const p = new T.Path(); rr(p, ...q); s.holes.push(p); });
+    add(new T.ExtrudeGeometry(s, { depth: .05, bevelEnabled: false, curveSegments: 6 }), white, 0, 0, 0, g); wins.forEach(q => { const f = new T.Shape(), i = new T.Path(); rr(f, q[0] - .03, q[1] - .03, q[2] + .06, q[3] + .06, q[4] + .03); rr(i, q[0] + .015, q[1] + .015, q[2] - .03, q[3] - .03, q[4]); f.holes.push(i); add(new T.ExtrudeGeometry(f, { depth: .07, bevelEnabled: false, curveSegments: 6 }), blk, 0, 0, -.01, g);
+      const v = new T.Shape(); rr(v, ...q); add(new T.ShapeGeometry(v, 5), glass, 0, 0, .025, g).castShadow = false; }); G.add(g); return g; };
+  const hU = yt - ym - .1, wU = xu1 - xu0, wn = (wU - .5) / 2, wy = .16, wh = hU - .3;
+  const sideW = [[.12, wy, wn - .02, wh, .12], [.24 + wn, wy, wn - .02, wh, .12]];
+  let p = parete(wU, hU, sideW, ov); p.position.set(xu0, ym + .1, zu - .05); p = parete(wU, hU, sideW, ov); p.position.set(xu0, ym + .1, -zu);
+  p = parete(2 * zu - .02, hU / Math.cos(Math.atan(ov / hU)), [[.1, wy, zu - .17, wh, .12], [zu + .06, wy, zu - .17, wh, .12]]); p.position.set(fr(ym) - .02, ym + .1, zu - .01); p.rotation.set(0, Math.PI / 2, 0); p.rotateX(Math.atan(ov / hU));
+  // dietro: parete con la porta aperta
+  box(.05, hU, .32, white, xu0 + .025, ym + .1 + hU / 2, zu - .17); box(.05, hU, .32, white, xu0 + .025, ym + .1 + hU / 2, -zu + .17); box(.05, .2, 2 * zu, white, xu0 + .025, yt - .1, 0); box(.05, 1.1, .04, blk, xu0 + .01, ym + .55, zu - .34);
+  box(wU + .14, .07, 2 * zu + .12, white, (xu0 + xu1) / 2 + .02, yt + .03, 0); box(wU * .5, .06, .9, M("#cfd5d7"), (xu0 + xu1) / 2, yt + .09, 0); box(.16, .12, .26, blk, xu1 - .15, yt + .13, .5); cyl(.05, .06, .1, new T.MeshStandardMaterial({ color: 0xffa516, emissive: 0xd07000, emissiveIntensity: .8 }), xu0 + .3, yt + .16, 0); cyl(.006, .01, 1, M("#e7eaeb"), xu0 + .2, yt + .55, -.5, null, 5);
+  // interno: plancia e volante
+  K.tag = "interni"; const fl = 1.28; box(cL - .06, .04, cz - .06, M("#4e565b"), ccx, fl, 0); box(.34, .62, cz - .06, M("#3a4146"), c1 - .06, ym + .02, 0); box(.05, .16, .7, M("#11181d"), c1 - .2, ym + .4, 0);
+  const W = K.volante(c1 - .42, ym + .3, 0, .2, .55); mbHelm(T, G, "volante", W.hand, fl); G.userData.helm.wheel = W.c; G.userData.helm.floor = fl + .4;
+  // numero e targa sulla base, salvagente, cassetta e cime a poppa
+  K.tag = "carena"; const num = mbTxt(T, b.numero || "315", "700 100px Arial, Helvetica, sans-serif", "#20262a", 220, 110), mn = new T.MeshStandardMaterial({ map: num, transparent: true, side: T.DoubleSide, roughness: .5 });
+  [1, -1].forEach(s => { const q = add(new T.PlaneGeometry(.5, .25), mn, ccx - .2, 1.42, s * (cz / 2 + .008)); if (s < 0) q.rotation.y = Math.PI; box(.34, .14, .01, M("#2f63b8"), ccx + .42, 1.5, s * (cz / 2 + .006)); });
+  K.tag = "bitte"; const sv = add(new T.TorusGeometry(.27, .075, 10, 26), M("#f0641e", { roughness: .7 }), X(.075), d0(.07) + .5, .25); sv.rotation.x = Math.PI / 2 - .12; box(.75, .4, .8, green, X(.08), d0(.08) + .2, .22); box(.5, .3, .36, M("#1f3f86"), X(.1), d0(.08) + .15, -.55);
+  const corda = M("#a06a4a", { roughness: .95 }); [[.035, 0], [.93, .42], [.93, -.42]].forEach(([t, z]) => { K.bitta(X(t), d0(t) + .02, z, M("#4a5156"), 1.15); add(new T.TorusGeometry(.13, .035, 6, 16), corda, X(t), d0(t) + .1, z + .15).rotation.x = Math.PI / 2; add(new T.TorusGeometry(.13, .035, 6, 16), corda, X(t), d0(t) + .16, z + .15).rotation.x = Math.PI / 2; });
+  box(.1, .12, .3, M("#eef3f5"), X(.965), d0(.96) + .1, 0); K.quad([X(.85), d0(.85) + .03, -.8], [X(.85), d0(.85) + .03, .8], [X(.9), d0(.9) + .03, .75], [X(.9), d0(.9) + .03, -.75], M("#aeb6ba"));
+  // scritte bianche con l'onda, targa a prua
+  K.tag = "carena"; const F = "700 96px 'American Typewriter', Rockwell, Georgia, 'Times New Roman', serif", a = t => y2(t) + .075, c = t => y1(t) - .05;
+  H.txt(.29, .39, a, c, mbTxt(T, "sono ibrida", F, "#ffffff", 520, 150, true)); H.txt(.445, .54, a, c, mbTxt(T, "non inquino", F, "#ffffff", 520, 150, true)); H.txt(.59, .69, a, c, mbTxt(T, "rispetto l’ambiente", F, "#ffffff", 700, 150, true));
+  H.txt(.9, .95, t => ys(t) - .115, t => ys(t) - .005, mbTxt(T, "RV 06360", "700 74px Arial, Helvetica, sans-serif", "#1c2320", 400, 90));
+  if (b.crew) K.uomo(c1 - .86, fl + .02, 0, { shirt: "#d7e334", legs: "#1f7a34", hat: "#1c2024", vest: "#d7e334" });
+  else if (!b.noAvatar) mbSeatedMan(T, G, W.hand, fl, K.C("#33383c"), null, { noSeat: true });
+  K.luci([X(.95), d0(.95) + .2, -.35], [X(.95), d0(.95) + .2, .35], [xu0 + .1, yt + .2, .3]);
+  return G;
+}
+/* fine barche da lavoro */
+
 /* ---------- Patana Studioplast (barca da lavoro veneziana): fondo quasi piatto a spigolo, prua alta, falchetta larga grigia,
    pozzetto aperto con pagliolato e ordinate, bottazzo basso nero sulla murata, fuoribordo a barra ---------- */
 const mbIsPatana = b => /patana|patente|patantone/i.test(((b && b.bbBrand) || "") + " " + ((b && b.model) || "")) && /studioplast/i.test(((b && b.bbBrand) || "") + " " + ((b && b.model) || ""));
@@ -18758,11 +20352,11 @@ function mbPatana(T, b){
   tag = "bitte";
   [0.12, 0.3, 0.48, 0.66].forEach(t => [1, -1].forEach(sd => { const d = add(new T.TorusGeometry(0.045, 0.01, 8, 16, Math.PI), bitte, X(t), ys(t) + 0.03, sd * (hb(t) - 0.07)); d.rotation.y = 0; }));
   add(new T.CapsuleGeometry(0.014, 0.12, 4, 10).rotateZ(Math.PI / 2), bitte, X(0.95), ys(0.95) + 0.13, 0);
-  tag = "luci";
+  tag = "faro";
   const fp = new T.Vector3(X(0.9), ys(tF) + 0.25, -0.12);
   add(new T.CylinderGeometry(0.012, 0.012, 0.12, 8), chrome, fp.x, fp.y - 0.08, fp.z);
   const fl = add(new T.CylinderGeometry(0.075, 0.06, 0.07, 20).rotateZ(Math.PI / 2), chrome, fp.x, fp.y, fp.z);
-  add(new T.CircleGeometry(0.065, 20).rotateY(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 2 }), fp.x + 0.037, fp.y, fp.z); mbGlow(T, G, fp.clone().add(new T.Vector3(0.1, 0, 0)), 0xfff1d6, 0.45);
+  add(new T.CircleGeometry(0.065, 20).rotateY(Math.PI / 2), new T.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4dc, emissiveIntensity: 2 }), fp.x + 0.037, fp.y, fp.z).userData.via = 0xfff1d6; mbGlow(T, G, fp.clone().add(new T.Vector3(0.1, 0, 0)), 0xfff1d6, 0.45).forEach(o => o.userData.part = "faro"); tag = "luci";
   [[1, 0x22ff55], [-1, 0xff2a1a]].forEach(([sd, col]) => { const p = new T.Vector3(X(0.86), ys(tF) + 0.16, sd * 0.2); add(new T.BoxGeometry(0.06, 0.06, 0.05), M(0x1a1b1d), p.x, p.y - 0.01, p.z);
     add(new T.SphereGeometry(0.02, 10, 8), new T.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 2.2 }), p.x + 0.03, p.y, p.z); mbGlow(T, G, p.clone().add(new T.Vector3(0.05, 0, 0)), col, 0.35); });
   const sl = new T.Vector3(X(0.02), ys(0.02) + 0.25, hb(0.02) - 0.12); add(new T.CylinderGeometry(0.008, 0.008, 0.22, 8), chrome, sl.x, sl.y - 0.12, sl.z);
@@ -18771,7 +20365,7 @@ function mbPatana(T, b){
   tag = "carena";
   if (!/Nessuno|Entrobordo|Entrofuoribordo/.test(b.engType || "")){
     const style = mbIsMerc(b) ? "merc" : "";
-    const E = mbIsYam(b) || style || !b.engBrand ? mbYamaha(T, +b.hp || 40, { tiller: true, prop: b.propType, style }) : mbGenericOb(T, b, { tiller: true, prop: b.propType });
+    const E = mbIsYam(b) || style || !b.engBrand ? mbYamaha(T, +b.hp || 40, { tiller: true, prop: b.propType, style, mod: b.engModel }) : mbGenericOb(T, b, { tiller: true, prop: b.propType });
     E.position.set(X(0) - 0.02, ys(0) + 0.03, 0); G.add(E);
     if (E.userData.grip){ G.updateMatrixWorld(true); const h0 = E.localToWorld(E.userData.grip.clone()); mbHelm(T, G, "manetta", h0, Math.max(fy, h0.y - 4.3 * 0.155)); }
     if (E.userData.grip && !b.noAvatar){ G.updateMatrixWorld(true); const hand = E.localToWorld(E.userData.grip.clone()), base = Math.max(fy, hand.y - 4.3 * 0.155);
@@ -18817,7 +20411,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_officina", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_officina", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_armi", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
