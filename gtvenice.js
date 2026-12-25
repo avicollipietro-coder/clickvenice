@@ -235,7 +235,7 @@ const UI_CSS = `
   #hint{left:50%;top:calc(170px + var(--safe-t));transform:translateX(-50%);text-align:center;font-weight:700;font-size:14px;transition:opacity .6s;max-width:86vw}
   /* stessa grafica del menu (.gmP, .gmArt, .gmB in index.html) */
   #load{z-index:9;display:grid}
-  #load h1 b{color:#ffc93c} html.gtvBR #load h1{font:700 clamp(24px,7vh,44px)/1 "Exo 2",system-ui;text-transform:uppercase}
+  #load h1 b{display:block;color:#ffc93c} html.gtvBR #load h1{font:700 clamp(24px,7vh,44px)/1 "Exo 2",system-ui;text-transform:uppercase}
   #load p{margin:0;color:#d3e4ee;font-size:clamp(14px,3vh,17px);font-weight:700}
   #bar{width:100%;flex:none;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
   #bar i{display:block;height:100%;width:0;background:#3fe0f5;transition:width .2s}
