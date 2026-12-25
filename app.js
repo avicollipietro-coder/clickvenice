@@ -7148,6 +7148,7 @@ function sunAlt(d, lat = 45.437, lng = 12.335){   // altezza del sole in gradi (
 const NIGHT_ORIG = {};
 function nightWanted(){
   const q = new URLSearchParams(location.search).get("notte"); if (q != null) return q !== "0";
+  if (window.CV_GTV && window.GTV_ORA) return window.GTV_ORA === "notte";   // nel gioco: ora scelta dormendo in albergo
   const pref = store.get("ln_night", "auto"); if (pref === "on") return true; if (pref === "off") return false;
   return sunAlt(new Date()) < -6;
 }
@@ -9383,6 +9384,7 @@ const REG_DEF = [{ t: "Polizia: limite di velocità in barca", s: "Più ti avvic
     { k: "rap_gioie", n: "Bottino della gioielleria", u: "schei", d: 250, min: 0, max: 50000, p: 50 },
     { k: "gio_prezzi", n: "Prezzi delle collane", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Monopattini e bici elettrici", s: "", r: [{ k: "vel_mono", n: "Velocità del monopattino", u: "km/h", d: 45, min: 6, max: 150, p: 5 }, { k: "vel_bici", n: "Velocità della bici", u: "km/h", d: 55, min: 6, max: 150, p: 5 }] },
+  { t: "Alberghi e souvenir", s: "", r: [{ k: "hot_prezzo", n: "Una notte in albergo", u: "schei", d: 40, min: 0, max: 2000, p: 5 }, { k: "sou_prezzi", n: "Prezzi dei souvenir", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Maschere e abbigliamento", s: "", r: [{ k: "ves_prezzi", n: "Prezzi", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Ristoranti e bar", s: "", r: [{ k: "loc_prezzi", n: "Prezzi dei menu", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Yacht: tender ed elicottero", s: "", r: [
@@ -13965,7 +13967,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=210").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=211").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -20437,7 +20439,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_armi", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_armi", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
