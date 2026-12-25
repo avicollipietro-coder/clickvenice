@@ -9424,10 +9424,12 @@ function strOpen(){ if (!isTropss()) return; let P = $("#strP"); if (P) P.remove
     #strP .strS{display:flex;justify-content:space-between;margin:2px 0 10px}#strP .strS span{display:grid;justify-items:center;gap:4px}#strP .strS b{width:44px;height:44px;border-radius:50%;border:5px solid #d5121b;display:grid;place-items:center;font-size:14px;font-weight:800;background:#fff}#strP .strS small{font-size:11.5px;color:#5b6570}
     #strP .strD{border:0;background:none;color:#5b6570;font:600 13px/1 inherit;padding:12px 0;text-decoration:underline}</style>
     <div class="strW"><div class="strH"><div><h2>Strumenti tropss</h2><div id="strMsg"></div></div><button class="strX" aria-label="Chiudi">✕</button></div>` +
+    `<section><h3>Segnalazioni di bug</h3><p>Quelle che hai mandato dal gioco, con la schermata.</p><button id="strBg" style="border:0;font:700 15px/1 inherit;background:#111;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri le segnalazioni</button><div id="strBgL"></div></section>` +
     `<section><h3>Chiusure improvvise</h3><p>Quando il gioco o l'app si chiudono da soli, e com'era la situazione.</p><button id="strCh" style="border:0;font:700 15px/1 inherit;background:#111;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri il registro</button><div id="strChL"></div></section>` +
     `<section><h3>Barche caricate da te</h3><p>Carica un modello 3D (file .glb), scrivi quanto pesa e la barca compare nel gioco per tutti, alla Darsena della Misericordia. Usa solo modelli che hai il diritto di usare.</p><div id="strB3"></div></section>` +
     REG_DEF.map((g, i) => `<section><h3>${g.t}</h3>${g.s ? `<p>${g.s}</p>` : ""}${g.scala ? `<div class="strS"></div>` : ""}` + (g.chiuso ? `<details><summary style="font-weight:700;font-size:14px;padding:10px 0">Mostra le ${g.r.length} barche</summary>` : "") + g.r.map(r => r.kg ? `<label class="strR" data-reg="${r.k}"><span>${esc(r.n)}</span><input type="number" inputmode="numeric" min="${r.min}" max="${r.max}" style="width:104px;height:44px;border:1.5px solid #d9dee3;border-radius:12px;text-align:right;padding:0 10px;font:800 16px/1 inherit;color:#111;background:#fff;user-select:text;-webkit-user-select:text">kg</label>` : `<div class="strR" data-reg="${r.k}"><span>${r.n}</span><button data-m aria-label="Meno">−</button><b></b><button data-p aria-label="Più">+</button></div>`).join("") + `${g.chiuso ? "</details>" : ""}<button class="strD" data-g="${i}">Rimetti i valori iniziali</button></section>`).join("") + `</div>`;
   document.body.appendChild(P); ["pointerdown", "pointermove", "touchstart", "touchmove", "wheel", "keydown"].forEach(e => P.addEventListener(e, x => x.stopPropagation(), { passive: true }));
+  P.querySelector("#strBg").onclick = () => { const E = P.querySelector("#strBgL"); import("./bug.js?v=1").then(m => m.bugLista(E, rpc)).catch(() => { E.textContent = "Non si carica: controlla la connessione."; }); };
   P.querySelector("#strCh").onclick = () => chiusure(P.querySelector("#strChL"));
   let b3 = null; import("./barche3d.js?v=1").then(m => m.pannello(P.querySelector("#strB3"), { api, msg: strMsg, fn: body => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/barche3d", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: TOKEN, ...body }) }, 60000).then(r => r.json()) })).then(f => { b3 = f; }).catch(e => { console.warn(e); P.querySelector("#strB3").textContent = "Questa parte non si carica: controlla la connessione."; });
   P.querySelector(".strX").onclick = () => { if (b3) b3(); P.remove(); };
@@ -13963,7 +13965,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=209").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=210").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -18009,11 +18011,11 @@ function ptTipo(p){ const x = Math.round((p.A[0] + p.B[0]) / 2), y = Math.round(
 let PT_TIPI = store.get("ln_ponti_tipo", []) || [], ptTipiOk = false; const PT_NOMI = ["Ringhiera di ferro", "Mattoni", "Legno"];
 async function ptTipiLoad(){ try{ const j = await api("rpc/ponti_tipo_list", { method: "POST", ret: true, body: {} }); if (Array.isArray(j)){ const v = JSON.stringify(j) !== JSON.stringify(PT_TIPI); PT_TIPI = j; store.set("ln_ponti_tipo", j); if (v) ptRifai(); } }catch(e){} }
 function ptRifai(){ PONTI.keys = null; PONTI.at = null; try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }
-function ptScelti(list){ list.forEach(p => { p.k = ptTipo(p); p.ov = null; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); }
+function ptScelti(list){ list.forEach(p => { p.k = p.e ? 9 : ptTipo(p); p.ov = null; if (p.e) p.sm = p.e.id % 997 / 997; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { if (p.e) return; const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); }
 // tocco di tropss su un ponticello 3D: foglio coi tre tipi, la scelta si vede subito e si salva da sola
 function ptTap(e){
   if (!isTropss() || !map || map.getZoom() < 16 || !PONTI.g || !PONTI.g.visible || !PONTI.lista || LY.d3 === false || mapMode === "sat") return false;
-  let best = null, bd = 20; const P = q => map.project(salLL(SAL_O, q[0], q[1])); PONTI.lista.forEach(p => { const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], a = P([p.m[0] - u[0] * p.L / 2, p.m[1] - u[1] * p.L / 2]), b = P([p.m[0] + u[0] * p.L / 2, p.m[1] + u[1] * p.L / 2]), dx = b.x - a.x, dy = b.y - a.y, q = Math.max(0, Math.min(1, ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a.x + dx * q - e.point.x, a.y + dy * q - e.point.y); if (d < bd){ bd = d; best = p; } });
+  let best = null, bd = 20; const P = q => map.project(salLL(SAL_O, q[0], q[1])); PONTI.lista.forEach(p => { if (p.e) return; const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], a = P([p.m[0] - u[0] * p.L / 2, p.m[1] - u[1] * p.L / 2]), b = P([p.m[0] + u[0] * p.L / 2, p.m[1] + u[1] * p.L / 2]), dx = b.x - a.x, dy = b.y - a.y, q = Math.max(0, Math.min(1, ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a.x + dx * q - e.point.x, a.y + dy * q - e.point.y); if (d < bd){ bd = d; best = p; } });
   if (!best) return false; haptic(); const ll = salLL(SAL_O, best.m[0], best.m[1]); let id = best.ov, k = best.k, busy = false;
   openSheet('<h3>Tipo di ponte</h3><div class="sub">Posizione e misure non cambiano</div><div id="ptK" style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
     PT_NOMI.map((n, i) => '<button class="btn ghost" data-k="' + i + '">' + n + '</button>').join("") + '<button class="btn small ghost" data-k="">Automatico</button></div>');
@@ -18168,7 +18170,11 @@ function ptFind(c, R){
   list.sort((x, y) => y.len - x.len || y.L - x.L); const ok = [];
   list.forEach(p => { if (ok.some(q => { if (ptOver(p, q) > .1) return true; const dx = q.B[0] - q.A[0], dy = q.B[1] - q.A[1], LL = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.m[0] - q.A[0]) * dx + (p.m[1] - q.A[1]) * dy) / LL));
     return Math.hypot(p.m[0] - q.A[0] - t * dx, p.m[1] - q.A[1] - t * dy) < 2.5; })) return; ok.push(p); });
-  return ok;
+  // ponti grandi (ponti-grandi.js): piante vere, uno per uno; i ponticelli che ci cadono sopra si tolgono
+  const gr = []; PTG.L.forEach(e => { const m = [vdE(e.lng), vdN(e.lat)]; if (Math.hypot(m[0] - ce, m[1] - cn) > R + e.L / 2) return; const u = [Math.sin(e.b * Math.PI / 180), Math.cos(e.b * Math.PI / 180)]; let w = null;
+    if (WET){ let a = null, b = null; for (let t = -e.L / 2; t <= e.L / 2; t += .4){ const q = WET(e.lat + u[1] * t / VD_KY, e.lng + u[0] * t / VD_KX); if (q === null) return; if (q){ if (a === null) a = t; b = t; } } if (a === null) return; w = [Math.round(a * 5) / 5, Math.round(b * 5) / 5]; }
+    gr.push({ e, w, m, L: e.L, W: e.W, b: e.b, len: e.L, A: [m[0] - u[0] * e.L / 2, m[1] - u[1] * e.L / 2], B: [m[0] + u[0] * e.L / 2, m[1] + u[1] * e.L / 2] }); });
+  return ok.filter(p => !gr.some(g => { const a = g.b * Math.PI / 180, x = p.m[0] - g.m[0], y = p.m[1] - g.m[1]; return Math.abs(x * Math.sin(a) + y * Math.cos(a)) < g.L / 2 + 2 && Math.abs(x * Math.cos(a) - y * Math.sin(a)) < g.W / 2 + 2.6; })).concat(gr);
 }
 function pontiTick(){
   if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
@@ -18190,12 +18196,13 @@ function pontiJob(){
   const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
   const AT = { brick: [["position", 3], ["normal", 3], ["uv", 2]], stone: [["position", 3], ["normal", 3], ["color", 3]], rail: [["position", 3], ["normal", 3], ["uv", 2]] }; AT.muro = AT.legno = AT.pietra = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
   try{ if (!J.k){ J.k = 1; ptScelti(list); }
-   for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k].join(); use.add(k); if (C.has(k)) continue;
+   for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || ""].join(); use.add(k); if (C.has(k)) continue;
     if (gtv && performance.now() - t0 > 5){ setTimeout(pontiJob, 30); return; }
-    const parts = p.k === 1 ? ptMattoni(T, L, PT_W, lite, p.sm) : p.k === 2 ? ptLegno(T, L, PT_W, lite, p.sm) : ptGeos(T, L, PT_W, lite); Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1)); const r = {};
+    const parts = p.e ? PTG.costruisci(T, p.e, p.w, lite, p.sm) : p.k === 1 ? ptMattoni(T, L, PT_W, lite, p.sm) : p.k === 2 ? ptLegno(T, L, PT_W, lite, p.sm) : ptGeos(T, L, PT_W, lite); Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1)); const r = {};
     ORD.forEach(q => { if (!parts[q] || !parts[q].length) return; const L1 = parts[q].map(g => g.index ? g.toNonIndexed() : g); r[q] = ptMerge(T, L1, AT[q]); r[q].applyMatrix4(Mx); }); C.set(k, r); }
-  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
+  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || ""].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
     // lastre per camminarci sopra nel gioco (stessa curva del piano)
+    if (p.e){ if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200 + p.L / 2){ const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)]; for (const [x, z, hl, hw, bot, top, hard] of PTG.lastre(p.e, p.w)) slabs.push(Object.assign({ lat: SAL_O.lat + (p.m[1] + u[1] * x - u[0] * z) / VD_KY, lng: SAL_O.lng + (p.m[0] + u[0] * x + u[1] * z) / VD_KX, out: p.b, hl, hw, bot, top }, hard ? { hard: 1, pt: 1 } : hw > .2 ? { br: "p" } : { pt: 1 })); } return; }
     if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const S = ptForma(L, p.k), u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / (p.k ? .5 : .6)), dx = L / n;
       for (let i = 0; i < n; i++){ const x = -L / 2 + (i + .5) * dx, e = p.m[0] + u[0] * x, nn = p.m[1] + u[1] * x;
         slabs.push({ lat: SAL_O.lat + nn / VD_KY, lng: SAL_O.lng + e / VD_KX, out: p.b, hl: dx / 2 + .03, hw: PT_W / 2 - (p.k === 2 ? 0 : .35), bot: S.top(x) - .6, top: S.top(x), br: "p" }); }
