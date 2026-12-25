@@ -13968,7 +13968,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=212").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=213").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -17651,7 +17651,7 @@ function pasTick(){
       const h = (P.h + 180) % 360; put((P.A[0] + P.B[0]) / 2, (P.A[1] + P.B[1]) / 2, h, P.L / 2 + .45, 1.05, -.1, .35, { hard: true, br: "ap" }); });
     window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => !s.pas).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; } }
 // piante dei 3D salvate sul telefono: dalla seconda volta il 3D compare subito, senza aspettare le tessere della mappa
-const SAL3D_V = 2, SAL3D_TTL = 45 * 864e5;
+const SAL3D_V = 3, SAL3D_TTL = 45 * 864e5;
 const sal3dKey = id => "ln_3d_" + id;
 function sal3dLoad(id){ try{ const d = JSON.parse(localStorage.getItem(sal3dKey(id)) || "null"); if (d && d.v === SAL3D_V && Date.now() - d.t < SAL3D_TTL) return d; }catch(e){} return null; }
 function sal3dSave(id, pieces, lines){ try{
@@ -17738,7 +17738,9 @@ function salTryBuild(){
     const b2 = map.getBounds(); salAll().forEach(z => { if (!SAL.site[z.id] && !todo.includes(z) && near(z) && (GP || !(b2.getEast() < z.box[0] || b2.getWest() > z.box[2] || b2.getNorth() < z.box[1] || b2.getSouth() > z.box[3]))) todo.push(z); }); }
   for (let i = todo.length - 1; i >= 0; i--) if (SAL.site[todo[i].id]) todo.splice(i, 1);
   if (!todo.length) return;
-  let F = []; try{ F = map.querySourceFeatures(src, { sourceLayer: "building" }); }catch(e){ return; }
+  // mai le tessere meno dettagliate (z13), che dopo un teletrasporto restano in memoria: lì un isolato intero è un pezzo solo e il «resto» del Casinò murava Strada Nova fino a Santa Fosca
+  const z14 = f => { const z = f._z ?? (f._vectorTileFeature || {})._z; return z === undefined || z >= 14; };
+  let F = []; try{ F = map.querySourceFeatures(src, { sourceLayer: "building" }).filter(z14); }catch(e){ return; }
   const O = SAL_O; SAL.O = O; let did = false;
   todo.forEach(z => { if (SAL.site[z.id]) return;
     const seen = new Set(), pieces = [], B = z.box;
@@ -17749,13 +17751,13 @@ function salTryBuild(){
         pieces.push({ rings: pc.map(r => r.map(q => salEN(O, q[0], q[1]))), rh: +pr.render_height || 0, rmin: +pr.render_min_height || 0 }); }); });
     let lines = null;
     if (z.lines){   // ponti: le linee "bridge" dello strato delle strade
-      lines = []; let LF = []; try{ LF = map.querySourceFeatures(src, { sourceLayer: "transportation" }); }catch(e){}
+      lines = []; let LF = []; try{ LF = map.querySourceFeatures(src, { sourceLayer: "transportation" }).filter(z14); }catch(e){}
       LF.forEach(f => { const pr = f.properties || {}, g = f.geometry; if (pr.brunnel !== "bridge" || !g) return;
         const ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
         ls.forEach(l => { if (l.some(q => q[0] > B[0] && q[0] < B[2] && q[1] > B[1] && q[1] < B[3])) lines.push(l.map(q => salEN(O, q[0], q[1]))); }); });
       if (!lines.length && !pieces.length) return;
     } else if (z.piers){   // imbarcaderi: i pontili (classe pier); si costruisce comunque (in laguna aperta non c'è niente attorno)
-      lines = []; let LF = []; try{ LF = map.querySourceFeatures(src, { sourceLayer: "transportation" }); }catch(e){}
+      lines = []; let LF = []; try{ LF = map.querySourceFeatures(src, { sourceLayer: "transportation" }).filter(z14); }catch(e){}
       LF.forEach(f => { const pr = f.properties || {}, g = f.geometry; if (pr.class !== "pier" || !g) return;
         const rs = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : g.type === "Polygon" ? [g.coordinates[0]] : g.type === "MultiPolygon" ? g.coordinates.map(p => p[0]) : [];
         rs.forEach(r => { if (r.some(q => q[0] > B[0] && q[0] < B[2] && q[1] > B[1] && q[1] < B[3])) lines.push(r.map(q => salEN(O, q[0], q[1]))); }); });
