@@ -239,7 +239,6 @@ const UI_CSS = `
   #load p{margin:0;color:#d3e4ee;font-size:clamp(14px,3vh,17px);font-weight:700}
   #bar{width:100%;flex:none;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
   #bar i{display:block;height:100%;width:0;background:#3fe0f5;transition:width .2s}
-  #load #go{display:none}
   #load small{display:none} #load.cred small{display:block}
   #info small{color:#bfa79a;font-size:12px;max-width:340px}
   #info a{color:#ffd59a}
@@ -444,7 +443,6 @@ const UI_HTML = `
   <h1><img src="gtvenice/menu-logo.webp?v=1" alt="Venice Gran Turismo"></h1>
   <p id="lt">Carico il personaggio…</p>
   <div id="bar"><i></i></div>
-  <button id="go" class="gmB main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z"/></svg>Gioca</button>
   <small class="gmC">Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
   <div class="gmF"><button id="cred">Crediti</button></div>
 </div><div class="gmArt" aria-hidden="true"><i></i><i></i></div></div>
@@ -778,18 +776,21 @@ new GLTFLoader().load("gtvenice/marinaio.glb?v=2", async g => {
   if (EMB && !NOST){ $("#lt").textContent = "Lo yacht entra in laguna…"; try{ await croLoad(); }catch(e){ console.warn("yacht", e); } }
   bar.style.width = "100%"; $("#lt").textContent = "Pronto. Benvenuto a Venezia.";
   if (!DU) try{ wakeInit(); rooInit(); waveInit(); }catch(e){ console.warn("schiuma", e); }
-  warmUp(); if (DU) return duPronto(); $("#go").style.display = "flex";
+  warmUp(); if (DU) return duPronto(); setTimeout(parti, 250);
 }, x => { if (x.total) bar.style.width = Math.round(x.loaded / x.total * 100) + "%"; },
 () => { $("#lt").textContent = "Non riesco a caricare il personaggio. Controlla la connessione e ricarica."; });
 
 let playing = false;
 $("#cred").onclick = () => $("#load").classList.toggle("cred");
-// dal menu iniziale: Missioni, Garage, Mappa e Impostazioni aprono subito la loro schermata
+// dal menu iniziale: Magazzino e Impostazioni aprono subito la loro schermata
 function menuVai(){ const k = window.GTV_VAI; window.GTV_VAI = null; if (!k || NOST) return; try{
-  if (k === "missioni"){ if (MIS.done.rimozione) hint("Missioni completate: ne arriveranno altre", 3500); else { if (CRO.on) croLeave(); misStart(); } }
-  else if (k === "garage") magOpen();
-  else { openBig(); if (k === "impostazioni") $("#bImp").click(); } }catch(e){ console.warn("menu", e); } }
-$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
+  if (k === "magazzino") magOpen(); else { openBig(); $("#bImp").click(); } }catch(e){ console.warn("menu", e); } }
+// il gioco parte da solo appena è pronto (la modalità si è già scelta nel menu); l'audio si sblocca al primo tocco, perché i telefoni lo vogliono da un gesto
+const audSblocca = () => { if (!playing || document.hidden) return; try{ const c = SND.ensure(); if (c && c.state !== "running") c.resume().catch(() => {}); }catch(e){} };
+for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, audSblocca, true);
+// prima di partire si aspetta che le barche siano al loro posto (al massimo 12 s): senza, il lancio della Battle Royale salterebbe
+let attesa = 0;
+function parti(){ if (playing) return; if (EMB && !(BR.on ? BR.placed : S.moored) && attesa++ < 60) return setTimeout(parti, 200); $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
