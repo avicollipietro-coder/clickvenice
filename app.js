@@ -13960,7 +13960,7 @@ function gtvStart(){
   const modo = P.get("modo") || vec;   // i vecchi indirizzi /barketplace e /myclick aprono la sezione dentro Naviga
   if ((modo || az) && modo !== "gtv") try{ history.replaceState(null, "", vec ? location.pathname.replace(/[^/]*$/, "") : location.pathname); }catch(e){}
   const pronta = f => { const t = setInterval(() => { if (!$("#app").classList.contains("hidden")){ clearInterval(t); setTimeout(f, 50); } }, 150); setTimeout(() => clearInterval(t), 30000); };
-  if (CV_PAGE !== "naviga"){ window.openPlan = cvPlan; pronta(() => { setMode(CV_HOME); try{ document.title = "clickVenice · " + MODES.find(m => m.k === CV_HOME).n; }catch(e){}
+  if (CV_PAGE !== "naviga"){ window.openPlan = cvPlan; pronta(() => { setMode(CV_HOME); try{ document.title = (window.CV_NOME || "clickVenice") + " · " + MODES.find(m => m.k === CV_HOME).n; }catch(e){}
       if (CV_PAGE === "food") foodPage(); }); return; }
   if (az === "amici") pronta(() => { const go = () => { try{ openMeet(P.get("sub") || "map"); }catch(e){} }; if (map && map.loaded()) go(); else { const t = setInterval(() => { if (map && map.loaded()){ clearInterval(t); go(); } }, 300); setTimeout(() => clearInterval(t), 20000); } });
   if (az === "vai" && P.get("lat")) pronta(() => { const go = () => { try{ setMode("nautica"); openPlan({ name: P.get("n") || "Destinazione", lat: +P.get("lat"), lng: +P.get("lng") }); }catch(e){} };

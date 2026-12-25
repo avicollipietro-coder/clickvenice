@@ -79,6 +79,8 @@ html.gtvMenu #gtvMenu{display:flex;position:fixed;inset:0;z-index:2147483000;fle
     if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add("ios-pwa"); })();
 </script>
 <title>clickVenice · Barketplace</title>
+<script>/* Beta: solo sull'indirizzo di prova l'app si chiama «ClickVenice Beta» (su clickvenice.com non cambia niente) */
+(function(){if(location.hostname!=="avicollipietro-coder.github.io")return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="ClickVenice Beta",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
 <link rel="stylesheet" href="app.css?v=6.84">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -823,6 +825,6 @@ html.gtvMenu #gtvMenu{display:flex;position:fixed;inset:0;z-index:2147483000;fle
 
 <script src="officina.js?v=6.84"></script>
 <script>window.CV_PAGE = "barketplace";</script>
-<script src="app.js?v=8.56"></script>
+<script src="app.js?v=8.57"></script>
 </body>
 </html>

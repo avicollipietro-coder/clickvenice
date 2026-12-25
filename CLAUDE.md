@@ -517,6 +517,7 @@
 ## Beta e pubblicazione (questo repo: avicollipietro-coder/clickvenice)
 - Questo repo è la **beta**: GitHub Pages su avicollipietro-coder.github.io/clickvenice, senza file `CNAME` (mai aggiungerlo qui finché non diventa il principale). Tutte le modifiche si pubblicano prima qui.
 - **clickvenice.com** = repo `linea1records-creator/clickvenice` (col `CNAME`): ci va il contenuto di questo repo (tranne `CNAME`, che resta quello di là) solo quando Pietro dice che la beta è pronta. Più avanti questo repo diventerà il principale: allora si sposta qui il `CNAME` (togliendolo prima dall'altro).
+- Nome della beta (richiesta di Pietro, confondeva le due app): sull'indirizzo avicollipietro-coder.github.io uno script in `<head>` di index.html e installa.html usa `beta.webmanifest` e il nome «ClickVenice Beta» (`window.CV_NOME`). Dipende dall'indirizzo, quindi i file si copiano su clickvenice.com così come sono e lì il nome resta clickVenice. Se cambia manifest.webmanifest aggiornare anche beta.webmanifest.
 - Due Claude lavorano su questo stesso repo, ramo `main`:
   - **Claude «mappa»**: crea solo elementi della mappa (zone e edifici 3D, ponti, punti, livelli). Tocca solo il codice di quegli elementi e aggiunge/aggiorna la loro sezione in questo CLAUDE.md.
   - **Claude principale**: tutto il resto (app, GTVenice, Battle Royale, Supabase, pubblicazione su clickvenice.com).
