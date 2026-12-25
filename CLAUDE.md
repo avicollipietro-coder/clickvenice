@@ -668,3 +668,12 @@
 - Giro di prova di 10 posti con la mappa vera, `?legg=2`: prima 385 → 514 MB, dopo 268-331 MB senza crescita.
 - Muro in Strada Nova a Santa Fosca (segnalazione di Pietro): `salTryBuild` accettava anche gli edifici delle tessere z13 rimaste in memoria (isolati interi fusi) e il «resto» del Casinò diventava un blocco di 16 m. Ora solo z14; `SAL3D_V` 3 butta le piante sbagliate già salvate sui telefoni.
 - Prove con la Venezia vera: funzione Supabase `tessere` (`k=tess_8d1`, elenco fisso di tessere OpenFreeMap) le copia in `data_cache` `probe_tessere`.
+
+## La tua posizione (8.70; `posizione.js` = `POS`; `POSG`, `pos*` in gtvenice.js; `posizioneVia` in app.js, tasto `#gmPos`; richiesta di Pietro)
+- Gioca → «La tua posizione»: la Storia uguale (soldi, negozi, armi, telecamera), ma il personaggio va dove sei tu. `POS` è null nelle altre modalità; niente yacht, missione, Online, macchine e barche del gioco, skate, DARSENA/Casa, imbarcaderi automatici, limite di velocità.
+- `posizione.js`: permesso, pulizia del GPS (da fermi non balla), solo dentro la laguna (`POS.B`), `cammino` = ricerca su griglia di 1 m. `posMira` sceglie la meta (posto libero più vicino: terra a piedi, acqua in barca), `posPasso` ci va stando ~2 s indietro; se è lontana o irraggiungibile `posSalta`. Mai attraverso le case.
+- In acqua lontano dalla riva per 4 letture si passa in barca (copia della propria, `B.pos`, mai salvata), a terra per 4 letture si scende. Pillola `#posI` = precisione del GPS; toccandola automatico / sempre in barca / sempre a piedi.
+- Negli interni `posLibera` è falso: torna la levetta, il GPS aspetta. Da fermi si guarda dove punta il telefono (`compassHeading`; su iPhone il permesso si può chiedere solo nel tocco del menu).
+- RISERVATEZZA: la posizione vera non esce dal telefono. Con `POS` niente lat/lng in `gtv_log`, scatola nera e salvataggio, e niente passi «zona …»/«libera …». Chi aggiunge registri o salvataggi con la posizione deve controllare `POS`. Unica eccezione: la segnalazione di un bug, mandata apposta da tropss.
+- Tetto della memoria alzato a 440 MB (con gente e barche in giro il giro normale sta a 370-390).
+- Prove: `context.set_geolocation` di Playwright con le tessere vere. Il GPS vero in calle non è stato provato.
