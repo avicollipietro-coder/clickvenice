@@ -2909,7 +2909,7 @@ function addLayers(){
   setTimeout(drawOneWay, 300); setTimeout(addManLayer, 400);
   setTimeout(() => { try{ salInit(); }catch(e){} }, 1200);   // Punta della Dogana in 3D (Salute, Seminario, Dogana)
   setTimeout(() => { try{ VERDE.d ? (verdeLayer(), VERDE.at = null) : verdeLoad(); }catch(e){} }, 1500);   // zone verdi: prati e alberi
-  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); }catch(e){} try{ gesTick(); gesDet(); }catch(e){ console.warn("gesuiti", e); } try{ cafTick(); }catch(e){ console.warn("foscari", e); } try{ riaTick(); }catch(e){ console.warn("rialto", e); } try{ smbTick(); }catch(e){ console.warn("san marco", e); } try{ vvfTick(); }catch(e){ console.warn("pompieri", e); } try{ squTick(); }catch(e){ console.warn("squero", e); } try{ gondDet(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ nave3Tick(); }catch(e){ console.warn("michelangelo", e); } try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } try{ pzrTick(); }catch(e){ console.warn("piazzale roma", e); } }, 2000); }   // nave da crociera alla Marittima
+  if (!NAVE.iv){ NAVE.iv = setInterval(() => { try{ naveTick(); garNotte(); }catch(e){} try{ gesTick(); gesDet(); }catch(e){ console.warn("gesuiti", e); } try{ cafTick(); }catch(e){ console.warn("foscari", e); } try{ riaTick(); }catch(e){ console.warn("rialto", e); } try{ smbTick(); }catch(e){ console.warn("san marco", e); } try{ vvfTick(); }catch(e){ console.warn("pompieri", e); } try{ squTick(); }catch(e){ console.warn("squero", e); } try{ gondDet(); }catch(e){} try{ nave2Tick(); }catch(e){} try{ nave3Tick(); }catch(e){ console.warn("michelangelo", e); } try{ libTick(); }catch(e){ console.warn("ponte della libertà", e); } try{ pzrTick(); }catch(e){ console.warn("piazzale roma", e); } }, 2000); }   // nave da crociera alla Marittima
   if (!PONTI.iv){ PONTI.iv = setInterval(() => { try{ pontiTick(); }catch(e){ console.warn("ponti", e); } try{ pasTick(); }catch(e){ console.warn("passerelle", e); } }, 1500); }   // ponticelli veneziani in 3D
   try{ sgmLoad(); }catch(e){}   // isola di San Giorgio Maggiore in 3D
   try{ carcLoad(); }catch(e){}   // carcere di Santa Maria Maggiore in 3D
@@ -13954,7 +13954,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=204").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=205").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -18503,10 +18503,8 @@ function pzrBuild(){
         box(M, 0, .25, 0, 4.3, suv ? .95 : .7, 1.8, c); box(M, -.2, suv ? 1.2 : .95, 0, suv ? 2.6 : 2.1, .55, 1.62, 0x1c2733); box(M, -.2, suv ? 1.74 : 1.49, 0, suv ? 2.5 : 2, .06, 1.6, c);
         [1.35, -1.35].forEach(x => [-1, 1].forEach(sd2 => cyl(M, x, .32, sd2 * .82, .32, .22, 0x111111, 10, Math.PI / 2)));
         slabs.push({ e, n, out: (ang * 180 / Math.PI + 360) % 360, hl: 2.2, hw: .95, top: suv ? 1.8 : 1.5 }); }); }
-    // qualche macchina e un taxi che entrano dalla strada del ponte
-    [[.32, 0xf2f2f2], [.45, 0x1d1d1f], [.58, 0xffffff]].map(([t, c]) => [-22.3 - 48.9 * t, 44.3 - 63.7 * t, c]).forEach(([e, n, c], i) => { const ang = Math.atan2(-49, -64), M = m4(E(e), Z(n), Math.PI / 2 - ang);
-      box(M, 0, .25, 0, 4.4, .72, 1.82, c); box(M, -.2, .97, 0, 2.2, .55, 1.64, 0x1c2733); box(M, -.2, 1.52, 0, 2.1, .06, 1.62, c); [1.35, -1.35].forEach(x => [-1, 1].forEach(sd2 => cyl(M, x, .32, sd2 * .82, .32, .22, 0x111111, 10, Math.PI / 2)));
-      slabs.push({ e, n, out: (ang * 180 / Math.PI + 360) % 360, hl: 2.25, hw: .95, top: 1.6 }); }); }
+    // (le tre macchine sulla strada del ponte sono state tolte: quella strada ora si percorre per andare in autorimessa)
+  }
   // strisce pedonali tra le isole (in fondo, verso sud) e linee gialle delle fermate
   islands.forEach(I => { const s = -I.L / 2 - 4; for (let k = -4; k <= 4; k++){ const e = I.e + ux * s + px * (k * .9 + 5.5), n = I.n + uy * s + py * (k * .9 + 5.5); box(m4(E(e), Z(n), rot), 0, .035, 0, 3, .01, .45, 0xf2f2ee); }
     const M = m4(E(I.e + px * 3.6), Z(I.n + py * 3.6), rot); box(M, 0, .035, 0, I.L - 2, .01, .12, 0xf2c200); });
@@ -18533,6 +18531,13 @@ function pzrTick(){
   if (map.getZoom() < 13.5) return;
   try{ PZR.g = pzrBuild(); SAL.scene.add(PZR.g); SAL.O = SAL.O || SAL_O; SAL.any = true; map.triggerRepaint(); }catch(e){ console.warn("piazzale roma", e); PZR.g = new SAL.T.Group(); }
 }
+/* Autorimessa Comunale (`GAR` in garage.js): qui solo la zona della mappa, l'esterno; interno, chiocciole e macchine li disegna il gioco (gtvenice.js) */
+const GARZ = { g: null, nt: null };
+function garZona(T){ const g = GAR.fuori(T), O = SAL_O, p = salEN(O, GAR.A.lng, GAR.A.lat); g.position.set(p[0], 0, -p[1]); const G = new T.Group(); G.add(g); G.userData.fuso = true; GARZ.g = g; GARZ.nt = null; garNotte();
+  const r = [[.8, .8], [113.4, .8], [113.4, 86.6], [.8, 86.6], [.8, .8]].map(([u, v]) => { const q = GAR.LL(u, v); return salEN(O, q.lng, q.lat); }); return { group: G, hide: [], shapes: [r] }; }
+function garNotte(){ if (GARZ.g && GARZ.nt !== NIGHT){ GARZ.nt = NIGHT; GARZ.g.userData.vetri.emissiveIntensity = NIGHT ? .95 : 0; } }
+if (typeof GAR !== "undefined"){ const c = GAR.fp.map(q => GAR.LL(q[0], q[1])), P = [[60, 15], [60, 65], [57, 38], [10.5, 38], [103, 38], [25.7, 38], [27, 46.5], [57, 30], [57, 82], [2, 60], [100, 60], [100, 15]].map(([u, v]) => { const q = GAR.LL(u, v); return [q.lng, q.lat]; });
+  SAL_SITES.push({ id: "garage", box: [Math.min(...c.map(q => q.lng)), Math.min(...c.map(q => q.lat)), Math.max(...c.map(q => q.lng)), Math.max(...c.map(q => q.lat))], min: 1, fp: c.concat([c[0]]).map(q => [q.lng, q.lat]), casa: P, build: T => garZona(T) }); }
 /* ---------- Isola di San Giorgio Maggiore in 3D (dalle 4 foto di Pietro + piante e altezze di OpenStreetMap) ----------
    dati/sgiorgio.json: b = [colore, altezza, base, tetto, anello lat/lng] (parti degli edifici OSM con altezze vere: chiesa c, monastero m,
    ala bianca sulla darsena w, edifici rossi della marina r, Teatro Verde e dintorni g), moor = barche a vela [lat, lng, rotta, colore, lunghezza],
@@ -20416,7 +20421,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_officina", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_armi", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_armi", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }

@@ -9,7 +9,7 @@ import { vecClip } from "./acqua-poligoni.js?v=1";
 import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=3";
 import { YA, yFloor, yBlocked, yacSalto, yWall, yLevel, yDentro } from "./yacht.js?v=2";
 import { PS, personeLoad, personaMake, personaPose, gondoliereGeo, motociclistaGeo } from "./persone.js?v=8";
-import { negozio } from "./negozio.js?v=4";
+import { negozio } from "./negozio.js?v=5";
 import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSegno, mappaInit } from "./mappa.js?v=2";
 
 const $ = s => document.querySelector(s);
@@ -928,7 +928,8 @@ function ambTick(dt, now){
    all'aeroporto Nicelli e una a Santa Maria Elisabetta; si guida con la stessa levetta delle barche (su = gas, giù = freno/retro, lati = sterzo). */
 const ROAD = { d: null, segs: null, grid: null, g: null, lat: 0, lng: 0, O: { lat: 45.422, lng: 12.377 }, kx: 111320 * Math.cos(45.422 * Math.PI / 180), ky: 111320 };
 const ROAD_BOX = [12.362, 45.412, 12.392, 45.432];
-fetch("dati/strade-lido.json?v=1").then(r => r.json()).then(d => { ROAD.d = d; roadIndex(); }).catch(() => {});
+const ROAD_BOX2 = [12.3165, 45.4368, 12.3192, 45.4394];   // Piazzale Roma: strade attorno all'Autorimessa Comunale (dati/strade-roma.json, OpenStreetMap)
+Promise.all(["lido", "roma"].map(n => fetch("dati/strade-" + n + ".json?v=1").then(r => r.json()).catch(() => ({ r: [] })))).then(D => { ROAD.d = { r: D.flatMap(d => d.r) }; roadIndex(); });
 function roadIndex(){ const R = ROAD, segs = [], grid = new Map(), C = 20;
   R.d.r.forEach(([w, br, ow, g]) => { for (let i = 1; i < g.length; i++){ const ax = (g[i - 1][1] - R.O.lng) * R.kx, ay = (g[i - 1][0] - R.O.lat) * R.ky, bx = (g[i][1] - R.O.lng) * R.kx, by = (g[i][0] - R.O.lat) * R.ky;
     const s = segs.length; segs.push([ax, ay, bx, by, w / 2, ow, i === 1, i === g.length - 1]);
@@ -938,7 +939,7 @@ function roadIndex(){ const R = ROAD, segs = [], grid = new Map(), C = 20;
 function roadAt(p){ const R = ROAD; if (!R.grid) return false; const x = (p.lng - R.O.lng) * R.kx, y = (p.lat - R.O.lat) * R.ky, l = R.grid.get(Math.floor(x / 20) + "," + Math.floor(y / 20)); if (!l) return false;
   for (const s of l){ const [ax, ay, bx, by, hw] = R.segs[s], dx = bx - ax, dy = by - ay, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / L));
     if (Math.hypot(ax + dx * t - x, ay + dy * t - y) < hw + .4) return true; } return false; }
-function roadNearBox(){ return S.lng > ROAD_BOX[0] - .005 && S.lng < ROAD_BOX[2] + .005 && S.lat > ROAD_BOX[1] - .004 && S.lat < ROAD_BOX[3] + .004; }
+function roadNearBox(){ return [ROAD_BOX, ROAD_BOX2].some(b => S.lng > b[0] - .005 && S.lng < b[2] + .005 && S.lat > b[1] - .004 && S.lat < b[3] + .004); }
 function roadBuild(){
   const R = ROAD; if (R.g){ scene.remove(R.g); R.g.traverse(o => o.geometry && o.geometry.dispose()); R.g = null; }
   R.lat = S.lat; R.lng = S.lng; if (!roadNearBox()) return;
@@ -971,43 +972,105 @@ const CARS = { glb: null, list: [], spawned: false };
 const CAR_SPOTS = [{ lat: 45.426538, lng: 12.381666, h: 52.8, at: "aeroporto Nicelli" }, { lat: 45.418052, lng: 12.369854, h: 81.2, at: "Santa Maria Elisabetta" }];
 const CAR_SND = { t: 4, cyl: 8, idle: 950, max: 8000, rough: .12, dark: .3 };
 new GLTFLoader().load("gtvenice/supercar.glb?v=1", g => { CARS.glb = g.scene; }, undefined, () => {});
-function carSpawn(){ if (CARS.spawned || !CARS.glb || NOST) return; CARS.spawned = true;
-  CAR_SPOTS.forEach(sp => { const m = CARS.glb.clone(true), G = new THREE.Group(), inner = new THREE.Group(); inner.add(m); inner.rotation.y = Math.PI / 2; m.scale.setScalar(CAR_K); G.add(inner); G.visible = false; scene.add(G);
+// macchine a Piazzale Roma, lungo l'Autorimessa: u, v di GAR, modello (−1 = supercar, altrimenti GAR.TIPI), colore, rotta
+const CAR_ROMA = [[-6.3, 22, 0, 5], [-6.3, 31, 1, 6], [-6.3, 40, 2, 2], [-6.3, 49, -1, 0]];
+const AUTO_K = MAN_K * 1.05;
+function carMake(o){ const G = new THREE.Group(), inner = new THREE.Group(), wh = {}; let C; G.add(inner); G.visible = false; scene.add(G);
+  if (o.t < 0){ const m = CARS.glb.clone(true); inner.add(m); inner.rotation.y = Math.PI / 2; m.scale.setScalar(CAR_K);
     m.traverse(o => { if (o.isMesh){ o.castShadow = false; if (o.material && o.material.isMeshStandardMaterial){ o.material = o.material.clone(); o.material.metalness = .35; o.material.roughness = .35; } } });
-    const wh = {}; ["front-left", "front-right", "back-left", "back-right"].forEach(n => { const w = m.getObjectByName("wheel-" + n); if (w){ w.rotation.order = "YXZ"; wh[n] = w; } });
-    CARS.list.push({ car: true, name: "Supercar", lat: sp.lat, lng: sp.lng, h: sp.h, v: 0, thr: 0, steer: 0, vent: 0, g: G, inner, wh, L: 2.66 * CAR_K, Bw: 1.2 * CAR_K, vmax: 330 / 3.6, dv: { snd: CAR_SND, hp: 620 }, home: sp }); }); }
+    ["front-left", "front-right", "back-left", "back-right"].forEach(n => { const w = m.getObjectByName("wheel-" + n); if (w){ w.rotation.order = "YXZ"; wh[n] = w; } });
+    C = { name: "Supercar", L: 2.66 * CAR_K, Bw: 1.2 * CAR_K, wb: 1.52 * CAR_K, wr: .3 * CAR_K, acc0: 10, vmax: 330 / 3.6, dv: { snd: CAR_SND, hp: 620 } }; }
+  else { const D = GAR.TIPI[o.t], geo = CARS.geo = CARS.geo || {}, g = geo[o.t] = geo[o.t] || { c: GAR.macchina(THREE, o.t, false), r: GAR.ruota(THREE, o.t) }, m = new THREE.Mesh(g.c, new THREE.MeshLambertMaterial({ vertexColors: true, color: GAR.COL[o.c] ?? 0xffffff })); CARS.mr = CARS.mr || new THREE.MeshLambertMaterial({ vertexColors: true });
+    inner.add(m); inner.scale.setScalar(AUTO_K); [["front-left", D.a, -1], ["front-right", D.a, 1], ["back-left", -D.a, -1], ["back-right", -D.a, 1]].forEach(([n, x, s]) => { const w = new THREE.Mesh(g.r, CARS.mr); w.rotation.order = "YXZ"; w.position.set(x, D.g / 2, s * (D.W / 2 - .07)); inner.add(w); wh[n] = w; });
+    C = { name: D.n, L: D.L * AUTO_K, Bw: D.W * AUTO_K, wb: 2 * D.a * AUTO_K, wr: D.g / 2 * AUTO_K, acc0: 2.2 + D.cv / 32, vmax: D.v / 3.6, dv: { snd: { t: 4, cyl: 4, idle: 850, max: 5800, rough: .1, dark: .5 }, hp: D.cv } }; }
+  Object.assign(C, { car: true, t: o.t, c: o.c || 0, id: o.id || null, lat: o.lat, lng: o.lng, h: o.h, z: o.z || 0, v: 0, thr: 0, steer: 0, vent: 0, g: G, inner, wh }); CARS.list.push(C); return C; }
+function carSpawn(){ if (CARS.spawned || !CARS.glb || NOST) return; CARS.spawned = true;
+  CAR_SPOTS.forEach(sp => carMake({ t: -1, lat: sp.lat, lng: sp.lng, h: sp.h }));
+  if (garOn()){ CAR_ROMA.forEach(([u, v, t, c]) => carMake(Object.assign({ t, c, h: (GAR.HU + 90) % 360 }, GAR.LL(u, v)))); AUTO.l.forEach(a => { try{ carMake(a); }catch(e){ console.warn("macchina", e); } }); } }
 function carTick(dt){
   if (!CARS.spawned){ carSpawn(); return; } const k = gmM(S.lat);
   for (const C of CARS.list){ const e = (C.lng - S.lng) * k.x, n = (C.lat - S.lat) * k.y, d = Math.hypot(e, n); C.g.visible = d < 400; if (!C.g.visible) continue;
-    C.g.position.set(e, 0, -n); C.g.rotation.y = (90 - C.h) * Math.PI / 180;
+    C.g.position.set(e, C.z || 0, -n); C.g.rotation.y = (90 - C.h) * Math.PI / 180;
+    if (C.t >= 0){ const w = Math.min(1, dt * 5), sp = C.v / C.wr * dt; C.inner.rotation.z += ((C.acc || 0) * .005 + (C.pend || 0) - C.inner.rotation.z) * w; C.inner.rotation.x += (-C.steer * C.v * .004 - C.inner.rotation.x) * w; for (const q in C.wh){ const o = C.wh[q]; o.rotation.z -= sp; if (q.startsWith("front")) o.rotation.y = -C.steer; } continue; }
     // assetto: si siede in accelerazione, si inclina in curva
     C.inner.rotation.z = (C.inner.rotation.z || 0) + ((C.acc || 0) * -.004 - (C.inner.rotation.z || 0)) * Math.min(1, dt * 5);
     C.inner.rotation.x = (C.inner.rotation.x || 0) + (C.steer * C.v * .004 - (C.inner.rotation.x || 0)) * Math.min(1, dt * 5);
     const spin = C.v / (.3 * CAR_K) * dt; for (const n2 in C.wh){ const w = C.wh[n2]; w.rotation.x += spin; if (n2.startsWith("front")) w.rotation.y = C.steer; } } }
-function carBlocked(p){ const b = bits(p); if (roadAt(p)) return false; if (b === null) return true; if (b & 4) return false; return !!(b & 2) || !!(b & 1); }
+function carBlocked(p, C){ if (garOn()){ const q = GAR.UV(p); if (GAR.dentro(q.u, q.v)) return GAR.duro(q.u, q.v, (C && C.z) || 0, .12, true); if (GAR.dentro(q.u, q.v, 3) && (q.u < -.5 || q.v > 87.8)) return false; }   // davanti ai varchi dell'autorimessa si passa
+  if (C && C.z > 1) return true; for (const s of slabAt(p)) if (s.pzr && s.hard && s.top > .5) return true;   // autobus e macchine fermi di Piazzale Roma
+  const b = bits(p); if (roadAt(p)) return false; if (b === null) return true; if (b & 4) return false; return !!(b & 2) || !!(b & 1); }
+// il giro della carrozzeria in un punto: muri, pilastri e le altre macchine
+function carUrta(C, p){ const L = C.L * .48, w = C.Bw * .42, k = gmM(p.lat), a = C.h * Math.PI / 180, s = Math.sin(a), c = Math.cos(a), at = (x, y) => ({ lat: p.lat + (x * c - y * s) / k.y, lng: p.lng + (x * s + y * c) / k.x }), gin = garIn(p, 4);
+  const P = gin ? [at(L, 0), at(L, w), at(L, -w), at(-L, 0), at(-L, w), at(-L, -w), at(0, w), at(0, -w)] : [p, at(Math.sign(C.v || 1) * L, 0)]; if (P.some(q => carBlocked(q, C))) return true;
+  return CARS.list.some(o => o !== C && o.g.visible && Math.abs((o.z || 0) - (C.z || 0)) < 1.5 && P.some(q => boatDistP(o, q) < .04) && !P.every(q => boatDistP(o, q) < .04)); }
 function carDrive(C, dt, ix, iy){
-  const onR = roadAt(C), vtop = onR ? C.vmax : 70 / 3.6; let a = 0;
-  if (iy > .05) a = C.v < -.3 ? 14 * iy : iy * (C.v < 28 ? 10 : 10 * 28 / C.v);   // 0-100 in ~3 s
+  const gin = garIn(C), onR = gin || roadAt(C), vtop = gin ? 42 / 3.6 : onR ? C.vmax : 70 / 3.6, A0 = gin ? Math.min(C.acc0, 5) : C.acc0; let a = 0;
+  if (iy > .05) a = C.v < -.3 ? 14 * iy : iy * (C.v < C.vmax * .3 ? A0 : A0 * C.vmax * .3 / C.v);   // supercar: 0-100 in ~3 s
   else if (iy < -.05) a = C.v > .3 ? 14 * iy : 5 * iy;                               // freno, poi retromarcia
   C.thr = Math.max(0, iy); C.acc = a;
   C.v += a * dt; const drag = (iy > .05 ? 0 : .8) + .00045 * C.v * C.v + (onR ? 0 : 2.2); if (Math.abs(C.v) < drag * dt) C.v = 0; else C.v -= Math.sign(C.v) * drag * dt;
   C.v = Math.max(-25 / 3.6, C.v); if (C.v > vtop) C.v = Math.max(vtop, C.v - 9 * dt);
   const maxS = .6 / (1 + Math.abs(C.v) / 12); C.steer += (ix * maxS - C.steer) * Math.min(1, dt * 6);
-  C.h = (C.h + C.v / (1.52 * CAR_K) * Math.tan(C.steer) * dt * 180 / Math.PI + 360) % 360;
-  const nx = gmOff(C, C.h, C.v * dt), nose = gmOff(nx, C.h, Math.sign(C.v || 1) * C.L * .48);
-  if (!carBlocked(nx) && !carBlocked(nose)){ C.lat = nx.lat; C.lng = nx.lng; }
-  else { const sp = Math.abs(C.v); if (sp > 8){ try{ hurt((sp * 3.6 - 30) / 90, "auto"); }catch(e){} if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } C.v *= -.25; }
+  const h0 = C.h; C.h = (C.h + C.v / C.wb * Math.tan(C.steer) * dt * 180 / Math.PI + 360) % 360;
+  const nx = gmOff(C, C.h, C.v * dt);
+  if (!C.v || !carUrta(C, nx) || carUrta(C, C)){ if (!carBlocked(nx, C)){ C.lat = nx.lat; C.lng = nx.lng; garQuota(C, dt); } else C.v = 0; }
+  else { const sp = Math.abs(C.v); if (sp > 8){ try{ hurt((sp * 3.6 - 30) / 90, "auto"); }catch(e){} if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } C.h = h0; C.v *= -.25; }
   // investire i passanti
   if (Math.abs(C.v) > 3){ const k = gmM(C.lat); for (const n of NPC.peds){ if (!n.placed || !n.alive) continue; if (Math.hypot((n.lat - C.lat) * k.y, (n.lng - C.lng) * k.x) < C.L * .5){ try{ npcDamage(n, 100); }catch(e){} } } }
-  S.lat = C.lat; S.lng = C.lng; S.hdg = C.h; S.v = 0;
+  S.lat = C.lat; S.lng = C.lng; S.hdg = C.h; S.v = 0; S.fl = C.z || 0;
 }
-function carEnter(C){ S.car = C; S.v = 0; S.y = S.vy = 0; S.swim = false; S.hdg = S.yaw = C.h; man.visible = false; if (S.cam){ S.cam.lat = C.lat; S.cam.lng = C.lng; }
-  document.documentElement.classList.add("gtvCar"); try{ SND.start(C).catch(() => {}); }catch(e){} hint("Al volante della supercar: levetta su per accelerare, giù per frenare, ai lati per sterzare", 3200); boardShown = ""; boardTick(); }
+function carEnter(C){ S.car = C; C.usata = true; S.fl = C.z || 0; S.v = 0; S.y = S.vy = 0; S.swim = false; S.hdg = S.yaw = C.h; man.visible = false; if (S.cam){ S.cam.lat = C.lat; S.cam.lng = C.lng; }
+  document.documentElement.classList.add("gtvCar"); try{ SND.start(C).catch(() => {}); }catch(e){} hint(C.name + ": levetta su per accelerare, giù per frenare, ai lati per sterzare", 3200); boardShown = ""; boardTick(); }
 function carExit(){ const C = S.car; if (!C || Math.abs(C.v) > 2) return; try{ SND.stop(); }catch(e){} S.car = null; C.v = 0; C.thr = 0; C.steer = 0; man.visible = true;
-  let to = null; for (const side of [-90, 90]) for (const r of [C.Bw / 2 + .8, C.Bw / 2 + 1.6]){ const q = gmOff(C, (C.h + side + 360) % 360, r); if (!to && bits(q) !== null && !blockedAt(q, 0) && !inWater(q)) to = q; }
+  let to = null; for (const side of [-90, 90]) for (const r of [C.Bw / 2 + .8, C.Bw / 2 + 1.6]){ const q = gmOff(C, (C.h + side + 360) % 360, r); if (!to && bits(q) !== null && !blockedAt(q, C.z || 0) && !inWater(q)) to = q; }
   if (!to) to = gmOff(C, (C.h + 270) % 360, C.Bw / 2 + .8);
   S.lat = to.lat; S.lng = to.lng; S.hdg = S.yaw = C.h; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; }
-  document.documentElement.classList.remove("gtvCar"); hint("Sei sceso dalla macchina"); boardShown = ""; boardTick(); }
+  S.fl = S.camE = C.z || 0; document.documentElement.classList.remove("gtvCar"); if (!garSalva(C)) hint("Sei sceso dalla macchina"); boardShown = ""; boardTick(); }
+/* ---------- Autorimessa Comunale: dove tieni le tue macchine (richiesta di Pietro) ----------
+   Misure, disegno e collisioni in garage.js (`GAR`). Scendendo da una macchina dentro l'autorimessa quella macchina è tua: `AUTO.l` (ln_gtv_auto, in SYNC_KEYS), al massimo 8, e alla partita
+   dopo è allo stesso posto e piano. Se la lasci fuori, alla partita dopo torna al suo posto qui. Interno costruito solo da vicino (`garTick`) e buttato quando ci si allontana. */
+const AUTO = { l: [], MAX: 8 }; try{ const a = store.get("ln_gtv_auto", null); if (a && Array.isArray(a.l)) AUTO.l = a.l.filter(x => x && isFinite(x.lat) && isFinite(x.lng)).slice(0, 8); }catch(e){}
+const GARG = { I: null, R: 9, im: null, liv: "", N: null, o: { gar: 1, lab: "Le tue macchine" } };
+const garOn = () => EMB && !NOST && typeof GAR !== "undefined";
+function garIn(p, m = 0){ if (!garOn() || Math.abs(p.lat - GAR.A.lat) > .0014 || Math.abs(p.lng - GAR.A.lng) > .0016) return false; const q = GAR.UV(p); return GAR.dentro(q.u, q.v, m); }
+const autoScrivi = () => store.set("ln_gtv_auto", { l: AUTO.l });
+function garSalva(C){ if (!garIn(C)) return false; const k = Math.round((C.z || 0) / GAR.H), dove = k >= GAR.N ? "sul tetto" : k ? "al piano " + k : "al piano terra"; let a = AUTO.l.find(x => x.id === C.id);
+  if (!a){ if (AUTO.l.length >= AUTO.MAX){ hint("Hai già " + AUTO.MAX + " macchine in garage: liberane una alla cassa", 3600); return true; } a = { id: C.id = "a" + Date.now().toString(36) + Math.floor(Math.random() * 1e3), t: C.t, c: C.c }; AUTO.l.push(a); }
+  Object.assign(a, { lat: C.lat, lng: C.lng, h: Math.round(C.h), z: C.z || 0 }); autoScrivi(); hint(C.name + " salvata " + dove, 2800); return true; }
+// quota della macchina sulle rampe, col muso che sale
+function garQuota(C, dt){ if (!garIn(C)){ C.z = 0; C.pend = 0; return; } const at = d => { const q = GAR.UV(d ? gmOff(C, C.h, d) : C); let b = null; for (const h of GAR.quote(q.u, q.v)) if (Math.abs(h - C.z) < .8 && (b === null || Math.abs(h - C.z) < Math.abs(b - C.z))) b = h; return b; };
+  const z = at(0); if (z !== null) C.z = z; const a = at(C.wb / 2), b = at(-C.wb / 2); C.pend = a !== null && b !== null ? Math.atan2(a - b, C.wb) : 0; }
+// telecamera tra i muri e sotto il soffitto
+function garR(R, e, th){ if (!garIn(S)) { GARG.R = R; return R; } const z = S.car ? S.car.z || 0 : S.fl, min = S.car ? 2.3 : .6; let ok = R;
+  if (z < GAR.N * GAR.H - .5){ if (e) ok = Math.min(ok, Math.max(min, (GAR.H - .5 - th) / Math.sin(e))); const sh = S.car ? 0 : SHOULDER; for (let d = .4; d <= ok + .3; d += .2){ const q = GAR.UV(gmOff(gmOff(S, (S.yaw + 90) % 360, sh * Math.min(1, d / 2.1)), (S.yaw + 180) % 360, d)); if (GAR.muro(q.u, q.v, z)){ ok = Math.max(min, d - .35); break; } } }
+  GARG.R += (ok - GARG.R) * (ok < GARG.R ? .4 : .08); return Math.min(R, GARG.R); }
+function garVia(){ const G = GARG; if (!G.I) return; scene.remove(G.I.G); const seen = new Set(); G.I.G.traverse(o => { if (o.geometry && !seen.has(o.geometry)){ seen.add(o.geometry); o.geometry.dispose(); } }); G.I.mat.forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); (G.im || []).forEach(m => { m.geometry.dispose(); m.material.dispose(); m.dispose(); }); G.I = G.im = null; G.liv = ""; }
+function garPiene(liv){ const G = GARG; if (!G.im) G.im = GAR.TIPI.map((_, t) => { const m = new THREE.InstancedMesh(GAR.macchina(THREE, t), new THREE.MeshLambertMaterial({ vertexColors: true }), 170); m.frustumCulled = false; G.I.G.add(m); return m; });
+  const n = [0, 0, 0, 0], M = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), s = new THREE.Vector3(AUTO_K, AUTO_K, AUTO_K), c = new THREE.Color(), rada = Q.l >= 2;
+  for (const k of liv) for (const P of GAR.POSTI) for (let i = P.i0; i < P.i1; i++){ const a = GAR.auto(k, P.f, i); if (!a || n[a.t] >= 170 || (rada && Math.abs(k * GAR.H - (S.car ? S.car.z || 0 : S.fl)) > 2)) continue; const v1 = P.d ? a.m : !a.m; q.setFromAxisAngle(up, v1 ? -Math.PI / 2 : Math.PI / 2);
+    M.compose(new THREE.Vector3(1 + (i + .5) * GAR.SP, k * GAR.H + (k ? .012 : .045), (P.v0 + P.v1) / 2), q, s); const m = G.im[a.t]; m.setMatrixAt(n[a.t], M); m.setColorAt(n[a.t]++, c.set(GAR.COL[a.c])); }
+  G.im.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }); }
+function garTick(dt){ const G = GARG; if (!garOn() || !playing) return null; const k = gmM(S.lat), q = GAR.UV(S), du = Math.max(0, -q.u, q.u - 114), dv = Math.max(0, -q.v, q.v - 88), d = Math.hypot(du, dv);
+  if (d > 160 && G.I) garVia(); if (d > 45 && !G.I || CRO.on){ if (G.N) G.N.root.visible = false; return null; }
+  if (!G.I){ const t0 = performance.now(); G.I = GAR.interno(THREE); G.I.G.traverse(o => { o.frustumCulled = false; }); scene.add(G.I.G); slowNote("gioco:garage", performance.now() - t0); }
+  G.I.G.position.set((GAR.A.lng - S.lng) * k.x, 0, -(GAR.A.lat - S.lat) * k.y); const inn = d === 0 && GAR.dentro(q.u, q.v), z = S.car ? S.car.z || 0 : S.fl, T = GAR.torre(q.u, q.v), kk = z / GAR.H, liv = [];
+  for (let j = 0; j <= GAR.N; j++) if (inn ? Math.abs(kk - j) < (T ? .99 : .3) : j === 0 && z < 3) liv.push(j); if (!inn && ELI.on) liv.push(GAR.N);
+  G.I.G.visible = inn || d < 45 || ELI.on; G.I.piani.forEach((g, j) => { g.visible = liv.includes(j); }); G.I.rampe.visible = inn; const key = liv.join(); if (key !== G.liv && G.I.G.visible){ G.liv = key; garPiene(liv); }
+  const via = inn && z < 1 && Math.hypot(q.u - 95.1, q.v - 80.5) < 40; if (!G.N && via) try{ G.N = staffMake(47, "commesso"); }catch(e){}
+  if (G.N){ if (!via) G.N.root.visible = false; else { const me = GAR.LL(94.9, 80.5), f = Math.hypot(q.u - 94.9, q.v - 80.5); if (G.N.p) G.N.p.pose = f < 3 ? "parla" : null; staffPut(G.N, me, .045, f < 6 ? (Math.atan2((S.lng - me.lng) * k.x, (S.lat - me.lat) * k.y) * 180 / Math.PI + 360) % 360 : GAR.HU, dt); } }
+  return via && !S.car && !S.cl && !MIS.on && Math.hypot(q.u - 94.9, q.v - 80.5) < 2.8 ? G.o : null; }
+// posti liberi accanto all'ingresso, dove il custode porta le macchine
+function garPosto(){ const P = GAR.POSTI[7]; for (let i = P.i1 - 1; i >= 29; i--){ const p = GAR.LL(1 + (i + .5) * GAR.SP, (P.v0 + P.v1) / 2); if (!CARS.list.some(c => (c.z || 0) < 1 && distOf(c, p) < 2.4)) return p; } return null; }
+function garOpen(tab = "p"){ const body = $("#shopB"), n = z => { const k = Math.round((z || 0) / GAR.H); return k >= GAR.N ? "tetto" : k ? "piano " + k : "piano terra"; }, nome = a => a.t < 0 ? "Supercar" : GAR.TIPI[a.t].n, kmh = a => a.t < 0 ? 330 : GAR.TIPI[a.t].v;
+  $("#shopT").textContent = "Autorimessa Comunale"; $("#shopS").textContent = AUTO.l.length + " di " + AUTO.MAX + " macchine"; $("#shopTabs").innerHTML = [["p", "Le tue macchine"], ["t", "Libera un posto"]].map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("");
+  $("#shopTabs").querySelectorAll("button").forEach(b => b.onclick = () => garOpen(b.dataset.t));
+  const altre = tab === "p" ? CARS.list.filter(c => c.usata && !AUTO.l.some(a => a.id === c.id)) : [];
+  body.innerHTML = (AUTO.l.length ? "" : `<p class="shNote">Parcheggia qui dentro una macchina: resta tua e la ritrovi alla prossima partita.</p>`) + AUTO.l.map((a, i) => { const c = CARS.list.find(o => o.id === a.id), fuori = c && !garIn(c); return `<div class="shRow"><div class="shN"><b>${nome(a)}</b><small>${kmh(a)} km/h · ${fuori ? "fuori dal garage" : n(c ? c.z : a.z)}</small></div><button class="shBuy" data-i="${i}">${tab === "p" ? "Porta all'ingresso" : "Lasciala"}</button></div>`; }).join("") +
+    altre.map(c => `<div class="shRow"><div class="shN"><b>${c.name}</b><small>${Math.round(c.vmax * 3.6)} km/h · guidata oggi</small></div><button class="shBuy" data-c="${CARS.list.indexOf(c)}" ${AUTO.l.length >= AUTO.MAX ? "disabled" : ""}>Portala qui</button></div>`).join("");
+  const porta = c => { const p = garPosto(); if (!p){ hint("Posti all'ingresso pieni: spostane una", 2600); return false; } Object.assign(c, { lat: p.lat, lng: p.lng, h: (GAR.HU + 270) % 360, z: 0, v: 0, steer: 0, pend: 0, acc: 0 }); return garSalva(c); };
+  body.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { const a = AUTO.l[+b.dataset.i], c = CARS.list.find(o => o.id === a.id); if (tab === "t"){ AUTO.l = AUTO.l.filter(x => x !== a); autoScrivi(); if (c){ if (S.car === c) return; scene.remove(c.g); CARS.list = CARS.list.filter(x => x !== c); boardNear = null; boardShown = ""; } } else if (c && porta(c)) hint(c.name + " è accanto all'ingresso", 2600); garOpen(tab); });
+  body.querySelectorAll("[data-c]").forEach(b => b.onclick = () => { const c = CARS.list[+b.dataset.c]; if (c && porta(c)) hint(c.name + " è accanto all'ingresso", 2600); garOpen(tab); });
+  $("#shop").style.display = "flex"; }
 /* ---------- schei: i soldi del giocatore (in alto a destra, accanto alla velocità; salvati sul telefono e, con l'account, sugli altri telefoni) ---------- */
 S.schei = Math.max(0, Math.round(+store.get("ln_gtv_schei", 50) || 0));
 function scheiShow(){ const el = $("#scheiV"); if (el) el.textContent = S.schei.toLocaleString("it-IT"); const c = document.querySelector("#shopC span"); if (c) c.textContent = S.schei.toLocaleString("it-IT", { useGrouping: "always" }); }
@@ -1186,10 +1249,11 @@ function shopTick(dt, now){
   const mc = micTick(dt, now); if (MIC.in) near = mc; else if (!near && mc) near = mc;
   ciboTick(dt); const tn = negTick(dt, now) || solTick(dt, now) || locFuori(dt, now), tt = TAB.sup || TAB.neg ? null : tabTick(dt, now), ts = supTick(dt, now), tb = TAB.neg ? tn : TAB.sup ? ts : tn || tt || ts; if (TAB.in) near = tb; else if (!near && tb) near = tb;
   const sq = squShop(dt); if (!near && sq) near = sq;
+  { let ga = null; try{ ga = garTick(dt); }catch(e){ if (!GARG.err){ GARG.err = 1; console.warn("garage", e); } } if (!near && ga) near = ga; }
   const po = ponTick(now); if (PON.in) near = po; else if (!near && po) near = po;
   if (near && near.pes) near = null; const pe = pesTick(dt, now); if (pe && (!near || PES.st)) near = pe;
   const cs = casTick(now); if (CAS.in) near = cs; else if (cs && (!near || cs.cas !== "gen")) near = cs;
-  const lab = near && (near.cmp || near.mic || near.tab || near.sup || near.squ || near.cas || near.yac || near.neg || near.pes) ? near.lab : near && near.chi ? near.lab : near && near.pon ? (near.pon === "in" ? "Entra nell'imbarcadero" : near.pon === "out" ? "Esci dall'imbarcadero" : "Scegli la linea") : near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : near.bia === "shop" ? "Parla con " + BIA_SHOP.who.split(",")[0] : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
+  const lab = near && (near.cmp || near.mic || near.tab || near.sup || near.squ || near.gar || near.cas || near.yac || near.neg || near.pes) ? near.lab : near && near.chi ? near.lab : near && near.pon ? (near.pon === "in" ? "Entra nell'imbarcadero" : near.pon === "out" ? "Esci dall'imbarcadero" : "Scegli la linea") : near && near.bia ? (near.bia === "out" ? "Esci dal cantiere" : near.bia === "board" ? "Torna in barca" : near.bia === "shop" ? "Parla con " + BIA_SHOP.who.split(",")[0] : "Entra nel Cantiere Biasin") : near && near.house ? (near.house === "in" ? "Entra in casa" : "Esci di casa") : near === SELVA ? (sv === "boat" ? "Entra nel Cantiere Selva" : "Parla con Luca") : near && near.pump ? (isDiesel(S.boat) ? "Fai gasolio" : "Fai benzina") : near ? "Parla con " + near.who.split(",")[0] : "";
   if (near !== SHOP_NEAR || lab !== SHOP_LAB){ SHOP_NEAR = near; SHOP_LAB = lab; $("#bTalk").style.display = near ? "flex" : "none"; $("#bTalk").classList.toggle("pump", !!(near && near.pump)); if (near) $("#bTalk span").textContent = lab; }
 }
 let SHOP_NEAR = null, SHOP_LAB = "";
@@ -4598,6 +4662,7 @@ function bldScan(){ const t0 = performance.now();
     const h = +(f.properties && f.properties.render_height) || 0;
     for (const rings of P){ const r0 = rings[0]; if (!r0 || r0.length < 4) continue;
       const fx = (r0[0][0] - O.lng) * k.x, fy = (r0[0][1] - O.lat) * k.y; if (Math.abs(fx) > R + 80 || Math.abs(fy) > R + 80) continue;
+      if (window.GAR_VIA && garOn() && Math.abs(r0[0][1] - 45.4385) < .0015 && GAR_VIA((Math.min(...r0.map(q => q[0])) + Math.max(...r0.map(q => q[0]))) / 2, (Math.min(...r0.map(q => q[1])) + Math.max(...r0.map(q => q[1]))) / 2)) continue;   // Autorimessa Comunale (garage.js)
       if (window.RIA_VIA && Math.abs(r0[0][1] - 45.43805) < .0008 && Math.abs(r0[0][0] - 12.33593) < .0011 && RIA_VIA((Math.min(...r0.map(q => q[0])) + Math.max(...r0.map(q => q[0]))) / 2, (Math.min(...r0.map(q => q[1])) + Math.max(...r0.map(q => q[1]))) / 2)) continue;   // botteghe del Ponte di Rialto: ci sono le lastre del modello
       if (r0.length < 12 && casVia(r0.reduce((a, q) => a + q[0], 0) / r0.length, r0.reduce((a, q) => a + q[1], 0) / r0.length)) continue;   // qui c'è la casa in affitto
       const RR = rings.map(r => r.map(([lo, la]) => [(lo - O.lng) * k.x, (la - O.lat) * k.y]));
@@ -5400,7 +5465,7 @@ function brSlabY(p){ let y = 0; const t = performance.now(); if (t - BRS.t > 400
   for (const s of BRS.L) if (s.br && s.top > y && inRect(s, p)) y = s.top; return y; }
 function slabAt(p){ const r = []; for (const s of SLABS) if (inRect(s, p)) r.push(s); return r; }
 // il piano più alto sotto i piedi (cima ≤ Z + gradino); undefined = non si sa ancora
-function floorAt(p, Z){ if (CAS.in) return casFloor(p, Z); if (CMP.in) return cmpFloor(p, Z); if (MIC.in) return MIC.Y; if (CRO.on){ const h = croTop(p, Z); return h !== null ? h : S.fl; } if (PON.in) return PON.trip ? 0 : PON.Y + .03; if (HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in) return 0; let f = 0; const b = bits(p);
+function floorAt(p, Z){ if (CAS.in) return casFloor(p, Z); if (CMP.in) return cmpFloor(p, Z); if (MIC.in) return MIC.Y; if (CRO.on){ const h = croTop(p, Z); return h !== null ? h : S.fl; } if (PON.in) return PON.trip ? 0 : PON.Y + .03; if (HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in) return 0; if (garIn(p)){ const q = GAR.UV(p), h = GAR.suolo(q.u, q.v, Z); return h === null ? 0 : h; } let f = 0; const b = bits(p);
   if (bldReady(p)){ const bb = bldFind(p); if (bb && bb.h <= Z + STEP) f = bldTop(bb, p); }   // piante vere degli edifici
   else if (b !== null && (b & 2)){ const h = bldH(p); if (h === undefined) return undefined; if (h <= Z + STEP) f = Math.max(f, h); }
   for (const s of slabAt(p)) if (s.top <= Z + STEP && s.top > f) f = s.top;
@@ -5417,6 +5482,7 @@ function blockedAt(p, Z){
   if (CMP.in) return cmpBlocked(p, Z);
   if (MIC.in) return micBlocked(p);
   if (TAB.in) return tabBlocked(p);
+  if (garIn(p)) return [[.28, 0], [-.28, 0], [0, .28], [0, -.28]].some(([a, b]) => { const q = GAR.UV(p); return GAR.duro(q.u + a, q.v + b, Z); });
   if (Z < 1.2){ if (onPier(p)) return false; if (boats.length && boats.some(B => boatDistP(B, p) < .15)) return true; if (NPC.boats.some(B => B.placed && boatDistP(B, p) < .15)) return true; }
   for (const s of SLABS) if (s.bot < Z + BODY && s.top > Z + STEP && inRect(s, p)) return true;
   const b = bits(p); if (b === null) return false;
@@ -6238,6 +6304,7 @@ function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K, GENTE
     if (CAS.in){ if (casMuro(ll, y)){ hit = { t, kind: "muro" }; break; } continue; }
     if (CMP.in){ if (cmpMuro(ll, y)){ hit = { t, kind: "muro" }; break; } continue; }
     if (HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in){ if (y < 3.2 && (HOUSE.in ? houseBlocked(ll) : BIA.in ? biaBlocked(ll) : PON.in ? ponBlocked(ll) : chiBlocked(ll, .02, y))){ hit = { t, kind: "muro" }; break; } if (y < 0){ hit = { t, kind: "terra" }; break; } continue; }
+    if (garIn(ll)){ const q = GAR.UV(ll), zz = S.car ? S.car.z || 0 : S.fl; if (y < zz - 1.5 || GAR.muro(q.u, q.v, Math.min(y, GAR.N * GAR.H - 2)) || (garIn(S) && !GAR.torre(q.u, q.v) && (y < zz + .02 || (zz < GAR.N * GAR.H - 1 && y > zz + GAR.H - .3))) || (y < zz + 1.3 && GAR.duro(q.u, q.v, zz))){ hit = { t, kind: "muro" }; break; } continue; }
     if (y < 1.6){ const bh = boatHitAt(ll, y, pB || (best && best.on && ONG.P.get(best.on) ? ONG.P.get(best.on).B : null)); if (bh){ hit = { t, kind: "metallo", boat: bh.B, eng: bh.eng }; break; } }
     let solid = false; for (const s of slabAt(ll)) if (y >= s.bot && y <= s.top){ solid = true; break; }
     if (solid){ hit = { t, kind: "muro" }; break; }
@@ -6577,11 +6644,11 @@ function chaseCam(){
   const veh = S.boat || S.car, mode = veh || S.pass ? (S.bview ? "far" : "near") : "foot", C = CHASE[mode];
   if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
   const L = Math.max(3, Math.min(12, (veh && veh.L) || (S.pass ? 6 : 5)));
-  let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? (S.boat && S.boat.croY) || 0 : S.camE || 0);
+  let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? (S.boat && S.boat.croY) || (S.car && S.car.z) || 0 : S.camE || 0);
   const foot = mode === "foot", tpA = S.tpA ?? -2;   // a piedi: tpA = gradi sopra l'orizzonte del mirino
   if (foot && GUN.adsOn && S.gun) R *= .62;   // Mira con la pistola: la telecamera si avvicina alla spalla
-  if (foot) return footCam(CAS.in ? casCam(R, tpA) : CMP.in ? cmpCam(R) : CRO.on ? croCam(R, tpA) : MIC.in ? micCam(R, tpA) : TAB.in ? tabCam(R, tpA) : belSu() ? Math.min(R, 1.5) : squR(cavR(R)), th + (CMP.in && S.fl > CMP.Y - .5 ? .3 : 0), tpA);
-  R = Math.max(2, cavR(R));
+  if (foot) return footCam(CAS.in ? casCam(R, tpA) : CMP.in ? cmpCam(R) : CRO.on ? croCam(R, tpA) : MIC.in ? micCam(R, tpA) : TAB.in ? tabCam(R, tpA) : belSu() ? Math.min(R, 1.5) : squR(cavR(garR(R))), th + (CMP.in && S.fl > CMP.Y - .5 ? .3 : 0), tpA);
+  R = Math.max(2, cavR(R)); if (S.car && garIn(S)) R = garR(R, Math.max(5.2, 90 - S.pitch) * Math.PI / 180, C.th);
   if (!S.drv && S.pitch > 82) S.pitch = 82;
   const e = Math.max(S.drv ? 10 : 5.2, 90 - S.pitch) * Math.PI / 180, H = map.transform.height || innerHeight, cl = Math.cos(S.lat * Math.PI / 180);
   const ppm = zz => 512 * 2 ** zz / (40075016.7 * cl);
@@ -6598,7 +6665,7 @@ function chaseCam(){
 }
 /* alla guida con un'arma, mirando sopra i −10°: la mappa resta inclinata a 80° (il massimo di Naviga) e il resto della mira si fa spostando
    il centro prospettico, come a piedi; la telecamera scende piano dietro la barca. Sotto i −10° è la visuale di guida normale (stesso punto a −10°). */
-function driveCam(R, th, a, fov, H, cl){ const d2r = Math.PI / 180, eC = (10 - .6 * (a + 10)) * d2r, base = (S.boat && S.boat.croY) || 0;
+function driveCam(R, th, a, fov, H, cl){ const d2r = Math.PI / 180, eC = (10 - .6 * (a + 10)) * d2r, base = (S.boat && S.boat.croY) || (S.car && S.car.z) || 0;
   const camH = Math.max(base + 1.2, th + R * Math.sin(eC)), eA = 10 * d2r, tf = Math.tan(fov / 2 * d2r), z = Math.min(24, Math.log2(H / 2 / (tf * camH / Math.sin(eA)) * 40075016.7 * cl / 512));
   if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
   const q = gmOff(S.cam, S.yaw, camH / Math.tan(eA) - R * Math.cos(eC)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(0, Math.min(H / 2 - 1, t)), y = (H / 2 + off - t) / H;
@@ -6701,7 +6768,7 @@ function step(now){
   else if (S.v > .05){
     const step = S.v * dt, nx = gmOff(S, S.hdg, step), look = gmOff(S, S.hdg, step + .5);
     // con le piante vere degli edifici: passo e poi il cerchio del corpo spinto fuori dai muri (scivola lungo i muri, entra nelle calli strette)
-    const vm = !air && !CRO.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
+    const vm = !air && !CRO.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in && !garIn(S, 1.5) && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
     if (vm && vd > step * .15){ S.lat = vm.lat; S.lng = vm.lng; if (SK.on && vd < step * .8) S.v = Math.max(1, S.v - 16 * dt); }
     else if (go(nx) && go(look)){ S.lat = nx.lat; S.lng = nx.lng; }
     else if ((air || S.swim) && tryGrab(S.swim)){}   // saltando (o nuotando verso un palo) contro una superficie: ci si aggrappa da soli
@@ -6715,7 +6782,7 @@ function step(now){
   // il piano sotto i piedi (tetti, gru, bricole): se manca si cade, se è più su si sale
   if (!S.cl && !S.boat && !S.car && !S.pass && !ELI.on){ const Z = feetZ(), f = floorAt(S, Z);
     if (SK.on && f !== undefined && Math.abs(f - S.fl) > 1e-3 && Math.abs(f - S.fl) < .5 && S.y <= 0 && S.vy <= 0){ SK.dy += S.fl - f; S.fl = f; }   // in skate: su e giù per i ponti senza saltellare
-    else if (f !== undefined && f < S.fl && S.fl - f < .3 && S.y <= 0 && S.vy <= 0 && (f > 2 || CRO.on || CMP.in || MIC.in || TAB.in || CAS.in)) S.fl = f;   // giù per le tegole senza saltellare
+    else if (f !== undefined && f < S.fl && S.fl - f < .3 && S.y <= 0 && S.vy <= 0 && (f > 2 || garIn(S) || CRO.on || CMP.in || MIC.in || TAB.in || CAS.in)) S.fl = f;   // giù per le tegole senza saltellare
     else if (f !== undefined && Math.abs(f - S.fl) > 1e-3){ S.y = Math.max(0, (Z - f) / MAN_K); S.fl = f; } }
   // telecamera sempre alle spalle: segue la direzione del personaggio (più svelta quando ti muovi); se trascini la visuale, dopo 0,8 s torna dietro
   if (!FP.on && !T.look && now - (S.camT || 0) > (S.drv ? 1500 : 800) && !(S.drv && now - GUN.last < 2500)) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
@@ -6758,7 +6825,7 @@ function step(now){
   if (!S.cam) S.cam = { lat: S.lat, lng: S.lng, z: 0 };
   const kc = Math.min(1, dt * 9); S.cam.lat += (S.lat - S.cam.lat) * kc; S.cam.lng += (S.lng - S.cam.lng) * kc;
   S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : SK.on ? -.5 * Math.min(1, S.v / 12) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
-  { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat || S.car ? 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
+  { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat ? 0 : S.car ? S.car.z || 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
   { const tp = !SKY.on && !ELI.on && !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && !S.pass && !S.cl && (S.drv || (!S.boat && !S.car)); { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
     if (tp !== !!S.tpOn){ S.tpOn = tp; document.documentElement.classList.toggle("gtvTP", tp); if (tp) $("#xhair").style.top = ((TP.yS ?? .5) * 100).toFixed(2) + "%"; } }
@@ -7573,7 +7640,7 @@ function boardTick(){
   boardNear = null; let bd = 2;   // a 2 metri dalla barca compare il tasto
   if (playing && !S.cl && S.fl < .5 && !BR.out && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in) boats.forEach(B => { if (B.sink || B.gone || B.croL) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
   if (playing && !S.cl && S.fl < .5 && !BR.on && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in) [...NPC.boats, ...copAttive()].forEach(B => { if (!B.dead || !B.placed || B.sink || B.gond) return; const d = boatDist(B); if (d <= bd){ bd = d; boardNear = B; } });
-  if (playing && !S.cl && S.fl < .5 && !BIA.in && !HOUSE.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in) CARS.list.forEach(C => { if (!C.g.visible) return; const d = boatDist(C); if (d <= Math.max(bd, 1.5)){ bd = d; boardNear = C; } });
+  if (playing && !S.cl && !CRO.on && !BIA.in && !HOUSE.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in) CARS.list.forEach(C => { if (!C.g.visible || Math.abs((C.z || 0) - S.fl) > .6) return; const d = boatDist(C); if (d <= Math.max(bd, 1.5)){ bd = d; boardNear = C; } });
   const want = boardNear ? (boardNear.car ? "car:" + CARS.list.indexOf(boardNear) : boardNear.cop ? "cop:" + boardNear.i : boardNear.npc ? "npc:" + NPC.boats.indexOf(boardNear) : "on:" + boats.indexOf(boardNear)) : "";
   if (want === boardShown) return; boardShown = want;
   BB.classList.remove("off"); BB.querySelector("span").textContent = boardNear && boardNear.car ? "Sali in macchina" : boardNear && boardNear.moto ? "Sali sulla moto" : "Sali a bordo"; BB.style.display = boardNear ? "flex" : "none";
@@ -7832,7 +7899,7 @@ function armIK(target){
 BB.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); boardToggle(); });
 $("#bGun").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeGun(); });
 $("#bLoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); takeLoot(); });
-$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.yac){ yacTalk(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.cas){ casTalk(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.squ){ squOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.sup){ supTocca(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.neg){ negTocca(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.pes){ pesTocca(); return; } if (SHOP_NEAR && SHOP_NEAR.tab){ SHOP_NEAR.tab === "in" ? tabEnter(TAB.near) : SHOP_NEAR.tab === "out" ? tabExit() : tabOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.mic){ SHOP_NEAR.mic === "in" ? micEnter() : micExit(); return; } if (SHOP_NEAR && SHOP_NEAR.cmp){ SHOP_NEAR.cmp === "in" ? cmpEnter() : SHOP_NEAR.cmp === "out" ? cmpExit() : cmpLift(); return; } if (SHOP_NEAR && SHOP_NEAR.chi){ SHOP_NEAR.chi === "in" ? chiEnter(SHOP_NEAR.c) : chiExit(); return; } if (SHOP_NEAR && SHOP_NEAR.pon){ SHOP_NEAR.pon === "in" ? ponEnter(PON.near, true) : SHOP_NEAR.pon === "out" ? ponExit() : ponOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "shop" ? shopOpen(BIA_SHOP) : SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
+$("#bTalk").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); if (SHOP_NEAR && SHOP_NEAR.yac){ yacTalk(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.cas){ casTalk(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.squ){ squOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.gar){ garOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.sup){ supTocca(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.neg){ negTocca(SHOP_NEAR); return; } if (SHOP_NEAR && SHOP_NEAR.pes){ pesTocca(); return; } if (SHOP_NEAR && SHOP_NEAR.tab){ SHOP_NEAR.tab === "in" ? tabEnter(TAB.near) : SHOP_NEAR.tab === "out" ? tabExit() : tabOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.mic){ SHOP_NEAR.mic === "in" ? micEnter() : micExit(); return; } if (SHOP_NEAR && SHOP_NEAR.cmp){ SHOP_NEAR.cmp === "in" ? cmpEnter() : SHOP_NEAR.cmp === "out" ? cmpExit() : cmpLift(); return; } if (SHOP_NEAR && SHOP_NEAR.chi){ SHOP_NEAR.chi === "in" ? chiEnter(SHOP_NEAR.c) : chiExit(); return; } if (SHOP_NEAR && SHOP_NEAR.pon){ SHOP_NEAR.pon === "in" ? ponEnter(PON.near, true) : SHOP_NEAR.pon === "out" ? ponExit() : ponOpen(); return; } if (SHOP_NEAR && SHOP_NEAR.house){ SHOP_NEAR.house === "in" ? houseEnter() : houseExit(); return; } if (SHOP_NEAR && SHOP_NEAR.bia){ SHOP_NEAR.bia === "shop" ? shopOpen(BIA_SHOP) : SHOP_NEAR.bia === "out" ? biaExit() : SHOP_NEAR.bia === "board" ? biaBoard() : biaEnter(SHOP_NEAR.bia); return; } if (SHOP_NEAR === SELVA) selvaEnter(); else if (SHOP_NEAR && SHOP_NEAR.pump) pumpOpen(SHOP_NEAR.P); else if (SHOP_NEAR) shopOpen(SHOP_NEAR); });
 negozio({ $, map, schei: () => S.schei, pesci: n => { const F = PES_F.find(x => x[1] === n); return F ? "pesci/foto/" + F[0] + ".webp" : null; } });
 $("#shopX").addEventListener("click", e => { e.stopPropagation(); shopClose(); });
 $("#shop").addEventListener("pointerdown", e => { e.stopPropagation(); if (e.target.id === "shop" || e.target.id === "shopBg") shopClose(); });
@@ -8319,7 +8386,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, brLaunch, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, brLaunch, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
