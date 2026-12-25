@@ -69,7 +69,7 @@ function ricevi(d, ev){
 // la barca dell'altro: solo campi conosciuti, testi corti e numeri possibili
 const TESTI = ["name", "bbCat", "bbBrand", "model", "engType", "engBrand", "engModel", "liftType", "propType"], COL = ["colorHull", "colorStripe", "colorDeck", "colorCop", "colorRub", "colorInt", "colorSport", "colorCasse", "colorBitte", "colorSeat", "colorCusc"];
 export function specPulita(b){ const r = {}; for (const k of TESTI) if (typeof b[k] === "string") r[k] = b[k].replace(/[<>"'&]/g, " ").slice(0, 44); for (const k of COL) if (typeof b[k] === "string" && /^#[0-9a-f]{3,8}$|^acciaio$/i.test(b[k])) r[k] = b[k];
-  if (num(+b.hp)) r.hp = clamp(+b.hp, 2, 700); if (num(+b.loa) && +b.loa) r.loa = clamp(+b.loa, 2.5, 16); if (num(+b.beam) && +b.beam) r.beam = clamp(+b.beam, 1, 5); if (b.gond) r.gond = true;
+  if (num(+b.hp)) r.hp = clamp(+b.hp, 2, 700); if (num(+b.loa) && +b.loa) r.loa = clamp(+b.loa, 2.5, 16); if (num(+b.beam) && +b.beam) r.beam = clamp(+b.beam, 1, 5); if (b.gond) r.gond = true; if (typeof b.x3d === "string" && /^[0-9a-f-]{36}$/i.test(b.x3d)) r.x3d = b.x3d;
   if (b.parts && typeof b.parts === "object"){ r.parts = {}; for (const k of ["deck", "pl", "ws"]) if (typeof b.parts[k] === "boolean") r.parts[k] = b.parts[k]; } return r; }
 function barca(o, b){ const s = specPulita(b), k = JSON.stringify(s); if (k !== o.specK){ o.specK = k; o.spec = s; } }
 /* stato: [lat, lng × 1e7; altezza cm; direzione, visuale, mira × 10; bit; arma; velocità dm/s; spari; vita; beccheggio, rollio × 10; timone × 100; trim; galleggio cm; lift] */
