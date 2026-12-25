@@ -179,7 +179,7 @@
 
 ## Mappa grande e Impostazioni gioco (`mappa.js`; dall'immagine di Pietro del 25/12/2026)
 - Vale al posto di quello che dicono le righe vecchie su `#rbar`, `.shopMk` e il menu tenendo premuto DARSENA. `mappa.js` (alzare `?v=` in gtvenice.js; è in SHELL): `MAPPA_HTML`, `MAPPA_CSS`, `mappaStile` (colori), `mappaSegno` (segnaposto), `mappaInit` (tasti e impostazioni). Carattere Exo 2 (OFL) in `gtvenice/exo2-*.woff2`.
-- Tasti: Magazzino, Casa, Darsena (`tpGo`), Impostazioni gioco; a destra suoni, info, Esci; in basso + e −, coordinate, Indietro (chiude la mappa). La rosa dei venti centra su di te. Riquadro in basso a sinistra = destinazione.
+- Tasti: Magazzino, Casa, Darsena (`tpGo`), Impostazioni gioco; a destra suoni, info, Esci; in basso + e −, coordinate, Indietro (chiude la mappa). La rosa dei venti (in basso, dentro la cornice) centra su di te. Riquadro in basso a sinistra = destinazione.
 - Richieste di Pietro: niente filtri e pochi segni. Solo tu, le tue case, i cantieri e la destinazione; i distributori da zoom 14,2 (`#radar.lontano`). Niente negozi, banche, tabaccherie. Si apre su tutta Venezia se sei in città.
 - Impostazioni (`ln_gtv_imp`, solo su quel telefono): volume, radio, velocità della visuale, vibrazione, fotogrammi e dati tecnici. «Strumenti tropss» (`#bStr`) è dentro, solo per tropss. L'impostazione «Grafica» aspetta per scelta di Pietro.
 
@@ -586,3 +586,13 @@
 - Zone 3D: 12 s oltre `Q.cull` + 300 m `zonaTogli` le toglie del tutto (`st.tolta`: restano solo i punti che nascondono le case della mappa); sotto 700 m si rifanno. Non per imbarcaderi, stazi `gond`, `pol_`. Zone con un modello scaricato: azzerare anche `gl`, `det`, `lon`, `loading` del loro oggetto.
 - iPad e iPhone con sistema fino al 16: modalità leggera da subito.
 - Barche: visibili fino a 600 m (ferme) e 700 m (in giro); quelle ferme si aggiungono da 480-700 m e da lontano basta la copia leggera; una barca in giro nuova nasce solo lontana o alle spalle (`npcNascosto`), mai davanti agli occhi. Registro del 24/12: iPad con iPadOS 15.5 chiuso davanti alla Basilica (interno caricato a 45 m) e dopo 92 zone.
+
+## Richieste di Pietro del 25/12/2026 (8.56; valgono al posto di quanto scritto più su)
+- Nord sul bordo: la N del radar piccolo scorre sulla cornice (`nordCornice`, il canvas sta in `#rclip`); nella mappa grande la rosa dei venti è nella barra in basso.
+- Accessori e motori si montano anche in corsa: niente più limite di velocità in `bInfoOpen` e `magOpen`.
+- Pesce = nuoto più veloce: effetto `nuoto` in `CIBO_E` (`ciboV("nuoto")`, regola `cibo_nuoto`, +50% scelto da Claude). Vale per i piatti di pesce e per i pesci pescati, che si mangiano dallo zaino (`pesMangia`). Mai più piano del normale.
+- Pesca: niente tasto «Pesca». Si prende la canna dallo zaino (`PES.mano`, `pesMano`), si tocca lo schermo per lanciare, «Tira!» compare solo quando abbocca.
+- Yacht: rotta Zattere → San Giorgio → Riva degli Schiavoni → Giardini → Sant'Elena → Isola della Certosa (`inizio.json`, `strumenti/yacht/rotta.py`), ormeggio in `NAVE2`; non va più alla Marittima.
+- Yacht, da un piano all'altro: «Salta» verso un bordo porta al ponte sopra o sotto (`yacSu`, `yacSalto` in yacht.js; yacht.src.js è la sorgente). È un salto guidato, non fisico: così non si finisce mai dentro un muro. Controllo: `strumenti/yacht/salti.mjs`.
+- Nuovi negozi, modelli da `strumenti/negozi/altri.py`: pizzerie (`LOC.pizza`, 107 punti OpenStreetMap in `locali.json` chiave `p`, tolti da ristoranti e bar; si ordina al banco, pizze in `pizze.glb`), ferramenta (`NEG.ferramenta`, 8 punti veri, chiave `f` di `banche.json`; vende taniche ed eliche), centro scommesse (`s`) e cambio valuta (`c`): per ora SOLO facciata, senza ingresso né funzione, posti scelti da Claude. `rapEntra` vale solo per banche e gioiellerie.
+- Plateatico (`PLAT`, `platCalc`, `platTick`): tavolini, ombrelloni e fioriere davanti a bar, trattorie e pizzerie solo dove lo spazio davanti è misurato libero (una fila ~6 m, due ~9 m), lasciando libera la porta. Lastre `plt` solide, i passanti ci girano attorno (`platIn`), massimo 48 pezzi (24 o 12 su Android).

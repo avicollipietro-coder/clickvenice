@@ -9368,7 +9368,8 @@ const REG_DEF = [{ t: "Polizia: limite di velocità in barca", s: "Più ti avvic
     { k: "pol_multa", n: "Multa se ti fermano", u: "schei", d: 50, min: 0, max: 5000, p: 25 }] },
   { t: "Cibo del supermercato", s: "Quanta velocità in più dà il cibo finché dura l'effetto.", r: [
     { k: "cibo_corsa", n: "Corsa più veloce", u: "%", d: 30, min: 0, max: 100, p: 5 },
-    { k: "cibo_skate", n: "Skateboard più veloce", u: "%", d: 30, min: 0, max: 100, p: 5 }] },
+    { k: "cibo_skate", n: "Skateboard più veloce", u: "%", d: 30, min: 0, max: 100, p: 5 },
+    { k: "cibo_nuoto", n: "Nuoto più veloce (pesce)", u: "%", d: 50, min: 0, max: 100, p: 5 }] },
   { t: "Tesori e armeria", s: "Schei nei forzieri per strada (ognuno varia un po') e prezzi dell'armeria dell'Arsenale.", r: [
     { k: "tes_base", n: "Forziere nei posti comuni", u: "schei", d: 20, min: 0, max: 500, p: 5 },
     { k: "tes_spec", n: "Forziere nei posti speciali", u: "schei", d: 120, min: 0, max: 5000, p: 10 },
@@ -13911,7 +13912,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=1", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -13949,7 +13950,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=200").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=201").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -18240,10 +18241,10 @@ function nave3Tick(){
     window.SAL_SLABS = (window.SAL_SLABS || []).filter(x => !x.mich).concat(Q); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1;
   }).catch(e => { console.warn("michelangelo", e); setTimeout(() => { NAVE3.loading = false; }, 30000); });
 }
-/* ---------- yacht «Serenissima» (90 × 15 m, modello originale) ormeggiato alla Marittima, a nord della nave da crociera lungo la stessa banchina (prima c'era un traghetto) ----------
+/* ---------- yacht «Serenissima» (90 × 15 m, modello originale) ormeggiato lungo la riva sud dell'isola della Certosa (richiesta di Pietro; prima era alla Marittima) ----------
    gtvenice/yacht-fuori.glb (da strumenti/yacht/fuori.py): prua +x, dritta +z, y 0 = pelo dell'acqua. Nodi: yacht_* (completo), yacht_lontano* (leggero), porta_* (vetrate di poppa, una per ponte:
    il gioco le nasconde quando si vede l'interno), portellone e bracci del garage, passerella, tender ed elicottero (li usa solo gtvenice.js: `CRO`, `ELI`). In Naviga elicottero fermo sull'eliporto. */
-const NAVE2 = { lat: 45.4378328, lng: 12.3103697, h: 30.9, L: 90, g: null, loading: false, N: {}, lod: null };   // 3 m dalla banchina
+const NAVE2 = { lat: 45.431523, lng: 12.372178, h: 78.22, L: 90, g: null, loading: false, N: {}, lod: null };   // riva sud dell'isola della Certosa, a ~3 m (= ultimo punto di gtvenice/inizio.json)
 function nave2Lod(c, q){   // versione completa da vicino, leggera da lontano
   const P = NAVE2; if (!P.g || !c) return; q = q || P; const d = Math.hypot((c.lng - q.lng) * 78100, (c.lat - q.lat) * 111320), far = d > (window.GTV_Q ? 170 : 300) + (P.lod ? -20 : 20);
   if (far === P.lod) return; P.lod = far; for (const k in P.N) if (/^(yacht_|porta_|portellone|bracci)/.test(k)) P.N[k].visible = /lontano/.test(k) === far; }
