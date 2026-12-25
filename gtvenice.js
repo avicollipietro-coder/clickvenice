@@ -233,21 +233,16 @@ const UI_CSS = `
     display:none;pointer-events:none}
   #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.85);box-shadow:0 2px 8px rgba(0,0,0,.4)}
   #hint{left:50%;top:calc(170px + var(--safe-t));transform:translateX(-50%);text-align:center;font-weight:700;font-size:14px;transition:opacity .6s;max-width:86vw}
-  #load{position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:12px;padding:24px 24px calc(30px + env(safe-area-inset-bottom,0px));text-align:center;
-    background:linear-gradient(to bottom,rgba(26,6,5,0) 38%,rgba(26,6,5,.85) 56%,#1a0605 64%),url(gtvenice/menu-v.webp) top center/100% auto no-repeat,radial-gradient(120% 60% at 50% 100%,#4a1410,#120403 70%);background-color:#120403}
-  @media (orientation:landscape){#load{justify-content:center;align-items:flex-end;padding:24px max(6vw,32px) 24px 24px;
-    background:linear-gradient(to right,rgba(26,6,5,0) 40%,rgba(30,6,5,.8) 58%,#22070a 66%),url(gtvenice/menu-h.webp) left center/auto 100% no-repeat,radial-gradient(90% 120% at 100% 30%,#6a1214,#160404 70%);background-color:#160404}
-    #load>*{width:min(360px,38vw)} #load #bar{width:min(240px,30vw)} #load #go{width:auto}}
-  #load h1{margin:0;font:italic 900 clamp(48px,14vw,76px)/1 "Arial Black",Impact,system-ui,sans-serif;letter-spacing:-.01em;color:#fff;-webkit-text-stroke:3px #6b0d0b;paint-order:stroke fill;filter:drop-shadow(0 3px 10px rgba(0,0,0,.55))}
-  #load h1 b{background:linear-gradient(#ffe08a,#f6b331 70%,#e8932a);-webkit-background-clip:text;background-clip:text;color:transparent}
-  #load p{margin:0;color:#f1e4dc;font-size:17px;font-weight:600;max-width:340px;text-shadow:0 1px 3px #000}
-  #load #cred{border:0;background:none;color:#f1e4dc;font:800 17px/1 system-ui;letter-spacing:.04em;padding:10px 18px;text-shadow:0 1px 3px #000}
-  #load small{display:none;background:rgba(0,0,0,.45);border-radius:12px;padding:10px 12px} #load.cred small{display:block}
-  #bar{width:240px;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
-  #bar i{display:block;height:100%;width:0;background:var(--acc);transition:width .2s}
-  #go{min-width:min(250px,70vw);min-height:58px;padding:0 34px;border-radius:99px;border:0;background:linear-gradient(#ffd866,#f5b93a);color:#5a1d0a;font:800 22px/1 system-ui;letter-spacing:.04em;box-shadow:0 0 26px rgba(255,196,70,.55),0 4px 0 #b7791f;display:none}
-  #load small,#info small{color:#bfa79a;font-size:12px;max-width:340px}
-  #load a,#info a{color:#ffd59a}
+  /* stessa grafica del menu (.gmP, .gmArt, .gmB in index.html) */
+  #load{z-index:9;display:grid}
+  #load h1 b{color:#ffc93c} html.gtvBR #load h1{font:700 clamp(24px,7vh,44px)/1 "Exo 2",system-ui;text-transform:uppercase}
+  #load p{margin:0;color:#d3e4ee;font-size:clamp(14px,3vh,17px);font-weight:700}
+  #bar{width:100%;flex:none;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:#3fe0f5;transition:width .2s}
+  #load #go{display:none}
+  #load small{display:none} #load.cred small{display:block}
+  #info small{color:#bfa79a;font-size:12px;max-width:340px}
+  #info a{color:#ffd59a}
   #info{position:fixed;inset:0;z-index:8;background:rgba(5,7,6,.82);display:none;align-items:center;justify-content:center;padding:20px}
   #info>div{background:#150a08;border:1px solid #4A1410;border-radius:18px;padding:18px 20px;max-width:380px;width:100%}
   #info h2{margin:0 0 10px;font:italic 900 22px/1 system-ui}
@@ -445,14 +440,14 @@ const UI_HTML = `
   <button class="ab ic" id="bRun" aria-label="Corri"><svg viewBox="0 0 24 24"><circle cx="14.5" cy="4" r="2"/><path d="M8 21l3-6 3 2v5M5 12l3-3 4-1 3 3 3 1M11 15l1-5" fill="none"/><path d="M2 9h3M1 13h3" fill="none"/></svg></button>
 </div>
 
-<div id="load">
-  <h1>GT<b>Venice</b></h1>
+<div id="load"><div class="gmP">
+  <h1><img src="gtvenice/menu-logo.webp?v=1" alt="Venice Gran Turismo"></h1>
   <p id="lt">Carico il personaggio…</p>
   <div id="bar"><i></i></div>
-  <button id="go">GIOCA</button>
-  <button id="cred">CREDITI</button>
-  <small>Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
-</div>
+  <button id="go" class="gmB main"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l16 9-16 9z"/></svg>Gioca</button>
+  <small class="gmC">Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
+  <div class="gmF"><button id="cred">Crediti</button></div>
+</div><div class="gmArt" aria-hidden="true"><i></i><i></i></div></div>
 
 <div id="info"><div>
   <h2>Comandi</h2>
@@ -783,13 +778,18 @@ new GLTFLoader().load("gtvenice/marinaio.glb?v=2", async g => {
   if (EMB && !NOST){ $("#lt").textContent = "Lo yacht entra in laguna…"; try{ await croLoad(); }catch(e){ console.warn("yacht", e); } }
   bar.style.width = "100%"; $("#lt").textContent = "Pronto. Benvenuto a Venezia.";
   if (!DU) try{ wakeInit(); rooInit(); waveInit(); }catch(e){ console.warn("schiuma", e); }
-  warmUp(); if (DU) return duPronto(); $("#go").style.display = "block";
+  warmUp(); if (DU) return duPronto(); $("#go").style.display = "flex";
 }, x => { if (x.total) bar.style.width = Math.round(x.loaded / x.total * 100) + "%"; },
 () => { $("#lt").textContent = "Non riesco a caricare il personaggio. Controlla la connessione e ricarica."; });
 
 let playing = false;
 $("#cred").onclick = () => $("#load").classList.toggle("cred");
-$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
+// dal menu iniziale: Missioni, Garage, Mappa e Impostazioni aprono subito la loro schermata
+function menuVai(){ const k = window.GTV_VAI; window.GTV_VAI = null; if (!k || NOST) return; try{
+  if (k === "missioni"){ if (MIS.done.rimozione) hint("Missioni completate: ne arriveranno altre", 3500); else { if (CRO.on) croLeave(); misStart(); } }
+  else if (k === "garage") magOpen();
+  else { openBig(); if (k === "impostazioni") $("#bImp").click(); } }catch(e){ console.warn("menu", e); } }
+$("#go").onclick = () => { $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); try{ const c = SND.ensure(); if (c && c.state === "suspended") c.resume(); }catch(e){} hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); };
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
