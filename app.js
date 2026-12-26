@@ -13948,10 +13948,11 @@ function gtvBoot(){
     return;
   }
   const du = new URLSearchParams(location.search).get("duello");   // link di un duello: si entra subito nella stanza, il gioco si carica intanto
-  if (du) duelloVia(m => m.daLink(du, gtvStart)); else gtvStart();
+  const sq = new URLSearchParams(location.search).get("squadra");   // invito in una squadra dell'Online: si entra subito nella sala
+  if (du) duelloVia(m => m.daLink(du, gtvStart)); else if (sq) onlineVia(gtvStart, sq); else gtvStart();
 }
-// Online (online.js): la Storia con gli altri giocatori; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
-function onlineVia(f){ import("./online.js?v=3").then(m => { window.CV_ON = m.ON; m.entra(f); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire Online: controlla la connessione"); }); }
+// Online (online.js + partita.js): sala della squadra e partita a squadre dentro la Storia; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
+function onlineVia(f, cod){ import("./online.js?v=4").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire Online: controlla la connessione"); }); }
 // La tua posizione (posizione.js): la Storia col GPS; la posizione vera non va nel registro né nei passi della scatola nera (i nomi delle zone direbbero dove sei)
 function posizioneVia(f){ const M = $("#gtvMenu"), W = M.querySelector(".gmW"), w0 = W.textContent, stato = t => { W.textContent = t || w0; M.classList.toggle("wait", !!t); }, no = t => { stato(t); setTimeout(() => stato(null), 4200); };
   stato("Cerco la tua posizione…"); import("./posizione.js?v=1").then(m => m.entra(() => { window.CV_POS = m.POS; W.textContent = w0; if (window.SCAT){ const p0 = SCAT.passo; SCAT.passo = x => { if (!/^(zona|libera)/.test(x)) p0(x); }; } f(); }, no, stato)).catch(e => { console.warn("posizione", e); no("Non riesco ad aprire questa modalità: controlla la connessione"); }); }
@@ -13972,7 +13973,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=214").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=215").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 

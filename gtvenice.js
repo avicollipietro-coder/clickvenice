@@ -807,7 +807,7 @@ const audSblocca = () => { if (!playing || document.hidden) return; try{ const c
 for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, audSblocca, true);
 // prima di partire si aspetta che le barche siano al loro posto (al massimo 12 s): senza, il lancio della Battle Royale salterebbe
 let attesa = 0;
-function parti(){ if (playing) return; if (EMB && !(BR.on ? BR.placed : S.moored) && attesa++ < 60) return setTimeout(parti, 200); $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else if (POS) posInizio(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
+function parti(){ if (playing) return; if (EMB && !(BR.on ? BR.placed : S.moored) && attesa++ < 60) return setTimeout(parti, 200); if (ON && !ON.pt.via){ if (!ON.pt.ld) ON.pt.caricato(); return setTimeout(parti, 120); } $("#load").style.display = "none"; playing = true; try{ if (BR.on) brLaunch(); else if (POS) posInizio(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
@@ -3403,7 +3403,7 @@ function croStart(){
   if (!CRO.D || !CRO.tpl || CRO.on) return false;
   CRO.t = CRO.T0; CRO.i = 0; croAt(CRO.t); CRO.g = new THREE.Group(); CRO.g.name = "yacht-dentro"; scene.add(CRO.g);
   CRO.on = CRO.mv = true; CRO.low = 0; if (!croTender()){ CRO.on = CRO.mv = false; return false; }
-  yacMetti(...CRO.START, CRO.SY, CRO.h); S.camT = 0; S.tpA = -2;
+  const P0 = ON ? ptPosto() : CRO.START; yacMetti(P0[0], P0[1], CRO.SY, CRO.h); S.camT = 0; S.tpA = -2;
   S.cam = { lat: S.lat, lng: S.lng, z: 0 }; WATER.lat = 1e3; WATER.tried = false; RLAST = null;
   try{ map.jumpTo({ center: [S.lng, S.lat], zoom: 16, pitch: 80, bearing: S.yaw }); }catch(e){}
   if (!CRO.el){ const el = CRO.el = document.createElement("div"); el.id = "croInfo"; el.innerHTML = "<b></b><i></i>"; (document.querySelector(".gtvUI") || document.body).appendChild(el); }
@@ -3430,7 +3430,7 @@ function croTick(dt){
   if (!CRO.D || !CRO.g) return;
   // chi è a bordo si muove con la nave (posizione, visuale e telecamera)
   const ride = CRO.on && !CRO.low, L = ride ? croLocal(S) : null, C = ride && S.cam ? croLocal(S.cam) : null, h0 = CRO.h, B = CRO.B, U = (t, a, b) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
-  if (CRO.mv){ CRO.t += dt * CRO.K; croAt(CRO.t); if (CRO.t >= CRO.D.p[CRO.D.p.length - 1][3]){ CRO.mv = false; if (CRO.on) hint("Isola della Certosa, ultima fermata: scendi dalla passerella di poppa o col tender", 5000); } }
+  if (CRO.mv){ CRO.t = ON ? CRO.T0 + Math.max(0, ON.pt.adesso()) * CRO.K : CRO.t + dt * CRO.K; croAt(CRO.t); if (CRO.t >= CRO.D.p[CRO.D.p.length - 1][3]){ CRO.mv = false; if (CRO.on) hint("Isola della Certosa, ultima fermata: scendi dalla passerella di poppa o col tender", 5000); } }
   if (ride){ const p = croWorld(L.x, L.z), dh = angDiff(h0, CRO.h); S.lat = p.lat; S.lng = p.lng; S.hdg = (S.hdg + dh + 360) % 360; S.yaw = (S.yaw + dh + 360) % 360; if (C){ const c = croWorld(C.x, C.z); S.cam.lat = c.lat; S.cam.lng = c.lng; } }
   // tender in garage o in calata (circa 3 s): portellone, fuori coi bracci, giù in acqua mentre i motori si abbassano
   if (B && B.croL){ if (CRO.low === 1){ CRO.lt += dt; CRO.port = U(CRO.lt, 0, .9); CRO.out = U(CRO.lt, .6, 2); CRO.down = U(CRO.lt, 2, 3); }
@@ -3614,18 +3614,13 @@ function radioLoad(){
   return RADIO.loading = (async () => { let L = null;
     try{ L = typeof api === "function" ? await api("radio_brani?select=id,stazione,titolo,artista,url,durata_s&order=id.asc") : null; }catch(e){}
     if (Array.isArray(L) && L.length) store.set("ln_gtv_radioL", L); else L = store.get("ln_gtv_radioL", null);   // senza rete: l'ultimo elenco salvato
-    RADIO.L = Array.isArray(L) ? L : []; setTimeout(radioDownload, 6000); RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
+    RADIO.L = Array.isArray(L) ? L : []; RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
     if (RADIO.cur == null || (RADIO.cur && !RADIO.st.includes(RADIO.cur))) RADIO.cur = RADIO.st[0] || ""; })();
 }
 /* radio offline: le canzoni si salvano sul telefono (cache «cv-radio-1», una alla volta, in sottofondo, non col risparmio dati)
    e si suonano da lì (blob); quelle tolte dall'elenco si cancellano. Finché una canzone non è salvata si ascolta in streaming. */
 const RADIO_CACHE = "cv-radio-1";
-async function radioDownload(){
-  if (RADIO.dl || !("caches" in window) || !RADIO.L || !RADIO.L.length) return; const cn = navigator.connection; if (cn && cn.saveData) return;
-  RADIO.dl = true; try{ const c = await caches.open(RADIO_CACHE), want = new Set(RADIO.L.map(x => x.url));
-    for (const k of await c.keys()) if (!want.has(k.url)) await c.delete(k);
-    for (const x of RADIO.L){ if (await c.match(x.url)) continue; try{ const r = await fetch(x.url, { mode: "cors" }); if (r.ok) await c.put(x.url, r); }catch(e){ break; } }   // senza rete si riprova alla prossima partita
-  }catch(e){} RADIO.dl = false; }
+// niente più scaricamento di tutte le canzoni (231 MB per telefono: il 26/12/2026 aveva finito il traffico gratuito di Supabase e bloccato tutta l'app); restano buone quelle già salvate
 async function radioSrc(url){ try{ if (!("caches" in window)) return url; const r = await (await caches.open(RADIO_CACHE)).match(url); if (!r) return url;
   const b = await r.blob(); if (RADIO.blob) URL.revokeObjectURL(RADIO.blob); return RADIO.blob = URL.createObjectURL(b); }catch(e){ return url; } }
 function radioEl(){
@@ -4553,12 +4548,12 @@ function perCerchio(G, c){ G.st = "cerchio"; G.t = 0; G.dur = 25 + Math.random()
 const VITA = { hp: 100, t: 0, ko: 0, el: null }, RISP = { tr: [], geo: null };
 const OSPEDALE = { lat: 45.43935, lng: 12.34165, name: "Ospedale Civile" };
 const rispVia = () => !!(VITA.ko || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in || CRO.on || SKY.on || ELI.on || S.pass || PON.trip);
-function rispondi(n){ if (NOST || !n || n.du || rispVia()) return; const now = performance.now();
+function rispondi(n){ if (NOST || ptPace() || !n || n.du || rispVia()) return; const now = performance.now();
   if (n.kind === "cop"){ if (RIC.on) RIC.armi = true; for (const c of NPC.peds) if (c.kind === "cop" && c.placed && c.alive && perD(c, S) < 120){ if (!c.fuoco) c.cad = .5 + Math.random() * 1.1; c.fuoco = now + 2e4; } return; }
   const G = n.g; if (!G || G.tipo !== "maranza") return; if (!G.armi){ G.armi = true; const L = G.n.filter(m => m.alive); G.sp = L.length ? L[Math.floor(Math.random() * L.length)] : null; G.n.forEach((m, i) => { m.pugno = .3 + i * .35; m.pw = 0; m.cad = .7 + Math.random() * .6; perArma(m, m === G.sp ? "pistola" : "coltello"); }); }
   G.via = false; G.st = "attacca"; G.t = 0; G.dur = 30; }
 // colpo passato a meno di 1,5 m da un vigile o da un maranza: conta come avergli sparato
-function rispVicino(o, d, len){ if (NOST) return; const k = gmM(S.lat); for (const n of NPC.peds){ if (!n.placed || !n.alive || n.fuoco || (n.g && n.g.armi) || !(n.kind === "cop" || n.tipo === "maranza")) continue;
+function rispVicino(o, d, len){ if (NOST || ptPace()) return; const k = gmM(S.lat); for (const n of NPC.peds){ if (!n.placed || !n.alive || n.fuoco || (n.g && n.g.armi) || !(n.kind === "cop" || n.tipo === "maranza")) continue;
     const x = (n.lng - S.lng) * k.x - o.x, y = (n.y || 0) + .8 - o.y, z = -(n.lat - S.lat) * k.y - o.z, t = x * d.x + y * d.y + z * d.z; if (t < 0 || t > len + 1.5) continue; if (Math.hypot(x - d.x * t, y - d.y * t, z - d.z * t) < 1.5) rispondi(n); } }
 // si vedono? niente case né muri in mezzo (controllo ogni 0,3 s)
 function rispVede(n, now){ if (now - (n.vdT || 0) < 300) return n.vd; n.vdT = now; const k = gmM(S.lat), e = (S.lng - n.lng) * k.x, m = (S.lat - n.lat) * k.y, d = Math.hypot(e, m), y0 = (n.y || 0) + 1.1, y1 = feetZ() + .9; n.vd = true;
@@ -4592,16 +4587,16 @@ function perArmati(G, A, dt, now){ const L = A[0]; if (G.t > G.dur || rispVia() 
 function vitaShow(){ let m = VITA.el; if (!m){ m = VITA.el = document.createElement("div"); m.id = "vita"; m.style.cssText = "position:fixed;left:50%;bottom:calc(74px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:none;align-items:center;gap:8px;padding:5px 11px 5px 8px;border-radius:99px;background:rgba(10,14,22,.62);border:1px solid rgba(255,255,255,.25);z-index:4;pointer-events:none";
     m.innerHTML = '<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:#ff4d4d"><path d="M12 21s-7.5-4.6-9.6-9.2C1 8.6 3 5 6.6 5c2.1 0 3.6 1.2 5.4 3.2C13.8 6.2 15.3 5 17.4 5 21 5 23 8.6 21.6 11.8 19.5 16.4 12 21 12 21z"/></svg><u style="display:block;width:150px;height:10px;border-radius:3px;background:rgba(255,255,255,.22);overflow:hidden"><s style="display:block;height:100%"></s></u><em style="font:italic 900 13px/1 system-ui;color:#fff;min-width:24px"></em>'; (document.querySelector(".gtvUI") || document.body).appendChild(m); }
   const v = Math.max(0, Math.ceil(VITA.hp)), on = v < 100 && !PON.trip; if (m.style.display !== (on ? "flex" : "none")) m.style.display = on ? "flex" : "none"; if (v === VITA.v) return; VITA.v = v; const b = m.querySelector("s"); b.style.width = v + "%"; b.style.background = v > 60 ? "#12A361" : v > 25 ? "#ffc400" : "#ff4d4d"; m.querySelector("em").textContent = v; }
-function colpito(d){ if (NOST || VITA.ko || (rispVia() && !RAP.sp)) return; VITA.hp = Math.max(0, VITA.hp - Math.round(d)); VITA.t = performance.now(); BLOOD.t = Math.min(BLOOD.t, VITA.t - 400); hurt(Math.min(.5, .12 + d / 90), "colpo"); vitaShow(); if (VITA.hp <= 0) vitaKo(); }
+function colpito(d){ if (NOST || ptPace() || VITA.ko || (rispVia() && !RAP.sp)) return; VITA.hp = Math.max(0, VITA.hp - Math.round(d)); VITA.t = performance.now(); BLOOD.t = Math.min(BLOOD.t, VITA.t - 400); hurt(Math.min(.5, .12 + d / 90), "colpo"); vitaShow(); if (VITA.hp <= 0) vitaKo(); }
 function rispBasta(){ for (const n of NPC.peds){ if (n.fuoco){ n.fuoco = 0; n.st = "walk"; n.t = 0; } } for (const G of PER.G) if (G.armi){ perDisarma(G); G.n.forEach(n => { n.p.pose = undefined; n.pw = 0; }); G.st = "sposta"; G.dest = null; G.t = 0; } }
 function vitaKo(){ rispBasta(); VITA.ko = performance.now(); S.cruise = null; S.v = 0; GUN.adsOn = false; if (S.cl) try{ clDrop(); }catch(e){} if (S.boat) S.boat.thr = 0; else if (!S.car) try{ rig.cade(true); }catch(e){} hint("Sei a terra", 2400); }
-function vitaRitorno(){ if (TAB.in) try{ RAP.reato = false; tabExit(); }catch(e){ console.warn(e); } VITA.ko = 0; if (MIS.on) try{ misFail("sei finito a terra"); }catch(e){ console.warn(e); } if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){ console.warn(e); } } if (S.boat){ S.boat.v = 0; try{ boardToggle(); }catch(e){ console.warn(e); } }
+function vitaRitorno(){ if (ON) return ptFuori(); if (TAB.in) try{ RAP.reato = false; tabExit(); }catch(e){ console.warn(e); } VITA.ko = 0; if (MIS.on) try{ misFail("sei finito a terra"); }catch(e){ console.warn(e); } if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){ console.warn(e); } } if (S.boat){ S.boat.v = 0; try{ boardToggle(); }catch(e){ console.warn(e); } }
   try{ rig.cade(false); }catch(e){} S.swim = false; S.cl = null; S.fl = 0; S.y = S.vy = 0; VITA.hp = 100; BLOOD.A = Math.min(BLOOD.A, .01); BLOOD.t = 0; const d = OSPEDALE; ponStop(); S.lat = d.lat; S.lng = d.lng; ponCam(); PON.in = true; PON.trip = { p: d, t: performance.now() }; WATER.lat = 1e3; WATER.tried = false; RLAST = null; try{ map.jumpTo({ center: [S.lng, S.lat], zoom: S.zoom, pitch: S.pitch, bearing: S.yaw }); }catch(e){}
   ponFade("A TERRA", "#b3261e", "Ti risvegli davanti a", d.name); vitaShow(); }
 function rispTick(dt, now){ for (const T of RISP.tr) if (T.t < .09){ T.t += dt; T.m.material.opacity = Math.max(0, 1 - T.t / .09); if (T.t >= .09) T.m.visible = false; }
-  if (VITA.ko){ if (now - VITA.ko > 2600) vitaRitorno(); return; } if (VITA.hp < 100){ if (now - VITA.t > 6000) VITA.hp = Math.min(100, VITA.hp + dt * 12); vitaShow(); } }
+  if (VITA.ko){ if (now - VITA.ko > 2600 && !PTG.out) vitaRitorno(); return; } if (VITA.hp < 100){ if (now - VITA.t > 6000) VITA.hp = Math.min(100, VITA.hp + dt * 12); vitaShow(); } }
 // te la sei presa con uno di loro a mani nude (o col coltello): il gruppo ti viene addosso per qualche secondo
-function perOffeso(n){ const G = n.g; if (G && G.armi) return; if (!G || G.tipo !== "maranza" || G.st === "scappa" || G.via) return; if (G.st !== "attacca") G.t = 0; G.st = "attacca"; G.dur = 9; G.n.forEach((m, i) => { m.pugno = .3 + i * .45; }); }
+function perOffeso(n){ if (ptPace()) return; const G = n.g; if (G && G.armi) return; if (!G || G.tipo !== "maranza" || G.st === "scappa" || G.via) return; if (G.st !== "attacca") G.t = 0; G.st = "attacca"; G.dur = 9; G.n.forEach((m, i) => { m.pugno = .3 + i * .45; }); }
 const perAMe = () => !S.boat && !S.car && !S.pass && !S.swim && !S.cl && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in && !CRO.on && !SKY.on && !ELI.on && S.fl < 2.5;
 function perGroup(G, dt, now){ G.t += dt; G.cool -= dt; const A = G.n = G.n.filter(n => n.placed && n.alive); if (!A.length) return; const L = A[0], v = PER_V[G.tipo];
   if (G.armi) A.forEach(n => { if (n.st === "flee") n.st = "walk"; });
@@ -4719,7 +4714,7 @@ function npcPunch(){
   const k2 = new THREE.Vector3((n.lng - S.lng) * k.x, (n.y || 0) + FP.NPC_H * MAN_K, -(n.lat - S.lat) * k.y); hitMark(n.du ? DU.colpisci("pugno", ARMI.coltello.dmg, false) : n.on ? ON.colpisci(n.on, kn ? "coltello" : "pugno", ARMI.coltello.dmg, 0) : npcDamage(n, ARMI.coltello.dmg)); if (n.p) perOffeso(n); dmgNum(k2, ARMI.coltello.dmg); if (kn) gunBurst(k2.setY((n.y || 0) + 1), "sangue");
 }
 /* punti vita degli NPC: 100, come in Fortnite; danni nella tabella ARMI (pugno e coltello 20) */
-function npcDamage(n, dmg){ if (n.rap) rapAllarme();
+function npcDamage(n, dmg){ if (ON){ if (ptPace()){ ptAvviso(); return false; } if (n.bot !== undefined) return ptColpito(n, dmg); } if (n.rap) rapAllarme();
   n.hp = Math.max(0, (n.hp ?? 100) - dmg); if (n.hp <= 0){ npcKill(n); return true; }
   n.st = "hit"; n.t = 0; if (n.acts.hit){ n.acts.hit.reset(); n.acts.hit.play(); }
   return false;
@@ -5266,7 +5261,7 @@ function segX(a, b, c, d){ const r = (b[0] - a[0]) * (d[1] - c[1]) - (b[1] - a[1
 function segD(p, a, b){ const dx = b[0] - a[0], dy = b[1] - a[1], L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L)); return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy); }
 function misTick(dt, now){
   if (NOST) return;
-  if (!MIS.on){ if (playing && !MIS.offered && !MIS.done.rimozione && now - (MIS.bootT || (MIS.bootT = now)) > 6000 && !SKY.on && !ELI.on && !CRO.on && !S.boat && !S.swim && !RESC.st) misOffer(); return; }
+  if (!MIS.on){ if (playing && !ON && !MIS.offered && !MIS.done.rimozione && now - (MIS.bootT || (MIS.bootT = now)) > 6000 && !SKY.on && !ELI.on && !CRO.on && !S.boat && !S.swim && !RESC.st) misOffer(); return; }
   if (MIS.st === "load"){
     if (now - MIS.t0 > 25000){ misFail("la zona non si è caricata"); return; }
     if (bits(S) === null || typeof computeRoute !== "function") return;
@@ -6264,6 +6259,7 @@ $("#misGo").addEventListener("click", e => { e.stopPropagation(); misStart(); })
 $("#misNo").addEventListener("click", e => { e.stopPropagation(); $("#misCard").style.display = "none"; });
 // Darsena e Casa: ti portano subito lì senza uscire dal gioco
 function tpGo(to){
+  if (ON && ON.pt.guerra()){ hint("Dopo la preparazione ci si sposta solo per davvero", 2600); return; }
   if (POS){ hint("Qui ti sposti camminando davvero", 2200); return; }
   if (MIS.on){ hint("Non durante la missione", 1800); return; } if (S.pass || RESC.st){ hint("Non mentre ti portano in barca", 1800); return; }
   try{ closeBig(); }catch(_){} S.cruise = null; eliLeave(); croLeave();
@@ -6467,7 +6463,7 @@ function armCarica(n = 0){ if (ARM_OK) return; if ((!GUN.glb || !GUN.armi) && n 
   S.gunOwn = true; const w = store.get("ln_gtv_wpn", ""); S.wpn = owns(w) ? w : L[0]; if (!gia) S.gun = false; wpnVis(); gunHud(); }
 /* numero del danno sul bersaglio, come Fortnite: bianco sul corpo, giallo alla testa. Nient'altro (richiesta di Pietro). */
 const DNUM = [];
-function dmgNum(P, dmg, head){ const v = Math.round(dmg); if (!(v > 0)) return; const e = document.createElement("div"); e.className = "dnum" + (head ? " head" : ""); e.textContent = v; (document.querySelector(".gtvUI") || document.body).appendChild(e);
+function dmgNum(P, dmg, head){ if (ptPace()) return ptAvviso(); const v = Math.round(dmg); if (!(v > 0)) return; const e = document.createElement("div"); e.className = "dnum" + (head ? " head" : ""); e.textContent = v; (document.querySelector(".gtvUI") || document.body).appendChild(e);
   DNUM.push({ e, a: { lat: S.lat, lng: S.lng }, p: P.clone(), t: 0, dx: (Math.random() - .5) * 44 }); if (DNUM.length > 14) DNUM.shift().e.remove(); }
 function dmgTick(dt){ if (!DNUM.length) return; const k = gmM(S.lat), cv = map.getCanvas(), W = cv.clientWidth || innerWidth, H = cv.clientHeight || innerHeight;
   for (let i = DNUM.length - 1; i >= 0; i--){ const D = DNUM[i]; D.t += dt; if (D.t > .95){ D.e.remove(); DNUM.splice(i, 1); continue; }
@@ -6619,7 +6615,7 @@ if (EMB && isTropss() && typeof rpc === "function") import("./bug.js?v=1").then(
   const D = (window.SCAT && window.SCAT.D) || {}, s = document.querySelector('script[src*="app.js?v="]'), V = S.boat || S.car; let ponte = null; try{ const k = gmM(S.lat); let bd = 60; for (const p of PONTI.lista || []){ const la = SAL_O.lat + p.m[1] / VD_KY, ln = SAL_O.lng + p.m[0] / VD_KX, d = Math.hypot((la - S.lat) * k.y, (ln - S.lng) * k.x); if (d < bd){ bd = d; ponte = (p.e ? p.e.n : ["ponte con ringhiera", "ponte in mattoni", "ponte in legno"][p.k]) + " a " + Math.round(d) + " m (" + la.toFixed(5) + ", " + ln.toFixed(5) + ")"; } } }catch(e){}
   return Object.assign({}, g, { ver: s ? s.src.split("v=")[1] : null, modo: BR.on ? "battle" : DU ? "duello" : g.on ? "online" : "storia", neg: TAB.neg || null, mezzo: V ? V.name || "" : null, dir: Math.round(S.hdg), vista: Math.round(S.yaw), mira: Math.round(S.tpA ?? 0), quota: +(S.fl || 0).toFixed(2), kmh: S.kmh, notte: !!BRI.night, ponte, schermo: innerWidth + "×" + innerHeight + " @" + devicePixelRatio, classi: document.documentElement.className, tel: D.tel, os: D.os, passi: D.passi, err: D.err, sess: LOG.sess, ora: new Date().toISOString() }); } })).catch(e => console.warn("segnalatore", e));
 if (typeof strOpen === "function"){ const v = () => { $("#bStr").style.display = isTropss() ? "" : "none"; }; v(); $("#bImp").addEventListener("click", v); $("#bStr").addEventListener("click", e => { e.stopPropagation(); if (isTropss()) strOpen(); }); }
-function adminGun(){ if (!model || NOST) return; if (!isTropss()) return void armCarica(); GUN.inf = true;
+function adminGun(){ if (!model || NOST) return; if (!isTropss() || ON) return void armCarica();   // Online: anche tropss gioca con le sue armi, come tutti GUN.inf = true;
   if (!S.pist) armPistol(pistolMesh()); snipeArm(); armLiv("pistola", 5); armLiv("cecchino", 5); for (const w in ARMI) if (w !== "pistola" && w !== "cecchino"){ const A = ARMI[w]; A.own = true; armLiv(w, 5); A.mag = A.cap; armHand(w); if (!A.hand) setTimeout(() => { armHand(w); wpnVis(); }, 4000); }
   const w = store.get("ln_gtv_wpn", "pistola"); wpnSet(ARMI[w] ? w : "pistola", true); gunHud(); hint("Armi di tropss: colpi infiniti", 2400); }
 /* ---------- cecchino di tropss: fucile a otturatore girevole, colpi infiniti, cannocchiale con zoom regolabile ----------
@@ -9358,27 +9354,120 @@ function brRadar(s, k, cy, sy){
    Ogni giocatore vicino è un avversario del duello con la maglietta del suo colore (`ONG.P`: id → un «DUG» suo, scambiato durante il disegno) e, se è in barca, la sua barca
    vera costruita da `boatModel` (`ONG.boats`: si colpiscono, sono solide, fanno onda e scia). Mai più di `ONL_N` disegnati: i più vicini. NPC, polizia e armi per terra
    restano di ogni telefono: non sono gli stessi per tutti. */
+const ONV = new THREE.Vector3(), ONQ = new THREE.Quaternion();
+/* ---------- partita a squadre dell'Online (richiesta di Pietro del 26/12/2026): fasi, zone, sala e classifica in partita.js; qui il collegamento col gioco ----------
+   Tempesta (vita che scende, muro viola, radar e mappa), danni spenti nella preparazione, eliminazione al posto dell'ospedale, avversari guidati dal gioco.
+   Avversari (`PTG.B`: id → persona di persone.js con un'arma, dentro `NPC.peds`): quelli lontani non esistono, sono solo conti in partita.js; una squadra per volta compare a 60-130 m da te,
+   fuori dalla vista, e ti cerca (strade vere con `cammino`). Li muove il telefono che li ha fatti comparire (`n.mio`), gli altri li ricevono coi messaggi «p» e mandano a lui i colpi.
+   Bravura, armi e frequenza vengono da `PT.forza()` = livello medio dei giocatori veri: con i livelli 1 e 2 di oggi sono scarsi. */
+const PTG = { B: new Map(), pool: [], g: { tipo: "bot", st: "attacca", armi: false, n: [] }, t: 0, tH: 0, sp: 0, int: 0, out: false, muro: null, giro: 0, av: 0, cT: 0, F: null, fT: 0, fine: false, armi: {} };
+const ptPace = () => !!ON && !ON.pt.guerra();
+const ptAvviso = () => { const n = performance.now(); if (n - PTG.av > 5000 && playing){ PTG.av = n; hint("Preparazione: nessuno può colpire nessuno", 2200); } };
+const ptMax = () => ANDR ? 2 : LEGG ? 3 : 5, ONL_CS = ["#2f9bff", "#ffd60a", "#ff9f0a"];
+const ptCol = id => { const L = [ON.id, ...ON.pt.squadra].sort(); return ONL_CS[Math.max(0, L.indexOf(id)) % 3]; };
+const ptRiparo = () => rispVia() && !VITA.ko;
+/* yacht: la posizione si manda come se la nave fosse ferma all'ormeggio, così chi riceve la rimette sulla sua nave (stessa ora della partita = stesso punto) */
+const ptMolo = () => { const p = CRO.D && CRO.D.p[CRO.D.p.length - 1]; return p ? { lat: p[0], lng: p[1], h: p[2] } : null; };
+const ptLoc = (p, C) => { const k = gmM(C.lat), e = (p.lng - C.lng) * k.x, n = (p.lat - C.lat) * k.y, r = C.h * Math.PI / 180; return { x: e * Math.sin(r) + n * Math.cos(r), z: e * Math.cos(r) - n * Math.sin(r) }; };
+const ptNave = q => { const M = ptMolo(); if (!M) return {}; const l = ptLoc(q, M), w = croWorld(l.x, l.z), g = CRO.h - M.h; return { lat: w.lat, lng: w.lng, d: q.d + g, w: q.w + g }; };
+// ognuno in un punto libero diverso della terrazza: compagni vicini, le altre squadre vere un po' più in là
+function ptPosto(){ const [x, z] = CRO.START, L = []; for (let r = 0; r < 6; r++) for (let q = 0; q < 6; q++){ const a = x - r * 1, b = z + q * 1.05; if (yFloor(a, b, CRO.SY) !== null && Math.abs(yFloor(a, b, CRO.SY) - CRO.SY) < .3 && !yBlocked(a, b, CRO.SY)) L.push([a, b]); } const i = [ON.id, ...ON.pt.squadra].sort().indexOf(ON.id) + ON.pt.posto * 3; return L.length ? L[i % L.length] : [x, z]; }
+/* ---- avversari ---- */
+function ptNodo(){ let n = PTG.pool.find(n => !n.placed && !PTG.B.has(n.bot)); if (n) return n; if (PTG.pool.length >= ptMax() || !PER.on) return null;
+  const i = PTG.pool.length, p = personaMake("maranza", 211 + i * 13, ""), root = new THREE.Group(); root.add(p.body); root.scale.setScalar(MAN_K); root.visible = false; scene.add(root);
+  n = { kind: "ped", tipo: "bot", ruolo: "", i: 900 + i, root, body: p.body, mixer: p.mixer, acts: p.acts, p, w: {}, st: "walk", t: 0, hp: 100, lat: 0, lng: 0, hdg: 0, v: 0, y: 0, alive: true, placed: false, upd: 0, g: null, bot: -1 };
+  const t = document.createElement("div"); t.className = "onT ptN"; t.innerHTML = "<span></span><u></u>"; (document.querySelector(".gtvUI") || document.body).appendChild(t); n.tag = t; NPC.peds.push(n); PTG.pool.push(n); return n; }
+function ptMetti(b, p, mio, pad, w){ const n = ptNodo(); if (!n) return null; Object.values(n.acts).forEach(a => { if (a){ a.stop(); a.play(); a.setEffectiveWeight(0); } }); Object.assign(n, { bot: b, lat: p.lat, lng: p.lng, y: brSlabY(p), hdg: p.h || 0, v: 0, hp: 100, alive: true, placed: true, st: "walk", t: 0, w: {}, g: PTG.g, mio, pad, tgt: null, via: null, viaT: 0, vT: 0, vd: false, pr: 0, cad: 1, lato: 1, rx: null, rxT: performance.now(), arm: w, fuoriT: 0 }); n.p.pose = undefined; perArma(n, w); PTG.B.set(b, n); return n; }
+function ptTogli(n){ if (n.placed) perOff(n); PTG.B.delete(n.bot); n.bot = -1; if (n.tag) n.tag.style.display = "none"; n.tOn = false; }
+function ptCade(n, mia){ if (!n.alive) return; n.p.pose = null; npcKill(n); n.v = 0; if (n.mio) ON.pt.morto(n.bot); else ON.pt.morti.add(n.bot); if (mia && !n.cont){ n.cont = 1; ON.pt.uccisi++; } }
+function ptColpito(n, dmg){ if (!n.alive) return false; n.hp -= dmg; n.st = "hit"; n.t = 0; if (n.acts.hit){ n.acts.hit.reset(); n.acts.hit.play(); }
+  if (n.mio){ if (n.hp <= 0){ ptCade(n, true); return true; } return false; }
+  ON.colpisci("#" + n.bot, S.car || S.boat && !S.gun ? "veicolo" : S.gun ? curW() : "pugno", dmg, 0); if (n.hp <= 0 && !n.cont){ n.cont = 1; ON.pt.uccisi++; return true; } return n.hp <= 0; }
+// compare una squadra: la prima ancora in gara, a distanza giusta, dentro la zona e non sotto gli occhi
+function ptCompare(now){ const P = ON.pt, g = P.giro(), F = PTG.F; if (g < 2 || g > 3 || !P.vivo || VITA.ko || P.fine || ptRiparo() || !PER.on || !bldReady(S)) return;
+  if (!PTG.sp) PTG.sp = now + 15000; if (now < PTG.sp) return; let vive = 0; for (const n of PTG.B.values()) if (n.alive) vive++; if (vive + P.n > Math.max(P.n, ptMax())){ PTG.sp = now + 3000; return; }
+  const T = { 1: 100, 2: 50, 3: 33 }[P.n], N = T - P.posti; if (N < 1) return; let h = P.seme; for (const c of ON.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; let sq = -1; for (let i = 0; i < N && sq < 0; i++){ const s = P.posti + (h + i * 7) % N; if ([0, 1, 2].some(j => P.vivoBot(s * 3 + j)) && ![0, 1, 2].some(j => PTG.B.has(s * 3 + j))) sq = s; }
+  if (sq < 0) for (let s = P.posti; s < T && sq < 0; s++) if ([0, 1, 2].some(j => P.vivoBot(s * 3 + j)) && ![0, 1, 2].some(j => PTG.B.has(s * 3 + j))) sq = s; if (sq < 0) return;
+  // posto da cui si arriva a te camminando: si allarga a macchia dal tuo punto e la strada è già pronta
+  const Q = ptMacchia(S, 9000); if (!Q){ PTG.sp = now + 2500; return; } let c = null, cq = null; for (let t = 0; t < 40 && !c; t++){ const q = Q.L[Math.floor(Q.L.length * (.35 + .65 * Math.random()))], p = Q.at(q.i, q.j), d = perD(p, S); if (d < 38 || d > 125 || P.fuori(p)) continue; if (Math.abs(angDiff(S.yaw, bearOf(S, p))) < 50 && d < 90 && ptVede(p, S, .9, feetZ() + 1.2)) continue; c = p; cq = q; }
+  if (!c){ PTG.sp = now + 2500; return; } PTG.sp = now + F.ogni * 1000 * (g === 3 ? .42 : 1) * (.7 + Math.random() * .6); const via = []; for (let q = cq.p, i = 1; q; q = q.p, i++) if (i % 2 === 0 || !q.p) via.push(Q.at(q.i, q.j));
+  for (let j = 0; j < P.n; j++){ const b = sq * 3 + j; if (!P.vivoBot(b)) continue; let q = j ? gmOff(c, j * 160, 1.1) : c; if (!landOk(q)) q = c; q.h = bearOf(q, S); const n = ptMetti(b, q, true, null, F.armi[(b + P.seme) % F.armi.length]); if (n){ n.via = via.slice(); n.viaT = now; n.meta = { lat: S.lat, lng: S.lng }; } } }
+function ptMacchia(p0, max){ let p = landOk(p0) ? p0 : null; for (let r = 2; r < 14 && !p; r += 2) for (let a = 0; a < 360 && !p; a += 30){ const q = gmOff(p0, a, r); if (landOk(q)) p = q; } if (!p) return null; const k = gmM(p.lat), at = (i, j) => ({ lat: p.lat + j / k.y, lng: p.lng + i / k.x }), M = new Map(), ok = (i, j) => { const q = i * 4096 + j; let v = M.get(q); if (v === undefined) M.set(q, v = landOk(at(i, j)) ? 1 : 0); return v; }, F = new Set([0]), L = [{ i: 0, j: 0, p: null }]; M.set(0, 1);
+  for (let h = 0; h < L.length && L.length < max; h++){ const q = L[h]; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]){ const i = q.i + x, j = q.j + y, c = i * 4096 + j; if (F.has(c) || !ok(i, j) || (x && y && (!ok(q.i + x, q.j) || !ok(q.i, q.j + y)))) continue; F.add(c); L.push({ i, j, p: q }); } } return L.length > 500 ? { L, at } : null; }
+// si vede da a (alto ya) a b (alto yb)?
+function ptVede(a, b, ya, yb){ const k = gmM(a.lat), e = (b.lng - a.lng) * k.x, m = (b.lat - a.lat) * k.y, d = Math.hypot(e, m); for (let t = .8; t < d - .6; t += .8){ const p = { lat: a.lat + m * t / d / k.y, lng: a.lng + e * t / d / k.x }, y = ya + (yb - ya) * t / d, q = bldFind(p); if (q && q.h > y && !((bits(p) || 0) & 4)) return false; if (slabAt(p).some(s => y > s.bot && y < s.top)) return false; } return true; }
+const ptBers = () => { const L = []; if (ON.pt.vivo && !VITA.ko && !ptRiparo()) L.push({ id: "", lat: S.lat, lng: S.lng, y: feetZ() + .9, v: S.boat ? S.boat.v : S.car ? S.car.v : S.v }); const now = performance.now(); for (const o of ON.P.values()) if (o.vis && !o.ko && now - o.last < 3000 && o.qui && !(o.qui.b & 4096)) L.push({ id: o.id, lat: o.vis.lat, lng: o.vis.lng, y: (o.vis.h || 0) + .9, v: o.qui.v }); return L; };
+// strada vera verso il bersaglio (griglia di 1 m), una ricerca per volta
+function ptStrada(n, T, now){ if (now - PTG.cT < 500 || now - n.viaT < (n.via && n.via.length ? 3000 : 5500) || (n.via && n.via.length && n.meta && perD(n.meta, T) < 7)) return; PTG.cT = now; n.viaT = now; n.meta = { lat: T.lat, lng: T.lng }; const k = gmM(n.lat), O = { lat: n.lat, lng: n.lng }, M = new Map(), at = (i, j) => ({ lat: O.lat + j / k.y, lng: O.lng + i / k.x }), ok = (i, j) => { const q = i * 4096 + j; let v = M.get(q); if (v === undefined) M.set(q, v = Math.abs(i) < 150 && Math.abs(j) < 150 && landOk(at(i, j))); return v; }, b = [Math.round((T.lng - O.lng) * k.x), Math.round((T.lat - O.lat) * k.y)];
+  try{ const R = cammino((i, j) => (!i && !j) || ok(i, j), [0, 0], b, b, 8000); n.via = R.P.filter((q, i) => i && (i % 2 === 0 || i === R.P.length - 1)).map(q => at(q[0], q[1])); n.arr = R.d; }catch(e){ n.via = null; } }
+function ptSpara(n, T, d, dt, F){ n.cad -= dt; if (n.cad > 0) return; n.cad = F.cad * (.75 + Math.random() * .6); const w = n.arm, W = PTG.armi[w + F.liv] || (PTG.armi[w + F.liv] = Object.assign({}, ARMI[w], { dmg: ARM_LV[w].d[F.liv - 1] })), k = gmM(S.lat), r = n.hdg * Math.PI / 180;
+  const mz = new THREE.Vector3((n.lng - S.lng) * k.x + Math.sin(r) * .55, (n.y || 0) + 1.32 * MAN_K, -(n.lat - S.lat) * k.y - Math.cos(r) * .55), to = new THREE.Vector3((T.lng - S.lng) * k.x, T.y, -(T.lat - S.lat) * k.y), ok = Math.random() < Math.max(.05, F.mira - d * .003) * (Math.abs(T.v) > 4 ? .5 : 1);
+  if (!ok){ const a = Math.random() * 6.28, q = .5 + Math.random(); to.x += Math.cos(a) * q; to.z += Math.sin(a) * q; to.y += (Math.random() - .35) * q; }
+  ptVampa(mz, to, w); if (!ok) return; const dm = dmgAt(W, d); if (T.id) ON.colpisci(T.id, w, dm, 3); else { PTG.da = Math.floor(n.bot / 3) + 1; colpito(dm); } }
+function ptVampa(a, b, w){ const d = a.length(); if (d > 200) return; try{ duSuono(() => wpnSnd(w), Math.max(.12, Math.pow(1 - Math.min(1, d / 170), 2)), a.x, -a.z); }catch(e){} gunWFlash.position.copy(a); gunWFlash.visible = true; gunLight.position.copy(a); gunLight.intensity = 25; GUN.flashT = .055; rispScia(a, b); }
+function ptGente(dt, now){ const P = ON.pt, F = PTG.F, B = ptBers(), k = gmM(S.lat);
+  for (const [b, n] of [...PTG.B]){ if (!n.placed || n.bot !== b){ ptTogli(n); PTG.B.delete(b); continue; } if (!n.alive) continue;
+    if (!n.mio){ const X = n.rx; if (now - n.rxT > 3500){ ptTogli(n); continue; } if (X){ const d = perD(n, X); if (d > 14){ n.lat = X.lat; n.lng = X.lng; } else { const u = Math.min(1, dt * 5); n.lat += (X.lat - n.lat) * u; n.lng += (X.lng - n.lng) * u; } n.v += (Math.min(4, d * 4) - n.v) * Math.min(1, dt * 6); n.hdg = (n.hdg + angDiff(n.hdg, X.h) * Math.min(1, dt * 8) + 360) % 360; n.p.pose = X.p ? "mira" : undefined; } continue; }
+    if (P.fuori(n)){ if ((n.fuoriT += dt) > 12){ ptCade(n, false); continue; } }
+    if (n.st === "hit"){ n.v = 0; continue; } if (n.st === "flee") n.st = "walk";
+    if (now - n.vT > 400){ n.vT = now + Math.random() * 90; let T = null, m = 170; for (const q of B){ const d = perD(n, q); if (d < m){ m = d; T = q; } } n.tgt = T; n.vd = !!T && m < F.vista && Math.abs(T.y - .9 - (n.y || 0)) < 9 && ptVede(n, T, (n.y || 0) + 1.1, T.y); }
+    const T0 = n.tgt, T = T0 && B.find(q => q.id === T0.id); if (!T){ n.p.pose = undefined; n.pr = 0; n.v += (0 - n.v) * Math.min(1, dt * 6); continue; } const d = perD(n, T);
+    if (n.vd){ perFace(n, bearOf(n, T), dt); n.p.pose = "mira"; n.via = null; n.pr += dt; if (n.pr > F.pronto && (n.p.w.mira || 0) > .8) ptSpara(n, T, d, dt, F); continue; }
+    n.pr = Math.max(0, n.pr - dt * .5); n.p.pose = undefined; ptStrada(n, T, now); const V = n.via; if (V && V.length){ while (V.length && perD(n, V[0]) < .7) V.shift(); if (V.length) perStep(n, V[0], F.corsa * .7, dt); else n.v *= .8; } else if (d > 3) perStep(n, T, F.corsa * .7, dt);
+    if (now - (n.feT || 0) > 2500){ if (n.feP && perD(n, n.feP) < .8){ n.via = null; n.viaT = 0; n.meta = null; } n.feT = now; n.feP = { lat: n.lat, lng: n.lng }; } }   // incastrato: nuova strada
+  // nome della squadra sopra la testa, solo da vicino e senza muri in mezzo
+  for (const n of PTG.pool){ let on = n.placed && n.alive && n.bot >= 0 && n.root.visible && perD(n, S) < 55; if (on) on = rispVede(n, now); if (on) on = onlScritta(n.tag, n); if (on !== n.tOn){ n.tOn = on; n.tag.style.display = on ? "block" : "none"; } if (on && (n.tK !== n.bot || n.tH !== (n.hp | 0))){ n.tK = n.bot; n.tH = n.hp | 0; n.tag.firstChild.textContent = "Squadra " + (Math.floor(n.bot / 3) + 1); n.tag.lastChild.style.width = Math.max(0, n.hp) + "%"; } } }
+function onlScritta(T, N){ const k = gmM(S.lat); ONV.set((N.lng - S.lng) * k.x, N.y + FP.NPC_H * MAN_K * 1.12, -(N.lat - S.lat) * k.y); const w = cam.projectionMatrix.elements, W = w[3] * ONV.x + w[7] * ONV.y + w[11] * ONV.z + w[15]; if (W <= 0) return false; ONV.applyMatrix4(cam.projectionMatrix); if (Math.abs(ONV.x) > 1.05 || Math.abs(ONV.y) > 1.05) return false;
+  T.style.transform = `translate(${((ONV.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - ONV.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; return true; }
+/* ---- tempesta: muro viola lungo il bordo, radar, mappa grande ---- */
+function ptMuro(Z){ if (PTG.muro){ scene.remove(PTG.muro); PTG.muro.geometry.dispose(); PTG.muro.material.dispose(); PTG.muro = null; } if (!Z || !Z.length) return; const O = { lat: Z[0][1], lng: Z[0][0] }, k = gmM(O.lat), v = [], c = [], ix = [], n = Z.length;
+  for (let i = 0; i <= n; i++){ const p = Z[i % n], e = (p[0] - O.lng) * k.x, m = (p[1] - O.lat) * k.y; for (const [y, a] of [[-1, .62], [14, .42], [75, 0]]){ v.push(e, y, -m); c.push(.5, .3, .95, a); } if (i < n) for (const j of [0, 1]){ const a = i * 3 + j; ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix); const m = PTG.muro = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.frustumCulled = false; m.renderOrder = 5; m.userData.O = O; scene.add(m); }
+const ptProssima = () => ON.pt.giro() === 2 ? ON.pt.zona(3) : null;
+function ptRadar(s, k, cy, sy){ const P = ON.pt; if (!P.via) return; const Z = P.zona(), via = R => R.forEach(([x, y], i) => { const e = (x - S.lng) * k.x, n = (y - S.lat) * k.y, u = ((e * cy - n * sy) / RR + 1) / 2 * s, v = (1 - (e * sy + n * cy) / RR) / 2 * s; i ? RG.lineTo(u, v) : RG.moveTo(u, v); });
+  RG.save(); if (Z){ RG.beginPath(); RG.rect(0, 0, s, s); if (Z.length){ via(Z); RG.closePath(); } RG.fillStyle = "rgba(107,53,201,.5)"; RG.fill("evenodd"); } const Q = ptProssima(); if (Q){ RG.beginPath(); via(Q); RG.closePath(); RG.strokeStyle = "#ffd866"; RG.lineWidth = s / 55; RG.stroke(); } RG.restore(); }
+function ptMappa(){ const P = ON.pt; if (!radar || !P.via) return; const g = P.giro(), an = Z => Z.concat([Z[0]]), Z = P.zona(), Q = ptProssima(), F = [], cor = [[11.8, 45], [13, 45], [13, 45.8], [11.8, 45.8], [11.8, 45]]; if (radar.getSource && radar.getSource("pt") && PTG.mG === g) return;
+  if (Z){ F.push({ type: "Feature", properties: { t: "f" }, geometry: { type: "Polygon", coordinates: Z.length ? [cor, an(Z)] : [cor] } }); if (Z.length) F.push({ type: "Feature", properties: { t: "z" }, geometry: { type: "LineString", coordinates: an(Z) } }); } if (Q) F.push({ type: "Feature", properties: { t: "s" }, geometry: { type: "LineString", coordinates: an(Q) } });
+  const D = { type: "FeatureCollection", features: F }; try{ const R = radar.getSource("pt"); if (R) R.setData(D); else { if (!radar.isStyleLoaded()) return; radar.addSource("pt", { type: "geojson", data: D }); radar.addLayer({ id: "pt-f", type: "fill", source: "pt", filter: ["==", ["get", "t"], "f"], paint: { "fill-color": "#6b35c9", "fill-opacity": .42 } }); radar.addLayer({ id: "pt-l", type: "line", source: "pt", filter: ["!=", ["get", "t"], "f"], paint: { "line-color": ["match", ["get", "t"], "s", "#ffd866", "#c9b2ff"], "line-width": ["match", ["get", "t"], "s", 4, 2] } }); } PTG.mG = g; }catch(e){} }
+/* ---- eliminato: niente ospedale; se la squadra gioca ancora si guarda un compagno ---- */
+function ptFuori(){ if (PTG.out) return; PTG.out = true; const P = ON.pt; P.vivo = false; ON.presto(); if (TAB.in) try{ RAP.reato = false; tabExit(); }catch(e){} if (MIS.on) try{ misFail("sei stato eliminato"); }catch(e){} if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){} } if (S.boat){ try{ SND.stop(); }catch(e){} S.boat.v = S.boat.thr = 0; seatMan(null); S.boat = null; try{ radioBoard(false); }catch(e){} document.documentElement.classList.remove("gtvBoat", "gtvOar", "gtvDisl"); } $("#shop").style.display = "none"; P.controlla(); }
+function ptGuarda(){ const P = ON.pt; let o = null; for (const i of P.squadra){ const q = ON.P.get(i), v = P.veri.get(i); if (q && v && v.vivo && !q.ko && q.qui && performance.now() - q.last < 7000){ o = q; break; } } P.guarda(o ? o.nm : ""); if (!o || P.fine) return; const w = o.vis || o.qui; S.lat = w.lat; S.lng = w.lng; S.fl = Math.max(0, w.h || 0); S.y = S.vy = S.v = 0; S.swim = false; S.cl = null; S.hdg = w.d || 0; S.yaw = (S.yaw + angDiff(S.yaw, w.w ?? S.hdg) * .06 + 360) % 360; man.visible = false; }
+/* ---- a ogni fotogramma ---- */
+function ptTick(dt, now){ const P = ON.pt; if (!P.via) return; const g = P.giro(), t = P.adesso(), me = S.boat || S; if (!PTG.F || now - PTG.fT > 3000){ PTG.fT = now; PTG.F = P.forza(); }
+  const fuori = !PTG.out && P.fuori(me); if (!PTG.out && !P.fine && !VITA.ko && g > 1 && !PON.trip){ PTG.int = g > 2 && ptRiparo() ? PTG.int + dt : 0; if (PTG.int > 18 && !PTG.iA){ PTG.iA = 1; hint("La tempesta sta entrando: esci!", 4000); } if (PTG.int < 1) PTG.iA = 0;   // ultimo round: al chiuso si resta al massimo mezzo minuto
+    if (fuori || PTG.int > 30){ VITA.hp -= P.dps(t) * dt; VITA.t = now; vitaShow(); if (VITA.hp <= 0){ VITA.hp = 0; PTG.da = 0; vitaKo(); } } }
+  if (PTG.giro !== g){ PTG.giro = g; ptMuro(P.zona()); PTG.mG = -1; RLAST = null; } if (PTG.muro){ const O = PTG.muro.userData.O, k = gmM(S.lat); PTG.muro.position.set((O.lng - S.lng) * k.x, 0, -(O.lat - S.lat) * k.y); PTG.muro.visible = !TAB.in; }
+  if (PTG.out) ptGuarda(); if (!P.fine) ptGente(dt, now);
+  if (now - PTG.tH > 250){ PTG.tH = now; const Z = P.zona(); P.schermo({ fuori, metri: fuori && Z.length ? P.bordo(Z, me).d : 0, compagni: [...P.squadra].map(i => { const v = P.veri.get(i), o = ON.P.get(i), q = o && (o.vis || o.qui); return { nm: v.nm, col: ptCol(i), vivo: v.vivo && !(o && o.ko), hp: o ? o.hp : 100, d: q ? distOf(S, q) : null }; }) }); }
+  if (now - PTG.t > 1000){ PTG.t = now; ptCompare(now); P.controlla(); } }
+if (ON){ const st = document.createElement("style"); st.textContent = `#croInfo{top:calc(48px + env(safe-area-inset-top,0px))!important}.ptN{color:#ff7b6e!important}.ptN u{background:#ff453a!important}`; document.head.appendChild(st);
+  ON.pt.G = { qui: b => { const n = PTG.B.get(b); return !!n && n.alive && n.placed; }, finita: v => { PTG.fine = true; for (const n of [...PTG.B.values()]) ptTogli(n); try{ SND.stop(); }catch(e){} } }; }
+const ptRete = { nave: ptNave, padrone: b => { const n = PTG.B.get(b); return n ? n.mio ? ON.id : n.pad : null; },
+  gente: m => { const L = []; let vic = false; for (const o of ON.P.values()) if (o.qui && distOf(o.qui, m) < 420) vic = true; if (vic) for (const n of PTG.B.values()) if (n.mio && L.length < 8 && (n.alive || n.t < 4)) L.push([n.bot, Math.round(n.lat * 1e7), Math.round(n.lng * 1e7), Math.round(n.hdg), Math.max(0, Math.round(n.hp)), n.p.pose === "mira" ? 1 : 0, Math.max(0, DU_W.indexOf(n.arm))]); return L; },
+  // avversari mossi da un altro telefono; se due telefoni hanno lo stesso, lo tiene quello con l'id più basso
+  genteDi: (o, L, now) => { for (const q of L){ if (!Array.isArray(q) || q.length < 7 || !q.every(x => typeof x === "number" && isFinite(x))) continue; const b = q[0] | 0, p = { lat: q[1] / 1e7, lng: q[2] / 1e7, h: q[3], p: q[5] }; if (b < 0 || b > 299 || Math.abs(p.lat - S.lat) > .003 || Math.abs(p.lng - S.lng) > .004) continue; let n = PTG.B.get(b);
+      if (q[4] <= 0){ if (n && n.alive && !n.mio) ptCade(n, false); ON.pt.morti.add(b); continue; } if (ON.pt.morti.has(b) || !PER.on) continue; if (n && n.mio){ if (o.id < ON.id){ n.mio = false; n.pad = o.id; } else continue; }
+      if (!n && !(n = ptMetti(b, p, false, o.id, DU_W[Math.max(0, Math.min(3, q[6] | 0))]))) continue; if (!n.alive) continue; n.pad = o.id; n.rx = p; n.rxT = performance.now(); if (q[4] < n.hp || q[4] > n.hp + 60) n.hp = q[4]; } },
+  gentePresa: (b, d) => { const n = PTG.B.get(b); if (!n || !n.mio || !n.alive) return; n.hp -= d; n.st = "hit"; n.t = 0; if (n.hp <= 0) ptCade(n, false); } };
 const ONL_N = ANDR ? 5 : 8, ONL_COL = ["#ff3b30", "#0a84ff", "#ffd60a", "#30d158", "#bf5af2", "#ff9f0a", "#64d2ff", "#ff375f"];
 const onlGente = () => { if (!ONG.P.size) return []; const L = []; for (const G of ONG.P.values()) if (G.n && G.n.placed) L.push(G.n); return L; };
-const onlCol = id => { let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ONL_COL[h % ONL_COL.length]; };
-const onlVia = () => !playing || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in || CRO.on || SKY.on || ELI.on || S.pass || PON.trip;   // qui gli altri non ti vedono
-function onlStato(){ if (onlVia()) return null; const B = S.boat, C = S.car, i = S.gun ? DU_W.indexOf(curW()) : 7, now = performance.now();
-  return [Math.round(S.lat * 1e7), Math.round(S.lng * 1e7), Math.round((B || (C && !C.bici) ? 0 : C ? C.z : feetZ()) * 100), Math.round((B ? B.h : C ? C.h : S.hdg) * 10), Math.round(S.yaw * 10), Math.round((FP.on ? FP.aim : S.tpA ?? -2) * 10),
-    (S.y > .05 && !S.cl ? 1 : 0) | (S.swim ? 2 : 0) | (S.cl ? 4 : 0) | (rig && rig.aiming ? 8 : 0) | (rig && rig.punchT < .5 ? 16 : 0) | (B ? 32 : 0) | (C ? C.bici ? C.t === 11 ? 3072 : 1024 : 64 : 0) | (VITA.ko ? 128 : 0) | (SK.on ? 256 : 0) | (now < (ONG.prot || 0) ? 512 : 0),
+const onlCol = id => { if (ON.pt.compagno(id)) return ptCol(id); let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ONL_COL[h % ONL_COL.length]; };
+const onlVia = () => !playing || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in || (CRO.on && CRO.low) || SKY.on || ELI.on || S.pass || PON.trip || PTG.out;   // qui gli altri non ti vedono
+const onlNave = () => CRO.on && !CRO.low;
+function onlStato(){ if (onlVia()) return null; const nv = onlNave(), Mo = nv && ptMolo(), nl = Mo && croLocal(S), np = Mo && gmOff(gmOff(Mo, Mo.h, nl.x), Mo.h + 90, nl.z), ng = Mo ? Mo.h - CRO.h : 0; if (nv && !Mo) return null; const B = S.boat, C = S.car, i = S.gun ? DU_W.indexOf(curW()) : 7, now = performance.now();
+  return [Math.round((np || S).lat * 1e7), Math.round((np || S).lng * 1e7), Math.round((B || (C && !C.bici) ? 0 : C ? C.z : feetZ()) * 100), Math.round(((B ? B.h : C ? C.h : S.hdg) + ng) * 10), Math.round((S.yaw + ng) * 10), Math.round((FP.on ? FP.aim : S.tpA ?? -2) * 10),
+    (np ? 4096 : 0) | (S.y > .05 && !S.cl ? 1 : 0) | (S.swim ? 2 : 0) | (S.cl ? 4 : 0) | (rig && rig.aiming ? 8 : 0) | (rig && rig.punchT < .5 ? 16 : 0) | (B ? 32 : 0) | (C ? C.bici ? C.t === 11 ? 3072 : 1024 : 64 : 0) | (VITA.ko ? 128 : 0) | (SK.on ? 256 : 0) | (now < (ONG.prot || 0) ? 512 : 0),
     i < 0 ? 7 : i, Math.round((B ? B.v : C ? C.v : S.v) * 10), ON.spari, Math.ceil(VITA.hp), ...(B ? [Math.round(((B.pitch || 0) + (B.wp || 0)) * 573), Math.round(((B.roll || 0) + (B.wr || 0)) * 573), Math.round((B.steer || 0) * 100), Math.round(B.trim || 0), Math.round(((B.lift || 0) + (B.wy || 0)) * 100), B.jpH || 0] : [])]; }
 function onlSpec(){ const B = S.boat; if (!B) return null; if (B.onSp !== B.spec || !B.onK){ B.onSp = B.spec; const s = Object.assign({}, B.spec || {}); if (B.gond) s.gond = true; B.onK = { k: Math.random() + "", d: null };
     const d = {}; for (const q of ["name", "bbCat", "bbBrand", "model", "engType", "engBrand", "engModel", "liftType", "propType", "colorHull", "colorStripe", "colorDeck", "colorCop", "colorRub", "colorInt", "colorSport", "colorCasse", "colorBitte", "colorSeat", "colorCusc", "hp", "loa", "beam", "parts", "gond"]) if (s[q] !== undefined && s[q] !== null) d[q] = s[q]; B.onK.d = d; } return B.onK; }
-function onlFerito(d, come, o){ if (onlVia() || VITA.ko || performance.now() < (ONG.prot || 0)) return false;
+function onlFerito(d, come, o){ if (onlVia() || onlNave() || VITA.ko || performance.now() < (ONG.prot || 0)) return false;
   if (come === 2){ const B = S.boat; if (!B || B.sink || B.croL) return false; if (!(B.hp > 0)) B.hp = BOAT_HP; B.hp = Math.max(0, B.hp - d); hurt(.12, "colpo"); if (B.hp > 0) return false;
     B.sink = { t0: performance.now() }; B.v = B.thr = 0; hint(o.nm + " ha affondato la tua barca", 3200); if (B.hullId || INV.engs.some(e => e.on === boatKey(B))) setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); return false; }
-  colpito(d); if (VITA.ko){ hint(o.nm + " ti ha steso", 2600); ONG.koV = true; return true; } return false; }
-if (ON){ ON.collega({ dove: () => S, stato: onlStato, barca: onlSpec, ferito: onlFerito, elenco: () => onlHud(), steso: nm => { ONG.stesi = (ONG.stesi || 0) + 1; hint("Hai steso " + nm, 3000); if (navigator.vibrate) try{ navigator.vibrate([30, 40, 60]); }catch(e){} } });
-  const st = document.createElement("style"); st.textContent = `#onl{position:fixed;z-index:4;left:192px;top:calc(12px + env(safe-area-inset-top,0px));display:flex;align-items:center;gap:7px;height:28px;padding:0 11px;border-radius:14px;background:rgba(5,7,6,.62);color:#fff;font:800 13px/1 system-ui;pointer-events:none;white-space:nowrap}
-#onl i{width:8px;height:8px;border-radius:50%;background:#30d158}#onl.no i{background:#ff453a}@media (orientation:portrait){#onl{left:170px}}html:is(.gtvBig,.gtvMenu) #onl{display:none}
-.onT{position:fixed;left:0;top:0;z-index:3;pointer-events:none;font:800 12px/1 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap;display:none;will-change:transform}.onT u{display:block;height:3px;border-radius:2px;margin-top:3px;background:#30d158;text-decoration:none}
+  colpito(d); if (VITA.ko){ hint(come === 3 ? "Una squadra avversaria ti ha steso" : o.nm + " ti ha steso", 2600); ONG.koV = true; return true; } return false; }
+if (ON){ ON.collega({ dove: () => S, stato: onlStato, barca: onlSpec, ferito: onlFerito, ...ptRete, steso: nm => { ON.pt.uccisi++; ONG.stesi = (ONG.stesi || 0) + 1; hint("Hai steso " + nm, 3000); if (navigator.vibrate) try{ navigator.vibrate([30, 40, 60]); }catch(e){} } });
+  const st = document.createElement("style"); st.textContent = `.onT{position:fixed;left:0;top:0;z-index:3;pointer-events:none;font:800 12px/1 system-ui;color:#fff;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap;display:none;will-change:transform}.onT u{display:block;height:3px;border-radius:2px;margin-top:3px;background:#30d158;text-decoration:none}
 .onMk{width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 4px #000}.onMk span{position:absolute;left:18px;top:-1px;font:800 12px/1 system-ui;color:#fff;text-shadow:0 1px 3px #000;white-space:nowrap}`; document.head.appendChild(st);
-  const h = document.createElement("div"); h.id = "onl"; h.innerHTML = "<i></i><b></b>"; (document.querySelector(".gtvUI") || document.body).appendChild(h); ONG.hud = h; }
-function onlHud(){ const h = ONG.hud; if (!h) return; const n = ON.lista.length, t = !ON.rete ? "Online · senza rete" : ON.pieno ? "Online · tutto pieno, riprovo" : ON.chiuso ? "Online in pausa fino al mese prossimo" : n ? (n === 1 ? "1 altro giocatore" : n + " altri giocatori") : "Online · per ora solo tu"; h.classList.toggle("no", !ON.rete || ON.pieno || ON.chiuso); h.lastChild.textContent = t; }
+}
 function onlNuovo(id){ const keep = DUG, G = { on: id, col: onlCol(id), n: null, rig: null, arms: {}, limb: null, fx: null }; DUG = G; try{ duAvv(); G.n.on = id; G.n.du = false; G.n.kind = "online"; }finally{ DUG = keep; }
   const t = document.createElement("div"); t.className = "onT"; t.innerHTML = "<span></span><u></u>"; (document.querySelector(".gtvUI") || document.body).appendChild(t); G.tag = t; return G; }
 function onlBarca(G, o, now){ const s = o.spec, k = o.specK; if (G.B && G.B.k === k) return G.B; if (!s || now - (ONG.bT || 0) < 900) return G.B || null; ONG.bT = now; onlBarcaVia(G);
@@ -9390,9 +9479,8 @@ function onlBarcaVia(G){ const B = G.B; if (!B) return; B.on = null; B.placed = 
 function onlAuto(G){ if (G.C || !CARS.glb) return G.C; const m = CARS.glb.clone(true), g = new THREE.Group(), i = new THREE.Group(); i.add(m); i.rotation.y = Math.PI / 2; m.scale.setScalar(CAR_K); g.add(i); scene.add(g); return G.C = g; }
 function onlNascondi(G){ if (G.n){ G.n.placed = false; G.n.root.visible = false; } onlBarcaVia(G); if (G.C) G.C.visible = false; if (G.sk) G.sk.visible = false; if (G.bk){ scene.remove(G.bk); G.bk = null; G.bkT = null; } if (G.tag) G.tag.style.display = "none"; }
 function onlVia1(id, G){ onlNascondi(G); if (G.n) scene.remove(G.n.root); if (G.C) scene.remove(G.C); if (G.sk) scene.remove(G.sk); if (G.tag) G.tag.remove(); ONG.P.delete(id); }
-const ONV = new THREE.Vector3(), ONQ = new THREE.Quaternion();
-function onlFrame(dt, now0){ if (!playing || !NPC.src) return; ON.tick(); const now = performance.now(), k = gmM(S.lat), dentro = onlVia(); if (ONG.koV && !VITA.ko){ ONG.koV = false; ONG.prot = now + 9000; }   // appena rialzato: qualche secondo in cui non ti si può colpire
-  const L = []; for (const o of ON.P.values()){ const V = dentro ? null : ON.vista(o, now, dt); if (V){ const d = Math.hypot((V.lat - S.lat) * k.y, (V.lng - S.lng) * k.x); if (d < 480) L.push({ o, V, d }); } }
+function onlFrame(dt, now0){ if (!playing || !NPC.src) return; ON.tick(); const now = performance.now(), k = gmM(S.lat), dentro = !PTG.out && onlVia(); ptTick(dt, now); if (ONG.koV && !VITA.ko){ ONG.koV = false; ONG.prot = now + 9000; }   // appena rialzato: qualche secondo in cui non ti si può colpire
+  const L = []; for (const o of ON.P.values()){ const V = dentro ? null : ON.vista(o, now, dt); if (V){ if (V.b & 4096){ if (!CRO.D) continue; Object.assign(V, ptNave(V)); } o.vis = { lat: V.lat, lng: V.lng, h: V.h, d: V.d, w: V.w }; const d = Math.hypot((V.lat - S.lat) * k.y, (V.lng - S.lng) * k.x); if (d < 480) L.push({ o, V, d }); } }
   L.sort((a, b) => a.d - b.d); L.length = Math.min(L.length, ONL_N); const vis = new Set(L.map(x => x.o.id));
   for (const [id, G] of ONG.P) if (!vis.has(id)){ if (!ON.P.has(id)) onlVia1(id, G); else onlNascondi(G); }
   for (const { o, V, d } of L){ let G = ONG.P.get(o.id); if (!G){ if (now - (ONG.nT || 0) < 250) continue; ONG.nT = now; try{ G = onlNuovo(o.id); }catch(e){ console.warn("giocatore", e); continue; } ONG.P.set(o.id, G); }
@@ -9411,14 +9499,17 @@ function onlFrame(dt, now0){ if (!playing || !NPC.src) return; ON.tick(); const 
     try{ duDisegna(Vd, !!(V.b & 128), dt, now, X); }finally{ DUG = keep; }
     if (B){ if (!G.head) G.head = npcBone(N.body, /CC_Base_Head_?\d*$/); if (G.head){ G.head.getWorldPosition(ONV); N.y = ONV.y - FP.NPC_H * MAN_K * .9; } if (B.gond && G.limb) try{ B.ph = B.ph || 0; gondVivo(B, d, now / 1000); gondMani(B, { l: G.limb[0], r: G.limb[1] }, !(V.b & 8)); }catch(x){} if (B.moto && G.limb) try{ motoVivo(B, B.steer); motoPosa(B, { hL: G.limb[0], hR: G.limb[1], fL: G.limb[2], fR: G.limb[3] }, !(V.b & 8)); }catch(x){} if (B.eng && B.eng.userData.grip && X.pose === "manetta" && G.limb) try{ limbIK(G.limb[0], B.eng.localToWorld(B.eng.userData.grip.clone()), new THREE.Vector3(0, -1, 0), 1); }catch(x){} }
     if (inC || (inB && !B)) N.root.visible = false; if (inC){ N.placed = true; N.root.visible = false; }
+    // investire e speronare: a piedi o a nuoto si viene presi da macchine, bici e barche; tra barche affonda lo scafo più leggero
+    { const Me = S.boat || S.car, v = Me ? Math.abs(Me.v) : 0; if (Me && v > 3 && !(V.b & 4096) && ON.pt.guerra() && !ON.pt.compagno(o.id) && now - (G.urT || 0) > 1100){ if (B){ if (S.boat && v > 5 && (boatDistP(S.boat, B) < B.Bw / 2 + .3 || boatDistP(B, gmOff(S.boat, S.boat.h, S.boat.L / 2)) < .35)){ G.urT = now; const a = scafoKg(S.boat), c = scafoKg(B); if (a > c) ON.colpisci(o.id, "veicolo", 200, 2); else if (a < c) onlFerito(200, 2, o); S.boat.v *= .5; } } else if (!inC && V.h < 1.6 && d < Me.L * .5 + .25){ G.urT = now; ON.colpisci(o.id, "veicolo", Math.min(100, v * 9), 0); dmgNum(new THREE.Vector3(e, V.h + 1.6, -n), Math.min(100, v * 9)); } } }
     // nome sopra la testa: solo entro 90 m e se non c'è un muro in mezzo
-    const T = G.tag; let on = d < 90 && !(V.b & 128) && N.root.visible; if (on){ N.vdT = N.vdT || 0; on = rispVede(N, now); } if (on){ ONV.set((N.lng - S.lng) * k.x, N.y + FP.NPC_H * MAN_K * 1.12, -(N.lat - S.lat) * k.y); const w = cam.projectionMatrix.elements, W = w[3] * ONV.x + w[7] * ONV.y + w[11] * ONV.z + w[15]; if (W <= 0) on = false; else { ONV.applyMatrix4(cam.projectionMatrix); on = Math.abs(ONV.x) < 1.05 && Math.abs(ONV.y) < 1.05; if (on) T.style.transform = `translate(${((ONV.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - ONV.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; } }
+    const T = G.tag; let on = d < 90 && !(V.b & 128) && N.root.visible; if (on){ N.vdT = N.vdT || 0; on = rispVede(N, now); } if (on) on = onlScritta(T, N);
     if (on !== G.tOn){ G.tOn = on; T.style.display = on ? "block" : "none"; } if (on){ if (G.nm !== o.nm){ G.nm = o.nm; T.firstChild.textContent = o.nm; } const hp = Math.round(o.hp); if (G.hp !== hp){ G.hp = hp; T.lastChild.style.width = hp + "%"; T.lastChild.style.background = hp > 60 ? "#30d158" : hp > 25 ? "#ffd60a" : "#ff453a"; } }
   } }
 const IMV_Y = new THREE.Vector3(0, 1, 0);
 // dove sono gli altri: posizione viva se vicini, altrimenti quella dell'elenco (ogni 5-12 s)
-const onlDove = () => ON.lista.map(g => { const o = ON.P.get(g.id), q = o && o.dis && performance.now() - o.last < 7000 ? o.dis : g; return { id: g.id, nm: g.nm, lat: q.lat, lng: q.lng }; });
-function onlRadar(s, k, cy, sy){ for (const g of onlDove()){ const e = (g.lng - S.lng) * k.x, n = (g.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const f = rOut(u, v); if (f) [u, v] = rClamp(u, v);
+const onlDove = () => ON.lista.filter(g => ON.pt.compagno(g.id)).map(g => { const o = ON.P.get(g.id), q = o && (o.vis || o.qui) && performance.now() - o.last < 7000 ? o.vis || o.qui : g; return { id: g.id, nm: g.nm, lat: q.lat, lng: q.lng }; });
+function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove()){ const e = (g.lng - S.lng) * k.x, n = (g.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const f = rOut(u, v); if (f) [u, v] = rClamp(u, v);
     RG.fillStyle = onlCol(g.id); RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / (f ? 34 : 24), 0, 7); RG.fill(); RG.stroke(); } }
-function onlMappa(){ if (!radar) return; const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
+function onlMappa(){ if (!radar) return; ptMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
+if (window.GTV_DBG) Object.assign(GTV_DBG, { PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
