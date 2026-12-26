@@ -1,6 +1,7 @@
 // GTVenice (clickvenice.com/gtvenice): il personaggio cammina e corre sulla mappa di clickVenice
 // con la telecamera alle spalle e i comandi stile GTA (levetta a sinistra, visuale a destra, Corri e Salta).
 // Personaggio: gtvenice/marinaio.glb (three.js dentro la mappa MapLibre come livello personalizzato).
+import { VMAX, GIRO, mezza, assi, urto, gira } from "./bottazzo.js?v=1";
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
 import { mergeGeometries, mergeVertices } from "./vendor/BufferGeometryUtils.js";
@@ -4878,9 +4879,9 @@ function npcBoatTick(dt, now){
       for (const o of others(B)){ const dd = boatDistP(o, gmOff(B, B.h, Math.min(14, 4 + B.v * 1.5))); if (dd < 3){ B.vt = Math.min(B.vt, 1); B.want = 40; break; } } }
     const turn = Math.max(-1, Math.min(1, B.want / (B.cede ? 12 : 30))) * (22 + 20 * Math.min(1, B.v / 3)) * (B.cede ? 2.4 : 1) * dt; B.h = (B.h + turn + 360) % 360; B.want -= turn;
     { const vt = B.cede && Math.abs(B.want) > 70 ? Math.min(B.vt, 2) : B.vt, a = B.cede ? 2.6 : B.moto ? 2.4 : 1; B.v += Math.max(-2.5 * a * dt, Math.min(1.82 * a * dt, vt - B.v)); }
-    const nx = gmOff(B, B.h, B.v * dt), tip = gmOff(nx, B.h, B.L / 2);
-    const hit = !waterOk(tip) || others(B).some(o => boatDistP(o, tip) < .1) || B.nbS.some(s => inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
-    if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else { B.v = 0; B.want = 150; }
+    scarroccia(B, dt); const nx = gmOff(B, B.h, B.v * dt), tip = gmOff(nx, B.h, B.L / 2 * (B.v < 0 ? -1 : 1)), riva = !waterOk(tip);
+    const hit = riva || others(B).some(o => boatDistP(o, tip) < .1) || B.nbS.some(s => inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
+    if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else if (riva && Math.abs(B.v) > .5 && Math.abs(B.v) < BTZ_V && now - (B.rmT || 0) > 700 && urtoRiva(B, B.L / 2 * (B.v < 0 ? -1 : 1))){ B.rmT = now; B.want = 0; B.dec = .45; } else { B.v = 0; B.want = 150; }
     e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; const vis = Math.hypot(e, n) < Q.brc; B.g.visible = vis; if (!vis) continue; farShow(B, Math.hypot(e, n)); if (B.gond) gondVivo(B, Math.hypot(e, n), t); if (B.moto) motoVivo(B, B.sv = (B.sv || 0) + (B.want / 30 - (B.sv || 0)) * Math.min(1, dt * 5));
     const pl = Math.min(1, Math.max(0, (B.v - 4) / 4));
     B.g.position.set(e, Math.sin(t * 1.1 + B.ph) * .04 + pl * .1, -n);
@@ -5531,18 +5532,18 @@ function copGo(C, tgt, me, dt, now, segue){ const k = gmM(S.lat);
     const r = rescSteer(C, tgt, dt), d = Math.hypot((me.lat - C.lat) * k.y, (me.lng - C.lng) * k.x);
     const turnMax = (75 - 40 * Math.min(1, C.v / C.vmax)) * dt, tr = Math.max(-turnMax, Math.min(turnMax, r.want)); C.h = (C.h + tr + 360) % 360;
     const vt = Math.abs(r.want) > 70 ? C.vmax * .35 : C.vmax; C.v += Math.max(-8 * dt, Math.min(4.5 * dt, vt - C.v));
-    const nx = gmOff(C, C.h, C.v * dt), tip = gmOff(nx, C.h, C.L / 2);
+    scarroccia(C, dt); const nx = gmOff(C, C.h, C.v * dt), tip = gmOff(nx, C.h, C.L / 2 * (C.v < 0 ? -1 : 1));
     const ur = copUrto(C, nx, now);
     if (ur && ur !== S.boat && !ur.cop && polVel(C, ur) > 18 && scafoKg(ur) > scafoKg(C)) polAffonda(C, distOf(C, S) < 90 ? "La pattuglia si è schiantata ed è affondata" : "");
     if (ur){ C.v = Math.min(C.v, ur === S.boat ? Math.abs(ur.v || 0) * .9 : .5); if (ur !== S.boat){ C.dev = angDiff(C.h, bearOf(C, ur)) > 0 ? -70 : 70; C.devT = now + 900; } }
-    else if (waterOk(tip)){ C.lat = nx.lat; C.lng = nx.lng; } else { C.v *= .25; C.h = (C.h + (r.want >= 0 ? 25 : -25) + 360) % 360; }
+    else if (waterOk(tip)){ C.lat = nx.lat; C.lng = nx.lng; } else if (Math.abs(C.v) > .5 && Math.abs(C.v) < BTZ_V && now - (C.rmT || 0) > 700 && urtoRiva(C, C.L / 2 * (C.v < 0 ? -1 : 1))) C.rmT = now; else { C.v *= .25; C.h = (C.h + (r.want >= 0 ? 25 : -25) + 360) % 360; }
     // mai uno scafo dentro l'altro: se succede (girando, o arriva un'altra barca) si scosta
     for (const o of copVicini(C, now)){ const b = scafi(C, C, o); if (b.s >= 0) continue; const m = Math.min(-b.s, (3 + (o.dir ? ALI.V : Math.abs(o.v || 0))) * dt), q = { lat: C.lat + b.n * m / k.y, lng: C.lng + b.e * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } }
     // incastrata (o fuori dall'acqua) per 6 s: ricompare in acqua 150-250 m dietro di te
     if ((C.v > 1.5 && waterOk(C)) || !segue || d < 15) C.okT = now; else if (now - (C.okT || (C.okT = now)) > 6000){ C.okT = now;
       for (let t = 0; t < 40; t++){ const p = gmOff(me, (S.boat ? S.boat.h + 180 : 0) + (Math.random() - .5) * 160, 150 + Math.random() * 100); if (waterOk(p) && [0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ C.lat = p.lat; C.lng = p.lng; C.v = C.vmax * .5; break; } } }
     return d; }
-function copDraw(C, now){ const k = gmM(S.lat), e = (C.lng - S.lng) * k.x, n = (C.lat - S.lat) * k.y, pl = Math.min(1, C.v / 8);
+function copDraw(C, now){ const k = gmM(S.lat), e = (C.lng - S.lng) * k.x, n = (C.lat - S.lat) * k.y, pl = Math.max(0, Math.min(1, C.v / 8));
     C.g.position.set(e, Math.sin(now / 700 + C.i) * .04 + pl * .14, -n); C.g.rotation.set(0, (90 - C.h) * Math.PI / 180, pl * .06, "YXZ"); C.g.visible = Math.hypot(e, n) < 450;
     const ph = Math.floor(now / 160 + C.i) % 2; C.lights[0].color.setHex(ph ? 0x0a2cff : 0x0a0a30); C.lights[1].color.setHex(ph ? 0x0a0a30 : 0x2a6bff); }
 function copsTick(dt, now){
@@ -8175,6 +8176,50 @@ function liftShow(){ const B = S.boat, L = B ? liftOf(B) : null; document.docume
   $("#liftV").textContent = B.jpH || 0; $("#liftL").style.setProperty("--lp", ((B.jpH || 0) / LIFT_MAX * 100) + "%"); $("#lift").classList.toggle("cav", (B.jpH || 0) > LIFT_OPT); }
 function liftStep(d){ const B = S.boat; if (!B || !liftOf(B)) return; const h = Math.max(0, Math.min(LIFT_MAX, (B.jpH || 0) + d)); if (h === (B.jpH || 0)) return; B.jpH = h; liftShow(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
 function trimStep(d){ const B = S.boat; if (!B) return; const t = Math.max(0, Math.min(TRIM_MAX, B.trim + d)); if (t === B.trim) return; B.trim = t; trimShow(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
+/* Bottazzo (bottazzo.js, richiesta di Pietro): sotto i 30 km/h niente più barche piantate nel muro, si rimbalza e si gira secondo il punto toccato. Sopra resta l'urto di prima, coi danni.
+   La riva è quella che si vede (contorni di WATER.vec), altrimenti le tessere. */
+const BTZ_V = VMAX, BTZ = { t: 0, S: null, V: null, x: 0, y: 0, n: 0 };
+// lati della riva vicini a p (raggio 14 m), in metri da WATER.vec
+function rivaLati(p){ const V = WATER.vec; if (!V) return null; const x = (p.lng - V.lng) * V.kx, y = (p.lat - V.lat) * V.ky, M = V.M - 1; if (Math.abs(x) > M - 8 || Math.abs(y) > M - 8) return null;
+  if (BTZ.V === V && Math.hypot(x - BTZ.x, y - BTZ.y) < 3) return BTZ.S; const L = [], R = 14;
+  for (const w of V.W){ const b = w.bb; if (x + R < b[0] || x - R > b[2] || y + R < b[1] || y - R > b[3]) continue; for (const g of w.R) for (let i = 0, j = g.length - 1; i < g.length; j = i++){ const a = g[j], c = g[i]; if (Math.max(a[0], c[0]) < x - R || Math.min(a[0], c[0]) > x + R || Math.max(a[1], c[1]) < y - R || Math.min(a[1], c[1]) > y + R) continue; if ((Math.abs(a[0]) > M && Math.abs(c[0]) > M) || (Math.abs(a[1]) > M && Math.abs(c[1]) > M)) continue; L.push([a[0], a[1], c[0], c[1]]); } }
+  BTZ.V = V; BTZ.x = x; BTZ.y = y; return BTZ.S = L; }
+const libera = q => biaMouth(q) || (BASIN && basinHas(q)) || cavBits(q) === 1;   // darsene interne: acqua anche se la mappa dice di no
+// p è fuori dall'acqua? → { n: verso l'acqua [est, nord], d: metri da rientrare }
+function muroRiva(p, B){ if (libera(p)) return null; const L = rivaLati(B), V = WATER.vec;
+  if (L){ const x = (p.lng - V.lng) * V.kx, y = (p.lat - V.lat) * V.ky; for (const w of V.W){ const b = w.bb; if (x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && pip(w.R, x, y)) return null; }
+    let m = 1e9, u = 0, v = 0; for (const [ax, ay, bx, by] of L){ const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), e = ax + dx * t - x, n = ay + dy * t - y, d = e * e + n * n; if (d < m){ m = d; u = e; v = n; } }
+    m = Math.sqrt(m); if (m < 1e-3 || m > 5) return null; return { n: [u / m, v / m], d: m }; }
+  const b = bits(p); if (b === null || (b & 1)) return null; let e = 0, n = 0; for (let a = 0; a < 360; a += 30) for (const d of [.9, 1.8, 3]){ const q = bits(gmOff(p, a, d)); if (q !== null && (q & 1)){ e += Math.sin(a * Math.PI / 180) / d; n += Math.cos(a * Math.PI / 180) / d; } }
+  const m = Math.hypot(e, n); if (m < .05) return null; const h = Math.atan2(e, n) * 180 / Math.PI; let d = .2; while (d < 2.4 && !waterOk(gmOff(p, h, d))) d += .25; return { n: [e / m, n / m], d }; }
+// p dentro un rettangolo girato (palo, pontile, scafo): normale verso la faccia più vicina
+function muroRett(p, lat, lng, h, hl, hw){ const k = gmM(p.lat), e = (p.lng - lng) * k.x, n = (p.lat - lat) * k.y; if (Math.abs(e) + Math.abs(n) > (hl + hw) * 1.5 + 1) return null; const A = assi(h), u = e * A.fe + n * A.fn, w = e * A.se + n * A.sn, a = hl - Math.abs(u), b = hw - Math.abs(w); if (a < 0 || b < 0) return null;
+  return a < b ? { n: [A.fe * Math.sign(u || 1), A.fn * Math.sign(u || 1)], d: a } : { n: [A.se * Math.sign(w || 1), A.sn * Math.sign(w || 1)], d: b }; }
+function rimbalzo(B, dt, rate){
+  const k = gmM(B.lat), la = 12 / k.y, lo = 12 / k.x, vic = o => o !== B && !o.sink && !o.gone && o.placed !== false && o.L && Math.abs(o.lat - B.lat) < la && Math.abs(o.lng - B.lng) < lo, npc = NPC.boats.filter(vic), alt = npc.concat(boats.filter(vic), copAttive().filter(vic), ONG.boats.filter(vic), BR.on ? (BR.near || []).filter(o => o.alive && o.st === "boat" && vic(o)) : []);
+  const sl = SLABS.filter(s => (s.climb === "pole" || s.hard) && Math.abs(s.lat - B.lat) * k.y < 8 + s.hl + s.hw && Math.abs(s.lng - B.lng) * k.x < 8 + s.hl + s.hw);
+  const A0 = assi(B.h), q0 = { lat: B.lat, lng: B.lng }; B.lat += (A0.fn * B.v + A0.sn * (B.vs || 0)) * dt / k.y; B.lng += (A0.fe * B.v + A0.se * (B.vs || 0)) * dt / k.x;
+  let forte = 0, lato = 0, prua = 0;
+  for (let giro = 0; giro < 3; giro++){ const A = assi(B.h); let T = null; const prova = (c, r, o) => { if (c && (!T || c.d > T.d)) T = { ...c, r, o }; };
+    for (const [l, w] of GIRO){ const u = l * B.L, z = w * B.Bw / 2, r = [A.fe * u + A.se * z, A.fn * u + A.sn * z], p = { lat: B.lat + r[1] / k.y, lng: B.lng + r[0] / k.x };
+      prova(muroRiva(p, B), r); for (const s of sl) prova(muroRett(p, s.lat, s.lng, s.out, s.hl, s.hw), r); for (const o of alt) prova(muroRett(p, o.lat, o.lng, o.h || 0, o.L / 2, o.Bw / 2), r, o); }
+    // spigoli della riva e pali che entrano nel fianco tra un punto e l'altro
+    const sp = (e, n, m, o) => { const u = e * A.fe + n * A.fn, z = e * A.se + n * A.sn, f = u / B.L; if (Math.abs(f) > .5) return; const d = mezza(f) * B.Bw / 2 + m - Math.abs(z); if (d > .02 && d < B.Bw) prova({ n: [-A.se * Math.sign(z || 1), -A.sn * Math.sign(z || 1)], d }, [e, n], o); };
+    const V = WATER.vec, L = rivaLati(B); if (L){ const x = (B.lng - V.lng) * V.kx, y = (B.lat - V.lat) * V.ky; for (const q of L) if (Math.abs(q[0] - x) < B.L && Math.abs(q[1] - y) < B.L && !libera({ lat: V.lat + q[1] / V.ky, lng: V.lng + q[0] / V.kx })) sp(q[0] - x, q[1] - y, 0); }
+    for (const s of sl) if (s.hl < 1 && s.hw < 1) sp((s.lng - B.lng) * k.x, (s.lat - B.lat) * k.y, Math.min(s.hl, s.hw) * .6);
+    if (!T) break; const o = T.o && npc.includes(T.o) ? T.o : null, ra = o ? [T.r[0] + (B.lng - o.lng) * k.x, T.r[1] + (B.lat - o.lat) * k.y] : null, c = urto(B, T.r, T.n, rate, o, ra, o ? Math.min(4, scafoKg(B) / Math.max(80, scafoKg(o))) : 0);
+    if (c > forte){ forte = c; lato = T.n[0] * A.se + T.n[1] * A.sn; prua = Math.abs(T.n[0] * A.fe + T.n[1] * A.fn); } const m = Math.min(T.d, .05 + (Math.abs(B.v) + Math.abs(B.vs || 0) + 1) * dt); B.lat += T.n[1] * m / k.y; B.lng += T.n[0] * m / k.x; }
+  if (muroRiva(B, B) && !muroRiva(q0, B)){ B.lat = q0.lat; B.lng = q0.lng; B.v = B.vs = 0; }   // il centro non finisce mai a terra
+  if (forte > .45){ B.roll = (B.roll || 0) + lato * Math.min(.16, forte * .03); B.pitch = (B.pitch || 0) - prua * Math.min(.07, forte * .013); B.thr *= Math.max(.25, 1 - forte * .14); BTZ.n++; bottoSnd(forte); if (B === S.boat && forte > 1.2 && navigator.vibrate) try{ navigator.vibrate(Math.min(45, 10 + forte * 6)); }catch(e){} } }
+// tonfo sordo della gomma + lo sciacquio
+function bottoSnd(f, vol = 1){ const now = performance.now(); if (now - BTZ.t < 160 || !SND.on || !SND.ctx || !SND.noise) return; BTZ.t = now; try{ const out = stepFx(), c = SND.ctx, t = c.currentTime, v = Math.min(1, f / 5) * vol, o = c.createOscillator(), g = c.createGain(), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createGain(); if (!out) return;
+  o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(42, t + .16); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(1.5 * v + .2, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .24); o.connect(g); g.connect(out); o.start(t); o.stop(t + .26);
+  s.buffer = SND.noise; l.type = "lowpass"; l.frequency.value = 520; h.gain.setValueAtTime(.7 * v, t); h.gain.exponentialRampToValueAtTime(.001, t + .3); s.connect(l); l.connect(h); h.connect(out); s.start(t, Math.random(), .32); }catch(e){} }
+/* le altre barche (NPC, pattuglie): stesso urto, con un punto solo; tornano true se hanno toccato la riva */
+function urtoRiva(C, u){ const A = assi(C.h), r = [A.fe * u, A.fn * u], k = gmM(C.lat), T = muroRiva({ lat: C.lat + r[1] / k.y, lng: C.lng + r[0] / k.x }, C); if (!T) return false; const lo = (Math.sin(C.lat * 1e6) > 0 ? .5 : -.5) * C.Bw / 2;   // mai perfettamente al centro: la prua scivola da una parte
+  const c = urto(C, [r[0] + A.se * lo, r[1] + A.sn * lo], T.n); const m = Math.min(T.d, .2), q = { lat: C.lat + T.n[1] * m / k.y, lng: C.lng + T.n[0] * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } if (c > 1){ const d = distOf(C, S); if (d < 40) bottoSnd(c, 1 - d / 40); } return true; }
+// scarroccio e giro rimasti dopo un urto
+function scarroccia(C, dt){ if (!C.vs && !C.wz) return; gira(C, dt); if (C.vs){ const q = gmOff(C, C.h + 90, C.vs * dt), z = gmOff(q, C.h + 90, Math.sign(C.vs) * C.Bw / 2); if (waterOk(z)){ C.lat = q.lat; C.lng = q.lng; } else C.vs *= -.4; } }
 function boatDrive(B, dt, ix, iy){
   if (B.sink){ ix = 0; iy = 0; }
   fuelTick(B, dt); if (B.fuel <= 0 || B.noEng) iy = 0;   // a secco (o senza motore) non tira
@@ -8209,16 +8254,19 @@ function boatDrive(B, dt, ix, iy){
   const wash = 80 * thrA * slow * slow, flow = (moto ? 78 : 42) * Math.min(1, sv / 3.5) * (1 - .58 * Math.min(1, sv / vmax));   // la moto d'acqua gira più stretta
   // in retro la poppa va dalla parte della levetta (levetta a sinistra = poppa a sinistra, prua a destra): getto dell'elica secondo il gas, acqua secondo il moto
   const rate = B.steer * (wash * Math.sign(B.thr) + flow * (B.v < 0 ? -1 : 1)) * (B.air ? .1 : 1) * (disl ? .5 : 1);
-  B.h = (B.h + rate * dt + 360) % 360;
+  B.h = (B.h + rate * dt + 360) % 360; gira(B, dt);
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
-  if (sv > .01){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
+  if (sv > .01 || B.vs || B.wz || Math.abs(rate) > 1){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
     const wet = q => { if (biaMouth(q)) return true; const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || copAttive().some(o => !o.sink && boatDistP(o, q) < .05) || ONG.boats.some(o => o.placed && boatDistP(o, q) < .05 && boatDistP(o, q) < boatDistP(o, B)) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
     const nb = B === S.boat && !B.sink ? NPC.boats.find(o => o.placed && !o.sink && boatDistP(o, tip) < .3) : null;
     if (nb && (B.gond || nb.gond) && !(B.gond && nb.gond) && (sv + Math.abs(nb.v) * .6) * 3.6 > 4) gondCrash(B, nb);   // la gondola è la più fragile: qualsiasi barca la affonda
     else if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
     else if (!nb && B === S.boat && !B.sink && !MIS.on){ const pc = copAttive().find(o => !o.sink && !o.dead && boatDistP(o, tip) < .3); if (pc && polVel(B, pc) > 18) polUrto(pc, B, performance.now()); }
+    if (B.sink) B.vs = B.wz = 0; else if (sv < BTZ_V) return void (rimbalzo(B, dt, rate), boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd));
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
     else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } if (B === S.boat) hurt((sv * 3.6 - 12) / 45, "barca"); B.v *= -.15; } }
+  boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd); }
+function boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd){
   // assetto: da fermo piatta, in partenza la prua si alza (scalino), planando l'angolo lo decide il trim
   const pl = disl ? 0 : Math.min(1, Math.max(0, (sv / vr - .35) / .25)), hump = (disl ? .25 : 1) * Math.exp(-Math.pow((sv / vr - .28) / .13, 2)) * Math.max(0, B.thr) * 6 + ing * 7 * Math.min(1, sv / 2);   // ingavonata: prua alta
   const trimDeg = B.trim <= opt ? -1.2 + 5.6 * B.trim / opt : 4.4 + .7 * (B.trim - opt);
@@ -9527,4 +9575,4 @@ function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove(
     RG.fillStyle = onlCol(g.id); RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / (f ? 34 : 24), 0, 7); RG.fill(); RG.stroke(); } }
 function onlMappa(){ if (!radar) return; ptMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
-if (window.GTV_DBG) Object.assign(GTV_DBG, { PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
