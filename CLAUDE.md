@@ -695,3 +695,13 @@
 ## Levetta (8.72; `ditaVere`, `ditaTutte`, `lucch` in gtvenice.js; segnalazione di Pietro)
 - Restava incastrata in avanti: se il telefono non manda «dito alzato» (notifica, gesto di sistema, cambio app), `T.move` non si liberava e bloccava ogni levetta nuova. Ora le dita vere si leggono da `touches` a ogni tocco e si tolgono quelle che non ci sono più; tutto si azzera con blur, pagehide e visibilitychange.
 - «Avanti da solo» non scatta più da solo dopo 0,8 s: tenendo tutto avanti compare un lucchetto sopra la levetta e parte solo lasciando il dito lì sopra (niente da tastiera). Vale al posto di quanto scritto su `S.cruise`.
+
+## Orari e acqua senza server (8.73; `orari.js`, `orari-worker.js`; `orari`, `ACTV`, `CORSA`, `aqFile`, `aqLoad`, `fromServer` in app.js; richiesta di Pietro del 26/12/2026 col server bloccato)
+- `ACTV()` e `CORSA()` si calcolano sul telefono: `orari.js` è lo stesso codice delle funzioni Supabase `actv` (v14) e `corsa` (v5), in un lavoratore a parte; se il lavoratore non va si chiede al server come prima. Se si cambia una delle due funzioni cambiare anche `orari.js`. Se cambia alzare `?v=` in app.js e in orari-worker.js; sono in SHELL.
+- Dati: `dati/orari-battelli.json` (`actv_gtfs` + `alilaguna_gtfs` di `data_cache`), `dati/actv-bus.json` (scaricato solo per i viaggi), `dati/tratte-battelli.json` (tabella `vap_paths`; quelli più nuovi in `VP_CACHE` vincono). Se si rifanno alzare il `?v=` in `FILE` di orari.js.
+- L'orario ACTV salvato vale 20/11-23/12/2026: dopo si usa lo stesso giorno della settimana dentro l'orario (`orario_del`), come faceva il server. Da rifare col GTFS nuovo.
+- Acqua: `dati/acqua.json` = le 141 tessere di `data_cache`, già con le correzioni a mano di tropss. Le correzioni nuove le vede subito solo chi le fa (`AQ_V` → server): per darle a tutti rifare il file e alzare `acqua.json?v=` in `aqFile`.
+- Canali, fondali e griglia dei fondali: prima il server, poi la copia `dati/server-<tipo>.json`.
+- `strumenti/orari/dati.py` riscrive i file partendo dagli export SQL di Supabase.
+- Confronto con le funzioni originali: 138 richieste a sei orari diversi, uguali tranne la posizione di tre pontili nell'elenco (ora media dei soli imbarcaderi, senza le fermate dei bus).
+- ATTENZIONE: al 26/12/2026 clickvenice.com (`unclick-v589`) scarica ancora tutte le canzoni della radio (`radioDownload`): finché non ci va la beta, dopo lo sblocco il traffico di Supabase finisce di nuovo.

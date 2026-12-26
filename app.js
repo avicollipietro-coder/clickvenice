@@ -4078,7 +4078,10 @@ function gNear(la, lo, maxM, skip){
 function fetchT(u, opt = {}, ms = 25000){ const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   return fetch(u, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); }
 async function fromServer(tipo){
-  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (!r.ok) return null; const j = await r.json(); return j && !j.error ? j : null; }catch(e){ return null; }
+  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (r.ok){ const j = await r.json(); if (j && !j.error) return j; } }catch(e){}
+  // server fermo: copia fissa su GitHub Pages (la data nuova evita di riprovare a ogni apertura)
+  if (tipo === "canali" || tipo === "fondali" || tipo === "fondogrid") try{ const r = await fetchT("dati/server-" + tipo + ".json?v=1", {}, 25000); if (r.ok) return Object.assign(await r.json(), { t: Date.now() }); }catch(e){}
+  return null;
 }
 async function loadCanals(){
   try{ const c = store.get(CAN_KEY, null); if (c && c.w && Date.now() - c.t < 30 * 864e5) return c; }catch(e){}
@@ -4570,15 +4573,21 @@ function aqDb(){ if (AQDB) return AQDB; AQDB = new Promise(ok => { try{ const r 
   r.onupgradeneeded = () => r.result.createObjectStore("t"); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); }catch(e){ ok(null); } }); return AQDB; }
 async function aqDbGet(k){ const db = await aqDb(); if (!db) return null; return new Promise(ok => { try{ const q = db.transaction("t").objectStore("t").get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); }catch(e){ ok(null); } }); }
 async function aqDbPut(k, v){ const db = await aqDb(); if (!db) return; try{ db.transaction("t", "readwrite").objectStore("t").put(v, k); }catch(e){} }
+// tessere pronte in dati/acqua.json (già con le correzioni di Trops): un file solo invece di una richiesta al server per tessera
+let AQ_FILE = null;
+const aqFile = () => AQ_FILE || (AQ_FILE = fetchT("dati/acqua.json?v=1", {}, 25000).then(r => { if (!r.ok) throw r.status; return r.json(); }).catch(() => { AQ_FILE = null; return {}; }));
 async function aqLoad(tx, ty){
   const k = tx + "/" + ty; if (AQ.has(k)) return; if (AQ_WAIT.has(k)) return AQ_WAIT.get(k);
   const p = (async () => { try{
     const dk = k + "@" + AQ_V, saved = await aqDbGet(dk);   // valida 3 giorni: le correzioni di Trops arrivano a tutti
     if (saved && saved.r && saved.r.length === 512 * 512 / 8 && Date.now() - saved.t < 3 * 864e5){ AQ.set(k, saved.r); return; }
-    const j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/acqua?x=" + tx + "&y=" + ty + (AQ_V ? "&v=" + AQ_V : ""), {}, 30000).then(r => r.json()); if (!j || !j.b) return;
-    const bin = Uint8Array.from(atob(j.b), c => c.charCodeAt(0));
+    // chi ha appena corretto l'acqua (AQ_V) legge dal server; tutti gli altri dal file. Se uno dei due non ce l'ha si prova l'altro
+    let b = AQ_V ? null : (await aqFile())[k], fisso = false;
+    if (!b){ try{ const j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/acqua?x=" + tx + "&y=" + ty + (AQ_V ? "&v=" + AQ_V : ""), {}, 30000).then(r => r.json()); b = j && j.b; }catch(e){} }
+    if (!b && AQ_V){ b = (await aqFile())[k]; fisso = true; } if (!b) return;
+    const bin = Uint8Array.from(atob(b), c => c.charCodeAt(0));
     const raw = new Uint8Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
-    if (raw.length === 512 * 512 / 8){ AQ.set(k, raw); aqDbPut(k + "@" + AQ_V, { t: Date.now(), r: raw }); if (AQ.size > 400) AQ.delete(AQ.keys().next().value); }
+    if (raw.length === 512 * 512 / 8){ AQ.set(k, raw); if (!fisso) aqDbPut(k + "@" + AQ_V, { t: Date.now(), r: raw }); if (AQ.size > 400) AQ.delete(AQ.keys().next().value); }
   }catch(e){} finally { AQ_WAIT.delete(k); } })();
   AQ_WAIT.set(k, p); return p;
 }
@@ -7655,7 +7664,20 @@ document.querySelectorAll("#trPanel [data-tr]").forEach(b => b.onclick = () => {
   document.querySelectorAll("#trPanel [data-tr]").forEach(x => x.classList.toggle("on", x === b)); renderTr();
 });
 /* orari ufficiali ACTV (dal server) */
-const ACTV = (q) => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv?" + q, {}, 15000).then(r => r.json());
+// calcolati sul telefono dai file in dati/ (orari.js, in un lavoratore a parte); se non va, dal server come prima
+let ORW = null, orN = 0; const ORQ = new Map();
+function orari(f, q){
+  return new Promise((ok, ko) => {
+    if (ORW === false) return ko("orari");
+    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=1", { type: "module" });
+      ORW.onmessage = e => { const p = ORQ.get(e.data.id); if (!p) return; ORQ.delete(e.data.id); e.data.err ? p.ko(e.data.err) : p.ok(e.data.r); };
+      ORW.onerror = () => { ORW = false; ORQ.forEach(p => p.ko("orari")); ORQ.clear(); };
+    }catch(e){ ORW = false; return ko(e); }
+    const id = ++orN, t = setTimeout(() => { ORQ.delete(id); ko("tempo"); }, 25000), fine = g => v => { clearTimeout(t); g(v); };
+    ORQ.set(id, { ok: fine(ok), ko: fine(ko) }); ORW.postMessage({ id, f, q });
+  });
+}
+const ACTV = (q) => orari("actv", q).catch(() => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv?" + q, {}, 15000).then(r => r.json()));
 /* ---------- dov'è l'aereo: posizione in tempo reale dal numero di volo (dati ADS-B aperti di adsb.lol) ---------- */
 let PT = null;
 // la mappa di clickVenice è solo Venezia: l'aereo si segue su una mappa leggera a parte (tutta l'Europa, tessere OpenStreetMap senza chiave)
@@ -8098,7 +8120,9 @@ function pathAt(P, f){
   return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, Math.atan2((b[1] - a[1]) * 0.703, b[0] - a[0]) * 180 / Math.PI];
 }
 /* ---------- corsa di un battello: tutte le fermate che mancano al capolinea, sulla mappa e in elenco ---------- */
-const CORSA = q => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/corsa?" + q, {}, 20000).then(r => r.json());
+const CORSA = q => orari("corsa", q).then(r => {   // i tragitti più nuovi (corretti da tropss) sono quelli già scaricati in VP_CACHE
+    if (r && Array.isArray(r.tratti)) r.tratti = r.tratti.map((t, i) => VP_CACHE[vpKey(r.fermate[i].lat, r.fermate[i].lng, r.fermate[i + 1].lat, r.fermate[i + 1].lng)] || t); return r; })
+  .catch(() => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/corsa?" + q, {}, 20000).then(r => r.json()));
 function hexLight(h){ const m = /^#?([0-9a-f]{6})$/i.exec(h || ""); if (!m) return false; const n = parseInt(m[1], 16); return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255 > 0.72; }
 let corsaSeq = 0;
 function corsaLayers(){
