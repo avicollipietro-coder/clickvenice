@@ -13957,15 +13957,14 @@ function gtvBoot(){
   document.documentElement.classList.add("gtv"); gtvPrecache();
   const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
   if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
-    const pick = br => { gtvLand(); if (br) try{ history.replaceState(null, "", "?modo=gtv&br=1"); }catch(e){} M.classList.add("wait"); gtvStart(); };
-    const vai = k => () => { haptic(); window.GTV_VAI = k; pick(false); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
+    const pick = () => { gtvLand(); M.classList.add("wait"); gtvStart(); };
+    const vai = k => () => { haptic(); window.GTV_VAI = k; pick(); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
     $("#gmGioca").onclick = () => { haptic(); M.classList.add("modi"); }; $("#gmInd").onclick = () => { haptic(); M.classList.remove("modi"); };
     $("#gmGar").onclick = vai("magazzino"); $("#gmImp").onclick = vai("impostazioni");
     try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "LIV " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "V. " + APP_VER; }catch(e){}
-    $("#gmStoria").onclick = () => { haptic(); pick(false); };
-    $("#gmBR").onclick = () => { haptic(); pick(true); };
-    $("#gmOn").onclick = () => { haptic(); onlineVia(() => pick(false)); };
-    $("#gmPos").onclick = () => { haptic(); try{ askCompass(); }catch(e){} posizioneVia(() => pick(false)); };   // la bussola su iPhone si può chiedere solo dentro al tocco
+    $("#gmStoria").onclick = () => { haptic(); pick(); };
+    $("#gmOn").onclick = () => { haptic(); onlineVia(() => pick()); };
+    $("#gmPos").onclick = () => { haptic(); try{ askCompass(); }catch(e){} posizioneVia(() => pick()); };   // la bussola su iPhone si può chiedere solo dentro al tocco
     $("#gmDu").onclick = () => { haptic(); duelloVia(m => m.menu(() => { gtvLand(); M.classList.add("wait"); gtvStart(); }, () => {})); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
     $("#gmCred").onclick = () => { haptic(); $("#gtvMenu").classList.toggle("cred"); };
@@ -13973,10 +13972,10 @@ function gtvBoot(){
   }
   const du = new URLSearchParams(location.search).get("duello");   // link di un duello: si entra subito nella stanza, il gioco si carica intanto
   const sq = new URLSearchParams(location.search).get("squadra");   // invito in una squadra dell'Online: si entra subito nella sala
-  if (du) duelloVia(m => m.daLink(du, gtvStart)); else if (sq) onlineVia(gtvStart, sq); else gtvStart();
+  if (du) duelloVia(m => m.daLink(du, gtvStart)); else if (sq || /[?&]br=1(&|$)/.test(location.search)) onlineVia(gtvStart, sq || ""); else gtvStart();   // br=1 = /battle e scorciatoie «Battle Royale»: la sala della squadra
 }
 // Online (online.js + partita.js): sala della squadra e partita a squadre dentro la Storia; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
-function onlineVia(f, cod){ import("./online.js?v=5").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire Online: controlla la connessione"); }); }
+function onlineVia(f, cod){ import("./online.js?v=6").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire la Battle Royale: controlla la connessione"); }); }
 // La tua posizione (posizione.js): la Storia col GPS; la posizione vera non va nel registro né nei passi della scatola nera (i nomi delle zone direbbero dove sei)
 function posizioneVia(f){ const M = $("#gtvMenu"), W = M.querySelector(".gmW"), w0 = W.textContent, stato = t => { W.textContent = t || w0; M.classList.toggle("wait", !!t); }, no = t => { stato(t); setTimeout(() => stato(null), 4200); };
   stato("Cerco la tua posizione…"); import("./posizione.js?v=1").then(m => m.entra(() => { window.CV_POS = m.POS; W.textContent = w0; if (window.SCAT){ const p0 = SCAT.passo; SCAT.passo = x => { if (!/^(zona|libera)/.test(x)) p0(x); }; } f(); }, no, stato)).catch(e => { console.warn("posizione", e); no("Non riesco ad aprire questa modalità: controlla la connessione"); }); }
@@ -13997,7 +13996,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=222").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=223").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
