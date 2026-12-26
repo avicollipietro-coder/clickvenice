@@ -229,6 +229,8 @@ const UI_CSS = `
   #radioBig.go{animation:rbIn .25s ease-out}@keyframes rbIn{from{opacity:0;transform:translateX(-50%) scale(1.25)}to{opacity:1;transform:translateX(-50%) scale(1)}}
   #cruise{position:fixed;z-index:4;left:50%;top:calc(150px + var(--safe-t));transform:translateX(-50%);display:none;padding:5px 10px;border-radius:12px;background:rgba(18,163,97,.9);color:#fff;font:italic 900 10px/1 system-ui;white-space:nowrap;letter-spacing:.06em;pointer-events:none}
   #cruise.on{display:block}
+  #lucch{position:fixed;z-index:4;display:none;place-items:center;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(10,14,22,.6);border:2px solid rgba(255,255,255,.55);color:#fff;pointer-events:none}
+  #lucch.si{background:#12A361;border-color:#fff;transform:scale(1.15)}
   #assetto{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(150px + var(--safe-b));opacity:0;transition:opacity .25s;pointer-events:none;
     font:italic 900 10px/1 system-ui;letter-spacing:.08em;color:#fff;border-radius:8px;padding:5px 8px;text-transform:uppercase;white-space:nowrap;background:#12A361}
   #assetto.on{opacity:1} #assetto.ing{background:#e07b16} #assetto.pla{background:#2f7bd9} #assetto.ass{background:#12A361} #assetto.fg{background:#d6312b}
@@ -6169,10 +6171,11 @@ function unstick(){ for (let r = 1.5; r <= 80; r += 1.5) for (let a = 0; a < 360
 
 /* ---------- comandi ---------- */
 const pad = $("#pad"), stick = $("#stick"), knob = $("#stick i");
+const lucch = document.createElement("div"); lucch.id = "lucch"; lucch.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'; stick.after(lucch);
 const T = { move: null, look: null, pinch: null };
 const P = new Map();
 pad.addEventListener("pointerdown", e => {
-  try{ pad.setPointerCapture(e.pointerId); }catch(_){} P.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try{ pad.setPointerCapture(e.pointerId); }catch(_){} P.set(e.pointerId, { x: e.clientX, y: e.clientY, tocco: e.pointerType === "touch" });
   if (e.pointerType !== "mouse" && e.clientX < innerWidth * .45 && !T.move && !(POS && POSG.lib)){ T.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; stick.style.left = e.clientX + "px"; stick.style.top = e.clientY + "px"; stick.style.display = "block"; knob.style.transform = ""; }
   else if (!T.look){ T.look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
     if (e.pointerType === "mouse" && e.button === 2 && FP.on && S.gun) GUN.adsOn = true; }
@@ -6185,6 +6188,7 @@ pad.addEventListener("pointermove", e => {
     let dx = e.clientX - T.move.x, dy = e.clientY - T.move.y; const d = Math.hypot(dx, dy), R = 42;
     if (d > R){ dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px,${dy}px)`; S.jx = dx / R; S.jy = -dy / R; if (d > 12) T.move.far = true;
+    if (T.move.lk){ const on = Math.hypot(e.clientX - T.move.lk.x, e.clientY - T.move.lk.y) < 32; if (on !== T.move.lock){ T.move.lock = on; lucch.classList.toggle("si", on); if (on && navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(_){} } }
   } else if (T.look && T.look.id === e.pointerId){
     const vs = MPV.vista / 100, k = (e.pointerType === "mouse" ? .22 : .32) * vs * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
@@ -6194,10 +6198,19 @@ pad.addEventListener("pointermove", e => {
   }
 });
 const up = e => { P.delete(e.pointerId); const tap = e.type === "pointerup"; if (T.fire && T.fire.id === e.pointerId) T.fire = null;
-  if (T.move && T.move.id === e.pointerId){ const M = T.move; T.move = null; S.jx = S.jy = 0; stick.style.display = "none"; if (tap && !M.far && performance.now() - M.t0 < 350) tapAction(e); }
+  if (T.move && T.move.id === e.pointerId){ const M = T.move; T.move = null; S.jx = S.jy = 0; stick.style.display = "none"; lucch.style.display = "none"; S.fwdT = 0; if (tap && M.lock) S.cruise = { v: 1, rel: true }; if (tap && !M.far && performance.now() - M.t0 < 350) tapAction(e); }
   if (T.look && T.look.id === e.pointerId){ const L = T.look; T.look = null; if (e.pointerType === "mouse" && e.button === 2){ GUN.adsOn = false; return; }
     if (tap && !L.fire && Math.hypot(e.clientX - L.x0, e.clientY - L.y0) < 12 && performance.now() - L.t0 < 350) tapAction(e); } };
-pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up);
+pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up); pad.addEventListener("lostpointercapture", up);
+/* levetta incastrata (segnalato da Pietro): se il telefono non manda il «dito alzato» (notifica, gesto di sistema, cambio di app) T.move restava per sempre e non se ne poteva iniziare un'altra.
+   L'elenco vero delle dita sullo schermo è quello degli eventi touch: ogni dito che non c'è più si toglie, al primo tocco nuovo o quando un dito si alza. */
+function ditaVia(id){ up({ pointerId: id, type: "perso" }); }
+function ditaVere(e){ const L = [...e.touches].filter(t => t.target === pad), D = [...P].filter(([, p]) => p.tocco); let n = D.length - L.length;
+  if (n > 0) for (const [id] of D.map(([id, p]) => [id, Math.min(1e9, ...L.map(t => Math.hypot(t.clientX - p.x, t.clientY - p.y)))]).sort((a, b) => b[1] - a[1])) if (n-- > 0) ditaVia(id);   // si tolgono solo le dita in più, partendo dalla più lontana da quelle vere
+  if (e.type === "touchstart" && !T.move && T.look && P.size === 1 && !(POS && POSG.lib)){ const k = T.look, p = P.get(k.id); if (p && p.tocco && k.x0 < innerWidth * .45){ T.look = null; T.move = { id: k.id, x: k.x0, y: k.y0, x0: k.x0, y0: k.y0, t0: k.t0, far: false }; stick.style.left = k.x0 + "px"; stick.style.top = k.y0 + "px"; stick.style.display = "block"; knob.style.transform = ""; } } }
+for (const t of ["touchstart", "touchend", "touchcancel"]) addEventListener(t, ditaVere, { capture: true, passive: true });
+const ditaTutte = () => { for (const id of [...P.keys()]) ditaVia(id); T.move = T.look = T.fire = null; S.jx = S.jy = 0; stick.style.display = lucch.style.display = "none"; };
+addEventListener("blur", ditaTutte); addEventListener("pagehide", ditaTutte); document.addEventListener("visibilitychange", ditaTutte);
 pad.addEventListener("wheel", e => { e.preventDefault(); if (document.documentElement.classList.contains("gtvScope")){ snipeZoom(SNIPE.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); return; } S.zoom = Math.max(19.5, Math.min(21.5, S.zoom - e.deltaY * .002)); }, { passive: false });
 pad.addEventListener("contextmenu", e => e.preventDefault());
 
@@ -7064,15 +7077,12 @@ function step(now){
   if (S.keys.f || S.keys.b || S.keys.l || S.keys.r){ ix = (S.keys.r ? 1 : 0) - (S.keys.l ? 1 : 0); iy = (S.keys.f ? 1 : 0) - (S.keys.b ? 1 : 0); const d = Math.hypot(ix, iy) || 1; ix /= d; iy /= d; }
   if (POS){ const L = posLibera(); if (L !== POSG.lib){ POSG.lib = L; POSG.P = []; POSG.n = -1; document.documentElement.classList.toggle('gtvPos', L); if (L && T.move){ T.move = null; stick.style.display = 'none'; } S.jx = S.jy = 0; } if (L){ ix = iy = 0; S.cruise = null; S.fwdT = 0; } if (now - (POSG.ti || 0) > 2000){ POSG.ti = now; posInfo(); } }
   if (DU){ DU.tick(performance.now()); DUG.p0 = { lat: S.lat, lng: S.lng }; if (DU.fermo){ ix = iy = 0; S.cruise = null; S.fwdT = 0; } }
-  // avanti da solo: levetta tutta avanti per 0,8 s → lasciandola si continua dritti (a piedi, a nuoto e in barca) finché non la tocchi di nuovo
-  { const held = !!(T.move || S.keys.f || S.keys.b || S.keys.l || S.keys.r);
-    if (S.cl || ELI.on || !playing) S.cruise = null;
-    if (S.cruise){ if (!S.cruise.rel && !held) S.cruise.rel = true; else if (S.cruise.rel && held){ S.cruise = null; } }
-    if (S.cruise && S.cruise.rel){ ix = 0; iy = S.cruise.v; }
-    else if (held && iy > .85 && Math.abs(ix) < .4){ S.fwdT = (S.fwdT || 0) + dt;
-      if (S.fwdT > .8 && !S.cruise){ S.cruise = { v: 1, rel: false }; if (navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(e){} } }
-    else if (!S.cruise) S.fwdT = 0;
-    const on = !!(S.cruise && S.cruise.rel); if (on !== S.cruiseOn){ S.cruiseOn = on; $("#cruise").classList.toggle("on", on); } }
+  // avanti da solo: tenendo la levetta tutta avanti compare un lucchetto sopra; solo lasciando il dito LÌ SOPRA si continua da soli, finché non si tocca di nuovo la levetta.
+  // Prima scattava da solo dopo 0,8 s di camminata e sembrava la levetta incastrata.
+  { const M = T.move, held = !!(M || S.keys.f || S.keys.b || S.keys.l || S.keys.r); if (S.cl || ELI.on || !playing || held) S.cruise = null;
+    if (S.cruise){ ix = 0; iy = S.cruise.v; } S.fwdT = M && iy > .85 && Math.abs(ix) < .4 ? (S.fwdT || 0) + dt : 0;
+    if (M && !M.lk && S.fwdT > .8 && M.y > 165 && !PON.in && !LOC.sit && !ELI.on){ M.lk = { x: M.x, y: M.y - 125 }; M.lock = false; lucch.classList.remove("si"); lucch.style.left = M.lk.x + "px"; lucch.style.top = M.lk.y + "px"; lucch.style.display = "grid"; }
+    const on = !!S.cruise; if (on !== S.cruiseOn){ S.cruiseOn = on; $("#cruise").classList.toggle("on", on); } }
   if (VITA.ko || BEL.gru || BEL.can){ ix = iy = 0; S.cruise = null; }
   if (LOC.sit){ if (Math.hypot(ix, iy) < .2) LOC.su = true; else if (LOC.su && !LOC.ord) locAlzati(); ix = iy = 0; S.cruise = null; S.fwdT = 0; }   // seduti a tavola: ci si alza con la levetta
   if (PON.in){ S.cruise = null; S.fwdT = 0; if (PON.fermo){ if (Math.hypot(ix, iy) < .12) PON.fermo = false; else ix = iy = 0; } }   // appena entrati ci si ferma: si riparte lasciando e ripremendo la levetta

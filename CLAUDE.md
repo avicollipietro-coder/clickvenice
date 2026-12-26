@@ -691,3 +691,7 @@
 
 ## Traffico di Supabase (26/12/2026)
 - Il progetto è stato bloccato da Supabase (`exceed_cached_egress_quota`, 5 GB al mese gratis): il gioco scaricava da solo tutte le 10 canzoni della radio (231 MB) su ogni telefono. Tolto dalla 8.71: si scarica solo quello che si ascolta. Le canzoni pesano ~23 MB l'una: appena il server torna vanno compresse (~4 MB) e meglio spostate su GitHub Pages. Non aggiungere mai scaricamenti automatici di file grossi dallo Storage.
+
+## Levetta (8.72; `ditaVere`, `ditaTutte`, `lucch` in gtvenice.js; segnalazione di Pietro)
+- Restava incastrata in avanti: se il telefono non manda «dito alzato» (notifica, gesto di sistema, cambio app), `T.move` non si liberava e bloccava ogni levetta nuova. Ora le dita vere si leggono da `touches` a ogni tocco e si tolgono quelle che non ci sono più; tutto si azzera con blur, pagehide e visibilitychange.
+- «Avanti da solo» non scatta più da solo dopo 0,8 s: tenendo tutto avanti compare un lucchetto sopra la levetta e parte solo lasciando il dito lì sopra (niente da tastiera). Vale al posto di quanto scritto su `S.cruise`.
