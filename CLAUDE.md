@@ -724,3 +724,4 @@
 - `rimbalzo` divide il fotogramma in passi (`rimPasso`) perché ad alta velocità non si salti il muro. NPC uguale, pattuglie metà danno. Niente danno in Battle Royale.
 - Riparazione gratis (Pietro: «andando in un cantiere»): barca ferma entro il raggio di `cantPunti()` (Donà, Mardegan, Selva, Biasin, squero), ~6 s da 0 a 100%. Nuovo cantiere = nuova voce lì.
 - La salute delle barche proprie si salva (`H.hp`); affondata torna in magazzino al 30% (`SCAFO_KO`, scelta di Claude: affondare non deve essere una riparazione gratis). Barra `#scafo` sotto la benzina, solo sotto il 100%; anche nella scheda della barca.
+- Scontri tra barche (8.77, richiesta di Pietro): chi urta una barca più leggera (`piuLeggera`, confronto di `scafoKg`) non perde salute dello scafo né si ferisce, a qualsiasi velocità; rimbalzo, botto e scintille restano. Contro una più pesante o uguale, un muro o un palo, i danni restano quelli di prima.
