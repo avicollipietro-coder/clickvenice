@@ -1,6 +1,7 @@
 // GTVenice (clickvenice.com/gtvenice): il personaggio cammina e corre sulla mappa di clickVenice
 // con la telecamera alle spalle e i comandi stile GTA (levetta a sinistra, visuale a destra, Corri e Salta).
 // Personaggio: gtvenice/marinaio.glb (three.js dentro la mappa MapLibre come livello personalizzato).
+import { MIRINI, ATTACCO, mirinoModel, reticolo, croceCecchino } from "./mirini.js?v=1";
 import { VMAX, GIRO, mezza, assi, urto, gira } from "./bottazzo.js?v=1";
 import * as THREE from "./vendor/three.module.min.js";
 import { GLTFLoader } from "./vendor/GLTFLoader.js";
@@ -113,6 +114,11 @@ const UI_CSS = `
   html.gtvSnip #bReload{display:none!important}
   #scope{position:fixed;inset:0;z-index:3;display:none;pointer-events:none} html.gtvScope #scope{display:block} html.gtvScope #xhair{display:none!important}
   #scope svg{position:absolute;inset:0;width:100%;height:100%}
+  html:is(.gtvScope,.gtvMir) #bSk{display:none} html.gtvScope #snZ{right:calc(104px + var(--safe-r))}
+  #mir{position:fixed;inset:0;z-index:2;display:none;pointer-events:none} html.gtvMir #mir{display:block} #mir svg{position:absolute;inset:0;width:100%;height:100%} html.gtvMir #xhair{display:none!important}
+  html.gtvNott .maplibregl-canvas{filter:grayscale(1) brightness(1.15) contrast(1.15) sepia(1) hue-rotate(62deg) saturate(1.9)} html.gtvNottB .maplibregl-canvas{filter:grayscale(1) brightness(2.6) contrast(1.05) sepia(1) hue-rotate(62deg) saturate(1.9)}
+  #bMir{position:fixed;z-index:4;left:calc(50% + 40px);bottom:calc(50px + var(--safe-b));height:32px;padding:0 11px 0 7px;display:none;align-items:center;gap:6px;border:1.5px solid rgba(55,224,255,.7);border-radius:16px;background:rgba(5,7,6,.55);color:#fff;font:700 12px/1 system-ui;white-space:nowrap;touch-action:manipulation} #bMir svg{width:18px;height:18px;fill:none;stroke:#37e0ff;stroke-width:2;stroke-linecap:round}
+  html.gtvArmed #bMir.on{display:flex} html:is(.gtvBoat,.gtvCar,.gtvPass,.gtvBig,.gtvSky,.gtvEli,.gtvSwim,.gtvMelee,.gtvScope,.gtvDrv,.wbOpen) #bMir{display:none!important}
   #snZ{position:fixed;z-index:5;right:calc(18px + var(--safe-r));top:22%;height:46%;width:46px;display:none;flex-direction:column;align-items:center;gap:6px;color:#e9f0c8;font:900 12px/1 system-ui;text-shadow:0 1px 2px #000;touch-action:none}
   html.gtvScope #snZ{display:flex}
   #snZ button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(233,240,200,.85);background:rgba(0,0,0,.45);color:#e9f0c8;font:900 22px/1 system-ui;padding:0}
@@ -323,6 +329,7 @@ const UI_CSS = `
   html.gtvBoat #bLoot, html.gtvCar #bLoot{right:calc(146px + var(--safe-r));bottom:calc(86px + var(--safe-b))}
   @media (orientation:portrait){
     #radar{width:150px;height:100px} #wpbox{top:calc(120px + var(--safe-t))}
+    #bMir{left:calc(12px + var(--safe-l));bottom:calc(118px + var(--safe-b))}
     #wbar{left:calc(12px + var(--safe-l));transform:none} #ammo{left:calc(14px + var(--safe-l));bottom:calc(86px + var(--safe-b))}
     #bReload{right:calc(200px + var(--safe-r));bottom:calc(112px + var(--safe-b))}
   }
@@ -431,7 +438,8 @@ const UI_HTML = `
 <button class="ab ic" id="bAds" aria-label="Mira"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" fill="none"/><circle cx="12" cy="12" r="1.3"/></svg></button>
 <button class="ab" id="bWpn">Cecchino</button>
 <div id="wbar" class="hud"><button class="ws" data-w="pugni" aria-label="Pugni"><svg viewBox="0 0 24 24"><path d="M7 10V7.5a1.5 1.5 0 0 1 3 0V10M10 9.5V6.5a1.5 1.5 0 0 1 3 0v3M13 9.5V7a1.5 1.5 0 0 1 3 0v3.5M16 10.5V9a1.5 1.5 0 0 1 3 0v4.5c0 4-2.5 6.5-6.5 6.5H12c-3 0-5-2-5.5-4.5L5.5 12A1.6 1.6 0 0 1 8 10.5l1 1.5"/></svg><small>PUGNI</small></button><button class="ws" data-w="coltello" aria-label="Coltello"><svg viewBox="0 0 24 24"><path d="M2 14.5h7v-2h1.2v1L22 10.5c-2 3-5 4.500-8 4.500h-3.800v1.500H9v-1H2z"/></svg><small>COLTELLO</small></button><button class="ws" data-w="pistola" aria-label="Pistola"><svg viewBox="0 0 24 24"><path d="M3 7.5h16.5l.8 3H14l-1 2h-2.6l-1.2 5.5H5.8L7 12.5H3z"/></svg><small>PISTOLA</small></button><button class="ws" data-w="pompa" aria-label="Pompa"><svg viewBox="0 0 24 24"><path d="M1.500 14.500l5-4L8 9h14.500v1.600H20v2.200h-6v-1H9.500L7.500 13l-5.500 4z"/></svg><small>POMPA</small></button><button class="ws" data-w="mitra" aria-label="Mitra"><svg viewBox="0 0 24 24"><path d="M1.500 8.500h5L7.500 7h10v2h5v1.500h-5V12H16l2 5.500h-1.200L15 13.500l-1.500 4h-6v-5H5l-3.500 1.500z"/></svg><small>MITRA</small></button><button class="ws" data-w="fucile" aria-label="Assalto"><svg viewBox="0 0 24 24"><path d="M1.500 9.500h5l1-1.500h9v1.500h6v1.500h-6V12.500h-3.500l1 5h-2.600l-1.400-5H9.500L8.500 16H6.300L7 12.500H5L1.500 14z"/></svg><small>ASSALTO</small></button><button class="ws" data-w="cecchino" aria-label="Cecchino"><svg viewBox="0 0 24 24"><path d="M1.5 13.5h4l1.5-2h9.5l6-1v2l-6 .8-2 1.7h-3l-1 3.5H8l.8-3.5H1.5z"/><path d="M9 9.5h5v2H9z"/></svg><small>CECCHINO</small></button><button class="ws" data-w="razzi" aria-label="Razzi"><svg viewBox="0 0 24 24"><path d="M1.500 8l2 1h12l3-1.500 4 2.500-4 2.500-3-1.500h-3.500V15h-1.800v-4H8.500v4.500H6.700V11H3.500l-2 1z"/></svg><small>RAZZI</small></button></div>
-<div id="scope"><svg id="scopeSvg"></svg></div>
+<div id="scope"><svg id="scopeSvg"></svg></div><div id="mir"><svg id="mirSvg"></svg></div>
+<button id="bMir" aria-label="Cambia mirino"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/></svg><span></span></button>
 <div id="snZ"><button id="snIn" aria-label="Più zoom">+</button><div id="snTrack"><i id="snThumb"></i></div><button id="snOut" aria-label="Meno zoom">−</button><span id="snLab">4,0×</span></div>
 <button class="ab ic" id="bReload" aria-label="Ricarica"><svg viewBox="0 0 24 24"><path d="M19 8a8 8 0 1 0 1 6" fill="none"/><path d="M20 3v5h-5"/></svg></button>
 <div id="fpGun"><svg viewBox="0 0 200 170"><defs><linearGradient id="fpg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#4a4d52"/><stop offset="1" stop-color="#15171a"/></linearGradient>
@@ -690,7 +698,7 @@ const layer = {
       renderer.clearDepth(); const h = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== PON.g){ o.visible = false; h.push(o); }
       const L = PON.lu || (PON.lu = scene.children.find(o => o.isHemisphereLight)), c0 = L.groundColor.getHex(); L.groundColor.setHex(0xc4c2bc); renderer.render(scene, cam); L.groundColor.setHex(c0); for (const o of h) o.visible = true; }   // plafoniere: niente pareti nere in ombra
     else { renderer.render(scene, cam); if (BEL.gru) try{ belBuco(); }catch(e){ if (!BEL.er){ BEL.er = 1; console.warn("portone", e); } } }
-    if (FP.on && S.gun && GUN.vm && !BEL.can){ renderer.clearDepth(); renderer.render(VM.scene, VM.cam); }
+    if (FP.on && S.gun && !BEL.can){ renderer.clearDepth(); renderer.render(VM.scene, VM.cam); }
     if (SKY.on && SKY.scene){ renderer.clearDepth(); renderer.render(SKY.scene, SKY.cam); }
     PERF.me += performance.now() - t0;
   }
@@ -4782,6 +4790,8 @@ function wlCell(ci, cj){
     if (!m && lib && (i % 3 === 0 || i > 30)){ roba("mun", p, 0, wlRnd(ci, cj, 6) * 360); m = true; continue; }
     if (e2){ if (!c && lib){ arma("calle", p, 0); c = true; } }
     else if (!q && !bldEdge(p, 5) && (bldEdge(p, 22) || SP)){ arma("piazza", p, 0); q = true; } }
+  // mirini: su un terreno libero, uno ogni ~6 celle (uno su 3 nei posti speciali)
+  if (wlRnd(ci, cj, 8) < (SP ? .34 : .17)) for (let i = 60; i < 84; i++){ const p = at(i); if (!landOk(p) || bldFind(p) || slabAt(p).length || bldBlock(p, 0, bits(p)) || out.some(w => distOf(w, p) < 3)) continue; const L = wlSpec(p) ? ["quattro", "tre", "stabile", "notte", "rapido", "olo"] : ["punto", "delta", "olo", "punto", "tre", "delta", "olo", "rapido"], k = L[Math.floor(wlRnd(ci, cj, 9) * L.length)]; out.push({ t: "mir", kind: "mir_" + k, mir: k, sp: wlSpec(p), lat: p.lat, lng: p.lng, y: 0, vy: .35, rot: 0, back: 0 }); break; }
   // tetto: tra le case della cella quella con la sorte più bassa (non dipende dall'ordine), abbastanza grande e non altissima
   if (wlRnd(ci, cj, 3) < .5){ let best = null, br = 2;
     for (const b of BLD.list){ bldGab(b); if (b.exc || b.h > 22) continue; const x = (b.bb[0] + b.bb[2]) / 2, y = (b.bb[1] + b.bb[3]) / 2, p = { lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x };
@@ -4801,6 +4811,7 @@ function wlPool(){ if (WLOOT.pool || !GUN.glb || !GUN.armi) return WLOOT.pool; c
     O[kind] = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = m.clone(true); a.name = "arma"; g.add(a, new THREE.Mesh(bg, WLOOT.bm[1])); g.visible = false; scene.add(g); return g; }); }
   const mu = munModel(); O.mun = Array.from({ length: 8 }, () => { const g = new THREE.Group(); g.add(mu.clone(true)); g.visible = false; scene.add(g); return g; });
   O.bau = Array.from({ length: 4 }, () => { const g = new THREE.Group(), t = tesModel(); g.add(t, new THREE.Mesh(bb, WLOOT.bm[5])); g.userData = t.userData; g.visible = false; scene.add(g); return g; });
+  WLOOT.bm[6] = bm(0x37e0ff); WLOOT.bm[6].opacity = .42; for (const k in MIRINI){ const m = bake(mirinoModel(THREE, MIRINI[k].w[0] === "cecchino" ? "quattro" : k, .035)); m.scale.setScalar(MIRINI[k].w[0] === "cecchino" ? 4 : 5); O["mir_" + k] = Array.from({ length: 3 }, () => { const g = new THREE.Group(); g.add(m.clone(true), new THREE.Mesh(bg, WLOOT.bm[6])); g.visible = false; scene.add(g); return g; }); }
   WLOOT.pool = O; warmUp(O.fucile[0]); warmUp(O.razzi[0]); return O; }
 const wlIn = () => HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in;
 function wlTick(now){
@@ -4813,16 +4824,17 @@ function wlTick(now){
         n++; const L = wlCell(ci + i, cj + j), g = bauSet(); for (const w of L) if (w.t === "bau" && g.k.includes(bauK(w))) w.back = Infinity; WLOOT.cells.set(key, L); WLOOT.list.push(...L); } }
     // le più vicine entro 95 m; nel Campanile solo quella della cella
     if (CMP.in) for (const w of WL_FISSI){ const p = cmpWorld(w.cmp[0], w.cmp[1]); w.lat = p.lat; w.lng = p.lng; }
-    const near = WLOOT.list.filter(w => (now >= w.back || w.ap) && !!w.cmp === !!CMP.in).map(w => [Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y), w]).filter(x => x[0] < (x[1].t === "arma" ? 95 : 60)).sort((a, b) => a[0] - b[0]);
+    const near = WLOOT.list.filter(w => !(w.mir && MIR.o[w.mir]) && (now >= w.back || w.ap) && !!w.cmp === !!CMP.in).map(w => [Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y), w]).filter(x => x[0] < (x[1].t === "arma" || x[1].mir ? 95 : 60)).sort((a, b) => a[0] - b[0]);
     WLOOT.vis = []; const c = {}; for (const kd in P) c[kd] = 0; for (const [, w] of near){ if (c[w.kind] >= P[w.kind].length) continue; const g = P[w.kind][c[w.kind]++]; WLOOT.vis.push([w, g]);
-      if (w.t !== "mun") g.children[1].material = WLOOT.bm[w.t === "bau" ? (w.sp ? 5 : 1) : ARM_LV[w.kind] ? w.lv : 0]; if (w.t !== "arma") g.rotation.y = Math.PI - w.rot * Math.PI / 180; if (w.t === "bau" && !w.ap){ g.userData.cop.rotation.x = 0; g.userData.oro.visible = false; g.children[1].visible = true; } }
+      if (w.t !== "mun") g.children[1].material = WLOOT.bm[w.mir ? 6 : w.t === "bau" ? (w.sp ? 5 : 1) : ARM_LV[w.kind] ? w.lv : 0]; if (w.t !== "arma" && !w.mir) g.rotation.y = Math.PI - w.rot * Math.PI / 180; if (w.t === "bau" && !w.ap){ g.userData.cop.rotation.x = 0; g.userData.oro.visible = false; g.children[1].visible = true; } }
     for (const kd in P) P[kd].forEach((g, i) => { g.visible = i < c[kd] && (!inn || !!CMP.in); }); }
   const base = S.fl + (S.y || 0) * MAN_K; let best = null, bd = 1.7;
   for (const [w, g] of WLOOT.vis){ const e = (w.lng - S.lng) * k.x, n = (w.lat - S.lat) * k.y, d = Math.hypot(e, n);
     if (w.ap){ const s = (now - w.ap) / 1000, j = Math.min(1, s / .7), U = g.userData; U.cop.rotation.x = -1.9 * j * (2 - j); U.oro.visible = s < 2.6; U.oro.position.y = s > 1.6 ? -(s - 1.6) * .12 : 0; g.children[1].visible = false; g.position.set(e, w.y, -n); if (s > 4){ w.ap = 0; g.visible = false; U.oro.position.y = 0; } continue; }
-    if (now < w.back){ g.visible = false; continue; } g.position.set(e, w.y + w.vy, -n); if (w.t === "arma"){ const a = g.children[0]; a.rotation.y = now / 900; a.position.y = .3 + Math.sin(now / 450) * .06; }
+    if (now < w.back){ g.visible = false; continue; } g.position.set(e, w.y + w.vy, -n); if (w.t === "arma" || w.mir){ const a = g.children[0]; a.rotation.y = now / 900; a.position.y = .3 + Math.sin(now / 450) * .06; }
     if (busy || Math.abs(base - w.y) > 1.3) continue;
-    if (w.t === "mun"){ if (d < 1.1 && munPrendi()){ w.back = now + WL_BACK; g.visible = false; gunSnd("rack"); } }
+    if (w.mir){ if (d < 1.2){ mirPrendi(w.mir); g.visible = false; WLOOT.T = 0; } }
+    else if (w.t === "mun"){ if (d < 1.1 && munPrendi()){ w.back = now + WL_BACK; g.visible = false; gunSnd("rack"); } }
     else if (w.t === "bau"){ if (d < 1.2) bauApri(w, now); }
     else if (owns(w.kind) && (ARMI[w.kind].melee || w.lv <= ARMI[w.kind].lv)){ if (d < 1.1 && !ARMI[w.kind].melee && !GUN.inf){ w.back = now + WL_BACK; g.visible = false; armTake(w.kind, w.lv); gunSnd("rack"); } }
     else if (d < bd){ bd = d; best = w; } }
@@ -6255,12 +6267,13 @@ addEventListener("mouseup", e => { if (e.button === 2) GUN.adsOn = false; });
 addEventListener("keyup", e => { if (e.code === "KeyX") GUN.keyF = false; });
 addEventListener("contextmenu", e => { if (FP.on && e.target && e.target.tagName === "CANVAS") e.preventDefault(); });
 $("#bReload").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); gunReload(); });
+$("#bMir").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); mirGira(); });
 $("#bAds").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); aimToggle(); });
 /* Mira (al posto del vecchio tasto visuale): dalla terza persona passa in prima persona e mira; di nuovo = torna alla visuale alle spalle */
-function aimToggle(){ if (!S.gun || ARM().melee || S.boat || S.car || S.cl || S.pass) return; const fi = VIEWS.findIndex(v => v.fp);
-  if (!snipOn() && !FP.on){ GUN.adsOn = !GUN.adsOn; return; }   // pistola: mira dalla spalla, la visuale resta quella alle spalle
-  if (!FP.on){ S.aimPrev = S.view; S.view = fi; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; GUN.adsOn = true; return; }
-  if (GUN.adsOn){ GUN.adsOn = false; const p = S.aimPrev != null && VIEWS[S.aimPrev] && !VIEWS[S.aimPrev].fp ? S.aimPrev : 0; S.view = p; S.zoom = VIEWS[p].z; S.pitch = VIEWS[p].p; S.aimPrev = null; }
+function aimToggle(){ if (!S.gun || ARM().melee || S.boat || S.car || S.cl || S.pass) return;
+  if (!snipOn() && !mirOn() && !FP.on){ GUN.adsOn = !GUN.adsOn; return; }   // senza mirino: si mira dalla spalla, la visuale resta quella alle spalle
+  if (!FP.on) return fpEntra();
+  if (GUN.adsOn) fpEsci();
   else GUN.adsOn = true; }
 document.querySelectorAll("#wbar .ws").forEach(b => b.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); const C = document.documentElement.classList, uno = document.querySelectorAll("#wbar .ws:not(.no)").length < 2; if (!C.contains("wbOpen")){ if (!uno) wbApri(true); return; } wbApri(false); if (!b.classList.contains("sel")) wslot(b.dataset.w); }));
 $("#bWpn").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); wpnSet(S.wpn === "cecchino" ? "pistola" : "cecchino"); });
@@ -6342,7 +6355,7 @@ function fpSet(on){
     $("#xhair").style.top = (50 - FP.y0 * 100) + "%"; }
 }
 function fpCam(){
-  const tr = map.transform, p = 85 * Math.PI / 180, lat = S.lat * Math.PI / 180;
+  const tr = map.transform, lat = S.lat * Math.PI / 180; let p = 85 * Math.PI / 180;
   // a nuoto gli occhi (WL + 0,35 = −0,15 m) starebbero sotto il piano della mappa, dove MapLibre non può mettere la telecamera:
   // l'altezza negativa dava zoom NaN (schermo grigio o immagine ferma). Si tengono 0,3 m sopra il piano (0,8 m sull'acqua del gioco).
   const alt0 = S.swim ? .3 : FP.eye * MAN_K + S.fl + (S.y || 0) * MAN_K;
@@ -6352,6 +6365,8 @@ function fpCam(){
   // sale insieme (+log2 del rapporto delle distanze), così la telecamera resta negli occhi e si stringe solo il campo, come un vero zoom.
   const Hc = map.getCanvas().clientHeight || innerHeight, C60 = Hc / 2 / Math.tan(Math.PI / 6), Cn = tr.cameraToCenterDistance || C60;
   const ppm = z => 512 * 2 ** z / (40075016.7 * Math.cos(lat)), D21 = C60 / ppm(21);
+  // campo stretto e mira in basso: il centro prospettico non può uscire dallo schermo, quindi si inclina davvero la telecamera quanto basta (finché lo zoom 24 lascia gli occhi alla loro altezza)
+  if (S.gun && FP.fov < 45){ const L = FP.fov / 2 * .7, giu = -(5 + FP.aim + (FP.rec || 0)) - L; if (giu > 0) p = Math.max(p - giu * Math.PI / 180, Math.acos(Math.min(1, alt0 * ppm(23.95) / Cn))); p = Math.min(p, 85 * Math.PI / 180); }
   const z0 = Math.min(S.swim ? 23.3 : 21, 21 + Math.log2(D21 / (alt0 / Math.cos(p)))), z = Math.min(24, z0 + Math.max(0, Math.log2(Cn / C60)));
   if (z > (tr.maxZoom || 22) - .01){ try{ map.setMaxZoom(24); }catch(e){} }
   const alt = Cn / ppm(z) * Math.cos(p);
@@ -6362,9 +6377,9 @@ function fpCam(){
   // (padding) finché la direzione mirata arriva al centro (con campo 60° si arriva a ~30° dall'asse: mira da −35° a +25°). Col cannocchiale
   // del cecchino si aggiunge il respiro.
   { const H = map.getCanvas().clientHeight || innerHeight, f = H / 2 / Math.tan(FP.fov / 2 * Math.PI / 180), sc = snipOn() && GUN.ads > .02;
-    const th = (5 + FP.aim + (FP.rec || 0) + (sc ? SNIPE.swY : 0)) * Math.PI / 180, off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, f * Math.tan(th)));
+    const th = (90 - p * 180 / Math.PI + FP.aim + (FP.rec || 0) + (sc ? SNIPE.swY : 0)) * Math.PI / 180, off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, f * Math.tan(th)));
     const y = (H / 2 + off - f * Math.tan(th)) / H; if (Math.abs(y - (FP.yS ?? -1)) > .001){ FP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
-    return { center: [c.lng, c.lat], bearing: sc ? (S.yaw + SNIPE.swX + 360) % 360 : S.yaw, pitch: 85, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
+    return { center: [c.lng, c.lat], bearing: sc ? (S.yaw + SNIPE.swX + 360) % 360 : S.yaw, pitch: p * 180 / Math.PI, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
 }
 function shotSnd(){ const c = SND.ensure(); if (!c || !SND.on) return; const out = stepFx(), t = c.currentTime, n = Math.floor(c.sampleRate * .35);
   const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (c.sampleRate * .045));
@@ -6566,7 +6581,7 @@ function gunHud(){ const a = $("#ammo"); if (!a) return; if (!GUN.inf && snipOn(
   a.classList.toggle("low", !GUN.inf && GUN.mag <= GUN.cap * .2);
   { const H = ARMI.razzi.hand, t = H && H.getObjectByName("testata"); if (t) t.visible = GUN.inf || ARMI.razzi.mag > 0; } $("#bReload").classList.toggle("off", GUN.mag >= GUN.cap || !GUN.res || GUN.rl > 0); }
 function gunReload(){ if (!S.gun || GUN.inf || GUN.rl > 0 || GUN.mag >= GUN.cap || snipOn() || ARM().melee) return; if (!GUN.res){ hint("Colpi finiti: cercane altri sui tetti, nelle calli e nelle piazze", 2200); return; }
-  GUN.rl = GUN.RL; GUN.adsOn = false; gunSnd("out"); setTimeout(() => GUN.rl > 0 && gunSnd("in"), GUN.RL * 470); setTimeout(() => S.gun && gunSnd("rack"), GUN.RL * 800); gunHud(); }
+  MIR.torna = GUN.adsOn && FP.on && mirOn() ? curW() : false; GUN.rl = GUN.RL; GUN.adsOn = false; gunSnd("out"); setTimeout(() => GUN.rl > 0 && gunSnd("in"), GUN.RL * 470); setTimeout(() => S.gun && gunSnd("rack"), GUN.RL * 800); gunHud(); }
 function hitMark(kill){ const h = $("#hitm"); if (!h) return; h.className = kill ? "on kill" : "on"; h.style.top = ((FP.on ? FP.yS ?? .45 : TP.yS ?? .5) * 100).toFixed(2) + "%";
   clearTimeout(hitMark.t); hitMark.t = setTimeout(() => h.className = "", kill ? 320 : 170); }
 /* schegge: tipo «muro» (polvere di intonaco), «metallo» (scintille), «sangue», «acqua» (spruzzo) */
@@ -6587,7 +6602,7 @@ function gunFxTick(dt){ rocketTick(dt); boomTick(dt); dmgTick(dt); const k = gmM
     const tl = T.sp ? 14 : 4; if (d - tl > T.len){ GUN.tr = null; TRACER.visible = false; }
     else { const a = Math.max(0, d - tl), b = Math.min(T.len, d); TRACER.visible = b > a;
       TRACER.position.set(T.o.x + T.d.x * b + ox, T.o.y + T.d.y * b, T.o.z + T.d.z * b + oz); TRACER.lookAt(TRACER.position.clone().add(T.d)); TRACER.scale.set(1, 1, Math.max(.01, b - a)); } }
-  if (GUN.flashT > 0){ GUN.flashT -= dt; if (GUN.flashT <= 0){ gunLight.intensity = 0; gunWFlash.visible = false; VM.flashL.intensity = 0; if (GUN.vm) GUN.vm.fl.visible = false; } } }
+  if (GUN.flashT > 0){ GUN.flashT -= dt; if (GUN.flashT <= 0){ gunLight.intensity = 0; gunWFlash.visible = false; VM.flashL.intensity = 0; if (GUN.vm) GUN.vm.fl.visible = false; for (const q in MIR.lv) MIR.lv[q].fl.visible = false; } } }
 /* dove va il colpo: il primo tra persone (testa = sfera, corpo = capsula), muri, tetti, barche, terra e acqua */
 function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K, GENTE = TAB.in ? RAP.q === "banca" ? RAP.P : [] : ONG.P.size ? NPC.peds.concat(onlGente()) : NPC.peds;
   let best = null, bt = maxD, head = false;
@@ -6638,9 +6653,12 @@ function gunAssist(o){ const k = gmM(S.lat); let best = null, bs = 1e9;
 /* terza persona (come Fortnite): il colpo va dove sta il mirino al centro dello schermo. Raggio dalla telecamera attraverso il mirino,
    saltando il tratto fino al personaggio; poi il colpo parte dal petto verso il punto trovato (così i muri tra te e il bersaglio fermano il colpo). */
 function tpAimDir(o){ const r = gunScreenRay(.5, TP.yS ?? .5); if (!r) return null;
-  const skip = Math.max(0, o.clone().sub(r.o).dot(r.d)) + .5, o0 = r.o.clone().addScaledVector(r.d, skip), t = gunTrace(o0, r.d, 400).t;
-  const P = o0.addScaledVector(r.d, Math.max(2, Math.min(400, t || 400))), d = P.sub(o); if (!(d.lengthSq() > 1e-6)) return null; d.normalize();
+  const P = mirPunto(r, o), d = P.sub(o); if (!(d.lengthSq() > 1e-6)) return null; d.normalize();
   S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; return d; }
+/* punto del mondo sotto il mirino. Bersagli vicinissimi: prima si cercano le persone già da accanto al petto (la telecamera sta 0,5 m a destra), poi tutto il resto da mezzo metro più avanti;
+   il punto è quello vero anche a pochi centimetri: prima si mirava sempre ad almeno 2 m e da vicino il colpo passava di fianco (segnalazione di Pietro) */
+function mirPunto(r, o){ const c = Math.max(0, o.clone().sub(r.o).dot(r.d)), a = r.o.clone().addScaledVector(r.d, Math.max(0, c - .1)), v = gunTrace(a, r.d, 1.5); if (v.npc || v.pilot) return a.addScaledVector(r.d, Math.max(.12, v.t));
+  const b = r.o.clone().addScaledVector(r.d, c + .5), h = gunTrace(b, r.d, 400), ogg = h.npc || h.pilot || h.kind; return b.addScaledVector(r.d, ogg ? Math.max(.1, h.t) : 400); }
 function gunScreenRay(fx, fy){ try{ const inv = cam.projectionMatrixInverse, nx = fx * 2 - 1, ny = 1 - fy * 2;
   const a = new THREE.Vector4(nx, ny, -1, 1).applyMatrix4(inv), b = new THREE.Vector4(nx, ny, .5, 1).applyMatrix4(inv);
   if (!a.w || !b.w) return null; a.divideScalar(a.w); b.divideScalar(b.w);
@@ -6662,9 +6680,39 @@ function adminGun(){ if (!model || NOST) return; if (ON) return;   // Online si 
    la scala si allarga con lo zoom). Respiro: la croce ondeggia, meno dopo un secondo fermo col cannocchiale, di più camminando. Otturatore a mano:
    un colpo ogni 1,25 s. Zoom 1,5×-6× (barra a destra, + e −, rotella): oltre ~6× MapLibre 4 non riesce a mostrare l'orizzonte (inclinazione max 85°). */
 const SNIPE = { own: false, zoom: Math.max(1.5, Math.min(6, +store.get("ln_gtv_snz", 4) || 4)), Z0: 1.5, Z1: 6, V0: 450, G: 9.81 * .12, get CYC(){ return GUN.inf ? 1 / ARMI.cecchino.rate : ARMI.cecchino.RL; }, shotT: -1e9, swX: 0, swY: 0, steady: 0, vm: null, hand: null, svgK: "", ammo: 0 };
+/* ---------- mirini (richiesta di Pietro): elenco, modelli e reticoli in mirini.js ----------
+   Si trovano in giro (`t: "mir"` in `WLOOT`), restano tuoi e si montano da soli sulle armi adatte che non ne hanno; `#bMir` accanto ai colpi passa da uno all'altro.
+   Con un mirino montato «Mira» passa in prima persona: 1× = arma vera con la finestra in 3D e il reticolo acceso, 3× e 4× = cannocchiale a schermo. Senza mirino si mira dalla spalla come prima.
+   MIR.o = trovati, MIR.m = montato per arma; salvati in `ln_gtv_mir` (SYNC_KEYS). Online si parte senza e non si salva, come per le armi. */
+const MIR = { o: {}, m: {}, lv: {}, k: "", torna: false }; if (!window.CV_ON && !window.CV_DU) try{ const q = store.get("ln_gtv_mir", null); if (q){ for (const k of q.o || []) if (MIRINI[k]) MIR.o[k] = 1; for (const w in q.m || {}) if (MIR.o[q.m[w]] && MIRINI[q.m[w]].w.includes(w)) MIR.m[w] = q.m[w]; } }catch(e){}
+const mirOf = w => NOST ? null : MIR.m[w] || null, mirPer = w => Object.keys(MIRINI).filter(k => MIR.o[k] && MIRINI[k].w.includes(w));
+const mirOn = () => S.gun && !S.swim && curW() !== "cecchino" ? mirOf(curW()) : null;
+function mirSalva(){ if (window.CV_ON || NOST) return; store.set("ln_gtv_mir", { o: Object.keys(MIR.o), m: MIR.m }); }
+function mirPrendi(k){ if (MIR.o[k]) return; MIR.o[k] = 1; const su = MIRINI[k].w.filter(w => !MIR.m[w]); for (const w of su) MIR.m[w] = k; mirSalva(); const mie = MIRINI[k].w.filter(owns); hint("Mirino: " + MIRINI[k].n + (mie.length ? " · " + mie.map(w => ARMI[w].nome.toLowerCase()).join(", ") : " · per " + MIRINI[k].w.map(w => ARMI[w].nome.toLowerCase()).join(", ")), 3400); gunSnd("rack"); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){} mirUpd(); }
+function mirGira(){ const w = curW(), L = [null, ...mirPer(w)], k = L[(L.indexOf(mirOf(w)) + 1) % L.length]; if (k) MIR.m[w] = k; else delete MIR.m[w]; gunSnd("in"); mirSalva(); if (w !== "cecchino" && FP.on && VIEWS[S.view].fp) fpEsci(); mirUpd(); }
+// arma in mano col mirino montato, tasto e cannocchiale del cecchino
+function mirMonta(H, w, dietro){ if (!H) return; const k = mirOf(w), v = H.userData.mir; if (v === (k || "")) return; H.userData.mir = k || ""; const old = H.getObjectByName("mirino"); if (old) old.parent.remove(old); const A = ATTACCO[w]; if (!k || !A) return;
+  const m = mirinoModel(THREE, k, A[1]); m.name = "mirino"; if (dietro){ m.position.set(0, A[0] + A[1] - .03, .02); m.rotation.y = Math.PI; } else m.position.set(0, A[0] + A[1], A[2]); H.add(m); }
+function mirUpd(){ const w = curW(), b = $("#bMir"); mirMonta(GUN.hand, "pistola", true); for (const q of ["fucile", "mitra", "pompa"]) mirMonta(ARMI[q].hand, q); const L = S.gun && !S.swim && !NOST ? mirPer(w) : [], k = mirOf(w);
+  if (b){ b.classList.toggle("on", !!L.length); b.querySelector("span").textContent = k ? MIRINI[k].n : w === "cecchino" ? "Standard" : "Senza mirino"; }
+  const c = MIRINI[mirOf("cecchino")]; SNIPE.Z0 = c ? c.Z[0] : 1.5; SNIPE.Z1 = c ? c.Z[1] : 6; if (SNIPE.zoom > SNIPE.Z1) snipeZoom(SNIPE.Z1); else if (MIR.zk !== SNIPE.Z1){ MIR.zk = SNIPE.Z1; snipeZoom(SNIPE.zoom); } SNIPE.svgK = ""; MIR.k = ""; }
+/* in prima persona e ritorno senza spostare la mira: gli occhi stanno mezzo metro a sinistra della telecamera, da vicino il bersaglio usciva dal centro */
+function fpEntra(){ const r = !FP.on && gunScreenRay(.5, TP.yS ?? .5); FP.aim = Math.max(-28, Math.min(22, S.tpA ?? -2)); FP.sh = FP.dA = 0; if (r) try{ const base = S.fl + (S.y || 0) * MAN_K, P = mirPunto(r, new THREE.Vector3(0, base + 1.3 * MAN_K, 0)), Hc = map.getCanvas().clientHeight || innerHeight, ey = Math.max(FP.eye * MAN_K + base, Hc / 2 / Math.tan(Math.PI / 6) / (512 * 2 ** 21 / (40075016.7 * Math.cos(S.lat * Math.PI / 180))) * Math.cos(85 * Math.PI / 180)), D = Math.hypot(P.x, P.z);
+    if (D > .5){ const y = (Math.atan2(P.x, -P.z) * 180 / Math.PI + 360) % 360, dy = angDiff(S.yaw, y); if (Math.abs(dy) < 50){ S.yaw = y; FP.sh = dy; FP.aim = Math.max(-28, Math.min(22, Math.atan2(P.y - ey, Math.max(.3, D - .12)) * 180 / Math.PI)); FP.dA = FP.aim - (S.tpA ?? -2); } } }catch(e){}
+  S.aimPrev = S.view; S.view = VIEWS.findIndex(v => v.fp); S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; GUN.adsOn = true; }
+function fpEsci(){ GUN.adsOn = false; const p = S.aimPrev != null && VIEWS[S.aimPrev] && !VIEWS[S.aimPrev].fp ? S.aimPrev : 0; S.view = p; S.zoom = VIEWS[p].z; S.pitch = VIEWS[p].p; S.aimPrev = null; S.tpA = Math.max(-34, Math.min(20, FP.aim - (FP.dA || 0))); S.yaw = (S.yaw - (FP.sh || 0) + 360) % 360; FP.sh = FP.dA = 0; }   // si toglie la stessa correzione dell'ingresso: la visuale non deriva
+// arma lunga in prima persona (la pistola ha la sua, `gunVM`)
+function lungaVM(w){ const k = mirOf(w) || ""; let V = MIR.lv[w]; if (V && V.k === k) return V; if (V) VM.scene.remove(V.root); const m = armModel(w); if (!m) return null; const root = new THREE.Group(); root.add(m); mirMonta(root, w); root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
+  const fl = new THREE.Sprite(gunFlashMat); fl.position.set(0, ARMI[w].y || .06, (ARMI[w].z || -.6) - .05); fl.scale.setScalar(.22); fl.visible = false; root.add(fl); VM.scene.add(root); return MIR.lv[w] = { root, fl, k }; }
+function mirTick(dt, now, on, sn){ const w = curW(), k = on && !sn ? mirOf(w) : null, M = k && MIRINI[k], a = GUN.ads, su = !!(M && a > .8 && GUN.rl <= 0), C = document.documentElement.classList; if (su !== !!MIR.su){ MIR.su = su; C.toggle("gtvMir", su); MIR.k = ""; }
+  if (su){ const W = innerWidth, H = innerHeight, cy = (FP.yS ?? .5) * H, key = [k, W, H, cy | 0].join(); if (key !== MIR.k){ MIR.k = key; $("#mirSvg").innerHTML = reticolo(k, W, H, W / 2, cy); } }
+  const lunga = on && !sn && w !== "pistola" && !ARMI[w].melee; for (const q in MIR.lv) MIR.lv[q].root.visible = lunga && q === w && !(su && !M.ot);
+  if (GUN.vm){ GUN.vm.root.visible = on && w === "pistola"; mirMonta(GUN.vm.root, "pistola"); } if (!lunga) return;
+  const V = lungaVM(w); if (!V) return; V.root.visible = !(su && !M.ot); const A = ATTACCO[w], hc = M && A ? A[0] + A[1] : .13, zc = M && A ? A[2] : 0, mv = Math.min(1, S.v / 2.5) * (1 - a * .85), ph = now / 1000 * (5 + S.v * 1.2); let rl = 0; if (GUN.rl > 0) rl = Math.sin(Math.min(1, (1 - GUN.rl / GUN.RL) * 1.15) * Math.PI);
+  V.root.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.185 * (1 - a) - hc * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .08, -.3 * (1 - a) - (.19 + zc) * a + GUN.kick * .03); V.root.rotation.set(GUN.kick * .05 * (1 - a * .8) + rl * .35, .05 * (1 - a) + GUN.sw * 2, rl * .4 + Math.sin(ph * .5) * .01 * mv); }
 const snipOn = () => S.wpn === "cecchino" && SNIPE.own && S.gun && !S.swim;   // a nuoto solo la pistola
 function wpnVis(){ const sn = snipOn(), w = curW(), C = document.documentElement.classList; C.toggle("gtvSnip", sn); C.toggle("gtvSwim", !!S.swim); C.toggle("gtvMelee", !!S.gun && !!ARMI[w].melee);
-  if (GUN.hand) GUN.hand.visible = !!S.gun && w === "pistola" && !!S.pist; if (SNIPE.hand) SNIPE.hand.visible = sn && !FP.on; for (const k in ARMI) if (ARMI[k].hand) ARMI[k].hand.visible = !!S.gun && k === w && !FP.on; wbarUpd(); }
+  if (GUN.hand) GUN.hand.visible = !!S.gun && w === "pistola" && !!S.pist; if (SNIPE.hand) SNIPE.hand.visible = sn && !FP.on; for (const k in ARMI) if (ARMI[k].hand) ARMI[k].hand.visible = !!S.gun && k === w && !FP.on; wbarUpd(); mirUpd(); }
 /* scelta delle armi in basso al centro (come Fortnite): pugni = arma in tasca (S.gun falso, S.gunOwn resta vero) */
 /* una sola icona, quella in uso (richiesta di Pietro): toccandola si allarga con tutte le armi, scelta una si richiude; da sola si richiude dopo 5 s */
 let WBT = 0; function wbApri(on){ clearTimeout(WBT); document.documentElement.classList.toggle("wbOpen", on); if (on) WBT = setTimeout(() => wbApri(false), 5000); }
@@ -6765,20 +6813,21 @@ function scopeDraw(){ const W = innerWidth, H = innerHeight, cy = (FP.yS ?? .5) 
   let h = `<defs><radialGradient id="sv" cx="${cx}" cy="${cy}" r="${R}" gradientUnits="userSpaceOnUse"><stop offset=".82" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".75"/></radialGradient></defs>`;
   h += `<path fill="#000" fill-rule="evenodd" d="M0 0H${W}V${H}H0Z M${cx - R} ${cy}a${R} ${R} 0 1 0 ${2 * R} 0a${R} ${R} 0 1 0 ${-2 * R} 0Z"/><circle cx="${cx}" cy="${cy}" r="${R}" fill="url(#sv)"/>`;
   const L = (x1, y1, x2, y2, w) => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#050505" stroke-width="${w}"/>`;
-  const inner = Math.min(R * .55, mil * 10.5);
+  const altra = croceCecchino(mirOf("cecchino"), cx, cy, R), inner = Math.min(R * .55, mil * 10.5);
+  if (altra) h += altra; else {
   h += L(cx - R, cy, cx - inner, cy, 5) + L(cx + inner, cy, cx + R, cy, 5) + L(cx, cy - R, cx, cy - inner, 5) + L(cx, cy + inner, cx, cy + R, 5);
   h += L(cx - inner, cy, cx + inner, cy, 1.2) + L(cx, cy - inner, cx, cy + inner, 1.2);
   for (let i = 1; i <= 10; i++){ const q = i * mil; if (q > inner - 2) break; const r = Math.max(1.4, Math.min(3.2, mil * .12));
-    for (const [x, y] of [[cx + q, cy], [cx - q, cy], [cx, cy + q], [cx, cy - q]]) h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#050505"/>`; }
+    for (const [x, y] of [[cx + q, cy], [cx - q, cy], [cx, cy + q], [cx, cy - q]]) h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(1)}" fill="#050505"/>`; } }
   h += `<text x="${cx}" y="${(cy + R * .86).toFixed(0)}" fill="#e9f0c8" font-size="13" font-weight="800" text-anchor="middle" font-family="system-ui" style="paint-order:stroke" stroke="#000" stroke-width="3">${SNIPE.zoom.toFixed(1).replace(".", ",")}×</text>`;
   $("#scopeSvg").innerHTML = h; }
 function snipeTick(dt, now, on){
   if (!SNIPE.own) return;
   if (SNIPE.hand) SNIPE.hand.visible = snipOn() && !FP.on;
-  const scope = on && GUN.ads > .85; document.documentElement.classList.toggle("gtvScope", scope);
+  const scope = on && GUN.ads > .85; document.documentElement.classList.toggle("gtvScope", scope); { const nt = scope && mirOf("cecchino") === "notte"; if (nt !== !!MIR.nt){ MIR.nt = nt; document.documentElement.classList.toggle("gtvNott", nt); document.documentElement.classList.toggle("gtvNottB", nt && !!BRI.night); } }
   // respiro: la croce ondeggia (figura a 8 lenta), meno dopo un secondo fermo col cannocchiale, di più camminando e subito dopo lo sparo
   SNIPE.steady = scope ? Math.min(1, SNIPE.steady + dt / 1.2) : 0;
-  const t = now / 1000, amp = on ? (.11 + .14 * Math.min(1, S.v * .6)) * (1 - .55 * SNIPE.steady) * (1 + Math.max(0, 1 - (now - SNIPE.shotT) / 1200) * 1.5) * GUN.ads : 0;
+  const t = now / 1000, amp = on ? (.11 + .14 * Math.min(1, S.v * .6)) * (1 - .55 * SNIPE.steady) * ((MIRINI[mirOf("cecchino")] || {}).resp || 1) * (1 + Math.max(0, 1 - (now - SNIPE.shotT) / 1200) * 1.5) * GUN.ads : 0;
   SNIPE.swX = Math.sin(t * 1.05) * amp; SNIPE.swY = Math.sin(t * 2.1 + .6) * amp * .7 + Math.sin(t * .37) * amp * .5;
   if (scope) scopeDraw();
   if (!on){ if (SNIPE.vm) SNIPE.vm.visible = false; return; }
@@ -6852,7 +6901,7 @@ function shoot(){
     const rx = new THREE.Vector3(Math.cos(yr), 0, Math.sin(yr)); d.applyAxisAngle(rx, (Math.random() - .5) * sp).applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp).normalize();
     mz = o.clone().addScaledVector(d, .35).add(rx.multiplyScalar(GUN.ads > .6 ? 0 : .09)).add(new THREE.Vector3(0, GUN.ads > .6 ? -.03 : -.1, 0));
     FP.rec = (FP.rec || 0) + (GUN.ads > .6 ? .7 : 1.2); S.yaw = (S.yaw + (Math.random() - .5) * (GUN.ads > .6 ? .35 : .7) + 360) % 360; GUN.kick = 1; GUN.slide = 1;
-    if (GUN.vm){ GUN.vm.fl.visible = true; GUN.vm.fl.material.rotation = Math.random() * 6; VM.flashL.intensity = 3; const sh = GUN.vm.shell; sh.visible = true; GUN.vm.sh = { t: 0 }; }
+    if (w !== "pistola"){ const V = MIR.lv[w]; if (V){ V.fl.visible = true; V.fl.material.rotation = Math.random() * 6; VM.flashL.intensity = 3; } } else if (GUN.vm){ GUN.vm.fl.visible = true; GUN.vm.fl.material.rotation = Math.random() * 6; VM.flashL.intensity = 3; const sh = GUN.vm.shell; sh.visible = true; GUN.vm.sh = { t: 0 }; }
   } else {
     o = S.drv ? drvFrom() : new THREE.Vector3(0, base + 1.3 * MAN_K, 0);
     const ta = tpAimDir(o), as = ta ? null : gunAssist(o); if (ta) d = ta; else if (as){ d = as.d; S.hdg = (Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360; }
@@ -6920,22 +6969,22 @@ function gunTick(dt, now){
   GUN.bloom = Math.max(0, GUN.bloom - dt * 1.6);
   if (S.gun && (S.drv || (!S.boat && !S.car)) && ARM().auto){ const L = T.look; if (L && !L.chk && now - L.t0 > 180){ L.chk = true; L.fire = Math.hypot(L.x - L.x0, L.y - L.y0) < 12; } if ((L && L.fire) || T.fire || GUN.keyF) shoot(); }
   if (rig) rig.aiming = !!S.gun && !ARM().melee && !FP.on && !S.boat && !S.swim && !S.cl && (S.v < 4.5 || now - GUN.last < 2500);
-  if (GUN.rl > 0){ GUN.rl -= dt; if (GUN.rl <= 0){ const n = Math.min(GUN.cap - GUN.mag, GUN.res); GUN.mag += n; GUN.res -= n; GUN.rl = 0; } gunHud(); }
+  if (GUN.rl > 0){ GUN.rl -= dt; if (GUN.rl <= 0){ const n = Math.min(GUN.cap - GUN.mag, GUN.res); GUN.mag += n; GUN.res -= n; GUN.rl = 0; if (MIR.torna === curW() && S.gun && !GUN.adsOn){ MIR.torna = false; aimToggle(); } } gunHud(); }
   const on = FP.on && S.gun; document.documentElement.classList.toggle("gtvAds", on && GUN.adsOn);
-  const sn = snipOn();
-  GUN.ads += ((on && GUN.adsOn && (sn || GUN.rl <= 0) ? 1 : 0) - GUN.ads) * Math.min(1, dt * (sn ? 7 : 12));
-  { const f = BEL.can && FP.on ? 60 / BEL.z : sn && FP.on ? 60 + (60 / SNIPE.zoom - 60) * GUN.ads : 60 - 20 * GUN.ads; if (Math.abs(f - FP.fov) > .02){ FP.fov = f; if (FP.on) try{ map.transform.fov = f; }catch(e){} } }
+  const sn = snipOn(), mk = on && !sn ? mirOf(curW()) : null; if (FP.on && !sn && VIEWS[S.view] && VIEWS[S.view].fp && !GUN.adsOn) fpEsci();   // abbassato il mirino si torna alle spalle
+  GUN.ads += ((on && GUN.adsOn && (sn || GUN.rl <= 0) ? 1 : 0) - GUN.ads) * Math.min(1, dt * (sn ? (MIRINI[mirOf("cecchino")] || {}).asc || 7 : 12));
+  { const f = BEL.can && FP.on ? 60 / BEL.z : sn && FP.on ? 60 + (60 / SNIPE.zoom - 60) * GUN.ads : mk ? 60 + (60 / MIRINI[mk].z - 60) * GUN.ads : 60 - 20 * GUN.ads; if (Math.abs(f - FP.fov) > .02){ FP.fov = f; if (FP.on) try{ map.transform.fov = f; }catch(e){} } }
   snipeTick(dt, now, on && sn);
   if (GUN.vm) GUN.vm.root.visible = !sn;
-  if (!on || sn) return; const V = gunVM(); if (!V) return;
+  if (!on || sn){ mirTick(dt, now, on, sn); return; } const V = gunVM(); if (!V) return;
   const cv = map.getCanvas(), W = cv.clientWidth || innerWidth, Hh = cv.clientHeight || innerHeight;
   VM.cam.aspect = W / Hh; VM.cam.fov = 54 - 8 * GUN.ads; VM.cam.setViewOffset(W, Hh, 0, (.5 - (FP.yS ?? .45)) * Hh, W, Hh); VM.cam.updateProjectionMatrix();
   GUN.kick *= Math.exp(-dt * 14); GUN.slide = Math.max(0, GUN.slide - dt * 14);
   const a = GUN.ads, mv = Math.min(1, S.v / 2.5) * (1 - a * .8), ph = now / 1000 * (5 + S.v * 1.2);
   const dy = angDiff(GUN.yaw0 ?? S.yaw, S.yaw); GUN.yaw0 = S.yaw; GUN.sw = ((GUN.sw || 0) + dy * .004) * Math.exp(-dt * 9);
   let rl = 0; if (GUN.rl > 0){ const t = 1 - GUN.rl / GUN.RL; rl = Math.sin(Math.min(1, t * 1.15) * Math.PI); }
-  const R = V.root;
-  R.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.165 * (1 - a) - .107 * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .07, -.36 * (1 - a) - .44 * a + GUN.kick * .045);
+  mirTick(dt, now, on, sn); if (curW() !== "pistola") return; const R = V.root, am = mk ? ATTACCO.pistola[0] + ATTACCO.pistola[1] : .107;
+  R.position.set(.13 * (1 - a) - GUN.sw * (1 - a) + Math.sin(ph) * .006 * mv, -.165 * (1 - a) - am * a - Math.abs(Math.cos(ph)) * .006 * mv - rl * .07, -.36 * (1 - a) - (mk ? .2 : .44) * a + GUN.kick * .045);
   R.rotation.set(GUN.kick * (.22 - a * .1) + rl * .35, .06 * (1 - a) + GUN.sw * 2, rl * .55 + Math.sin(ph * .5) * .01 * mv);
   // carrello: arretra a ogni colpo; resta aperto a caricatore vuoto finché non ricarichi
   const sl = GUN.mag <= 0 && GUN.rl <= 0 ? 1 : GUN.rl > 0 ? (1 - GUN.rl / GUN.RL < .8 ? 1 : 0) : GUN.slide;
@@ -7024,7 +7073,7 @@ function footCam(R, th, tpA){
 }
 function camSet(o, now){
   const tr = map.transform;
-  try{ window.GTV_UP = !SKY.on && ((S.camE || 0) > 3 || CRO.on || ELI.on || MIC.in || TAB.in || CAS.in || (PON.in && !PON.trip) || !!(S.boat && S.boat.croY > 3));
+  try{ window.GTV_UP = !SKY.on && (FP.on || (S.camE || 0) > 3 || CRO.on || ELI.on || MIC.in || TAB.in || CAS.in || (PON.in && !PON.trip) || !!(S.boat && S.boat.croY > 3));
     // in quota serve l'inclinazione vera (85°): con gli 80° di Naviga la telecamera finiva al doppio dell'altezza e il personaggio spariva. A terra resta com'è
     if (EMB){ const mp = window.GTV_UP ? 85 : 80; if (map.getMaxPitch() !== mp) map.setMaxPitch(mp); }
     tr.center = maplibregl.LngLat.convert(o.center); tr.zoom = o.zoom; tr.bearing = o.bearing; tr.pitch = o.pitch;
@@ -9625,4 +9674,4 @@ function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove(
     RG.fillStyle = onlCol(g.id); RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / (f ? 34 : 24), 0, 7); RG.fill(); RG.stroke(); } }
 function onlMappa(){ if (!radar) return; ptMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
-if (window.GTV_DBG) Object.assign(GTV_DBG, { SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { MIR, MIRINI, mirPrendi, mirGira, mirUpd, aimToggle, fpEsci, tpAimDir, mirPunto, gunTrace, gunScreenRay, TP, curW, wpnSet, wlCell, SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
