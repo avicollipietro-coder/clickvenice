@@ -293,6 +293,7 @@ const UI_CSS = `
   html.gtvAds #bAds{background:rgba(255,255,255,.85)} html.gtvAds #bAds svg{fill:#111;stroke:#111}
   #bReload{right:calc(200px + var(--safe-r));bottom:calc(30px + var(--safe-b));width:50px;height:50px}
   #bWpn{display:none!important}
+  #bJump{touch-action:none;-webkit-touch-callout:none} #bJump.car::after{content:"";position:absolute;inset:-9px;border-radius:50%;pointer-events:none;background:conic-gradient(#ffc400 calc(var(--car)*360deg),rgba(255,255,255,.22) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6px))} #bJump.pieno::after{background:#12A361}
   #bSk{position:absolute;right:calc(30px + var(--safe-r));bottom:calc(192px + var(--safe-b));width:52px;height:52px} html:not(.gtvSkOk) #bSk{display:none}
   /* scelta delle armi: riquadri in basso al centro, come l'inventario di Fortnite */
   #wbar{left:50%;bottom:calc(14px + var(--safe-b));transform:translateX(-50%);display:none;gap:6px;pointer-events:auto}
@@ -1250,6 +1251,14 @@ function boatCrash(B, o, rel){
     hint("Il tuo scafo è più leggero (" + kp + " kg contro " + ko + ") e affonda! " + (lost ? "Ti hanno rubato " + lost + " schei" : "Per fortuna non avevi soldi"), 3800); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
   if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){}
 }
+/* la barca più grande affonda la più piccola al primo colpo (richiesta di Pietro), con qualunque punto dello scafo e anche se la piccola è ormeggiata.
+   Solo sopra 18 km/h l'una rispetto all'altra; `app` = velocità contro lo scafo (m/s): strisciare di fianco non conta. Torna true se una delle due affonda. Mai le tue barche ferme. */
+function schianto(B, o, app){ if (!o || B !== S.boat || BR.on || o.on || B.sink || o.sink || o.gone || B.croL || o.croL || app < 1.2 || polVel(B, o) <= 18) return false;
+  const kb = Math.round(scafoKg(B)), ko = Math.round(scafoKg(o));
+  if (NPC.boats.includes(o)){ if (!!B.gond !== !!o.gond) gondCrash(B, o); else if (kb !== ko) boatCrash(B, o, app); }
+  else if (o.cop){ if (!MIS.on && kb !== ko) polUrto(o, B, performance.now()); }
+  else if (boats.includes(o) && !B.gond && (o.gond || ko < kb) && !o.hullId && !o.mis){ o.sink = { t0: performance.now() }; o.v = 0; o.thr = 0; hint("L'hai affondata!", 1800); if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
+  if (o.sink && !B.sink) B.v *= .88; return !!(B.sink || o.sink); }
 // barche affondate: vanno giù e spariscono il doppio più in fretta di prima (richiesta di Pietro): SINK_V moltiplica il tempo dall'affondamento
 const SINK_V = 2;
 function lootTick(){
@@ -4885,6 +4894,7 @@ function npcBoatTick(dt, now){
     { const vt = B.cede && Math.abs(B.want) > 70 ? Math.min(B.vt, 2) : B.vt, a = B.cede ? 2.6 : B.moto ? 2.4 : 1; B.v += Math.max(-2.5 * a * dt, Math.min(1.82 * a * dt, vt - B.v)); }
     scarroccia(B, dt); const nx = gmOff(B, B.h, B.v * dt), tip = gmOff(nx, B.h, B.L / 2 * (B.v < 0 ? -1 : 1)), riva = !waterOk(tip);
     const hit = riva || others(B).some(o => boatDistP(o, tip) < .1) || B.nbS.some(s => inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
+    if (hit && !riva && S.boat && boatDistP(S.boat, tip) < .1) schianto(S.boat, B, Math.abs(B.v));   // è lei che viene addosso a te
     if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else if (riva && Math.abs(B.v) > .5 && Math.abs(B.v) < BTZ_M && now - (B.rmT || 0) > 700 && urtoRiva(B, B.L / 2 * (B.v < 0 ? -1 : 1))){ B.rmT = now; B.want = 0; B.dec = .45; } else { B.v = 0; B.want = 150; }
     e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; const vis = Math.hypot(e, n) < Q.brc; B.g.visible = vis; if (!vis) continue; farShow(B, Math.hypot(e, n)); if (B.gond) gondVivo(B, Math.hypot(e, n), t); if (B.moto) motoVivo(B, B.sv = (B.sv || 0) + (B.want / 30 - (B.sv || 0)) * Math.min(1, dt * 5));
     const pl = Math.min(1, Math.max(0, (B.v - 4) / 4));
@@ -5947,7 +5957,7 @@ function climbPose(dt){
   limbIK(L.fR, pt(.2 * CK, wall - .12 * CK - lift("fR"), yF("fR")), F.clone().add(Rt.clone().multiplyScalar(.35)), LIMB.w);
 }
 /* ---------- Skateboard (`SK`; richiesta di Pietro: muoversi a terra in skate) ----------
-   Tasto `#bSk` (K) a piedi: sali e scendi. Levetta = spinta e curva, tutta indietro = frena, Corri = spinta più forte, Salta = ollie, Salta in volo = kickflip.
+   Tasto `#bSk` (K) a piedi: sali e scendi. Levetta = spinta e curva, tutta indietro = frena, Corri = spinta più forte, Salta = ollie (tenuto premuto si carica fino a `SK_T` 2 s: +150% di altezza, si salta lasciando), Salta in volo = kickflip.
    Lasciando la levetta si continua a rotolare. In salita sui ponti si rallenta, in discesa si prende velocità (`grad`). Si scende da soli in acqua, arrampicandosi,
    a bordo e negli interni (`skNo`). Il personaggio sta di lato sulla tavola: posa fatta con l'IK di gambe e braccia (`skPose`), il piede dietro scende a spingere.
    Velocità di gioco: 32 km/h, 45 con Corri, 58 al massimo in discesa. */
@@ -5994,13 +6004,18 @@ function skMove(dt, ix, iy, mag, running){
   SK.pt += dt; SK.since += dt; if (!air && !SK.brake && tgt > 1 && SK.pt > .75 && (S.v < tgt * .9 || SK.since > 2.8)){ SK.pt = 0; SK.since = 0; }
   // pendenza sotto la tavola (ponti)
   const Z = feetZ(); let g = 0; if (!air){ const a = floorAt(gmOff(S, S.hdg, .45), Z + .1), b = floorAt(gmOff(S, (S.hdg + 180) % 360, .45), Z + .1); if (a !== undefined && b !== undefined && Math.abs(a - b) < .8) g = (a - b) / .9; } SK.grad += (g - SK.grad) * Math.min(1, dt * 7); }
-function skJump(){ if (S.y <= .001){ S.vy = JUMP * .92; SK.flip = 0; SK.fT = 0; skClack(.8, 1100); return; } if (!SK.fT && S.y > .05){ SK.fT = 1e-3; } }
+/* salto caricato (richiesta di Pietro): si prepara tenendo premuto Salta e si salta lasciando. Tocco = salto di sempre, 2 s = +150% di altezza (la velocità sale con la radice) */
+const SK_T = 2000, skCar = () => SK.ct ? Math.min(1, Math.max(0, performance.now() - SK.ct - 120) / (SK_T - 120)) : 0;
+function skGiu(){ if (S.y > .001) return skJump(); if (!SK.ct){ SK.ct = performance.now(); SK.ck = 0; } }
+function skSu(salta = true){ if (!SK.ct) return; const k = skCar(); SK.ct = 0; skBarra(0); if (!salta || !SK.on || S.y > .001 || skNo()) return; skJump(1 + 1.5 * k); S.grabT = performance.now() + 700 + 500 * k; if (navigator.vibrate) try{ navigator.vibrate(12 + 20 * k); }catch(e){} }
+function skBarra(k){ const b = $("#bJump"); if (k === SK.bk) return; SK.bk = k; b.style.setProperty("--car", k); b.classList.toggle("car", k > 0); b.classList.toggle("pieno", k >= 1); }
+function skJump(h = 1){ if (S.y <= .001){ S.vy = JUMP * .92 * Math.sqrt(h); SK.flip = 0; SK.fT = 0; skClack(.8, 1100); return; } if (!SK.fT && S.y > .05){ SK.fT = 1e-3; } }
 // ---- posa e tavola (dopo le animazioni, prima del disegno)
 // l'animazione non riscrive un osso che non cambia: prima di girarlo si riparte dalla sua posa, se no la rotazione si somma a ogni fotogramma
 function skRotW(b, ang){ if (!b) return; const u = b.userData; if (u.skA && b.quaternion.equals(u.skA)) b.quaternion.copy(u.skB); if (!ang){ u.skA = null; return; } u.skB = (u.skB || new THREE.Quaternion()).copy(b.quaternion); b.updateMatrixWorld(true); const q = LIMB.q.setFromAxisAngle(LIMB.v[0].set(0, 1, 0), ang); b.getWorldQuaternion(LIMB.q2); const pq = new THREE.Quaternion(); b.parent.getWorldQuaternion(pq); b.quaternion.copy(pq.invert().multiply(q.multiply(LIMB.q2))); u.skA = (u.skA || new THREE.Quaternion()).copy(b.quaternion); b.updateMatrixWorld(true); }
 function skBones(){ if (SK.B) return SK.B; const f = re => { let b = null; model.traverse(o => { if (!b && o.isBone && re.test(o.name)) b = o; }); return b; }; return SK.B = { sp: f(/CC_Base_Spine02_\d*$/), nk: f(/CC_Base_NeckTwist01_\d*$/), hd: f(/CC_Base_Head_\d*$/) }; }
 function skTick(dt){
-  const no = skNo(); if (no !== SK.no){ SK.no = no; document.documentElement.classList.toggle("gtvSkOk", !no); } if (SK.on && no) skSet(false);
+  const no = skNo(); if (no !== SK.no){ SK.no = no; document.documentElement.classList.toggle("gtvSkOk", !no); } if (SK.on && no) skSet(false); if (SK.ct){ if (!SK.on) skSu(false); else { const k = skCar(); skBarra(Math.round(k * 100) / 100); if (k >= 1 && !SK.ck){ SK.ck = 1; if (navigator.vibrate) try{ navigator.vibrate(20); }catch(e){} } } } SK.cw = (SK.cw || 0) + ((SK.ct && S.y <= .001 ? .35 + .65 * skCar() : 0) - (SK.cw || 0)) * Math.min(1, dt * 12);
   const go = SK.on ? 1 : 0; SK.w += (go - SK.w) * Math.min(1, dt * 11); if (!SK.g) return; if (!SK.on && SK.w < .03){ if (SK.w) skVia(); return; }
   const c = SND.ctx; if (SK.sg && c){ const v = SK.on && S.y <= .02 && SND.on ? Math.min(1, S.v / 11) : 0; SK.sg.gain.setTargetAtTime(v * .16, c.currentTime, .04); SK.sf.frequency.setTargetAtTime(260 + 45 * S.v, c.currentTime, .08);
     SK.cl = (SK.cl || 0) + S.v * dt; if (v > .1 && SK.cl > .62){ SK.cl = 0; skClack(.10 + .12 * v, 700 + Math.random() * 300); } }
@@ -6012,7 +6027,7 @@ function skTick(dt){
   man.position.y += SK.dy; if (blob) blob.position.y += 0;
   const G = SK.g; G.visible = !FP.on; G.position.y = S.y + (1 - SK.drop) * .5; G.rotation.set(-SK.pitch, 0, 0); SK.fl.rotation.set(0, 0, SK.flip + SK.lean * .55); SK.fl.position.y = .1 + (SK.fT > 0 ? .12 * Math.sin(Math.PI * SK.fT) : 0); if (!SK.on) G.position.y -= 0, G.visible = G.visible && W > .5;
   // corpo di lato, ginocchia piegate, peso nella curva
-  const cr = .1 + .05 * Math.min(1, S.v / 10) + .16 * SK.sq + (air ? .10 : 0) + (push >= 0 ? .06 * Math.sin(Math.PI * push) : 0) + (running0() ? .03 : 0);
+  const cr = .1 + .05 * Math.min(1, S.v / 10) + .16 * SK.sq + .24 * SK.cw + (air ? .10 : 0) + (push >= 0 ? .06 * Math.sin(Math.PI * push) : 0) + (running0() ? .03 : 0);
   model.rotation.order = "ZYX"; model.rotation.set(0, SK.yaw * W, (SK.lean * .8) * W); model.position.y = S.y + rig.lift * (1 - W) + (.1 - cr) * W; model.position.z = -.02 * W;
   const L = limbs(), Bn = skBones(); man.updateMatrixWorld(true); if (!SK.am){ const p = L.fL.h.getWorldPosition(new THREE.Vector3()); man.worldToLocal(p); SK.am = Math.max(.06, Math.min(.16, p.y - model.position.y)); }
   const A = SK.am, up = SK.fT > 0 ? .16 * Math.sin(Math.PI * SK.fT) : 0, on = (x, z) => G.localToWorld(new THREE.Vector3(x, .115 + A + up, z)), lo = (x, y, z) => man.localToWorld(new THREE.Vector3(x, y, z)), dirL = (x, y, z) => new THREE.Vector3(x, y, z).transformDirection(man.matrixWorld);
@@ -6226,8 +6241,11 @@ const runOn = on => { S.runBtn = on; bRun.classList.toggle("on", on); };
 bRun.addEventListener("pointerdown", e => { e.preventDefault(); bRun.setPointerCapture(e.pointerId); runOn(true); });
 ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => bRun.addEventListener(ev, () => runOn(false)));
 const jump = () => { if (CRO.on && !CRO.low && !S.cl && !SK.on && S.y <= .001 && yacSu()) return; if (S.cl){ if (S.cl.st === "hang" || S.cl.st === "ladder" || S.cl.st === "climb") clDrop(); return; }
-  if (DU && DU.fermo) return; if (SK.on){ skJump(); S.grabT = performance.now() + 700; return; } if (S.y <= 0.001 && playing && !S.boat && !S.swim){ S.vy = JUMP; S.grabT = performance.now() + 1100; if (navigator.vibrate) try{ navigator.vibrate(12); }catch(e){} } };
-$("#bJump").addEventListener("pointerdown", e => { e.preventDefault(); jump(); });
+  if (DU && DU.fermo) return; if (SK.on){ skGiu(); return; } if (S.y <= 0.001 && playing && !S.boat && !S.swim){ S.vy = JUMP; S.grabT = performance.now() + 1100; if (navigator.vibrate) try{ navigator.vibrate(12); }catch(e){} } };
+$("#bJump").addEventListener("pointerdown", e => { e.preventDefault(); SK.cid = e.pointerId; jump(); });
+for (const t of ["pointerup", "pointercancel"]) addEventListener(t, e => { if (SK.ct && SK.cid === e.pointerId) skSu(); }, true);
+addEventListener("keyup", e => { if (e.code === "Space") skSu(); }); document.addEventListener("visibilitychange", () => { if (document.hidden) skSu(false); });
+$("#bJump").addEventListener("contextmenu", e => e.preventDefault());
 const punchNow = () => { if (playing && rig && !(DU && (DU.fermo || rig.punchT < 1)) && S.y <= 0 && !S.cl){ rig.dancing = false; rig.doPunch(); setTimeout(npcPunch, 260); } };
 $("#bPunch").addEventListener("pointerdown", e => { e.preventDefault(); if (FP.on) S.hdg = S.yaw; punchNow(); });
 $("#bShoot").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); shoot(); });
@@ -6299,7 +6317,7 @@ $("#bClose").addEventListener("click", () => { $("#info").style.display = "none"
 
 const KEYMAP = { KeyW: "f", ArrowUp: "f", KeyS: "b", ArrowDown: "b", KeyA: "l", ArrowLeft: "l", KeyD: "r", ArrowRight: "r" };
 addEventListener("keydown", e => { if (KEYMAP[e.code]){ S.keys[KEYMAP[e.code]] = 1; e.preventDefault(); }
-  if (e.key === "Shift") S.keys.run = 1; if (e.code === "Space"){ jump(); e.preventDefault(); }
+  if (e.key === "Shift") S.keys.run = 1; if (e.code === "Space"){ if (!(SK.on && e.repeat)) jump(); e.preventDefault(); }
   if (e.code === "KeyQ") S.yaw = (S.yaw - 6 + 360) % 360; if (e.code === "KeyE") S.yaw = (S.yaw + 6) % 360;
 });
 addEventListener("keyup", e => { if (KEYMAP[e.code]) S.keys[KEYMAP[e.code]] = 0; if (e.key === "Shift") S.keys.run = 0; });
@@ -8230,7 +8248,10 @@ function rimPasso(B, dt, rate){
     const sp = (e, n, m, o) => { const u = e * A.fe + n * A.fn, z = e * A.se + n * A.sn, f = u / B.L; if (Math.abs(f) > .5) return; const d = mezza(f) * B.Bw / 2 + m - Math.abs(z); if (d > .02 && d < B.Bw) prova({ n: [-A.se * Math.sign(z || 1), -A.sn * Math.sign(z || 1)], d }, [e, n], o); };
     const V = WATER.vec, L = rivaLati(B); if (L){ const x = (B.lng - V.lng) * V.kx, y = (B.lat - V.lat) * V.ky; for (const q of L) if (Math.abs(q[0] - x) < B.L && Math.abs(q[1] - y) < B.L && !libera({ lat: V.lat + q[1] / V.ky, lng: V.lng + q[0] / V.kx })) sp(q[0] - x, q[1] - y, 0); }
     for (const s of sl) if (s.hl < 1 && s.hw < 1) sp((s.lng - B.lng) * k.x, (s.lat - B.lat) * k.y, Math.min(s.hl, s.hw) * .6);
-    if (!T) break; const o = T.o && npc.includes(T.o) ? T.o : null, ra = o ? [T.r[0] + (B.lng - o.lng) * k.x, T.r[1] + (B.lat - o.lat) * k.y] : null, c = urto(B, T.r, T.n, rate, o, ra, o ? Math.min(4, scafoKg(B) / Math.max(80, scafoKg(o))) : 0);
+    if (!T) break;
+    if (T.o && !BR.on){ const O = assi(T.o.h || 0), ov = T.o.v || 0, app = -((A.fe * B.v + A.se * (B.vs || 0) - O.fe * ov) * T.n[0] + (A.fn * B.v + A.sn * (B.vs || 0) - O.fn * ov) * T.n[1]);
+      if (schianto(B, T.o, app)){ bottoSnd(app, 1, true); if (B.sink){ B.v = B.vs = B.wz = 0; return; } for (const l of [npc, alt]){ const i = l.indexOf(T.o); if (i >= 0) l.splice(i, 1); } continue; } }
+    const o = T.o && npc.includes(T.o) ? T.o : null, ra = o ? [T.r[0] + (B.lng - o.lng) * k.x, T.r[1] + (B.lat - o.lat) * k.y] : null, c = urto(B, T.r, T.n, rate, o, ra, o ? Math.min(4, scafoKg(B) / Math.max(80, scafoKg(o))) : 0);
     if (c > male && !piuLeggera(T.o, B)) male = c;
     if (v0 >= BTZ_V && (!pt || c > forte)) pt = { p: { lat: B.lat + T.r[1] / k.y, lng: B.lng + T.r[0] / k.x }, n: T.n, A };
     if (c > forte){ forte = c; lato = T.n[0] * A.se + T.n[1] * A.sn; prua = Math.abs(T.n[0] * A.fe + T.n[1] * A.fn); } const m = Math.min(T.d, .05 + (Math.abs(B.v) + Math.abs(B.vs || 0) + 1) * dt); B.lat += T.n[1] * m / k.y; B.lng += T.n[0] * m / k.x; }
@@ -8284,11 +8305,11 @@ function boatDrive(B, dt, ix, iy){
   B.h = (B.h + rate * dt + 360) % 360; gira(B, dt);
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
   if (sv > .01 || B.vs || B.wz || Math.abs(rate) > 1){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
-    const wet = q => { if (biaMouth(q)) return true; const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && boatDistP(o, q) < .05) || copAttive().some(o => !o.sink && boatDistP(o, q) < .05) || ONG.boats.some(o => o.placed && boatDistP(o, q) < .05 && boatDistP(o, q) < boatDistP(o, B)) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
+    const wet = q => { if (biaMouth(q)) return true; const b = bits(q); return b === null || !!(b & 1); }, hitBoat = q => boats.some(o => o !== B && !o.sink && boatDistP(o, q) < .05) || NPC.boats.some(o => o.placed && !o.sink && boatDistP(o, q) < .05) || copAttive().some(o => !o.sink && boatDistP(o, q) < .05) || ONG.boats.some(o => o.placed && boatDistP(o, q) < .05 && boatDistP(o, q) < boatDistP(o, B)) || (BR.on && brHit(q)) || SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, q));
     const nb = B === S.boat && !B.sink ? NPC.boats.find(o => o.placed && !o.sink && boatDistP(o, tip) < .3) : null;
     if (nb && (B.gond || nb.gond) && !(B.gond && nb.gond) && (sv + Math.abs(nb.v) * .6) * 3.6 > 4) gondCrash(B, nb);   // la gondola è la più fragile: qualsiasi barca la affonda
     else if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
-    else if (!nb && B === S.boat && !B.sink && !MIS.on){ const pc = copAttive().find(o => !o.sink && !o.dead && boatDistP(o, tip) < .3); if (pc && polVel(B, pc) > 18) polUrto(pc, B, performance.now()); }
+    else if (!nb && B === S.boat && !B.sink && !MIS.on){ const pc = copAttive().find(o => !o.sink && !o.dead && boatDistP(o, tip) < .3); if (pc && polVel(B, pc) > 18) polUrto(pc, B, performance.now()); else if (!pc) schianto(B, boats.find(o => o !== B && !o.sink && boatDistP(o, tip) < .3), sv); }
     if (B.sink) B.vs = B.wz = 0; else if (sv < BTZ_M) return void (rimbalzo(B, dt, rate), boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd));
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
     else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } const salvo = wet(tip) && sides.every(wet) && !SLABS.some(s => (s.climb === "pole" || s.hard) && inRect(s, tip)) && piuLeggera([...boats, ...NPC.boats.filter(o => o.placed), ...copAttive(), ...ONG.boats.filter(o => o.placed)].find(o => o !== B && boatDistP(o, tip) < .05), B);
@@ -9604,4 +9625,4 @@ function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove(
     RG.fillStyle = onlCol(g.id); RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / (f ? 34 : 24), 0, 7); RG.fill(); RG.stroke(); } }
 function onlMappa(){ if (!radar) return; ptMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
-if (window.GTV_DBG) Object.assign(GTV_DBG, { scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
