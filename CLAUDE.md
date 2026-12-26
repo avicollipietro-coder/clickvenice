@@ -718,3 +718,9 @@
 - Barca del giocatore (`boatDrive` → `rimbalzo`): 11 punti dello scafo (`GIRO`) più gli spigoli della riva, contro la riva che si vede (`WATER.vec`, altrimenti le tessere), pali, pontili `hard` e altre barche (le NPC vengono spinte secondo il peso). L'assetto sta in `boatAssetto`.
 - NPC e pattuglie: `urtoRiva` in un punto solo (prua, o poppa in retro) + `scarroccia`. Barche NPC della Battle Royale: seguono i canali, non toccano le rive. In Online ogni telefono calcola la sua.
 - `bottazzo.js` è in SHELL; se cambia alzare `?v=` nell'import di gtvenice.js.
+
+## Salute dello scafo, scintille e cantieri (8.76; `scafoDanno`, `scafoColpo`, `scafoHp`, `scafoShow`, `scintille`, `cantTick`, `cantPunti` in gtvenice.js; richiesta di Pietro del 26/12/2026; completa «Bottazzo»)
+- Si rimbalza fino a 70 km/h (`BTZ_M`). Sotto 30 (`BTZ_V`) nessun danno; da 30 a 70 lo scafo (`B.hp`, 200 = `BOAT_HP`, lo stesso dei colpi e degli speronamenti) perde salute secondo la velocità CONTRO il muro: di punta a 35 km/h ~20%, a 70 ~55%, strisciando 2-5%. Sopra i 70 ci si pianta come prima, con lo stesso danno (massimo 75% a colpo). A zero affonda (`sinkMine`). Curva scelta da Claude.
+- `rimbalzo` divide il fotogramma in passi (`rimPasso`) perché ad alta velocità non si salti il muro. NPC uguale, pattuglie metà danno. Niente danno in Battle Royale.
+- Riparazione gratis (Pietro: «andando in un cantiere»): barca ferma entro il raggio di `cantPunti()` (Donà, Mardegan, Selva, Biasin, squero), ~6 s da 0 a 100%. Nuovo cantiere = nuova voce lì.
+- La salute delle barche proprie si salva (`H.hp`); affondata torna in magazzino al 30% (`SCAFO_KO`, scelta di Claude: affondare non deve essere una riparazione gratis). Barra `#scafo` sotto la benzina, solo sotto il 100%; anche nella scheda della barca.

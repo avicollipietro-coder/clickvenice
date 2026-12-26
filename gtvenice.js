@@ -156,7 +156,10 @@ const UI_CSS = `
   #bLoot svg{width:22px;height:22px;stroke:#fff;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
   #fuel{position:fixed;z-index:4;top:calc(98px + var(--safe-t));right:calc(104px + var(--safe-r));display:none;align-items:center;gap:6px;padding:4px 9px 4px 6px;border-radius:99px;background:rgba(5,7,6,.55);color:#fff;font:italic 800 12px/1 system-ui}
   html.gtvBoat #fuel{display:flex}
-  #limP{position:fixed;z-index:4;top:calc(136px + var(--safe-t));right:calc(104px + var(--safe-r));width:46px;height:46px;border-radius:50%;border:5px solid #d5121b;background:#fff;color:#111;display:none;place-items:center;font:900 16px/1 system-ui;pointer-events:none;box-sizing:border-box}
+  #scafo{position:fixed;z-index:4;top:calc(127px + var(--safe-t));right:calc(104px + var(--safe-r));display:none;align-items:center;gap:6px;padding:4px 9px 4px 6px;border-radius:99px;background:rgba(5,7,6,.55);color:#fff;font:italic 800 12px/1 system-ui;pointer-events:none}
+  html.gtvBoat #perf{top:calc(208px + var(--safe-t))}
+  html.gtvBoat #scafo.on{display:flex} #scafo svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round} #scafo span{width:54px;height:7px;border-radius:4px;background:rgba(255,255,255,.2);overflow:hidden;display:block} #scafo i{display:block;height:100%;background:#12A361;transition:width .25s} #scafo.giu{animation:scafoGiu .3s} @keyframes scafoGiu{40%{background:#d5121b}}
+  #limP{position:fixed;z-index:4;top:calc(157px + var(--safe-t));right:calc(104px + var(--safe-r));width:46px;height:46px;border-radius:50%;border:5px solid #d5121b;background:#fff;color:#111;display:none;place-items:center;font:900 16px/1 system-ui;pointer-events:none;box-sizing:border-box}
   #limP.su{animation:limP .5s steps(2) infinite} @keyframes limP{50%{background:#d5121b;color:#fff}}
   #ricP{position:fixed;z-index:4;top:calc(14px + var(--safe-t));left:50%;transform:translateX(-50%);display:none;align-items:center;gap:7px;padding:7px 13px 7px 9px;border-radius:99px;background:rgba(5,7,6,.7);color:#fff;font:italic 900 14px/1 system-ui;text-transform:uppercase;pointer-events:none}
   #ricP i{width:13px;height:13px;border-radius:50%;animation:ricP .34s steps(2) infinite} @keyframes ricP{0%{background:#d5121b}50%{background:#2a6bff}} #ricP.perso{opacity:.55}
@@ -407,6 +410,7 @@ const UI_HTML = `
 <button id="bGun" class="hud"><i><svg viewBox="0 0 24 24"><path d="M3 8h15l1 3h-6l-1 2h-3l-1 5H5l1-5H3z"/></svg></i><span>Prendi la pistola</span></button>
 <div id="schei" class="hud" aria-label="Schei"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M14.5 8.5c-.6-.8-1.6-1.2-2.6-1.2-1.6 0-2.9 1-2.9 2.3s1.2 1.8 2.9 2.2 3 1 3 2.4-1.4 2.4-3 2.4c-1.1 0-2.1-.5-2.7-1.3M12 5.8v1.5M12 16.6v1.6"/></svg><b id="scheiV">0</b><small>schei</small><i id="lvl">LIV 1</i></div>
 <button id="bLoot" class="hud"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9 11l3-3 3 3"/></svg></i><span>Ruba i soldi</span></button>
+<div id="scafo" class="hud"><svg viewBox="0 0 24 24"><path d="M3 13h18l-3 6H7zM7 13V8h6l4 5"/></svg><span><i></i></span><b></b></div>
 <div id="fuel" class="hud"><svg viewBox="0 0 24 24"><path d="M4 20V5a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15M3 20h12M14 9h2a2 2 0 0 1 2 2v5a1.5 1.5 0 0 0 3 0V8l-3-3M6 8h6"/></svg><span id="fuelG"><i id="fuelBar"></i></span><b id="fuelV">22 l</b></div>
 <button id="bTalk" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 5h16v10H9l-5 4z"/></svg></i><span>Parla con il dipendente</span></button>
 <div id="shop"><div class="shBox"><div class="shHead"><div><b id="shopT"></b><small id="shopS"></small></div><button id="shopX" aria-label="Chiudi">✕</button></div><div id="shopTabs"></div><div id="shopB"></div></div></div>
@@ -1477,10 +1481,10 @@ const isInboard = B => !!B && (/Taxi|Vizianello/i.test(B.name || "") || /entro/i
 const canMount = B => !!B && !B.gond && !isInboard(B) && !B.sink && !B.gone;   // gondole a remi ed entrobordo no
 function myBoat(){ return boatByKey(S.myKey) || boats[S.myBoat ?? -1] || boats[0] || null; }
 function hullBoat(H, at){
-  if (H.gond){ const m = gondModel(0); if (!m) return null; const dv = Object.assign({}, GOND_DRIVE), sp = Object.assign({}, H.spec); return addBoat(sp, at, at.h ?? 0, H.pier || { lat: at.lat, lng: at.lng }, { tplCro: m, hullId: H.id, hullKg: H.kg, engKg: 0, gond: true, full: true, deck: .5 * BOAT_K, spec0: sp, dv0: dv, tank: 1, fuel: 1 }); }
+  if (H.gond){ const m = gondModel(0); if (!m) return null; const dv = Object.assign({}, GOND_DRIVE), sp = Object.assign({}, H.spec); return addBoat(sp, at, at.h ?? 0, H.pier || { lat: at.lat, lng: at.lng }, { tplCro: m, hullId: H.id, hullKg: H.kg, engKg: 0, gond: true, full: true, deck: .5 * BOAT_K, spec0: sp, dv0: dv, tank: 1, fuel: 1, hp: H.hp > 0 ? H.hp : BOAT_HP }); }
   const sp = hullSpec(H), E = INV.engs.find(e => e.on === "h:" + H.id);
   const B = addBoat(sp, at, at.h ?? 0, H.pier || { lat: at.lat, lng: at.lng }, { hullId: H.id, hullKg: H.kg, engKg: E ? E.kg : 0, noEng: !E, tank: H.tank || 22, fuel: H.fuel ?? H.tank ?? 22 });
-  return B; }
+  if (B && H.hp > 0) B.hp = H.hp; return B; }
 // rifà la barca col motore giusto (comprato, originale della darsena o nessuno)
 function rebuildBoat(B){ if (B.gond) return;
   let sp, ek = 0; const key = boatKey(B), E = INV.engs.find(e => e.on === key);
@@ -1547,7 +1551,7 @@ const homeShore = p => gmOff(p, (HOME.cb + 270) % 360, 3.5);   // la fondamenta 
 // la tua barca affonda: le cose comprate vanno in magazzino
 function sinkMine(B){
   const key = boatKey(B);
-  if (B.hullId){ const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = null; H.fuel = H.tank; } B.toMag = true;
+  if (B.hullId){ const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = null; H.fuel = H.tank; H.hp = BOAT_HP * SCAFO_KO; } B.toMag = true;
     casSistema(); hint(H && H.inv ? "La tua barca è affondata: la ritrovi in " + casNome(casC(H.inv.k)) : "La tua barca è affondata: scafo e motore sono nel magazzino. Li rimetti in acqua davanti a casa", 4200); }
   else { liftHome(B); const E = INV.engs.find(e => e.on === key); if (E){ E.on = null; B.restore = true; hint("Il tuo motore è salvo nel magazzino; la barca rubata è persa: in darsena ne arriva un'altra col motore di serie", 4200); } }
   if (S.myKey === key) S.myKey = null; invSave();
@@ -2886,7 +2890,7 @@ const casTutte = () => { const L = [AFF.k, AFF.b.k, ...AFF.own].filter(Boolean);
 const CAS_LUN = {}; function hullLun(H){ if (H.gond) return 10.8; if (CAS_LUN[H.id]) return CAS_LUN[H.id]; const B = boats.find(b => b.hullId === H.id); let l = B ? B.L / BOAT_K : 0; if (!l) try{ l = boatModel(hullSpec(H)).userData.len; }catch(e){} return l ? CAS_LUN[H.id] = l : 9; }
 const casCiSta = (H, k) => hullLun(H) <= 7.02, casLibero = (k, H) => { for (let i = 0; i < casPosti(k); i++) if (!INV.hulls.some(o => o !== H && o.inv && o.inv.k === k && o.inv.i === i)) return i; return -1; };
 function casSalva(H, k){ if (BEL.gru || BEL.int || BEL.nero || !casMia(k) || !casCiSta(H, k)) return false; const B = boats.find(b => b.hullId === H.id); if (B && (S.boat === B || B.sink)) return false; const i = casLibero(k, H); if (i < 0) return false;
-  if (B){ H.fuel = B.fuel ?? H.tank; if (B.g.parent) B.g.parent.remove(B.g); const n = boats.indexOf(B); if (n >= 0) boats.splice(n, 1); B.gone = true; if (S.myBoat === B) S.myBoat = null; if (boardNear === B) boardNear = null; }
+  if (B){ H.fuel = B.fuel ?? H.tank; H.hp = scafoHp(B); if (B.g.parent) B.g.parent.remove(B.g); const n = boats.indexOf(B); if (n >= 0) boats.splice(n, 1); B.gone = true; if (S.myBoat === B) S.myBoat = null; if (boardNear === B) boardNear = null; }
   if (S.myKey === "h:" + H.id) S.myKey = null; H.at = null; H.inv = { k, i }; invSave(); try{ saveGame(); }catch(e){} return true; }
 function casSistema(){ let n = 0; const L = casTutte(); INV.hulls.forEach(H => { if (H.at || H.inv || H.gond || boats.some(b => b.hullId === H.id && !b.sink)) return; for (const k of L){ const i = casCiSta(H, k) ? casLibero(k, H) : -1; if (i >= 0){ H.inv = { k, i }; n++; break; } } }); if (n) invSave(); }
 // la barca nel magazzino della casa popolare (e di quella gratis): sul carrello, prua verso la parete in fondo
@@ -2931,7 +2935,7 @@ function belFrame(dt, now){ const R = BEL.gru; if (R){ if (BEL.car && BEL.car.vi
     if (R.verso > 0 && R.s >= BEL.TOT) belFineIn(); else if (R.verso < 0 && R.terra){ if (R.s <= 2.9){ R.fin = true; belNero(() => { belFine(); belVaria(R.B, R.dk); }); } } else if (R.verso < 0){ if (R.s <= 3.4 && !R.lib){ R.lib = true; const B = R.B; B.bel = false; B.lat = R.at.lat; B.lng = R.at.lng; B.h = R.at.h; B.wy = B.wvy = 0; document.documentElement.classList.remove("gtvGru"); boardShown = ""; try{ SND.start(B).catch(() => {}); }catch(e){} hint("In acqua!", 1600); } if (R.s <= 0) belFine(); } } }
 function belFine(){ const R = BEL.gru; if (R){ const F = BEL.f[R.k]; if (F && F.porta) F.porta.userData.apri(0); R.B.bel = false; } if (BEL.G) BEL.G.g.visible = false; if (BEL.car) BEL.car.visible = false; BEL.gru = null; document.documentElement.classList.remove("gtvGru"); boardShown = ""; }
 function belFineIn(){ const { B, H, i, k } = BEL.gru; belFine(); seatMan(null); S.boat = null; radioBoard(false); document.documentElement.classList.remove("gtvBoat", "gtvOar", "gtvDisl"); if (B.g.parent) B.g.parent.remove(B.g); const n = boats.indexOf(B); if (n >= 0) boats.splice(n, 1); B.gone = true; if (S.myKey === "h:" + H.id) S.myKey = null; S.myBoat = null;
-  H.at = null; H.inv = { k, i }; H.fuel = B.fuel ?? H.tank; invSave(); belEntra(k, i ? 5.9 : 6.1, 10.4, 0, 0); hint((H.spec.name || "Barca").replace(" (mio)", "") + ": sull'invaso, al sicuro", 3000); try{ saveGame(); }catch(e){} }
+  H.at = null; H.inv = { k, i }; H.fuel = B.fuel ?? H.tank; H.hp = scafoHp(B); invSave(); belEntra(k, i ? 5.9 : 6.1, 10.4, 0, 0); hint((H.spec.name || "Barca").replace(" (mio)", "") + ": sull'invaso, al sicuro", 3000); try{ saveGame(); }catch(e){} }
 // barche sugli invasi, lift ed eliche sugli scaffali
 function belMagazzino(){ const M = CAS.B, L = INV.hulls.filter(H => H.inv && H.inv.k === (CAS.in ? CAS.k : BEL.gru && BEL.gru.k) && !(BEL.gru && BEL.gru.H === H)), key = L.map(H => H.id + ":" + H.inv.i + ":" + (INV.engs.find(e => e.on === "h:" + H.id) || {}).id).join(); if (!M.gi){ M.gi = belGruFa(M.g); belFermo(M.gi); } M.gi.g.visible = !BEL.gru; if (key !== M.bk){ M.bk = key; M.bar.clear(); M.bs = [];
     L.forEach(H => { try{ const m = boatModel(hullSpec(H)); m.scale.setScalar(BOAT_K); const D = belDim(m); m.traverse(o => { if (o.isSprite) o.visible = false; }); m.rotation.y = -Math.PI / 2; m.position.set(BEL.INV[H.inv.i] - 7.5, .6 - D.y0, -(BEL.VB + .3) - D.x); M.bar.add(m); M.bs.push([BEL.INV[H.inv.i] - D.w - .02, BEL.INV[H.inv.i] + D.w + .02, BEL.VB - D.L / 2, BEL.VB + D.L / 2, -1, .6 + D.h, H, m]); }catch(e){ console.warn("invaso", e); } }); }
@@ -3171,7 +3175,7 @@ function bInfoOpen(){
     const sw = (k, t, s, on) => `<button class="biSw ${on ? "on" : ""}" data-sw="${k}" role="switch" aria-checked="${on}"><span><b>${t}</b><small>${s}</small></span><i></i></button>`;
     const loa = +sp.loa || (/MT 530/.test(B.name || "") ? 5.3 : /Elite 25/.test(sp.model || "") ? 7.6 : 0), dim = loa ? loa.toFixed(2).replace(".", ",") + (+sp.beam ? " × " + (+sp.beam).toFixed(2).replace(".", ",") : "") + " m" : "";
     const eng = [(sp.engBrand || B.engBrand || "").replace(" / Mariner", ""), sp.engModel || ""].filter(Boolean).join(" ");
-    let h = `<div class="biG"><div><h4 class="shH">BARCA</h4>${row("Modello", esc2(sp.model || B.name || "—"))}${dim ? row("Misure", dim) : ""}${row("Scafo", Math.round(scafoKg(B)) + " kg")}${B.gond ? "" : row("Targa", o.noTarga ? "tolta" : targaOf(B))}${row("Velocità massima", "~" + Math.round(vm) + " km/h")}</div>
+    let h = `<div class="biG"><div><h4 class="shH">BARCA</h4>${row("Modello", esc2(sp.model || B.name || "—"))}${dim ? row("Misure", dim) : ""}${row("Scafo", Math.round(scafoKg(B)) + " kg")}${row("Salute dello scafo", Math.ceil(scafoHp(B) / BOAT_HP * 100) + "%")}${B.gond ? "" : row("Targa", o.noTarga ? "tolta" : targaOf(B))}${row("Velocità massima", "~" + Math.round(vm) + " km/h")}</div>
       <div><h4 class="shH">MOTORE</h4>${B.gond ? row("Propulsione", "a remi") : B.noEng ? row("Motore", "nessuno") : row("Motore", esc2(eng || "di serie")) + row("Potenza", Math.round(D.hp) + " CV") + (sn.cyl ? row("Tipo", sn.cyl + " cilindri" + (sn.t ? ", " + sn.t + " tempi" : "")) : "") + row("Peso", Math.round(B.engKg || engKgOf(sp) || 0) ? Math.round(B.engKg || engKgOf(sp)) + " kg" : "—") + row(isDiesel(B) ? "Gasolio" : "Benzina", (B.fuel || 0).toFixed(1).replace(".", ",") + " / " + B.tank + " l")}</div></div>`;
     if (!B.gond) h += `<div class="biG">${sw("luci", "Luci di via", lit ? "accese" : "spente", lit)}${sw("targa", "Targhe", o.noTarga ? "tolte" : "montate", !o.noTarga)}</div>`;
     h += `<h4 class="shH">ACCESSORI</h4>`;
@@ -4881,7 +4885,7 @@ function npcBoatTick(dt, now){
     { const vt = B.cede && Math.abs(B.want) > 70 ? Math.min(B.vt, 2) : B.vt, a = B.cede ? 2.6 : B.moto ? 2.4 : 1; B.v += Math.max(-2.5 * a * dt, Math.min(1.82 * a * dt, vt - B.v)); }
     scarroccia(B, dt); const nx = gmOff(B, B.h, B.v * dt), tip = gmOff(nx, B.h, B.L / 2 * (B.v < 0 ? -1 : 1)), riva = !waterOk(tip);
     const hit = riva || others(B).some(o => boatDistP(o, tip) < .1) || B.nbS.some(s => inRect(s, tip)) || (S.swim && Math.hypot((S.lng - tip.lng) * k.x, (S.lat - tip.lat) * k.y) < 1.2);
-    if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else if (riva && Math.abs(B.v) > .5 && Math.abs(B.v) < BTZ_V && now - (B.rmT || 0) > 700 && urtoRiva(B, B.L / 2 * (B.v < 0 ? -1 : 1))){ B.rmT = now; B.want = 0; B.dec = .45; } else { B.v = 0; B.want = 150; }
+    if (!hit){ B.lat = nx.lat; B.lng = nx.lng; } else if (riva && Math.abs(B.v) > .5 && Math.abs(B.v) < BTZ_M && now - (B.rmT || 0) > 700 && urtoRiva(B, B.L / 2 * (B.v < 0 ? -1 : 1))){ B.rmT = now; B.want = 0; B.dec = .45; } else { B.v = 0; B.want = 150; }
     e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; const vis = Math.hypot(e, n) < Q.brc; B.g.visible = vis; if (!vis) continue; farShow(B, Math.hypot(e, n)); if (B.gond) gondVivo(B, Math.hypot(e, n), t); if (B.moto) motoVivo(B, B.sv = (B.sv || 0) + (B.want / 30 - (B.sv || 0)) * Math.min(1, dt * 5));
     const pl = Math.min(1, Math.max(0, (B.v - 4) / 4));
     B.g.position.set(e, Math.sin(t * 1.1 + B.ph) * .04 + pl * .1, -n);
@@ -5536,7 +5540,7 @@ function copGo(C, tgt, me, dt, now, segue){ const k = gmM(S.lat);
     const ur = copUrto(C, nx, now);
     if (ur && ur !== S.boat && !ur.cop && polVel(C, ur) > 18 && scafoKg(ur) > scafoKg(C)) polAffonda(C, distOf(C, S) < 90 ? "La pattuglia si è schiantata ed è affondata" : "");
     if (ur){ C.v = Math.min(C.v, ur === S.boat ? Math.abs(ur.v || 0) * .9 : .5); if (ur !== S.boat){ C.dev = angDiff(C.h, bearOf(C, ur)) > 0 ? -70 : 70; C.devT = now + 900; } }
-    else if (waterOk(tip)){ C.lat = nx.lat; C.lng = nx.lng; } else if (Math.abs(C.v) > .5 && Math.abs(C.v) < BTZ_V && now - (C.rmT || 0) > 700 && urtoRiva(C, C.L / 2 * (C.v < 0 ? -1 : 1))) C.rmT = now; else { C.v *= .25; C.h = (C.h + (r.want >= 0 ? 25 : -25) + 360) % 360; }
+    else if (waterOk(tip)){ C.lat = nx.lat; C.lng = nx.lng; } else if (Math.abs(C.v) > .5 && Math.abs(C.v) < BTZ_M && now - (C.rmT || 0) > 700 && urtoRiva(C, C.L / 2 * (C.v < 0 ? -1 : 1))) C.rmT = now; else { C.v *= .25; C.h = (C.h + (r.want >= 0 ? 25 : -25) + 360) % 360; }
     // mai uno scafo dentro l'altro: se succede (girando, o arriva un'altra barca) si scosta
     for (const o of copVicini(C, now)){ const b = scafi(C, C, o); if (b.s >= 0) continue; const m = Math.min(-b.s, (3 + (o.dir ? ALI.V : Math.abs(o.v || 0))) * dt), q = { lat: C.lat + b.n * m / k.y, lng: C.lng + b.e * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } }
     // incastrata (o fuori dall'acqua) per 6 s: ricompare in acqua 150-250 m dietro di te
@@ -6403,7 +6407,7 @@ const gunWFlash = new THREE.Sprite(gunFlashMat); gunWFlash.scale.setScalar(.35);
 const TRACER = new THREE.Mesh(new THREE.CylinderGeometry(.012, .012, 1, 5, 1, true).rotateX(Math.PI / 2).translate(0, 0, -.5),
   new THREE.MeshBasicMaterial({ color: 0xffe6a0, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false }));
 TRACER.visible = false; TRACER.frustumCulled = false; scene.add(TRACER);
-const PART_N = 160, PARTS = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), PART_N);
+const PART_N = 260, PARTS = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), PART_N);
 PARTS.setColorAt(0, new THREE.Color()); PARTS.count = 0; PARTS.frustumCulled = false; PARTS.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(PARTS);
 const PART = [];   // { a: ancoraggio lat/lng, p, v, life, t, s, c }
 function gunMats(root){ root.traverse(o => { if (!o.isMesh) return; const m = o.material;
@@ -6556,7 +6560,7 @@ function gunBurst(at, kind, nrm){ const k = gmM(S.lat), A = { lat: S.lat, lng: S
     PART.push({ a: A, p: at.clone(), v, life: (kind === "metallo" ? .25 : .55) + Math.random() * .35, t: 0, s: kind === "metallo" ? .02 : kind === "acqua" ? .06 : .035 + Math.random() * .03, c: new THREE.Color(C[i % C.length]), g: kind === "metallo" ? 6 : 9.8 }); } }
 function gunFxTick(dt){ rocketTick(dt); boomTick(dt); dmgTick(dt); const k = gmM(S.lat), M = new THREE.Matrix4(), q = new THREE.Quaternion();
   let j = 0; for (let i = PART.length - 1; i >= 0; i--){ const P = PART[i]; P.t += dt; if (P.t > P.life){ PART.splice(i, 1); continue; } }
-  for (const P of PART){ P.v.y -= P.g * dt; P.p.addScaledVector(P.v, dt); if (P.p.y < 0){ P.p.y = 0; P.v.set(0, 0, 0); }
+  for (const P of PART){ P.v.y -= P.g * dt; P.p.addScaledVector(P.v, dt); const F = P.f || 0; if (P.p.y < F){ P.p.y = F; P.v.set(0, 0, 0); }
     const ox = (P.a.lng - S.lng) * k.x, oz = -(P.a.lat - S.lat) * k.y, s = P.s * (1 - P.t / P.life * .7);
     M.compose(new THREE.Vector3(P.p.x + ox, P.p.y, P.p.z + oz), q, new THREE.Vector3(s, s, s)); PARTS.setMatrixAt(j, M); PARTS.setColorAt(j, P.c); j++; }
   PARTS.count = j; PARTS.instanceMatrix.needsUpdate = true; if (PARTS.instanceColor) PARTS.instanceColor.needsUpdate = true;
@@ -6892,7 +6896,7 @@ function boatShot(B, eng, dmg, arma){
 }
 /* ogni fotogramma: pistola in prima persona (posa dal fianco ↔ mira, passo, rinculo, carrello, ricarica), effetti, rinculo del mirino */
 function gunTick(dt, now){
-  gunFxTick(dt); cashTick(now); briNight(now); FP.rec = (FP.rec || 0) * Math.exp(-dt * 6);
+  gunFxTick(dt); cashTick(now); briNight(now); cantTick(now); FP.rec = (FP.rec || 0) * Math.exp(-dt * 6);
   handAim(dt);
   // raffica: si tiene premuto lo schermo (fermi per 0,18 s), un secondo dito a destra, X o il tasto del mouse
   GUN.bloom = Math.max(0, GUN.bloom - dt * 1.6);
@@ -8178,7 +8182,7 @@ function liftStep(d){ const B = S.boat; if (!B || !liftOf(B)) return; const h = 
 function trimStep(d){ const B = S.boat; if (!B) return; const t = Math.max(0, Math.min(TRIM_MAX, B.trim + d)); if (t === B.trim) return; B.trim = t; trimShow(); if (navigator.vibrate) try{ navigator.vibrate(8); }catch(e){} }
 /* Bottazzo (bottazzo.js, richiesta di Pietro): sotto i 30 km/h niente più barche piantate nel muro, si rimbalza e si gira secondo il punto toccato. Sopra resta l'urto di prima, coi danni.
    La riva è quella che si vede (contorni di WATER.vec), altrimenti le tessere. */
-const BTZ_V = VMAX, BTZ = { t: 0, S: null, V: null, x: 0, y: 0, n: 0 };
+const BTZ_V = VMAX, BTZ_M = 70 / 3.6, BTZ = { t: 0, S: null, V: null, x: 0, y: 0, n: 0 };
 // lati della riva vicini a p (raggio 14 m), in metri da WATER.vec
 function rivaLati(p){ const V = WATER.vec; if (!V) return null; const x = (p.lng - V.lng) * V.kx, y = (p.lat - V.lat) * V.ky, M = V.M - 1; if (Math.abs(x) > M - 8 || Math.abs(y) > M - 8) return null;
   if (BTZ.V === V && Math.hypot(x - BTZ.x, y - BTZ.y) < 3) return BTZ.S; const L = [], R = 14;
@@ -8195,11 +8199,28 @@ function muroRiva(p, B){ if (libera(p)) return null; const L = rivaLati(B), V = 
 // p dentro un rettangolo girato (palo, pontile, scafo): normale verso la faccia più vicina
 function muroRett(p, lat, lng, h, hl, hw){ const k = gmM(p.lat), e = (p.lng - lng) * k.x, n = (p.lat - lat) * k.y; if (Math.abs(e) + Math.abs(n) > (hl + hw) * 1.5 + 1) return null; const A = assi(h), u = e * A.fe + n * A.fn, w = e * A.se + n * A.sn, a = hl - Math.abs(u), b = hw - Math.abs(w); if (a < 0 || b < 0) return null;
   return a < b ? { n: [A.fe * Math.sign(u || 1), A.fn * Math.sign(u || 1)], d: a } : { n: [A.se * Math.sign(w || 1), A.sn * Math.sign(w || 1)], d: b }; }
-function rimbalzo(B, dt, rate){
+/* Dai 30 ai 70 km/h (richiesta di Pietro): si rimbalza ancora, ma lo scafo perde salute secondo la forza del colpo contro il muro e il bottazzo fa scintille; strisciando solo scintille.
+   `c` = velocità contro il muro in m/s: di punta a 70 km/h ~60% della salute, a 30 ~17%, strisciando quasi niente. Sopra i 70 l'urto è quello vecchio, con lo stesso danno (al massimo 75%). */
+const SCAFO_KO = .3, scafoHp = B => B && B.hp > 0 ? Math.min(BOAT_HP, B.hp) : BOAT_HP;   // SCAFO_KO = salute con cui torna una barca affondata
+const scafoColpo = c => c < 1 ? 0 : Math.min(150, BOAT_HP * .6 * Math.pow(c / BTZ_M, 1.5));
+function scafoDanno(B, c, k = 1){ if (BR.on || B.sink || B.croL) return; const d = scafoColpo(c) * k; if (d < 1) return; const mia = B === S.boat, prima = scafoHp(B); B.hp = Math.max(0, prima - d); if (mia){ scafoShow(true); if (B.hp > 0 && prima > 100 && B.hp <= 100) hint("Scafo al " + Math.ceil(B.hp / 2) + "%: portala in un cantiere", 3000); }
+  if (B.hp > 0) return; const now = performance.now(); if (B.cop){ polAffonda(B, distOf(B, S) < 90 ? "La pattuglia si è schiantata ed è affondata" : ""); return; } B.sink = { t0: now }; B.v = B.vs = B.wz = 0; if (NPC.boats.includes(B)){ if (distOf(B, S) < 90) lootMetti(B); return; }
+  B.thr = 0; if (mia) hint("Scafo distrutto: la barca affonda", 3000); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
+let SCAFO_K = ""; function scafoShow(giu){ const B = S.boat, el = $("#scafo"); if (!el) return; const p = B && !BR.on ? Math.ceil(scafoHp(B) / BOAT_HP * 100) : 100, k = p + (giu ? "g" : ""); if (giu){ el.classList.remove("giu"); void el.offsetWidth; el.classList.add("giu"); } if (k === SCAFO_K) return; SCAFO_K = k; el.classList.toggle("on", p < 100); const i = el.querySelector("i"); i.style.width = p + "%"; i.style.background = p < 26 ? "#ff4d4d" : p < 55 ? "#ffc400" : "#12A361"; el.querySelector("b").textContent = p + "%"; }
+/* cantieri: con la barca ferma lì davanti (a bordo o a terra) lo scafo torna intero in ~6 s, gratis */
+const CANT = { t: 0, on: null }; function cantPunti(){ return [...SHOPS.map(s => [s, 25]), [SELVA.hook, 22], [biaWorld(17, -6), 24], [squLLp(10.5, 2.35), 16]]; }
+function cantTick(now){ if (now - CANT.t < 200) return; const dt = Math.min(.5, (now - CANT.t) / 1000); CANT.t = now; scafoShow(); if (NOST) return; const L = boats.filter(B => B.hp > 0 && B.hp < BOAT_HP && !B.sink && !B.gone && B.lat && Math.abs(B.v || 0) < 1.5 && distOf(B, S) < 90); let on = null;
+  if (L.length) for (const [p, R] of cantPunti()){ if (distOf(p, S) > 130) continue; for (const B of L) if (B === BIA.boat || distOf(p, B) < R){ B.hp = Math.min(BOAT_HP, B.hp + BOAT_HP / 6 * dt); on = B; if (B.hp >= BOAT_HP){ hint("Scafo riparato", 2200); try{ saveGame(); }catch(e){} } } }
+  if (on && CANT.on !== on && on.hp < BOAT_HP) hint("Riparazione in corso: resta fermo", 1800); CANT.on = on; }
+// scintille dal punto toccato: schizzano lungo il muro, nel verso in cui struscia la barca. n = normale [est, nord], A = assi(rotta)
+function scintille(p, n, A, v, quante){ const k = gmM(S.lat), e = (p.lng - S.lng) * k.x, m = (p.lat - S.lat) * k.y; if (Math.hypot(e, m) > 120) return; const ve = A.fe * v, vn = A.fn * v, c = ve * n[0] + vn * n[1], te = (ve - c * n[0]) * .55, tn = (vn - c * n[1]) * .55, C = [0xfff6d8, 0xffd27a, 0xffa53a, 0xff7a1f], O = { lat: S.lat, lng: S.lng };
+  for (let i = 0; i < quante * 1.4 && PART.length < PART_N; i++){ const f = 1 + Math.random() * 3.4, z = (Math.random() - .5) * 5, u = .4 + Math.random() * .9; PART.push({ a: O, f: WL + .02, p: new THREE.Vector3(e + n[0] * .08, WL + .3 + Math.random() * .25, -(m + n[1] * .08)), v: new THREE.Vector3(te * u + n[0] * f - n[1] * z, .8 + Math.random() * 3.6, -(tn * u + n[1] * f + n[0] * z)), life: .28 + Math.random() * .5, t: 0, s: .045 + Math.random() * .05, c: new THREE.Color(C[i % 4]), g: 9.8 }); } }
+function rimbalzo(B, dt, rate){ const n = Math.max(1, Math.min(6, Math.ceil((Math.abs(B.v) + Math.abs(B.vs || 0)) * dt / .22))); for (let i = 0; i < n; i++) rimPasso(B, dt / n, rate); }   // veloci: più passi, così il muro non si salta
+function rimPasso(B, dt, rate){
   const k = gmM(B.lat), la = 12 / k.y, lo = 12 / k.x, vic = o => o !== B && !o.sink && !o.gone && o.placed !== false && o.L && Math.abs(o.lat - B.lat) < la && Math.abs(o.lng - B.lng) < lo, npc = NPC.boats.filter(vic), alt = npc.concat(boats.filter(vic), copAttive().filter(vic), ONG.boats.filter(vic), BR.on ? (BR.near || []).filter(o => o.alive && o.st === "boat" && vic(o)) : []);
   const sl = SLABS.filter(s => (s.climb === "pole" || s.hard) && Math.abs(s.lat - B.lat) * k.y < 8 + s.hl + s.hw && Math.abs(s.lng - B.lng) * k.x < 8 + s.hl + s.hw);
   const A0 = assi(B.h), q0 = { lat: B.lat, lng: B.lng }; B.lat += (A0.fn * B.v + A0.sn * (B.vs || 0)) * dt / k.y; B.lng += (A0.fe * B.v + A0.se * (B.vs || 0)) * dt / k.x;
-  let forte = 0, lato = 0, prua = 0;
+  let forte = 0, lato = 0, prua = 0, pt = null; const v0 = Math.hypot(B.v, B.vs || 0), va = B.v;
   for (let giro = 0; giro < 3; giro++){ const A = assi(B.h); let T = null; const prova = (c, r, o) => { if (c && (!T || c.d > T.d)) T = { ...c, r, o }; };
     for (const [l, w] of GIRO){ const u = l * B.L, z = w * B.Bw / 2, r = [A.fe * u + A.se * z, A.fn * u + A.sn * z], p = { lat: B.lat + r[1] / k.y, lng: B.lng + r[0] / k.x };
       prova(muroRiva(p, B), r); for (const s of sl) prova(muroRett(p, s.lat, s.lng, s.out, s.hl, s.hw), r); for (const o of alt) prova(muroRett(p, o.lat, o.lng, o.h || 0, o.L / 2, o.Bw / 2), r, o); }
@@ -8208,16 +8229,19 @@ function rimbalzo(B, dt, rate){
     const V = WATER.vec, L = rivaLati(B); if (L){ const x = (B.lng - V.lng) * V.kx, y = (B.lat - V.lat) * V.ky; for (const q of L) if (Math.abs(q[0] - x) < B.L && Math.abs(q[1] - y) < B.L && !libera({ lat: V.lat + q[1] / V.ky, lng: V.lng + q[0] / V.kx })) sp(q[0] - x, q[1] - y, 0); }
     for (const s of sl) if (s.hl < 1 && s.hw < 1) sp((s.lng - B.lng) * k.x, (s.lat - B.lat) * k.y, Math.min(s.hl, s.hw) * .6);
     if (!T) break; const o = T.o && npc.includes(T.o) ? T.o : null, ra = o ? [T.r[0] + (B.lng - o.lng) * k.x, T.r[1] + (B.lat - o.lat) * k.y] : null, c = urto(B, T.r, T.n, rate, o, ra, o ? Math.min(4, scafoKg(B) / Math.max(80, scafoKg(o))) : 0);
+    if (v0 >= BTZ_V && (!pt || c > forte)) pt = { p: { lat: B.lat + T.r[1] / k.y, lng: B.lng + T.r[0] / k.x }, n: T.n, A };
     if (c > forte){ forte = c; lato = T.n[0] * A.se + T.n[1] * A.sn; prua = Math.abs(T.n[0] * A.fe + T.n[1] * A.fn); } const m = Math.min(T.d, .05 + (Math.abs(B.v) + Math.abs(B.vs || 0) + 1) * dt); B.lat += T.n[1] * m / k.y; B.lng += T.n[0] * m / k.x; }
   if (muroRiva(B, B) && !muroRiva(q0, B)){ B.lat = q0.lat; B.lng = q0.lng; B.v = B.vs = 0; }   // il centro non finisce mai a terra
-  if (forte > .45){ B.roll = (B.roll || 0) + lato * Math.min(.16, forte * .03); B.pitch = (B.pitch || 0) - prua * Math.min(.07, forte * .013); B.thr *= Math.max(.25, 1 - forte * .14); BTZ.n++; bottoSnd(forte); if (B === S.boat && forte > 1.2 && navigator.vibrate) try{ navigator.vibrate(Math.min(45, 10 + forte * 6)); }catch(e){} } }
+  if (forte > .45){ B.roll = (B.roll || 0) + lato * Math.min(.16, forte * .03); B.pitch = (B.pitch || 0) - prua * Math.min(.07, forte * .013); B.thr *= Math.max(.25, 1 - forte * .14); BTZ.n++; bottoSnd(forte, 1, v0 >= BTZ_V); if (B === S.boat && forte > 1.2 && navigator.vibrate) try{ navigator.vibrate(Math.min(70, 10 + forte * 6)); }catch(e){} }
+  if (pt && !BR.on){ scintille(pt.p, pt.n, pt.A, va, forte > .45 ? 8 + forte * 4 : Math.random() < .5 ? 2 : 0); if (forte > 1){ if (B === S.boat && forte > 5) hurt(Math.min(.45, forte / 32), "barca"); scafoDanno(B, forte); } } }
 // tonfo sordo della gomma + lo sciacquio
-function bottoSnd(f, vol = 1){ const now = performance.now(); if (now - BTZ.t < 160 || !SND.on || !SND.ctx || !SND.noise) return; BTZ.t = now; try{ const out = stepFx(), c = SND.ctx, t = c.currentTime, v = Math.min(1, f / 5) * vol, o = c.createOscillator(), g = c.createGain(), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createGain(); if (!out) return;
+function bottoSnd(f, vol = 1, ferro){ const now = performance.now(); if (now - BTZ.t < 160 || !SND.on || !SND.ctx || !SND.noise) return; BTZ.t = now; try{ const out = stepFx(), c = SND.ctx, t = c.currentTime, v = Math.min(1, f / 5) * vol, o = c.createOscillator(), g = c.createGain(), s = c.createBufferSource(), l = c.createBiquadFilter(), h = c.createGain(); if (!out) return;
   o.frequency.setValueAtTime(105, t); o.frequency.exponentialRampToValueAtTime(42, t + .16); g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(1.5 * v + .2, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + .24); o.connect(g); g.connect(out); o.start(t); o.stop(t + .26);
-  s.buffer = SND.noise; l.type = "lowpass"; l.frequency.value = 520; h.gain.setValueAtTime(.7 * v, t); h.gain.exponentialRampToValueAtTime(.001, t + .3); s.connect(l); l.connect(h); h.connect(out); s.start(t, Math.random(), .32); }catch(e){} }
+  s.buffer = SND.noise; l.type = "lowpass"; l.frequency.value = 520; h.gain.setValueAtTime(.7 * v, t); h.gain.exponentialRampToValueAtTime(.001, t + .3); s.connect(l); l.connect(h); h.connect(out); s.start(t, Math.random(), .32);
+  if (ferro){ const q = c.createBufferSource(), b = c.createBiquadFilter(), w = c.createGain(); q.buffer = SND.noise; b.type = "bandpass"; b.frequency.value = 2600 + Math.random() * 900; b.Q.value = 5; w.gain.setValueAtTime(1.1 * v + .15, t); w.gain.exponentialRampToValueAtTime(.001, t + .22); q.connect(b); b.connect(w); w.connect(out); q.start(t, Math.random(), .24); } }catch(e){} }
 /* le altre barche (NPC, pattuglie): stesso urto, con un punto solo; tornano true se hanno toccato la riva */
-function urtoRiva(C, u){ const A = assi(C.h), r = [A.fe * u, A.fn * u], k = gmM(C.lat), T = muroRiva({ lat: C.lat + r[1] / k.y, lng: C.lng + r[0] / k.x }, C); if (!T) return false; const lo = (Math.sin(C.lat * 1e6) > 0 ? .5 : -.5) * C.Bw / 2;   // mai perfettamente al centro: la prua scivola da una parte
-  const c = urto(C, [r[0] + A.se * lo, r[1] + A.sn * lo], T.n); const m = Math.min(T.d, .2), q = { lat: C.lat + T.n[1] * m / k.y, lng: C.lng + T.n[0] * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } if (c > 1){ const d = distOf(C, S); if (d < 40) bottoSnd(c, 1 - d / 40); } return true; }
+function urtoRiva(C, u){ const A = assi(C.h), r = [A.fe * u, A.fn * u], k = gmM(C.lat), T = muroRiva({ lat: C.lat + r[1] / k.y, lng: C.lng + r[0] / k.x }, C); if (!T) return false; const va = C.v, v0 = Math.abs(C.v), lo = (Math.sin(C.lat * 1e6) > 0 ? .5 : -.5) * C.Bw / 2;   // mai perfettamente al centro: la prua scivola da una parte
+  const c = urto(C, [r[0] + A.se * lo, r[1] + A.sn * lo], T.n), forza = v0 >= BTZ_V; if (forza && c > .45){ const p = { lat: C.lat + r[1] / k.y, lng: C.lng + r[0] / k.x }; scintille(p, T.n, A, va, 6 + c * 3); scafoDanno(C, c, C.cop ? .5 : 1); } const m = Math.min(T.d, .2), q = { lat: C.lat + T.n[1] * m / k.y, lng: C.lng + T.n[0] * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } if (c > 1){ const d = distOf(C, S); if (d < 40) bottoSnd(c, 1 - d / 40, forza); } return true; }
 // scarroccio e giro rimasti dopo un urto
 function scarroccia(C, dt){ if (!C.vs && !C.wz) return; gira(C, dt); if (C.vs){ const q = gmOff(C, C.h + 90, C.vs * dt), z = gmOff(q, C.h + 90, Math.sign(C.vs) * C.Bw / 2); if (waterOk(z)){ C.lat = q.lat; C.lng = q.lng; } else C.vs *= -.4; } }
 function boatDrive(B, dt, ix, iy){
@@ -8262,9 +8286,10 @@ function boatDrive(B, dt, ix, iy){
     if (nb && (B.gond || nb.gond) && !(B.gond && nb.gond) && (sv + Math.abs(nb.v) * .6) * 3.6 > 4) gondCrash(B, nb);   // la gondola è la più fragile: qualsiasi barca la affonda
     else if (nb && (sv + Math.abs(nb.v) * .6) * 3.6 > 18) boatCrash(B, nb, sv + Math.abs(nb.v) * .6);
     else if (!nb && B === S.boat && !B.sink && !MIS.on){ const pc = copAttive().find(o => !o.sink && !o.dead && boatDistP(o, tip) < .3); if (pc && polVel(B, pc) > 18) polUrto(pc, B, performance.now()); }
-    if (B.sink) B.vs = B.wz = 0; else if (sv < BTZ_V) return void (rimbalzo(B, dt, rate), boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd));
+    if (B.sink) B.vs = B.wz = 0; else if (sv < BTZ_M) return void (rimbalzo(B, dt, rate), boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd));
     if (wet(tip) && sides.every(wet) && !hitBoat(tip)){ B.lat = nx.lat; B.lng = nx.lng; }
-    else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } if (B === S.boat) hurt((sv * 3.6 - 12) / 45, "barca"); B.v *= -.15; } }
+    else { if (sv > 3){ hint("Hai urtato! Piano con le manovre"); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} } if (B === S.boat) hurt((sv * 3.6 - 12) / 45, "barca");
+      if (!BR.on){ const A = assi(B.h), T = [tip, ...sides].map(q => [q, muroRiva(q, B)]).find(q => q[1]), c = T ? Math.abs((A.fe * T[1].n[0] + A.fn * T[1].n[1]) * B.v) : sv * .6; scintille(T ? T[0] : tip, T ? T[1].n : [-A.fe, -A.fn], A, B.v, 26 + c); bottoSnd(c, 1, true); scafoDanno(B, c); } B.v *= -.15; } }
   boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd); }
 function boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, JP, jd){
   // assetto: da fermo piatta, in partenza la prua si alza (scalino), planando l'angolo lo decide il trim
@@ -8772,7 +8797,7 @@ function saveGame(){
     v: 4, boats: boats.filter(B => !B.hullId && !B.noSave).map(B => ({ lat: B.lat, lng: B.lng, h: B.h, trim: B.trim, fuel: B.fuel, tank: B.tank })), my: S.myBoat ?? -1, myKey: S.myKey || null, wp: S.wp || null };
   store.set("ln_gtv_save", sv); armSalva();
   // le barche comprate: posizione, benzina e tanica nel magazzino
-  boats.forEach(B => { if (!B.hullId || B.sink) return; const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = { lat: B.lat, lng: B.lng, h: B.h }; H.fuel = B.fuel; H.tank = B.tank; } }); invSave();
+  boats.forEach(B => { if (!B.hullId || B.sink) return; const H = INV.hulls.find(h => h.id === B.hullId); if (H){ H.at = { lat: B.lat, lng: B.lng, h: B.h }; H.fuel = B.fuel; H.tank = B.tank; H.hp = scafoHp(B); } }); invSave();
   const el = $("#saved"); el.classList.add("on"); setTimeout(() => el.classList.remove("on"), 1600);
 }
 function loadGame(){
@@ -9575,4 +9600,4 @@ function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove(
     RG.fillStyle = onlCol(g.id); RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / (f ? 34 : 24), 0, 7); RG.fill(); RG.stroke(); } }
 function onlMappa(){ if (!radar) return; ptMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
-if (window.GTV_DBG) Object.assign(GTV_DBG, { BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
