@@ -29,9 +29,9 @@ const CONFIG = {
     COMMISSIONE_PCT: 10, COMMISSIONE_MIN: 1,   // costo del servizio: si aggiunge al prezzo del professionista e si paga come anticipo
     CONDIZIONI: "Il costo del servizio si paga in anticipo e blocca il professionista. Annullando almeno 24 ore prima viene restituito; dopo, o se il servizio non è possibile per cause del cliente, resta trattenuto. Il prezzo del professionista è una stima: te lo confermiamo prima del servizio e lo paghi direttamente a lui."
   },
-  // Database Supabase "LAGUNA NAV" (separato da San Marco Barche)
-  SUPABASE_URL: "https://lzqedhmiwywrgeypivbt.supabase.co",
-  SUPABASE_KEY: "sb_publishable_7Uw0Kr2j-eutseOfbuIjCw_fUdPwzwv",
+  // Supabase: «LAGUNA NAV» su clickvenice.com, «Venice Game beta» sulla beta (scelto in scatola.js dall'indirizzo)
+  SUPABASE_URL: window.CV_SB.u,
+  SUPABASE_KEY: window.CV_SB.k,
   // Zone controllate di ESEMPIO: posizioni e limiti da verificare con la cartina SiSa / ordinanze del Comune
   ZONE_ESEMPIO: [],   // tolte: erano solo esempi da verificare
   // Ristoranti: "boat" = consegna in barca, "foot" = consegna a piedi con rider
@@ -13996,7 +13996,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=223").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=224").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
