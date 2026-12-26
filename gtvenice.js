@@ -6174,21 +6174,22 @@ const pad = $("#pad"), stick = $("#stick"), knob = $("#stick i");
 const lucch = document.createElement("div"); lucch.id = "lucch"; lucch.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>'; stick.after(lucch);
 const T = { move: null, look: null, pinch: null };
 const P = new Map();
-pad.addEventListener("pointerdown", e => {
-  try{ pad.setPointerCapture(e.pointerId); }catch(_){} P.set(e.pointerId, { x: e.clientX, y: e.clientY, tocco: e.pointerType === "touch" });
+const DITA = "ontouchstart" in window, dito = e => DITA && e.pointerType === "touch";   // sul telefono le dita si seguono con gli eventi touch (sotto), gli eventi pointer restano per mouse e penna
+const giu = e => {
+  P.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (e.pointerType !== "mouse" && e.clientX < innerWidth * .45 && !T.move && !(POS && POSG.lib)){ T.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; stick.style.left = e.clientX + "px"; stick.style.top = e.clientY + "px"; stick.style.display = "block"; knob.style.transform = ""; }
   else if (!T.look){ T.look = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t0: performance.now() };
     if (e.pointerType === "mouse" && e.button === 2 && FP.on && S.gun) GUN.adsOn = true; }
   else if (S.gun && !T.fire && T.look.id !== e.pointerId && e.clientX > innerWidth * .45){ T.fire = { id: e.pointerId }; tapAction(); }   // secondo dito: spara mentre l'altro mira
   if (T.move && T.move.id === e.pointerId){ T.move.x0 = e.clientX; T.move.y0 = e.clientY; T.move.t0 = performance.now(); T.move.far = false; }
-});
-pad.addEventListener("pointermove", e => {
+};
+const muovi = e => {
   const p = P.get(e.pointerId); if (!p) return; p.x = e.clientX; p.y = e.clientY;
   if (T.move && T.move.id === e.pointerId){
     let dx = e.clientX - T.move.x, dy = e.clientY - T.move.y; const d = Math.hypot(dx, dy), R = 42;
     if (d > R){ dx *= R / d; dy *= R / d; }
     knob.style.transform = `translate(${dx}px,${dy}px)`; S.jx = dx / R; S.jy = -dy / R; if (d > 12) T.move.far = true;
-    if (T.move.lk){ const on = Math.hypot(e.clientX - T.move.lk.x, e.clientY - T.move.lk.y) < 32; if (on !== T.move.lock){ T.move.lock = on; lucch.classList.toggle("si", on); if (on && navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(_){} } }
+    if (T.move.lk){ const on = T.move.y - e.clientY > 66 && Math.abs(e.clientX - T.move.x) < 60; if (on !== T.move.lock){ T.move.lock = on; lucch.classList.toggle("si", on); if (on && navigator.vibrate) try{ navigator.vibrate([8, 30, 8]); }catch(_){} } }
   } else if (T.look && T.look.id === e.pointerId){
     const vs = MPV.vista / 100, k = (e.pointerType === "mouse" ? .22 : .32) * vs * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
@@ -6196,21 +6197,22 @@ pad.addEventListener("pointermove", e => {
     else FP.aim = Math.max(-28, Math.min(22, FP.aim - (e.clientY - T.look.y) * .12 * vs * Math.max(.12, FP.fov / 60)));
     T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
-});
+};
 const up = e => { P.delete(e.pointerId); const tap = e.type === "pointerup"; if (T.fire && T.fire.id === e.pointerId) T.fire = null;
   if (T.move && T.move.id === e.pointerId){ const M = T.move; T.move = null; S.jx = S.jy = 0; stick.style.display = "none"; lucch.style.display = "none"; S.fwdT = 0; if (tap && M.lock) S.cruise = { v: 1, rel: true }; if (tap && !M.far && performance.now() - M.t0 < 350) tapAction(e); }
   if (T.look && T.look.id === e.pointerId){ const L = T.look; T.look = null; if (e.pointerType === "mouse" && e.button === 2){ GUN.adsOn = false; return; }
     if (tap && !L.fire && Math.hypot(e.clientX - L.x0, e.clientY - L.y0) < 12 && performance.now() - L.t0 < 350) tapAction(e); } };
-pad.addEventListener("pointerup", up); pad.addEventListener("pointercancel", up); pad.addEventListener("lostpointercapture", up);
-/* levetta incastrata (segnalato da Pietro): se il telefono non manda il «dito alzato» (notifica, gesto di sistema, cambio di app) T.move restava per sempre e non se ne poteva iniziare un'altra.
-   L'elenco vero delle dita sullo schermo è quello degli eventi touch: ogni dito che non c'è più si toglie, al primo tocco nuovo o quando un dito si alza. */
-function ditaVia(id){ up({ pointerId: id, type: "perso" }); }
-function ditaVere(e){ const L = [...e.touches].filter(t => t.target === pad), D = [...P].filter(([, p]) => p.tocco); let n = D.length - L.length;
-  if (n > 0) for (const [id] of D.map(([id, p]) => [id, Math.min(1e9, ...L.map(t => Math.hypot(t.clientX - p.x, t.clientY - p.y)))]).sort((a, b) => b[1] - a[1])) if (n-- > 0) ditaVia(id);   // si tolgono solo le dita in più, partendo dalla più lontana da quelle vere
-  if (e.type === "touchstart" && !T.move && T.look && P.size === 1 && !(POS && POSG.lib)){ const k = T.look, p = P.get(k.id); if (p && p.tocco && k.x0 < innerWidth * .45){ T.look = null; T.move = { id: k.id, x: k.x0, y: k.y0, x0: k.x0, y0: k.y0, t0: k.t0, far: false }; stick.style.left = k.x0 + "px"; stick.style.top = k.y0 + "px"; stick.style.display = "block"; knob.style.transform = ""; } } }
-for (const t of ["touchstart", "touchend", "touchcancel"]) addEventListener(t, ditaVere, { capture: true, passive: true });
-const ditaTutte = () => { for (const id of [...P.keys()]) ditaVia(id); T.move = T.look = T.fire = null; S.jx = S.jy = 0; stick.style.display = lucch.style.display = "none"; };
-addEventListener("blur", ditaTutte); addEventListener("pagehide", ditaTutte); document.addEventListener("visibilitychange", ditaTutte);
+pad.addEventListener("pointerdown", e => { if (dito(e)) return; try{ pad.setPointerCapture(e.pointerId); }catch(_){} giu(e); });
+pad.addEventListener("pointermove", e => { if (!dito(e)) muovi(e); });
+for (const t of ["pointerup", "pointercancel"]) pad.addEventListener(t, e => { if (!dito(e)) up(e); });
+/* Le dita (segnalazioni di Pietro: levetta incastrata, poi levetta che si toglieva mirando o saltando). Un dito c'è finché sta in e.touches, riconosciuto dal suo identificativo:
+   altri tasti, «blur», schermo intero e catture perse non lo tolgono. Se il «dito alzato» non arriva, lo si toglie al primo tocco dopo, ovunque sia. */
+const ditoEv = (t, type) => ({ pointerId: "t" + t.identifier, pointerType: "touch", clientX: t.clientX, clientY: t.clientY, target: pad, button: 0, type });
+const ditoOgni = (ev, type, f) => pad.addEventListener(ev, e => { for (const t of e.changedTouches) if (t.target === pad) f(ditoEv(t, type)); }, { passive: true });
+if (DITA){ ditoOgni("touchstart", "pointerdown", giu); ditoOgni("touchmove", "pointermove", muovi); ditoOgni("touchend", "pointerup", up); ditoOgni("touchcancel", "pointercancel", up);
+  for (const t of ["touchstart", "touchend", "touchcancel"]) addEventListener(t, e => { const V = new Set([...e.touches, ...e.changedTouches].map(t => "t" + t.identifier)); for (const id of [...P.keys()]) if (typeof id === "string" && !V.has(id)) up({ pointerId: id, type: "perso" }); }, { capture: true, passive: true }); }
+const ditaTutte = () => { for (const id of [...P.keys()]) up({ pointerId: id, type: "perso" }); T.move = T.look = T.fire = null; S.jx = S.jy = 0; stick.style.display = lucch.style.display = "none"; };
+addEventListener("pagehide", ditaTutte); document.addEventListener("visibilitychange", () => { if (document.hidden) ditaTutte(); });
 pad.addEventListener("wheel", e => { e.preventDefault(); if (document.documentElement.classList.contains("gtvScope")){ snipeZoom(SNIPE.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12)); return; } S.zoom = Math.max(19.5, Math.min(21.5, S.zoom - e.deltaY * .002)); }, { passive: false });
 pad.addEventListener("contextmenu", e => e.preventDefault());
 
@@ -6296,7 +6298,7 @@ addEventListener("keydown", e => { if (KEYMAP[e.code]){ S.keys[KEYMAP[e.code]] =
   if (e.code === "KeyQ") S.yaw = (S.yaw - 6 + 360) % 360; if (e.code === "KeyE") S.yaw = (S.yaw + 6) % 360;
 });
 addEventListener("keyup", e => { if (KEYMAP[e.code]) S.keys[KEYMAP[e.code]] = 0; if (e.key === "Shift") S.keys.run = 0; });
-addEventListener("blur", () => { S.keys = {}; S.jx = S.jy = 0; runOn(false); });
+addEventListener("blur", () => { S.keys = {}; if (!T.move){ S.jx = S.jy = 0; runOn(false); } });   // col dito sulla levetta si continua a camminare
 
 let hintT = 0;
 function hint(t, ms){ const h = $("#hint"); h.textContent = t; h.style.opacity = 1; clearTimeout(hintT); hintT = setTimeout(() => h.style.opacity = 0, ms || 2500); }
@@ -6628,7 +6630,8 @@ if (EMB && isTropss() && typeof rpc === "function") import("./bug.js?v=1").then(
   const D = (window.SCAT && window.SCAT.D) || {}, s = document.querySelector('script[src*="app.js?v="]'), V = S.boat || S.car; let ponte = null; try{ const k = gmM(S.lat); let bd = 60; for (const p of PONTI.lista || []){ const la = SAL_O.lat + p.m[1] / VD_KY, ln = SAL_O.lng + p.m[0] / VD_KX, d = Math.hypot((la - S.lat) * k.y, (ln - S.lng) * k.x); if (d < bd){ bd = d; ponte = (p.e ? p.e.n : ["ponte con ringhiera", "ponte in mattoni", "ponte in legno"][p.k]) + " a " + Math.round(d) + " m (" + la.toFixed(5) + ", " + ln.toFixed(5) + ")"; } } }catch(e){}
   return Object.assign({}, g, { ver: s ? s.src.split("v=")[1] : null, modo: BR.on ? "battle" : DU ? "duello" : g.on ? "online" : "storia", neg: TAB.neg || null, mezzo: V ? V.name || "" : null, dir: Math.round(S.hdg), vista: Math.round(S.yaw), mira: Math.round(S.tpA ?? 0), quota: +(S.fl || 0).toFixed(2), kmh: S.kmh, notte: !!BRI.night, ponte, schermo: innerWidth + "×" + innerHeight + " @" + devicePixelRatio, classi: document.documentElement.className, tel: D.tel, os: D.os, passi: D.passi, err: D.err, sess: LOG.sess, ora: new Date().toISOString() }); } })).catch(e => console.warn("segnalatore", e));
 if (typeof strOpen === "function"){ const v = () => { $("#bStr").style.display = isTropss() ? "" : "none"; }; v(); $("#bImp").addEventListener("click", v); $("#bStr").addEventListener("click", e => { e.stopPropagation(); if (isTropss()) strOpen(); }); }
-function adminGun(){ if (!model || NOST) return; if (!isTropss() || ON) return void armCarica();   // Online: anche tropss gioca con le sue armi, come tutti GUN.inf = true;
+function adminGun(){ if (!model || NOST) return; if (ON) return;   // Online si parte senza armi (richiesta di Pietro): quelle della Storia restano salvate e non si toccano, perché senza armCarica armSalva non scrive
+  if (!isTropss()) return void armCarica(); GUN.inf = true;
   if (!S.pist) armPistol(pistolMesh()); snipeArm(); armLiv("pistola", 5); armLiv("cecchino", 5); for (const w in ARMI) if (w !== "pistola" && w !== "cecchino"){ const A = ARMI[w]; A.own = true; armLiv(w, 5); A.mag = A.cap; armHand(w); if (!A.hand) setTimeout(() => { armHand(w); wpnVis(); }, 4000); }
   const w = store.get("ln_gtv_wpn", "pistola"); wpnSet(ARMI[w] ? w : "pistola", true); gunHud(); hint("Armi di tropss: colpi infiniti", 2400); }
 /* ---------- cecchino di tropss: fucile a otturatore girevole, colpi infiniti, cannocchiale con zoom regolabile ----------
@@ -7077,11 +7080,11 @@ function step(now){
   if (S.keys.f || S.keys.b || S.keys.l || S.keys.r){ ix = (S.keys.r ? 1 : 0) - (S.keys.l ? 1 : 0); iy = (S.keys.f ? 1 : 0) - (S.keys.b ? 1 : 0); const d = Math.hypot(ix, iy) || 1; ix /= d; iy /= d; }
   if (POS){ const L = posLibera(); if (L !== POSG.lib){ POSG.lib = L; POSG.P = []; POSG.n = -1; document.documentElement.classList.toggle('gtvPos', L); if (L && T.move){ T.move = null; stick.style.display = 'none'; } S.jx = S.jy = 0; } if (L){ ix = iy = 0; S.cruise = null; S.fwdT = 0; } if (now - (POSG.ti || 0) > 2000){ POSG.ti = now; posInfo(); } }
   if (DU){ DU.tick(performance.now()); DUG.p0 = { lat: S.lat, lng: S.lng }; if (DU.fermo){ ix = iy = 0; S.cruise = null; S.fwdT = 0; } }
-  // avanti da solo: tenendo la levetta tutta avanti compare un lucchetto sopra; solo lasciando il dito LÌ SOPRA si continua da soli, finché non si tocca di nuovo la levetta.
+  // avanti da solo: tenendo la levetta tutta avanti compare un lucchetto sopra; solo facendo scivolare il dito fin lì e lasciandolo si continua da soli, finché non si tocca di nuovo la levetta.
   // Prima scattava da solo dopo 0,8 s di camminata e sembrava la levetta incastrata.
   { const M = T.move, held = !!(M || S.keys.f || S.keys.b || S.keys.l || S.keys.r); if (S.cl || ELI.on || !playing || held) S.cruise = null;
     if (S.cruise){ ix = 0; iy = S.cruise.v; } S.fwdT = M && iy > .85 && Math.abs(ix) < .4 ? (S.fwdT || 0) + dt : 0;
-    if (M && !M.lk && S.fwdT > .8 && M.y > 165 && !PON.in && !LOC.sit && !ELI.on){ M.lk = { x: M.x, y: M.y - 125 }; M.lock = false; lucch.classList.remove("si"); lucch.style.left = M.lk.x + "px"; lucch.style.top = M.lk.y + "px"; lucch.style.display = "grid"; }
+    if (M && !M.lk && S.fwdT > .4 && M.y > 115 && !PON.in && !LOC.sit && !ELI.on){ M.lk = { x: M.x, y: M.y - 92 }; M.lock = false; lucch.classList.remove("si"); lucch.style.left = M.lk.x + "px"; lucch.style.top = M.lk.y + "px"; lucch.style.display = "grid"; }
     const on = !!S.cruise; if (on !== S.cruiseOn){ S.cruiseOn = on; $("#cruise").classList.toggle("on", on); } }
   if (VITA.ko || BEL.gru || BEL.can){ ix = iy = 0; S.cruise = null; }
   if (LOC.sit){ if (Math.hypot(ix, iy) < .2) LOC.su = true; else if (LOC.su && !LOC.ord) locAlzati(); ix = iy = 0; S.cruise = null; S.fwdT = 0; }   // seduti a tavola: ci si alza con la levetta
@@ -9399,9 +9402,9 @@ function ptCompare(now){ const P = ON.pt, g = P.giro(), F = PTG.F; if (g < 2 || 
   const T = { 1: 100, 2: 50, 3: 33 }[P.n], N = T - P.posti; if (N < 1) return; let h = P.seme; for (const c of ON.id) h = (h * 31 + c.charCodeAt(0)) >>> 0; let sq = -1; for (let i = 0; i < N && sq < 0; i++){ const s = P.posti + (h + i * 7) % N; if ([0, 1, 2].some(j => P.vivoBot(s * 3 + j)) && ![0, 1, 2].some(j => PTG.B.has(s * 3 + j))) sq = s; }
   if (sq < 0) for (let s = P.posti; s < T && sq < 0; s++) if ([0, 1, 2].some(j => P.vivoBot(s * 3 + j)) && ![0, 1, 2].some(j => PTG.B.has(s * 3 + j))) sq = s; if (sq < 0) return;
   // posto da cui si arriva a te camminando: si allarga a macchia dal tuo punto e la strada è già pronta
-  const Q = ptMacchia(S, 9000); if (!Q){ PTG.sp = now + 2500; return; } let c = null, cq = null; for (let t = 0; t < 40 && !c; t++){ const q = Q.L[Math.floor(Q.L.length * (.35 + .65 * Math.random()))], p = Q.at(q.i, q.j), d = perD(p, S); if (d < 38 || d > 125 || P.fuori(p)) continue; if (Math.abs(angDiff(S.yaw, bearOf(S, p))) < 50 && d < 90 && ptVede(p, S, .9, feetZ() + 1.2)) continue; c = p; cq = q; }
+  const Q = ptMacchia(S, 9000); if (!Q){ PTG.sp = now + 2500; return; } let c = null, cq = null; for (let t = 0; t < 40 && !c; t++){ const q = Q.L[Math.floor(Q.L.length * (.35 + .65 * Math.random()))], p = Q.at(q.i, q.j), d = perD(p, S); if (d < 38 || d > 125 || P.fuori(p) && !(g === 3 && P.raggio() < 150 && P.bordo(P.zona(), p).d < 70)) continue; if (Math.abs(angDiff(S.yaw, bearOf(S, p))) < 50 && d < 90 && ptVede(p, S, .9, feetZ() + 1.2)) continue; c = p; cq = q; }
   if (!c){ PTG.sp = now + 2500; return; } PTG.sp = now + F.ogni * 1000 * (g === 3 ? .42 : 1) * (.7 + Math.random() * .6); const via = []; for (let q = cq.p, i = 1; q; q = q.p, i++) if (i % 2 === 0 || !q.p) via.push(Q.at(q.i, q.j));
-  for (let j = 0; j < P.n; j++){ const b = sq * 3 + j; if (!P.vivoBot(b)) continue; let q = j ? gmOff(c, j * 160, 1.1) : c; if (!landOk(q)) q = c; q.h = bearOf(q, S); const n = ptMetti(b, q, true, null, F.armi[(b + P.seme) % F.armi.length]); if (n){ n.via = via.slice(); n.viaT = now; n.meta = { lat: S.lat, lng: S.lng }; } } }
+  for (let j = 0; j < P.n; j++){ const b = sq * 3 + j; if (!P.vivoBot(b)) continue; let q = j ? gmOff(c, j * 160, 1.1) : c; if (!landOk(q)) q = c; q.h = bearOf(q, S); const n = ptMetti(b, q, true, null, F.armi[(b + P.seme) % F.armi.length]); if (n){ if (P.fuori(q)) n.fuoriT = -40; n.via = via.slice(); n.viaT = now; n.meta = { lat: S.lat, lng: S.lng }; } } }
 function ptMacchia(p0, max){ let p = landOk(p0) ? p0 : null; for (let r = 2; r < 14 && !p; r += 2) for (let a = 0; a < 360 && !p; a += 30){ const q = gmOff(p0, a, r); if (landOk(q)) p = q; } if (!p) return null; const k = gmM(p.lat), at = (i, j) => ({ lat: p.lat + j / k.y, lng: p.lng + i / k.x }), M = new Map(), ok = (i, j) => { const q = i * 4096 + j; let v = M.get(q); if (v === undefined) M.set(q, v = landOk(at(i, j)) ? 1 : 0); return v; }, F = new Set([0]), L = [{ i: 0, j: 0, p: null }]; M.set(0, 1);
   for (let h = 0; h < L.length && L.length < max; h++){ const q = L[h]; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]){ const i = q.i + x, j = q.j + y, c = i * 4096 + j; if (F.has(c) || !ok(i, j) || (x && y && (!ok(q.i + x, q.j) || !ok(q.i, q.j + y)))) continue; F.add(c); L.push({ i, j, p: q }); } } return L.length > 500 ? { L, at } : null; }
 // si vede da a (alto ya) a b (alto yb)?
@@ -9433,20 +9436,22 @@ function onlScritta(T, N){ const k = gmM(S.lat); ONV.set((N.lng - S.lng) * k.x, 
 function ptMuro(Z){ if (PTG.muro){ scene.remove(PTG.muro); PTG.muro.geometry.dispose(); PTG.muro.material.dispose(); PTG.muro = null; } if (!Z || !Z.length) return; const O = { lat: Z[0][1], lng: Z[0][0] }, k = gmM(O.lat), v = [], c = [], ix = [], n = Z.length;
   for (let i = 0; i <= n; i++){ const p = Z[i % n], e = (p[0] - O.lng) * k.x, m = (p[1] - O.lat) * k.y; for (const [y, a] of [[-1, .62], [14, .42], [75, 0]]){ v.push(e, y, -m); c.push(.5, .3, .95, a); } if (i < n) for (const j of [0, 1]){ const a = i * 3 + j; ix.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); } }
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(v, 3)); g.setAttribute("color", new THREE.Float32BufferAttribute(c, 4)); g.setIndex(ix); const m = PTG.muro = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false })); m.frustumCulled = false; m.renderOrder = 5; m.userData.O = O; scene.add(m); }
-const ptProssima = () => ON.pt.giro() === 2 ? ON.pt.zona(3) : null;
+const ptProssima = () => { const g = ON.pt.giro(); return g === 2 ? ZONA3() : g === 3 ? ON.pt.arrivo() : null; }, ZONA3 = () => ON.pt.zona(3);   // giallo: il sestiere, poi il punto d'arrivo
 function ptRadar(s, k, cy, sy){ const P = ON.pt; if (!P.via) return; const Z = P.zona(), via = R => R.forEach(([x, y], i) => { const e = (x - S.lng) * k.x, n = (y - S.lat) * k.y, u = ((e * cy - n * sy) / RR + 1) / 2 * s, v = (1 - (e * sy + n * cy) / RR) / 2 * s; i ? RG.lineTo(u, v) : RG.moveTo(u, v); });
-  RG.save(); if (Z){ RG.beginPath(); RG.rect(0, 0, s, s); if (Z.length){ via(Z); RG.closePath(); } RG.fillStyle = "rgba(107,53,201,.5)"; RG.fill("evenodd"); } const Q = ptProssima(); if (Q){ RG.beginPath(); via(Q); RG.closePath(); RG.strokeStyle = "#ffd866"; RG.lineWidth = s / 55; RG.stroke(); } RG.restore(); }
-function ptMappa(){ const P = ON.pt; if (!radar || !P.via) return; const g = P.giro(), an = Z => Z.concat([Z[0]]), Z = P.zona(), Q = ptProssima(), F = [], cor = [[11.8, 45], [13, 45], [13, 45.8], [11.8, 45.8], [11.8, 45]]; if (radar.getSource && radar.getSource("pt") && PTG.mG === g) return;
+  RG.save(); if (Z){ RG.beginPath(); RG.rect(0, 0, s, s); if (Z.length){ via(Z); RG.closePath(); } RG.fillStyle = "rgba(107,53,201,.5)"; RG.fill("evenodd"); } const Q = ptProssima(); if (Q){ RG.beginPath(); via(Q); RG.closePath(); RG.strokeStyle = "#ffd866"; RG.lineWidth = s / 55; RG.stroke(); }
+  if (P.giro() === 3){ const c = P.finale().c, e = (c[0] - S.lng) * k.x, n = (c[1] - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; if (rOut(u, v)){ [u, v] = rClamp(u, v); RG.beginPath(); RG.arc((u + 1) / 2 * s, (1 - v) / 2 * s, s / 26, 0, 7); RG.fillStyle = "#ffd866"; RG.fill(); RG.strokeStyle = "#1a1206"; RG.lineWidth = s / 80; RG.stroke(); } }   // punto d'arrivo lontano: pallino giallo sul bordo
+  RG.restore(); }
+function ptMappa(){ const P = ON.pt; if (!radar || !P.via) return; const g = P.giro(), an = Z => Z.concat([Z[0]]), Z = P.zona(), Q = ptProssima(), F = [], cor = [[11.8, 45], [13, 45], [13, 45.8], [11.8, 45.8], [11.8, 45]]; const pg = g + "/" + (g === 3 ? Math.floor(P.passo() / 3) : 0); if (radar.getSource && radar.getSource("pt") && PTG.mG === pg) return;
   if (Z){ F.push({ type: "Feature", properties: { t: "f" }, geometry: { type: "Polygon", coordinates: Z.length ? [cor, an(Z)] : [cor] } }); if (Z.length) F.push({ type: "Feature", properties: { t: "z" }, geometry: { type: "LineString", coordinates: an(Z) } }); } if (Q) F.push({ type: "Feature", properties: { t: "s" }, geometry: { type: "LineString", coordinates: an(Q) } });
-  const D = { type: "FeatureCollection", features: F }; try{ const R = radar.getSource("pt"); if (R) R.setData(D); else { if (!radar.isStyleLoaded()) return; radar.addSource("pt", { type: "geojson", data: D }); radar.addLayer({ id: "pt-f", type: "fill", source: "pt", filter: ["==", ["get", "t"], "f"], paint: { "fill-color": "#6b35c9", "fill-opacity": .42 } }); radar.addLayer({ id: "pt-l", type: "line", source: "pt", filter: ["!=", ["get", "t"], "f"], paint: { "line-color": ["match", ["get", "t"], "s", "#ffd866", "#c9b2ff"], "line-width": ["match", ["get", "t"], "s", 4, 2] } }); } PTG.mG = g; }catch(e){} }
+  const D = { type: "FeatureCollection", features: F }; try{ const R = radar.getSource("pt"); if (R) R.setData(D); else { if (!radar.isStyleLoaded()) return; radar.addSource("pt", { type: "geojson", data: D }); radar.addLayer({ id: "pt-f", type: "fill", source: "pt", filter: ["==", ["get", "t"], "f"], paint: { "fill-color": "#6b35c9", "fill-opacity": .42 } }); radar.addLayer({ id: "pt-l", type: "line", source: "pt", filter: ["!=", ["get", "t"], "f"], paint: { "line-color": ["match", ["get", "t"], "s", "#ffd866", "#c9b2ff"], "line-width": ["match", ["get", "t"], "s", 4, 2] } }); } PTG.mG = pg; }catch(e){} }
 /* ---- eliminato: niente ospedale; se la squadra gioca ancora si guarda un compagno ---- */
 function ptFuori(){ if (PTG.out) return; PTG.out = true; const P = ON.pt; P.vivo = false; ON.presto(); if (TAB.in) try{ RAP.reato = false; tabExit(); }catch(e){} if (MIS.on) try{ misFail("sei stato eliminato"); }catch(e){} if (S.car){ S.car.v = 0; try{ carExit(); }catch(e){} } if (S.boat){ try{ SND.stop(); }catch(e){} S.boat.v = S.boat.thr = 0; seatMan(null); S.boat = null; try{ radioBoard(false); }catch(e){} document.documentElement.classList.remove("gtvBoat", "gtvOar", "gtvDisl"); } $("#shop").style.display = "none"; P.controlla(); }
 function ptGuarda(){ const P = ON.pt; let o = null; for (const i of P.squadra){ const q = ON.P.get(i), v = P.veri.get(i); if (q && v && v.vivo && !q.ko && q.qui && performance.now() - q.last < 7000){ o = q; break; } } P.guarda(o ? o.nm : ""); if (!o || P.fine) return; const w = o.vis || o.qui; S.lat = w.lat; S.lng = w.lng; S.fl = Math.max(0, w.h || 0); S.y = S.vy = S.v = 0; S.swim = false; S.cl = null; S.hdg = w.d || 0; S.yaw = (S.yaw + angDiff(S.yaw, w.w ?? S.hdg) * .06 + 360) % 360; man.visible = false; }
 /* ---- a ogni fotogramma ---- */
 function ptTick(dt, now){ const P = ON.pt; if (!P.via) return; const g = P.giro(), t = P.adesso(), me = S.boat || S; if (!PTG.F || now - PTG.fT > 3000){ PTG.fT = now; PTG.F = P.forza(); }
-  const fuori = !PTG.out && P.fuori(me); if (!PTG.out && !P.fine && !VITA.ko && g > 1 && !PON.trip){ PTG.int = g > 2 && ptRiparo() ? PTG.int + dt : 0; if (PTG.int > 18 && !PTG.iA){ PTG.iA = 1; hint("La tempesta sta entrando: esci!", 4000); } if (PTG.int < 1) PTG.iA = 0;   // ultimo round: al chiuso si resta al massimo mezzo minuto
+  const fuori = !PTG.out && P.fuori(me); if (!PTG.out && !P.fine && !VITA.ko && g > 1 && !PON.trip){ PTG.int = g > 2 && P.raggio() < 150 && ptRiparo() ? PTG.int + dt : 0; if (PTG.int > 18 && !PTG.iA){ PTG.iA = 1; hint("La tempesta sta entrando: esci!", 4000); } if (PTG.int < 1) PTG.iA = 0;   // quando la zona è ormai piccola al chiuso si resta al massimo mezzo minuto
     if (fuori || PTG.int > 30){ VITA.hp -= P.dps(t) * dt; VITA.t = now; vitaShow(); if (VITA.hp <= 0){ VITA.hp = 0; PTG.da = 0; vitaKo(); } } }
-  if (PTG.giro !== g){ PTG.giro = g; ptMuro(P.zona()); PTG.mG = -1; RLAST = null; } if (PTG.muro){ const O = PTG.muro.userData.O, k = gmM(S.lat); PTG.muro.position.set((O.lng - S.lng) * k.x, 0, -(O.lat - S.lat) * k.y); PTG.muro.visible = !TAB.in; }
+  const gp = g + "/" + (g === 3 ? P.passo() : 0); if (PTG.giro !== gp){ PTG.giro = gp; ptMuro(P.zona()); if (big && g === 3) ptMappa(); RLAST = null; } if (PTG.muro){ const O = PTG.muro.userData.O, k = gmM(S.lat); PTG.muro.position.set((O.lng - S.lng) * k.x, 0, -(O.lat - S.lat) * k.y); PTG.muro.visible = !TAB.in; }
   if (PTG.out) ptGuarda(); if (!P.fine) ptGente(dt, now);
   if (now - PTG.tH > 250){ PTG.tH = now; const Z = P.zona(); P.schermo({ fuori, metri: fuori && Z.length ? P.bordo(Z, me).d : 0, compagni: [...P.squadra].map(i => { const v = P.veri.get(i), o = ON.P.get(i), q = o && (o.vis || o.qui); return { nm: v.nm, col: ptCol(i), vivo: v.vivo && !(o && o.ko), hp: o ? o.hp : 100, d: q ? distOf(S, q) : null }; }) }); }
   if (now - PTG.t > 1000){ PTG.t = now; ptCompare(now); P.controlla(); } }

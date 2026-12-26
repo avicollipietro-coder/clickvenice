@@ -705,3 +705,10 @@
 - `strumenti/orari/dati.py` riscrive i file partendo dagli export SQL di Supabase.
 - Confronto con le funzioni originali: 138 richieste a sei orari diversi, uguali tranne la posizione di tre pontili nell'elenco (ora media dei soli imbarcaderi, senza le fermate dei bus).
 - ATTENZIONE: al 26/12/2026 clickvenice.com (`unclick-v589`) scarica ancora tutte le canzoni della radio (`radioDownload`): finché non ci va la beta, dopo lo sblocco il traffico di Supabase finisce di nuovo.
+
+## Levetta con le dita vere e ultimo round che si stringe (8.74; vale al posto di quanto scritto in «Levetta (8.72)» e su `F3` in «Online: partita a squadre»)
+- Sul telefono (`DITA`) il pad segue le dita con gli eventi touch (`ditoEv`, `ditoOgni`): un dito c'è finché sta in `e.touches`, riconosciuto dal suo identificativo. Altri tasti, `blur`, `lostpointercapture` e `pointercancel` NON tolgono la levetta (era il difetto della 8.72: spariva mirando o saltando). Un dito perso si toglie al primo tocco dopo. Gli eventi pointer restano per mouse e penna. Prove: `has_touch=True`, altrimenti si prova il ramo sbagliato.
+- Lucchetto dopo 0,4 s, a 92 px: basta far scivolare il dito in avanti oltre 66 px e lasciare.
+- Online, ultimo round (`partita.js`, richiesta di Pietro): la tempesta non è mai ovunque. A 7:00 tutto il sestiere, da 8:30 (`FS`) si stringe piano verso un punto a caso (`PT.finale()`, `PUNTI` all'aperto dalle tessere, uguale per tutti col seme) in 7-12 minuti, al massimo ~2,8 m/s, fino a un cerchio di 20 m che resta. `PT.zona(3)` = sestiere tagliato dal cerchio, rifatto ogni secondo (`PT.passo`); punto d'arrivo giallo su radar e mappa. Al chiuso il mezzo minuto vale solo con raggio < 150 m.
+- Online si parte SENZA armi, anche tropss: `adminGun` esce, `armCarica` non parte e quindi `armSalva` non scrive (`ARM_OK` falso). Le armi della Storia restano salvate; quelle prese o comprate nella partita finiscono con lei.
+- Nella 8.71 un commento aveva mangiato `GUN.inf = true` (colpi infiniti di tropss nella Storia): rimesso.
