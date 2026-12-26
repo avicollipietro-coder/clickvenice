@@ -1248,15 +1248,21 @@ function taxiTick(dt, now){
 }
 /* ---------- scontri tra barche: sopra ~18 km/h la barca più leggera affonda; chi ha la più pesante può rubarle i soldi (5-200 schei) ---------- */
 /* gondola contro una barca a motore: affonda sempre la gondola (più fragile di tutte, dopo le patanelle che arriveranno: `B.patanella` la salverà) */
+/* affondando una barca più piccola (richiesta di Pietro) si perde velocità secondo il peso: contro una quasi uguale ~25%, contro una molto più leggera pochi punti; e la visuale trema, di più se è pesante e si va forte */
+const SHK = { t0: -1e9, a: 0 };
+function trema(a){ const now = performance.now(); if (now - SHK.t0 < 200 && SHK.a > a) return; SHK.t0 = now; SHK.a = Math.min(1, a); }
+function affondaUrto(B, o){ if (!B || B !== S.boat) return; const kb = Math.max(1, scafoKg(B) || 1), ko = Math.max(1, scafoKg(o) || 1), q = Math.min(.5, ko / (kb + ko)); trema((.45 + q) * (.55 + Math.min(1, Math.abs(B.v) / 20) * .6)); B.v *= 1 - q * .55; }
+// scossa della telecamera: gradi di rotta e inclinazione, si spegne in mezzo secondo
+function tremaCam(o, now){ const t = (now - SHK.t0) / 1000; if (t < 0 || t > .55) return o; const a = SHK.a * Math.pow(1 - t / .55, 2); return Object.assign({}, o, { bearing: o.bearing + (Math.sin(t * 71) + Math.sin(t * 113 + 1) * .6) * a * 1.5, pitch: Math.max(0, o.pitch - (1 + Math.sin(t * 89 + 2)) * a * .9) }); }
 function gondCrash(B, o){ const now = performance.now();
-  if (o.gond && !B.patanella){ if (o.sink) return; o.sink = { t0: now }; o.v = 0; lootMetti(o); hint("Hai affondato la gondola!", 2600); }
+  if (o.gond && !B.patanella){ if (o.sink) return; affondaUrto(B, o); o.sink = { t0: now }; o.v = 0; lootMetti(o); hint("Hai affondato la gondola!", 2600); }
   else if (B.gond){ if (B.sink) return; B.sink = { t0: now }; hint("Una barca ha affondato la tua gondola!", 3200); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
   if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
 function boatCrash(B, o, rel){
   // vince lo scafo più pesante (il motore non conta); stesso peso = nessuno affonda
   const kp = Math.round(scafoKg(B)), ko = Math.round(scafoKg(o)), amt = lootAmount();
   if (kp === ko){ hint("Scafi dello stesso peso (" + kp + " kg): nessuno affonda", 2600); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} return; }
-  if (ko < kp){ o.sink = { t0: performance.now() }; o.v = 0; lootMetti(o);
+  if (ko < kp){ affondaUrto(B, o); o.sink = { t0: performance.now() }; o.v = 0; lootMetti(o);
     hint(isPol(o) ? "Hai affondato la polizia! Prendi soldi e arma" : "Hai affondato la loro barca! Avvicinati e ruba i soldi", 3200); }
   else { const lost = -addSchei(-amt) || 0; B.sink = { t0: performance.now() };
     hint("Il tuo scafo è più leggero (" + kp + " kg contro " + ko + ") e affonda! " + (lost ? "Ti hanno rubato " + lost + " schei" : "Per fortuna non avevi soldi"), 3800); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
@@ -1268,8 +1274,8 @@ function schianto(B, o, app){ if (!o || B !== S.boat || BR.on || o.on || B.sink 
   const kb = Math.round(scafoKg(B)), ko = Math.round(scafoKg(o));
   if (NPC.boats.includes(o)){ if (!!B.gond !== !!o.gond) gondCrash(B, o); else if (kb !== ko) boatCrash(B, o, app); }
   else if (o.cop){ if (!MIS.on && kb !== ko) polUrto(o, B, performance.now()); }
-  else if (boats.includes(o) && !B.gond && (o.gond || ko < kb) && !o.hullId && !o.mis){ o.sink = { t0: performance.now() }; o.v = 0; o.thr = 0; hint("L'hai affondata!", 1800); if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
-  if (o.sink && !B.sink) B.v *= .88; return !!(B.sink || o.sink); }
+  else if (boats.includes(o) && !B.gond && (o.gond || ko < kb) && !o.hullId && !o.mis){ affondaUrto(B, o); o.sink = { t0: performance.now() }; o.v = 0; o.thr = 0; hint("L'hai affondata!", 1800); if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
+  return !!(B.sink || o.sink); }
 // barche affondate: vanno giù e spariscono il doppio più in fretta di prima (richiesta di Pietro): SINK_V moltiplica il tempo dall'affondamento
 const SINK_V = 2;
 function lootTick(){
@@ -4502,15 +4508,17 @@ const PER = { on: false, pool: { turista: [], veneziano: [], maranza: [] }, G: [
 const PER_V = { turista: .75, veneziano: 1.4, maranza: 1.05, corsa: 3.1 };
 // monumenti davanti ai quali i turisti si fermano
 const MONUM = [[45.4346, 12.3392], [45.4337, 12.3397], [45.4380, 12.3359], [45.4317, 12.3289], [45.4308, 12.3347], [45.4412, 12.3226], [45.4408, 12.3213], [45.4351, 12.3497], [45.4348, 12.3595], [45.4369, 12.3266], [45.4393, 12.3419], [45.4293, 12.3431], [45.4424, 12.3299]].map(([lat, lng]) => ({ lat, lng }));
-const perMax = () => Q.l ? Math.max(0, Q.ped - Math.ceil(Q.ped / 3)) : 10;
+// nella Storia tre volte tante (richiesta di Pietro): 30, su Android 24/18/12 secondo il livello; in Battle Royale come prima
+const PER_K = window.CV_ON ? 1 : 3, perMax = () => PER_K * (Q.l ? Math.max(0, Q.ped - Math.ceil(Q.ped / 3)) : 10);
 const perD = (a, b) => { const k = gmM(S.lat); return Math.hypot((a.lat - b.lat) * k.y, (a.lng - b.lng) * k.x); };
 function perMix(){ const v = (la, ln, r) => perD(S, { lat: la, lng: ln }) < r;
   if (v(45.4339, 12.3386, 330) || v(45.4380, 12.3359, 230)) return [.7, .3, 0];                              // San Marco, Rialto
   if (v(45.4382, 12.3187, 330) || v(45.4410, 12.3215, 300)) return [.4, .2, .4];                             // Piazzale Roma, stazione
   if (S.lng > 12.3445 || (S.lat > 45.4412 && S.lng > 12.3235 && S.lng < 12.3445)) return [.25, .55, .2];   // Castello, Sant'Elena, Cannaregio
   return [.4, .3, .3]; }
-function perTarget(N, mar){ const f = perMix(); let m = mar && N * f[2] >= 1.5 ? (N * f[2] >= 3.5 ? 4 : 3) : 0; if (m > N) m = 0; let t = Math.round(N * f[0]); if (t === 1) t = 2; t = Math.min(t, N - m); if (t === 1) t = 0; return { turista: t, veneziano: N - m - t, maranza: m }; }
+function perTarget(N, mar){ const f = perMix(); let m = mar && N * f[2] >= 1.5 ? (N * f[2] >= 3.5 ? 4 * Math.max(1, Math.min(PER_K, Math.round(N * f[2] / 4))) : 3) : 0; if (m > N) m = 0; let t = Math.round(N * f[0]); if (t === 1) t = 2; t = Math.min(t, N - m); if (t === 1) t = 0; return { turista: t, veneziano: N - m - t, maranza: m }; }
 function personeBuild(){ const lite = Q.l ? 1 : 0, R = { turista: ["guida", "", "", "trolley", "", "", "", ""], veneziano: ["", "spesa", "carrello", "lavoro", "", "", "lavoro"], maranza: ["", "", "", ""] };
+  for (const tipo in R) if (PER_K > 1){ const A = R[tipo]; R[tipo] = A.concat(A.map(x => x === "guida" ? "" : x), A); }
   for (const tipo in R) R[tipo].slice(0, R[tipo].length - (lite && tipo !== "maranza" ? 2 : 0)).forEach((ruolo, i) => { const p = personaMake(tipo, i + 1, ruolo), root = new THREE.Group(); root.add(p.body); root.scale.setScalar(MAN_K); root.visible = false; scene.add(root);
     const n = { kind: "ped", tipo, ruolo, i: NPC.peds.length, root, body: p.body, mixer: p.mixer, acts: p.acts, p, w: {}, st: "walk", t: 0, hp: 100, lat: 0, lng: 0, hdg: 0, v: 0, y: 0, alive: true, placed: false, upd: 0, g: null }; NPC.peds.push(n); PER.pool[tipo].push(n); });
   PER.on = true; }
@@ -4543,7 +4551,7 @@ function perDirector(){
   const cnt = t => act.filter(n => n.tipo === t).length, T = perTarget(N, cnt("maranza") > 0 || (perMix()[2] > 0 && !!perCovo(performance.now()))), free = N - tot;
   // la zona è cambiata: un gruppo di troppo se ne va solo quando non lo vedi
   for (const t in T) if (cnt(t) > T[t] + 1){ const G = PER.G.find(G => G.tipo === t && G.n.every(n => !n.root.visible || perD(n, S) > Q.npc * .8)); if (G){ perDrop(G); return; } }
-  if (T.maranza && !cnt("maranza")){ if (free >= T.maranza){ if (!perSpawn("maranza", T.maranza)) PER.covo = null; return; } }   // senza posto per un gruppo intero (o senza campi) niente maranza
+  const gm = Math.min(4, T.maranza); if (T.maranza && T.maranza - cnt("maranza") >= Math.max(3, gm)){ if (free >= gm && (!cnt("maranza") || perCovo(performance.now()))){ if (!perSpawn("maranza", gm)) PER.covo = null; else if (PER_K > 1) PER.covo = null; return; } }   // senza posto per un gruppo intero (o senza campi) niente maranza
   let x = T.turista - cnt("turista"); if (x >= 2 && free >= 2){ let k = Math.min(4, x, free); if (x - k === 1 && k > 2) k--; if (perSpawn("turista", k)) return; }
   x = T.veneziano - cnt("veneziano"); if (x >= 1 && free >= 1) perSpawn("veneziano", x >= 2 && free >= 2 && Math.random() < .45 ? 2 : 1); }
 // un passo verso un punto: aggira muri e acqua, rallenta arrivando
@@ -4849,20 +4857,22 @@ function wlTick(now){
 // forziere: schei (regole `tes_base` e `tes_spec` di Strumenti tropss, ± metà a sorte fissa) e, nei posti speciali, anche colpi
 function bauApri(w, now){ const b = bauSet(), n = Math.max(5, Math.round((w.sp ? casReg("tes_spec", 120) : casReg("tes_base", 20)) * (.6 + .8 * w.r) / 5) * 5); w.ap = now; w.back = Infinity; b.k.push(bauK(w)); store.set("ln_gtv_bau", b); addSchei(n); if (w.sp) setTimeout(munPrendi, 1400); if (navigator.vibrate) try{ navigator.vibrate([20, 40, 30]); }catch(e){} }
 /* ---------- Monete da 2 schei nelle calli e sui tetti (richiesta di Pietro) ----------
-   Posti sempre uguali scelti dalla posizione, nelle stesse celle delle armi: file di 3-6 lungo i muri delle calli e monete lungo i tetti di alcune case. Si prendono passandoci sopra.
+   Posti sempre uguali scelti dalla posizione, nelle stesse celle delle armi: sparse nelle calli e nei campi, sulle tegole di alcune case e, più rade e grandi, in laguna (`monMare`: si prendono in barca o a nuoto). Si prendono passandoci sopra.
    Una cella torna piena `mon_min` minuti dopo la prima moneta presa (`MON.g`: cella → [monete prese, quando], salvato: ricaricare il gioco non le fa tornare). Un solo disegno, la rotazione è nello shader. */
-const MON = { cells: new Map(), g: store.get("ln_gtv_mon", null) || {}, O: null, vis: [], T: 0, m: null, u: { value: 0 }, sT: 0, max: 260 };
+const MON = { wn: 0, cells: new Map(), g: store.get("ln_gtv_mon", null) || {}, O: null, vis: [], T: 0, m: null, u: { value: 0 }, sT: 0, max: 300 };
 function monCell(ci, cj){ const out = [], O = { lat: 45.4 + (cj + .5) * WL_C / WL_K.y, lng: 12.2 + (ci + .5) * WL_C / WL_K.x }, R = i => wlRnd(ci, cj, 2000 + i);
   const ok = p => landOk(p) && !bldFind(p) && !slabAt(p).length && !bldBlock(p, 0, bits(p)) && !out.some(w => distOf(w, p) < 1.2);
-  // calli: file parallele al muro
-  let file = 0; for (let i = 0; i < 26 && file < 3; i++){ const p = { lat: O.lat + (R(i) - .5) * WL_C / WL_K.y, lng: O.lng + (R(i + 40) - .5) * WL_C / WL_K.x }; if (!ok(p)) continue; const e = bldEdge(p, 3); if (!e) continue;
-    const n = 3 + Math.floor(R(i + 80) * 4), h = e.nb + 90, L = [p]; for (const v of [1, -1]) for (let j = 1; j < n && L.length < n; j++){ const q = gmOff(p, h, v * j * 1.8); if (!ok(q)) break; L.push(q); }
-    if (L.length < 3) continue; file++; for (const q of L) out.push({ lat: q.lat, lng: q.lng, y: 0 }); }
-  // tetti: una casa su tre, monete lungo il lato più lungo
+  // calli e campi: sparse, a più di 3 m l'una dall'altra (si va a zig zag)
+  for (let i = 0; i < 70 && out.length < 12; i++){ const p = { lat: O.lat + (R(i) - .5) * WL_C / WL_K.y, lng: O.lng + (R(i + 100) - .5) * WL_C / WL_K.x }; if (out.some(w => distOf(w, p) < 3.2) || !ok(p)) continue; out.push({ lat: p.lat, lng: p.lng, y: 0 }); }
+  // tetti: una casa su tre, 3-5 monete sparse sulle tegole
   const T = []; for (const b of BLD.list){ bldGab(b); if (b.exc || b.h > 24) continue; const w = b.bb[2] - b.bb[0], d = b.bb[3] - b.bb[1], at = (x, y) => ({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }), cx = (b.bb[0] + b.bb[2]) / 2, cy = (b.bb[1] + b.bb[3]) / 2, c = at(cx, cy);
     if (w * d < 40 || Math.abs(c.lat - O.lat) * WL_K.y > WL_C / 2 || Math.abs(c.lng - O.lng) * WL_K.x > WL_C / 2) continue; const r = wlRnd(Math.round(c.lat * 2e4), Math.round(c.lng * 2e4), 77); if (r < .34) T.push([r, b, at, cx, cy, w, d]); }
-  T.sort((a, b) => a[0] - b[0]); for (const [, b, at, cx, cy, w, d] of T.slice(0, 5)) for (let j = -2; j <= 2; j++){ const l = Math.min(1.8, Math.max(w, d) / 6) * j, p = w > d ? at(cx + l, cy) : at(cx, cy + l); if (bldFind(p) === b) out.push({ lat: p.lat, lng: p.lng, y: bldTop(b, p) }); }
+  T.sort((a, b) => a[0] - b[0]); for (const [rr, b, at, , , w, d] of T.slice(0, 5)){ const n = 3 + Math.floor(rr * 8), z = Math.floor(rr * 1e6), L = []; for (let j = 0; j < 24 && L.length < n; j++){ const p = at(b.bb[0] + w * wlRnd(z, j, 1), b.bb[1] + d * wlRnd(z, j, 2)); if (bldFind(p) !== b || bldEdge(p, .7) || L.some(q => distOf(q, p) < 1.9)) continue; L.push(p); out.push({ lat: p.lat, lng: p.lng, y: bldTop(b, p) }); } }
   return out; }
+// laguna e canali larghi: poche monete grandi a pelo d'acqua, da prendere in barca o a nuoto (celle di `MON_W` m; almeno 9 m d'acqua tutto attorno)
+const MON_W = 80, monAcqua = p => { const b = bits(p); return b === null ? null : !!(b & 1) && !(b & 4) && !onPier(p); };
+function monMare(ci, cj){ const out = []; for (let i = 0; i < 9 && out.length < 3; i++){ const p = { lat: 45.2 + (cj + wlRnd(ci, cj, 3000 + i)) * MON_W / WL_K.y, lng: 12.1 + (ci + wlRnd(ci, cj, 3050 + i)) * MON_W / WL_K.x }; if (out.some(w => distOf(w, p) < 14) || monAcqua(p) === false) continue;
+    let ok = true; for (let a = 0; ok && a < 360; a += 45) ok = monAcqua(gmOff(p, a, 9)) !== false; if (ok) out.push({ lat: p.lat, lng: p.lng, y: 0, w: 1 }); } return out; }
 function monMesh(){ const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#f3b81f"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#b57708"; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 49, 0, 7); x.stroke(); x.fillStyle = "#fff0a8"; x.beginPath(); x.arc(64, 64, 43, 0, 7); x.fill(); x.fillStyle = "#9a6204"; x.font = "900 76px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("2", 64, 69);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const g = new THREE.CylinderGeometry(.21, .21, .05, 20).rotateY(Math.PI / 2).rotateX(Math.PI / 2), M = map => { const m = new THREE.MeshLambertMaterial({ color: map ? 0xffffff : 0xe0a015, map: map || null, emissive: map ? 0x4a3200 : 0x5a3a00 });
     m.onBeforeCompile = q => { q.uniforms.uMon = MON.u; q.vertexShader = "uniform float uMon;\n" + q.vertexShader.replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nfloat mA = uMon * 2.4 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3; mat2 mR = mat2(cos(mA), -sin(mA), sin(mA), cos(mA)); objectNormal.xz = mR * objectNormal.xz;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.xz = mR * transformed.xz; transformed.y += sin(mA) * .05;"); }; return m; };
@@ -4873,14 +4883,18 @@ function monTick(now){ if (NOST || !playing) return; const inn = wlIn(); if (!MO
     // una cella nuova per giro, solo dove edifici e tessere sono pronti
     if (!CRO.on && !inn && !BLD.riT && bldReady(S)) fuori: for (let r = 0; r <= 1; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++){ if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const key = (ci + i) + "," + (cj + j); if (MON.cells.has(key)) continue;
       const q = { lat: 45.4 + (cj + j + .5) * WL_C / WL_K.y, lng: 12.2 + (ci + i + .5) * WL_C / WL_K.x }; if (Math.abs(q.lat - BLD.O.lat) * BLD.k.y > 90 || Math.abs(q.lng - BLD.O.lng) * BLD.k.x > 90 || bits(q) === null) continue; MON.cells.set(key, monCell(ci + i, cj + j)); break fuori; }
+    // laguna: dove le tessere mancano (laguna aperta) vale solo se manca anche quella sotto di te
+    const wi = Math.floor((S.lng - 12.1) * WL_K.x / MON_W), wj = Math.floor((S.lat - 45.2) * WL_K.y / MON_W), wk = (i, j) => "w" + (wi + i) + "," + (wj + j);
+    if (!CRO.on && !inn && now - (MON.wT || 0) > 600) mare: for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++){ const key = wk(i, j); if (MON.cells.has(key)) continue; const an = [0, 1].flatMap(a => [0, 1].map(b => bits({ lat: 45.2 + (wj + j + a) * MON_W / WL_K.y, lng: 12.1 + (wi + i + b) * MON_W / WL_K.x })));
+      if (an.includes(null) && !(S.boat && bits(S) === null)) continue; MON.cells.set(key, monMare(wi + i, wj + j)); if (++MON.wn > 5){ MON.wn = 0; break mare; } }
     MON.O = { lat: S.lat, lng: S.lng, k }; const D = Q.bld < 200 ? 50 : 75, t = monOra(), L = [];
-    if (!inn) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++){ const key = (ci + i) + "," + (cj + j), C = MON.cells.get(key); if (!C) continue; let G = MON.g[key]; if (G && t - G[1] > monCasa()){ delete MON.g[key]; G = null; }
-      C.forEach((w, n) => { if (G && G[0].includes(n)) return; const d = Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y); if (d < D) L.push([d, w, key, n]); }); }
-    L.sort((a, b) => a[0] - b[0]); MON.vis = L.slice(0, MON.max); const A = M.instanceMatrix.array; A.fill(0); MON.vis.forEach(([, w], i) => { const o = i * 16; A[o] = A[o + 5] = A[o + 10] = A[o + 15] = 1; A[o + 12] = (w.lng - S.lng) * k.x; A[o + 13] = w.y + .5; A[o + 14] = -(w.lat - S.lat) * k.y; }); M.count = MON.vis.length; M.instanceMatrix.needsUpdate = true;
+    if (!inn) for (let a = 0; a < 2; a++) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++){ const key = a ? wk(i, j) : (ci + i) + "," + (cj + j), C = MON.cells.get(key); if (!C || !C.length) continue; let G = MON.g[key]; if (G && t - G[1] > monCasa()){ delete MON.g[key]; G = null; }
+      C.forEach((w, n) => { if (G && G[0].includes(n)) return; if (a && monAcqua(w) === false) return; const d = Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y); if (d < (a ? 150 : D)) L.push([d, w, key, n]); }); }
+    L.sort((a, b) => a[0] - b[0]); MON.vis = L.slice(0, MON.max); const A = M.instanceMatrix.array; A.fill(0); MON.vis.forEach(([, w], i) => { const o = i * 16; A[o] = A[o + 5] = A[o + 10] = w.w ? 2.2 : 1; A[o + 15] = 1; A[o + 12] = (w.lng - S.lng) * k.x; A[o + 13] = w.w ? .5 : w.y + .5; A[o + 14] = -(w.lat - S.lat) * k.y; }); M.count = MON.vis.length; M.instanceMatrix.needsUpdate = true;
     if (MON.sT && now > MON.sT){ MON.sT = 0; for (const q in MON.g) if (t - MON.g[q][1] > monCasa()) delete MON.g[q]; store.set("ln_gtv_mon", MON.g); } }
   M.visible = !inn && M.count > 0; if (!MON.O) return; M.position.set((MON.O.lng - S.lng) * k.x, 0, -(MON.O.lat - S.lat) * k.y);
-  if (inn || CRO.on || S.boat || S.pass || S.swim || VITA.ko) return; const base = S.fl + (S.y || 0) * MAN_K, R = S.car && !S.car.bici ? 1.7 : 1.05; let n = 0;
-  MON.vis.forEach((v, i) => { const w = v[1]; if (v[4] || Math.abs(base - w.y) > 1.5 || Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y) > R) return; v[4] = true; n++; const G = MON.g[v[2]] || (MON.g[v[2]] = [[], monOra()]); G[0].push(v[3]); M.instanceMatrix.array.fill(0, i * 16, i * 16 + 16); M.instanceMatrix.needsUpdate = true; });
+  if (inn || CRO.on || S.pass || VITA.ko) return; const mare = !!S.boat || S.swim, base = S.fl + (S.y || 0) * MAN_K, R = S.car && !S.car.bici ? 1.7 : 1.05; let n = 0;
+  MON.vis.forEach((v, i) => { const w = v[1]; if (v[4] || !!w.w !== mare || (S.boat ? boatDistP(S.boat, w) > 1.1 : (!mare && Math.abs(base - w.y) > 1.5) || Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y) > (mare ? 1.5 : R))) return; v[4] = true; n++; const G = MON.g[v[2]] || (MON.g[v[2]] = [[], monOra()]); G[0].push(v[3]); M.instanceMatrix.array.fill(0, i * 16, i * 16 + 16); M.instanceMatrix.needsUpdate = true; });
   if (n){ addSchei(n * casReg("mon_val", 2)); MON.sT = MON.sT || now + 3000; } }
 // prende l'arma toccando il tasto
 function wlTake(){ const w = WLOOT.near; if (!w) return false; w.back = performance.now() + WL_BACK; WLOOT.near = null;
@@ -4898,7 +4912,14 @@ function takeGun(){ if (wlTake()) return; const G = NPC.gunDrop; if (!G || !NPC.
 /* barche NPC: girano da sole dove c'è acqua (sonde davanti a ventaglio), rallentano in curva, evitano rive, bricole e altre barche */
 function npcBoatsBuild(){ NPC.boats = []; if (/[?&]nonpc=1/.test(location.search)) return; (NPC.preBoats || []).forEach((m, i) => { if (!m) return;
   const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); g.visible = false; WGRP.add(g);
-  NPC.boats.push({ spec: (NPC.defs || (NPC.defs = npcBoatDefs()))[i], g, m, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 4, cruise: 3.5 + (i % 4) * 1.6, ph: i * 2.1, placed: false, dec: 0, want: 0, npc: true }); }); }
+  NPC.boats.push({ spec: (NPC.defs || (NPC.defs = npcBoatDefs()))[i], g, m, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 4, cruise: 3.5 + (i % 4) * 1.6, ph: i * 2.1, placed: false, dec: 0, want: 0, npc: true }); });
+  // nella Storia il triplo (richiesta di Pietro): copie che usano le stesse forme (niente memoria in più), leggere da lontano; `x` = giro della copia, i livelli Android bassi ne mettono meno
+  if (window.CV_ON) return; for (const B of NPC.boats.slice()){ const geo = lodGeo(B.m, Q.l ? undefined : .1), lon = q => { if (!geo) return; q.far = new THREE.Mesh(geo, FAR_M); q.far.scale.setScalar(BOAT_K); q.far.visible = false; if (!Q.l) q.farR = 110; q.g.add(q.far); };
+    for (let x = 1; x < 3; x++){ const m = npcCopia(B.m), g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g); const N = Object.assign({}, B, { g, m, ph: B.ph + x * 1.3, cruise: B.cruise * (x > 1 ? .85 : 1.12), x }); lon(N); NPC.boats.push(N); } lon(B); } }
+// copia di un modello di barca: `clone` di three.js passa userData da JSON (lento, e perde i riferimenti a motore e pilota), quindi si toglie prima e si rimette
+function npcCopia(m){ const A = [], U = []; m.traverse(o => { A.push(o); U.push(o.userData); o.userData = {}; }); const c = m.clone(true); A.forEach((o, i) => { o.userData = U[i]; }); let i = 0; const C = []; c.traverse(o => { C.push(o); o.userData = U[i++]; });
+  const e = A.indexOf(U[0].eng); c.userData = Object.assign({}, U[0], { eng: e >= 0 ? C[e] : null }); return c; }
+const npcGiri = () => Q.l > 2 ? 0 : Q.l > 1 ? 1 : 2;
 // zona di casa di una barca NPC (spec.zona): il punto più vicino e quanto è lontano
 function npcZona(B, da){ const Z = B.spec && B.spec.zona; if (!Z) return null; const k = gmM(S.lat); let b = null; for (const [lat, lng] of Z.p){ const d = Math.hypot((lat - da.lat) * k.y, (lng - da.lng) * k.x); if (!b || d < b.d) b = { lat, lng, d }; } b.R = Z.R; return b; }
 function npcBoatSpawn(B){
@@ -4919,7 +4940,9 @@ function npcBoatTick(dt, now){
   const others = B => { if (!B.nbL || now - B.nbT > 500){ B.nbT = now + Math.random() * 100; const la = 60 / k.y, lo = 60 / k.x, near = o => o !== B && Math.abs(o.lat - B.lat) < la && Math.abs(o.lng - B.lng) < lo;
       B.nbL = boats.filter(near).concat(NPC.boats.filter(near), copAttive().filter(near)); B.nbS = SLABS.filter(s => (s.climb === "pole" || s.hard) && Math.abs(s.lat - B.lat) * k.y < 40 + s.hl + s.hw && Math.abs(s.lng - B.lng) * k.x < 40 + s.hl + s.hw); }
     return B.nbL.filter(o => o.placed !== false); };
+  const giri = npcGiri();
   for (const B of NPC.boats){
+    if (B.x > giri && !B.sink && !B.dead && !B.resc){ if (!B.placed) continue; if (npcNascosto(B)){ B.placed = false; B.g.visible = false; continue; } }
     if (!B.placed){ if (now - (B.tryT || 0) > 2000){ B.tryT = now; npcBoatSpawn(B); } continue; }
     let e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y;
     if (B.isFar && (B.dead || B.sink)) farShow(B, 0);
@@ -4991,7 +5014,7 @@ function bldScan(){ const t0 = performance.now();
   if (list.length) casBld(list, grid, O, k, R);
   bldFloors(list, grid);
   if (list.length || !BLD.O){ BLD.O = O; BLD.k = k; BLD.list = list; BLD.grid = grid; }
-  BLD.ria = window.RIA_VIA ? !!RIA.fatto + 2 * !!SMB.fatto : 0; BLD.t = performance.now(); slowNote("gioco:bldScan", BLD.t - t0);
+  BLD.ria = window.RIA_VIA ? !!RIA.fatto + 2 * !!SMB.fatto : 0; BLD.sig = zoneSig(); BLD.t = performance.now(); slowNote("gioco:bldScan", BLD.t - t0);
 }
 /* piani veri degli edifici (case con gli STILI_CASE): l'altezza della mappa (render_height di OpenMapTiles) viene da height o da
    building:levels × 3,66 m (5 m se non c'è niente). Livelli → piani da 3,2 m; height esplicita → si tiene; niente dati → 3-4 piani
@@ -5037,9 +5060,18 @@ function bldEdge(p, rmax, only){ if (!bldReady(p)) return null; const [x, y] = b
    balconi in pietra con balaustri sul fronte, cornicione, camino veneziano. 3 disegni in tutto: muri, tetti, dettagli.
    Esclusi: zone 3D di Naviga (`salAll()`), Cantiere Selva e casa (`GTVH`). Gli edifici nascosti dalla visuale (`OCC`) spariscono anche qui. */
 const CASE = { O: null, walls: null, roofs: null, dets: null, rng: [], key: "", tex: null, t: 0 };
+/* zone che rifanno solo alcuni edifici del loro riquadro (ponti grandi, Casinò, stazione, imbarcaderi, caserme): perde la facciata solo chi è rifatto davvero, cioè contiene un punto nascosto
+   della zona (`hide`) o sta sotto il ponte. Prima la perdevano tutti quelli del riquadro (all'Accademia ~30 case non si vedevano) */
+const ZPARZ = /^(accademia|calatrava|scalzi|casino|stazione|actv_|pol|mil)/, ZPONTE = /^(accademia|calatrava|scalzi)/;
+function zonaRifa(z, lng, lat, R, dentro){ const st = SAL.site && SAL.site[z.id]; if (/^actv_/.test(z.id)) return false;   // le cabine le riconosce actvCab
+  if (ZPONTE.test(z.id)) return !!(st && (st.shapes || []).some(g => pip(g.coordinates, lng, lat))); if (!st || !st.hide) return dentro;
+  return !!R && st.hide.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y)); }
+// quante di quelle zone vicine sono già costruite: se cambia, gli edifici si rileggono
+function zoneSig(){ let n = 0; try{ for (const z of salAll()) if (/^(casino|stazione|pol|mil)/.test(z.id) && z.box && Math.abs((z.box[1] + z.box[3]) / 2 - S.lat) < .003 && Math.abs((z.box[0] + z.box[2]) / 2 - S.lng) < .004 && SAL.site && SAL.site[z.id] && SAL.site[z.id].hide) n++; }catch(e){} return n; }
 function caseExcluded(cx, cy, R){   // centro in metri da BLD.O
   const lng = BLD.O.lng + cx / BLD.k.x, lat = BLD.O.lat + cy / BLD.k.y;
-  try{ if (typeof salAll === "function") for (const z of salAll()){ if (z.casa){ if (z.fp && pip([z.fp], lng, lat)) return true; if (R && z.casa.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y))) return true; continue; } const b = z.box; if (b && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3]) return true; } }catch(e){}
+  try{ if (typeof salAll === "function") for (const z of salAll()){ if (z.casa){ if (z.fp && pip([z.fp], lng, lat)) return true; if (R && z.casa.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y))) return true; continue; } const b = z.box, dentro = b && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3]; if (ZPARZ.test(z.id)){ if (b && lng > b[0] - .001 && lng < b[2] + .001 && lat > b[1] - .001 && lat < b[3] + .001 && zonaRifa(z, lng, lat, R, dentro)) return true; continue; } if (dentro) return true; }
+    if (R && typeof actvCab === "function" && SAL_O && actvCab(R[0].map(q => salEN(SAL_O, BLD.O.lng + q[0] / BLD.k.x, BLD.O.lat + q[1] / BLD.k.y))) >= 0) return true; }catch(e){}
   for (const k in GTVH){ const L = GTVH[k]; if (!L) continue; for (const gj of L){ const R = gj.coordinates && gj.coordinates[0]; if (R && pip([R], lng, lat)) return true; } }
   return false;
 }
@@ -5066,6 +5098,11 @@ function caseBuild(){ CASE.job = null; for (const _ of caseGen()); }
 // a pezzi: qualche millisecondo per fotogramma, intanto restano le case di prima. `BLD` può cambiare nel frattempo: si rimette quello di partenza mentre si lavora
 function caseStep(ms){ const J = CASE.job, keep = { O: BLD.O, k: BLD.k, list: BLD.list, grid: BLD.grid, t: BLD.t }, t0 = performance.now(); Object.assign(BLD, J.B);
   try{ while (performance.now() - t0 < ms) if (J.it.next().done){ CASE.job = null; break; } }catch(e){ CASE.job = null; CASE.bldT = J.B.t; console.warn("case", e); }finally{ Object.assign(BLD, keep); } }
+/* pianta intera e parti dello stesso palazzo (chiese, Accademia, San Vidal…) hanno muri nello stesso punto: i disegni si mischiavano a macchie. La più alta sta fuori di 5 cm per ogni pianta che copre */
+function caseStrato(b){ if (b.sov !== undefined) return b.sov; const ib = BLD.list.indexOf(b), r = b.R[0], S0 = new Set(); let A = 0; for (let i = 0, j = r.length - 1; i < r.length; j = i++) A += r[j][0] * r[i][1] - r[i][0] * r[j][1]; const g = A > 0 ? 1 : -1;
+  for (let i = 1; i < r.length; i++){ const [ax, ay] = r[i - 1], [bx, by] = r[i], L = Math.hypot(bx - ax, by - ay); if (L < 1) continue; const x = (ax + bx) / 2 - (by - ay) / L * .4 * g, y = (ay + by) / 2 + (bx - ax) / L * .4 * g;
+    for (const j of BLD.grid.get(Math.floor(x / BG) + "," + Math.floor(y / BG)) || []){ const o = BLD.list[j]; if (j === ib || S0.has(j) || o.h > b.h || (o.h === b.h && j > ib) || !pip(o.R, x, y)) continue; S0.add(j); } }
+  return b.sov = Math.min(5, S0.size); }
 function* caseGen(){
   if (!BLD.O || !BLD.list.length) return; const t0 = performance.now();
   if (!CASE.tex){ const A = caseAtlante(), t = new THREE.CanvasTexture(A.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; CASE.tex = t; CASE.A = A;
@@ -5106,17 +5143,17 @@ function* caseGen(){
     const w0 = P.length / 3, rr0 = RP.length / 3, d0i = DP.length / 3, H = b.h, fl = Math.max(1, b.fl || Math.round(H / CASA_FL)), fh = H / fl;
     const R = caseRnd(BLD.O.lat + cy / BLD.k.y, BLD.O.lng + cx / BLD.k.x);
     // lati: lunghezza, direzione, normale verso fuori, acqua davanti
-    const E = [], far = Math.hypot(cx, cy) > Q.det;   // lontano (Android): niente balconi, cornicioni, camini e altane
+    const FU = .06 + .05 * caseStrato(b), E = [], far = Math.hypot(cx, cy) > Q.det;   // lontano (Android): niente balconi, cornicioni, camini e altane
     // i muri stanno 6 cm fuori dalla pianta: sugli spigoli si allungano (x0, x1) fino a incontrarsi, e i lati corti si fanno anche loro (prima restava una fessura aperta)
     for (let ri = 0; ri < b.R.length; ri++){ const ring = []; for (const q of b.R[ri]) if (!ring.length || Math.hypot(q[0] - ring[ring.length - 1][0], q[1] - ring[ring.length - 1][1]) > .03) ring.push(q);
       while (ring.length > 1 && Math.hypot(ring[0][0] - ring[ring.length - 1][0], ring[0][1] - ring[ring.length - 1][1]) <= .03) ring.pop(); if (ring.length < 3) continue; const n = ring.length; ring.push(ring[0]);
       let Ar = 0; for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) Ar += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
       const outRight = ri === 0 ? Ar > 0 : Ar < 0;
       const lun = i => { const a = ring[(i + n) % n], c = ring[(i + n) % n + 1], l = Math.hypot(c[0] - a[0], c[1] - a[1]); return [(c[0] - a[0]) / l, (c[1] - a[1]) / l]; };
-      const spig = i => { const p = lun(i - 1), q = lun(i % n), cr = (p[0] * q[1] - p[1] * q[0]) * (outRight ? 1 : -1), co = p[0] * q[0] + p[1] * q[1]; return cr <= 0 ? 0 : Math.min(.25, .06 * cr / Math.max(.05, 1 + co)); };   // angolo in fuori: 6 cm × tangente di metà angolo
+      const spig = i => { const p = lun(i - 1), q = lun(i % n), cr = (p[0] * q[1] - p[1] * q[0]) * (outRight ? 1 : -1), co = p[0] * q[0] + p[1] * q[1]; return cr <= 0 ? 0 : Math.min(.25, FU * cr / Math.max(.05, 1 + co)); };   // angolo in fuori: 6 cm × tangente di metà angolo
       for (let i = 0; i < n; i++){ const [ax, ay] = ring[i], [bx, by] = ring[i + 1], L = Math.hypot(bx - ax, by - ay);
         let nx = (by - ay) / L, ny = -(bx - ax) / L; if (!outRight){ nx = -nx; ny = -ny; }
-        const o = .06; let Ax = ax + nx * o, Ay = ay + ny * o, Bx = bx + nx * o, By = by + ny * o; if (!outRight){ [Ax, Bx] = [Bx, Ax]; [Ay, By] = [By, Ay]; }
+        const o = FU; let Ax = ax + nx * o, Ay = ay + ny * o, Bx = bx + nx * o, By = by + ny * o; if (!outRight){ [Ax, Bx] = [Bx, Ax]; [Ay, By] = [By, Ay]; }
         const e = { Ax, Ay, Bx, By, L, nx, ny, tx: (Bx - Ax) / L, ty: (By - Ay) / L, wet: false, wid: 0, inner: ri > 0, x0: spig(outRight ? i : i + 1), x1: spig(outRight ? i + 1 : i) };
         if (L >= 2 && ri === 0){ let w = 0; for (const t of [.25, .5, .75]) if (caseWet(Ax + (Bx - Ax) * t + nx * 2, Ay + (By - Ay) * t + ny * 2)) w++;
           if (w >= 2){ e.wet = true; const mx = (Ax + Bx) / 2, my = (Ay + By) / 2; let d = 2; while (d < 60 && caseWet(mx + nx * (d + 2), my + ny * (d + 2))) d += 2; e.wid = d; } }
@@ -5531,7 +5568,7 @@ function copFuori(C, dt, now){ if (!C.sink && !C.dead) return false; const k = g
 function polVel(A, B){ const a = A.h * Math.PI / 180, b = B.h * Math.PI / 180; return Math.hypot((A.v || 0) * Math.sin(a) - (B.v || 0) * Math.sin(b), (A.v || 0) * Math.cos(a) - (B.v || 0) * Math.cos(b)) * 3.6; }
 function polAffonda(C, chi){ if (C.sink) return; C.sink = { t0: performance.now() }; C.v = 0; lootMetti(C); if (chi) hint(chi, 3000); }
 function polUrto(C, B, now){ if (now - (C.urtoT || 0) < 1300 || B.sink || C.sink) return false; C.urtoT = now; const kb = scafoKg(B), kc = scafoKg(C), rel = polVel(C, B); if (navigator.vibrate) try{ navigator.vibrate(70); }catch(e){}
-  if (rel > 18 && kb > kc){ ricOffesaUrto(C); polAffonda(C, "Hai affondato la polizia! Prendi soldi e arma"); B.v *= .7; return true; }
+  if (rel > 18 && kb > kc){ ricOffesaUrto(C); polAffonda(C, "Hai affondato la polizia! Prendi soldi e arma"); affondaUrto(B, C); return true; }
   if (kb > kc || !(Math.abs(B.v) > 2 || rel > 18)) { B.v *= .8; return false; }
   if (!(B.hp > 0)) B.hp = BOAT_HP; B.hp = rel > 18 && kb < kc ? 0 : Math.max(0, B.hp - 40); B.v *= .55; try{ hurt(.12); }catch(e){}
   if (B.hp > 0){ hint("Ti speronano! Scafo al " + Math.round(B.hp / BOAT_HP * 100) + "%", 1600); return false; }
@@ -5684,8 +5721,8 @@ function gondModelVecchia(men){
 const GOND_SPEC = { name: "Gondola", bbCat: "Gondola", oar: true };
 function gondNpcBuild(){
   if (/[?&]nonpc=1/.test(location.search)) return;
-  for (let i = 0; i < 10; i++){ const m = gondModel(1, i % 2 ? "rosso" : "damasco"); if (!m) return; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
-    NPC.boats.push({ spec: GOND_SPEC, g, m, L: 10.8 * BOAT_K, Bw: 1.4 * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 1.5, cruise: 1.2 + (i % 4) * .2, ph: i * 1.7, placed: false, dec: 0, want: 0, npc: true, gond: true }); }
+  for (let i = 0; i < (window.CV_ON ? 10 : 30); i++){ const m = gondModel(1, i % 2 ? "rosso" : "damasco"); if (!m) return; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
+    NPC.boats.push({ spec: GOND_SPEC, g, m, L: 10.8 * BOAT_K, Bw: 1.4 * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 1.5, cruise: 1.2 + (i % 4) * .2, ph: i * 1.7, placed: false, dec: 0, want: 0, npc: true, gond: true, x: Math.floor(i / 10) }); }
 }
 // 5 gondole ormeggiate di fianco al pontile di bordo della darsena, lato laguna
 function gondDarsena(){
@@ -6242,7 +6279,7 @@ setInterval(() => { if (styled) tilesBuild();
   // case e altezze attorno: a piedi ogni 40 m, in barca ogni 60 m e al massimo ogni 1,2 s (prima in barca non si rileggevano e le case nuove non comparivano)
   const bD = S.boat ? 60 : 40;
   if (DU){ if (styled && !BLD.list.length && bits(DU.F) !== null) bldScan(); }   // duello: gli stessi edifici, letti una volta sola attorno al centro del campo, a ogni livello di qualità
-  else if (styled && (!S.boat || performance.now() - BLD.t > 1200) && (!BLD.O || (window.RIA_VIA && BLD.ria !== !!RIA.fatto + 2 * !!SMB.fatto) || Math.abs((S.lat - BLD.O.lat) * 111320) > bD || Math.abs((S.lng - BLD.O.lng) * BLD.k.x) > bD || (!BLD.list.length && performance.now() - BLD.t > 3000) || (BLD.riT && performance.now() > BLD.riT))) bldScan();
+  else if (styled && (!S.boat || performance.now() - BLD.t > 1200) && (!BLD.O || (window.RIA_VIA && BLD.ria !== !!RIA.fatto + 2 * !!SMB.fatto) || Math.abs((S.lat - BLD.O.lat) * 111320) > bD || Math.abs((S.lng - BLD.O.lng) * BLD.k.x) > bD || (!BLD.list.length && performance.now() - BLD.t > 3000) || (BLD.riT && performance.now() > BLD.riT) || (performance.now() - (BLD.sT || 0) > 1500 && (BLD.sT = performance.now(), zoneSig() !== BLD.sig)))) bldScan();
   if (S.moored && !CRANE.built && !NOST) craneBuild();
   if (S.placed && (typeof BRIC !== "undefined") && BRIC.length && BRI.g && (BRI.n !== BRIC.length || BRI.na !== (window.ARS_BRIC || []).length || Math.abs((S.lat - BRI.lat) * 111320) > 40 || Math.abs((S.lng - BRI.lng) * 78000) > 40)){ const t0 = performance.now(); briRefresh(); slowNote("gioco:bricole", performance.now() - t0); } if (!S.placed && bits(S) !== null && (!BR.on || BR.ready)){ S.placed = true; if (!walkable(S) && !BR.on && !CRO.on) unstick(); }
   if (S.placed && !DOCK_A) DOCK_A = { lat: S.lat, lng: S.lng };
@@ -7120,7 +7157,7 @@ function footCam(R, th, tpA){
   const y = (H / 2 + off - f * Math.tan(tp)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
   return o;
 }
-function camSet(o, now){
+function camSet(o, now){ o = tremaCam(o, now);
   const tr = map.transform;
   try{ window.GTV_UP = !SKY.on && (FP.on || (S.camE || 0) > 3 || CRO.on || ELI.on || MIC.in || TAB.in || CAS.in || (PON.in && !PON.trip) || !!(S.boat && S.boat.croY > 3));
     // in quota serve l'inclinazione vera (85°): con gli 80° di Naviga la telecamera finiva al doppio dell'altezza e il personaggio spariva. A terra resta com'è
@@ -9285,3 +9322,4 @@ function onlMappa(){ if (!radar) return; ptMappa(); ptDotMappa(); const viv = ne
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
 if (window.GTV_DBG) Object.assign(GTV_DBG, { perD, ptMacchia, ptStrade, ptFilo, ptFuga, landOk, botOk, ptPunti, ptGente, ptCompare, ptLascia, saltoTick, jump, MIR, MIRINI, mirPrendi, mirGira, mirUpd, aimToggle, fpEsci, tpAimDir, mirPunto, gunTrace, gunScreenRay, TP, curW, wpnSet, wlCell, SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { MON, monTick, monCell });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { SHK, trema, affondaUrto, schianto, boatCrash, scafoKg, PER, perMax, NPC, monMare });
