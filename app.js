@@ -9402,6 +9402,8 @@ const REG_DEF = [{ t: "Polizia: limite di velocità in barca", s: "Più ti avvic
   { t: "Tesori e armeria", s: "Schei nei forzieri per strada (ognuno varia un po') e prezzi dell'armeria dell'Arsenale.", r: [
     { k: "tes_base", n: "Forziere nei posti comuni", u: "schei", d: 20, min: 0, max: 500, p: 5 },
     { k: "tes_spec", n: "Forziere nei posti speciali", u: "schei", d: 120, min: 0, max: 5000, p: 10 },
+    { k: "mon_val", n: "Moneta nelle calli e sui tetti", u: "schei", d: 2, min: 1, max: 50, p: 1 },
+    { k: "mon_min", n: "Le monete tornano dopo", u: "min", d: 10, min: 1, max: 1440, p: 5 },
     { k: "armi_prezzi", n: "Prezzi dell'armeria", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Banche e gioiellerie", s: "Bottino di una rapina (varia del 20%, una volta al giorno per posto) e prezzi delle collane.", r: [
     { k: "rap_banca", n: "Bottino della banca", u: "schei", d: 500, min: 0, max: 50000, p: 50 },
@@ -13996,7 +13998,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=225").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=226").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 

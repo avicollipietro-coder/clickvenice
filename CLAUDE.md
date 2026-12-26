@@ -743,3 +743,7 @@
 ## Consumi del server durante il gioco (8.82)
 - Radio: `radioLoad` scarta le canzoni che stanno su un server Supabase diverso da `CV_SB` (elenco `ln_gtv_radioL` rimasto dal vecchio), tranne quelle già salvate in `cv-radio-1`. Sulla beta `radio_brani` è vuota: nessuna canzone si scarica.
 - Con `CV_GTV` niente richieste a tempo di Naviga (calendario, zone, lettere, scioperi, segnalazioni, modifiche mappa): solo una volta all'apertura. Una nuova richiesta con `setInterval` deve controllare `CV_GTV`.
+
+## Monete da 2 schei e area dei tasti (8.83; `MON`, `monCell`, `monTick` in gtvenice.js; richieste di Pietro del 27/12/2026)
+- Monete in file lungo i muri delle calli e sui tetti di una casa su tre, posti sempre uguali dalle celle `WL_C`; si prendono passandoci sopra (anche in skate, bici, macchina; non in barca). Un solo InstancedMesh (max 260), rotazione nello shader. Valore `mon_val` 2 (Pietro) e ritorno `mon_min` 10 minuti (scelto da Claude) in Strumenti tropss. Prese salvate in `ln_gtv_mon` per cella (solo su quel telefono). Non in duello (`NOST`) né negli interni.
+- Tasti `button.hud` (Sali/Scendi, Raccogli, Parla, Ruba, radio): `.hud` ha `pointer-events: none` e prendevano il tocco solo icona e scritta (~37% della superficie). Ora `button.hud` è `auto` e un `::after` allarga l'area oltre il bordo. Un nuovo tasto `.hud` va controllato con `elementFromPoint`.

@@ -54,6 +54,8 @@ const UI_CSS = `
   #pad{position:fixed;inset:0;z-index:2;touch-action:none}
   .hud{position:fixed;z-index:3;pointer-events:none}
   .hud *{pointer-events:auto}
+  /* i tasti col testo rispondono su tutta la superficie e un po' oltre il bordo (prima solo sull'icona e sulla scritta: il resto passava alla visuale) */
+  button.hud{pointer-events:auto} #bBoard::after,#bTalk::after,#bGun::after,#bLoot::after,#radio::after{content:"";position:absolute;inset:-7px -12px;border-radius:30px} #bBoard::after,#bLoot::after{inset:-7px -8px}
   .out{text-shadow:0 0 2px #000,0 0 2px #000,0 2px 6px rgba(0,0,0,.6)}
   #top{top:calc(10px + var(--safe-t));left:calc(150px + var(--safe-l));right:calc(10px + var(--safe-r));display:flex;align-items:center;gap:10px}
   .rb{width:46px;height:46px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(5,7,6,.55);display:grid;place-items:center;backdrop-filter:blur(4px)}
@@ -4846,6 +4848,40 @@ function wlTick(now){
   WLOOT.near = best; }
 // forziere: schei (regole `tes_base` e `tes_spec` di Strumenti tropss, ± metà a sorte fissa) e, nei posti speciali, anche colpi
 function bauApri(w, now){ const b = bauSet(), n = Math.max(5, Math.round((w.sp ? casReg("tes_spec", 120) : casReg("tes_base", 20)) * (.6 + .8 * w.r) / 5) * 5); w.ap = now; w.back = Infinity; b.k.push(bauK(w)); store.set("ln_gtv_bau", b); addSchei(n); if (w.sp) setTimeout(munPrendi, 1400); if (navigator.vibrate) try{ navigator.vibrate([20, 40, 30]); }catch(e){} }
+/* ---------- Monete da 2 schei nelle calli e sui tetti (richiesta di Pietro) ----------
+   Posti sempre uguali scelti dalla posizione, nelle stesse celle delle armi: file di 3-6 lungo i muri delle calli e monete lungo i tetti di alcune case. Si prendono passandoci sopra.
+   Una cella torna piena `mon_min` minuti dopo la prima moneta presa (`MON.g`: cella → [monete prese, quando], salvato: ricaricare il gioco non le fa tornare). Un solo disegno, la rotazione è nello shader. */
+const MON = { cells: new Map(), g: store.get("ln_gtv_mon", null) || {}, O: null, vis: [], T: 0, m: null, u: { value: 0 }, sT: 0, max: 260 };
+function monCell(ci, cj){ const out = [], O = { lat: 45.4 + (cj + .5) * WL_C / WL_K.y, lng: 12.2 + (ci + .5) * WL_C / WL_K.x }, R = i => wlRnd(ci, cj, 2000 + i);
+  const ok = p => landOk(p) && !bldFind(p) && !slabAt(p).length && !bldBlock(p, 0, bits(p)) && !out.some(w => distOf(w, p) < 1.2);
+  // calli: file parallele al muro
+  let file = 0; for (let i = 0; i < 26 && file < 3; i++){ const p = { lat: O.lat + (R(i) - .5) * WL_C / WL_K.y, lng: O.lng + (R(i + 40) - .5) * WL_C / WL_K.x }; if (!ok(p)) continue; const e = bldEdge(p, 3); if (!e) continue;
+    const n = 3 + Math.floor(R(i + 80) * 4), h = e.nb + 90, L = [p]; for (const v of [1, -1]) for (let j = 1; j < n && L.length < n; j++){ const q = gmOff(p, h, v * j * 1.8); if (!ok(q)) break; L.push(q); }
+    if (L.length < 3) continue; file++; for (const q of L) out.push({ lat: q.lat, lng: q.lng, y: 0 }); }
+  // tetti: una casa su tre, monete lungo il lato più lungo
+  const T = []; for (const b of BLD.list){ bldGab(b); if (b.exc || b.h > 24) continue; const w = b.bb[2] - b.bb[0], d = b.bb[3] - b.bb[1], at = (x, y) => ({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }), cx = (b.bb[0] + b.bb[2]) / 2, cy = (b.bb[1] + b.bb[3]) / 2, c = at(cx, cy);
+    if (w * d < 40 || Math.abs(c.lat - O.lat) * WL_K.y > WL_C / 2 || Math.abs(c.lng - O.lng) * WL_K.x > WL_C / 2) continue; const r = wlRnd(Math.round(c.lat * 2e4), Math.round(c.lng * 2e4), 77); if (r < .34) T.push([r, b, at, cx, cy, w, d]); }
+  T.sort((a, b) => a[0] - b[0]); for (const [, b, at, cx, cy, w, d] of T.slice(0, 5)) for (let j = -2; j <= 2; j++){ const l = Math.min(1.8, Math.max(w, d) / 6) * j, p = w > d ? at(cx + l, cy) : at(cx, cy + l); if (bldFind(p) === b) out.push({ lat: p.lat, lng: p.lng, y: bldTop(b, p) }); }
+  return out; }
+function monMesh(){ const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); x.fillStyle = "#f3b81f"; x.fillRect(0, 0, 128, 128); x.strokeStyle = "#b57708"; x.lineWidth = 7; x.beginPath(); x.arc(64, 64, 49, 0, 7); x.stroke(); x.fillStyle = "#fff0a8"; x.beginPath(); x.arc(64, 64, 43, 0, 7); x.fill(); x.fillStyle = "#9a6204"; x.font = "900 76px system-ui"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("2", 64, 69);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const g = new THREE.CylinderGeometry(.21, .21, .05, 20).rotateY(Math.PI / 2).rotateX(Math.PI / 2), M = map => { const m = new THREE.MeshLambertMaterial({ color: map ? 0xffffff : 0xe0a015, map: map || null, emissive: map ? 0x4a3200 : 0x5a3a00 });
+    m.onBeforeCompile = q => { q.uniforms.uMon = MON.u; q.vertexShader = "uniform float uMon;\n" + q.vertexShader.replace("#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nfloat mA = uMon * 2.4 + instanceMatrix[3].x * .5 + instanceMatrix[3].z * .3; mat2 mR = mat2(cos(mA), -sin(mA), sin(mA), cos(mA)); objectNormal.xz = mR * objectNormal.xz;").replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed.xz = mR * transformed.xz; transformed.y += sin(mA) * .05;"); }; return m; };
+  const f = M(t); const m = new THREE.InstancedMesh(g, [M(null), f, f], MON.max); m.frustumCulled = false; m.count = 0; scene.add(m); return MON.m = m; }
+const monOra = () => Math.round(Date.now() / 1000), monCasa = () => 60 * casReg("mon_min", 10);
+function monTick(now){ if (NOST || !playing) return; const inn = wlIn(); if (!MON.m){ if (inn || CRO.on) return; monMesh(); } const M = MON.m, k = gmM(S.lat); MON.u.value = (now / 1000) % 2617.99;
+  if (now - MON.T > 300){ MON.T = now; const ci = Math.floor((S.lng - 12.2) * WL_K.x / WL_C), cj = Math.floor((S.lat - 45.4) * WL_K.y / WL_C), fat = [];
+    // una cella nuova per giro, solo dove edifici e tessere sono pronti
+    if (!CRO.on && !inn && !BLD.riT && bldReady(S)) fuori: for (let r = 0; r <= 1; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++){ if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const key = (ci + i) + "," + (cj + j); if (MON.cells.has(key)) continue;
+      const q = { lat: 45.4 + (cj + j + .5) * WL_C / WL_K.y, lng: 12.2 + (ci + i + .5) * WL_C / WL_K.x }; if (Math.abs(q.lat - BLD.O.lat) * BLD.k.y > 90 || Math.abs(q.lng - BLD.O.lng) * BLD.k.x > 90 || bits(q) === null) continue; MON.cells.set(key, monCell(ci + i, cj + j)); break fuori; }
+    MON.O = { lat: S.lat, lng: S.lng, k }; const D = Q.bld < 200 ? 50 : 75, t = monOra(), L = [];
+    if (!inn) for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++){ const key = (ci + i) + "," + (cj + j), C = MON.cells.get(key); if (!C) continue; let G = MON.g[key]; if (G && t - G[1] > monCasa()){ delete MON.g[key]; G = null; }
+      C.forEach((w, n) => { if (G && G[0].includes(n)) return; const d = Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y); if (d < D) L.push([d, w, key, n]); }); }
+    L.sort((a, b) => a[0] - b[0]); MON.vis = L.slice(0, MON.max); const A = M.instanceMatrix.array; A.fill(0); MON.vis.forEach(([, w], i) => { const o = i * 16; A[o] = A[o + 5] = A[o + 10] = A[o + 15] = 1; A[o + 12] = (w.lng - S.lng) * k.x; A[o + 13] = w.y + .5; A[o + 14] = -(w.lat - S.lat) * k.y; }); M.count = MON.vis.length; M.instanceMatrix.needsUpdate = true;
+    if (MON.sT && now > MON.sT){ MON.sT = 0; for (const q in MON.g) if (t - MON.g[q][1] > monCasa()) delete MON.g[q]; store.set("ln_gtv_mon", MON.g); } }
+  M.visible = !inn && M.count > 0; if (!MON.O) return; M.position.set((MON.O.lng - S.lng) * k.x, 0, -(MON.O.lat - S.lat) * k.y);
+  if (inn || CRO.on || S.boat || S.pass || S.swim || VITA.ko) return; const base = S.fl + (S.y || 0) * MAN_K, R = S.car && !S.car.bici ? 1.7 : 1.05; let n = 0;
+  MON.vis.forEach((v, i) => { const w = v[1]; if (v[4] || Math.abs(base - w.y) > 1.5 || Math.hypot((w.lng - S.lng) * k.x, (w.lat - S.lat) * k.y) > R) return; v[4] = true; n++; const G = MON.g[v[2]] || (MON.g[v[2]] = [[], monOra()]); G[0].push(v[3]); M.instanceMatrix.array.fill(0, i * 16, i * 16 + 16); M.instanceMatrix.needsUpdate = true; });
+  if (n){ addSchei(n * casReg("mon_val", 2)); MON.sT = MON.sT || now + 3000; } }
 // prende l'arma toccando il tasto
 function wlTake(){ const w = WLOOT.near; if (!w) return false; w.back = performance.now() + WL_BACK; WLOOT.near = null;
   armTake(w.kind, w.lv);
@@ -7244,7 +7280,7 @@ function step(now){
   if (DU){ if (model) climbPose(dt); stepTick(); shopTick(dt, now); occTick(now); occPos(); bloodTick(dt); gunTick(dt, now); caseTick(); try{ ambTick(dt, now); duFrame(dt, now); }catch(e){ console.warn("duello", e); } }
   else {
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); try{ parkTick(now); }catch(e){ console.warn("ormeggi", e); } stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
-  { const T0 = performance.now(); wlTick(now); npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
+  { const T0 = performance.now(); wlTick(now); try{ monTick(now); }catch(e){ if (!MON.err){ MON.err = 1; console.warn('monete', e); } } npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); rispTick(dt, now); try{ if (!POS) ricTick(dt, now); }catch(e){ console.warn('limite', e); } sirTick(now); try{ navLightsTick(now); targaTick(now); }catch(e){} txTick(dt, now); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now); }
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
   // telecamera
@@ -9248,3 +9284,4 @@ function onlRadar(s, k, cy, sy){ ptRadar(s, k, cy, sy); for (const g of onlDove(
 function onlMappa(){ if (!radar) return; ptMappa(); ptDotMappa(); const viv = new Set(); for (const g of onlDove()){ viv.add(g.id); let m = ONG.mk.get(g.id); if (!m){ const el = document.createElement("div"); el.className = "onMk"; el.style.background = onlCol(g.id); el.appendChild(document.createElement("span")).textContent = g.nm; m = new maplibregl.Marker({ element: el }).setLngLat([g.lng, g.lat]).addTo(radar); ONG.mk.set(g.id, m); } else m.setLngLat([g.lng, g.lat]); }
   for (const [id, m] of ONG.mk) if (!viv.has(id)){ m.remove(); ONG.mk.delete(id); } }
 if (window.GTV_DBG) Object.assign(GTV_DBG, { perD, ptMacchia, ptStrade, ptFilo, ptFuga, landOk, botOk, ptPunti, ptGente, ptCompare, ptLascia, saltoTick, jump, MIR, MIRINI, mirPrendi, mirGira, mirUpd, aimToggle, fpEsci, tpAimDir, mirPunto, gunTrace, gunScreenRay, TP, curW, wpnSet, wlCell, SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { MON, monTick, monCell });
