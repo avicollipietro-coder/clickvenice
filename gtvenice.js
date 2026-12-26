@@ -3638,7 +3638,11 @@ function radioLoad(){
   return RADIO.loading = (async () => { let L = null;
     try{ L = typeof api === "function" ? await api("radio_brani?select=id,stazione,titolo,artista,url,durata_s&order=id.asc") : null; }catch(e){}
     if (Array.isArray(L) && L.length) store.set("ln_gtv_radioL", L); else L = store.get("ln_gtv_radioL", null);   // senza rete: l'ultimo elenco salvato
-    RADIO.L = Array.isArray(L) ? L : []; RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
+    L = Array.isArray(L) ? L : [];
+    // canzoni di un altro server (elenco vecchio rimasto sul telefono dopo il cambio): si tengono solo quelle già salvate qui, mai scaricate da là
+    const SB = window.CV_SB && window.CV_SB.u, altro = x => SB && /\.supabase\.co\//.test(x.url || "") && !x.url.startsWith(SB + "/");
+    if (L.some(altro)){ let K = new Set(); try{ K = new Set((await (await caches.open(RADIO_CACHE)).keys()).map(q => q.url)); }catch(e){} L = L.filter(x => !altro(x) || K.has(new URL(x.url).href)); }
+    RADIO.L = L; RADIO.st = [...new Set(RADIO.L.map(a => a.stazione))];
     if (RADIO.cur == null || (RADIO.cur && !RADIO.st.includes(RADIO.cur))) RADIO.cur = RADIO.st[0] || ""; })();
 }
 /* radio offline: le canzoni si salvano sul telefono (cache «cv-radio-1», una alla volta, in sottofondo, non col risparmio dati)

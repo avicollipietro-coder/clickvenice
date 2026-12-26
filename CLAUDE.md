@@ -739,3 +739,7 @@
 - Copiati: struttura intera (98 tabelle, 244 funzioni SQL, permessi) e le correzioni di tropss (ponti, imbarcaderi, limiti, velox, regole). NON copiati: account, messaggi, `data_cache`, file dello Storage, funzioni Edge (radio, foto, barche 3D, push, dati, prezzi…): sulla beta rispondono errore finché non si pubblicano lì.
 - Il connettore Supabase di Claude vede un account per volta: ora quello della beta. Per LAGUNA NAV Pietro deve ricollegarlo. Una modifica al database fatta qui va rifatta là prima di portare la beta su clickvenice.com.
 - Prima volta sul server nuovo: `ln_server` = "beta1", si esce dall'account (`ln_profile_vecchio` = copia), i dati di gioco restano sul telefono e risalgono registrandosi.
+
+## Consumi del server durante il gioco (8.82)
+- Radio: `radioLoad` scarta le canzoni che stanno su un server Supabase diverso da `CV_SB` (elenco `ln_gtv_radioL` rimasto dal vecchio), tranne quelle già salvate in `cv-radio-1`. Sulla beta `radio_brani` è vuota: nessuna canzone si scarica.
+- Con `CV_GTV` niente richieste a tempo di Naviga (calendario, zone, lettere, scioperi, segnalazioni, modifiche mappa): solo una volta all'apertura. Una nuova richiesta con `setInterval` deve controllare `CV_GTV`.

@@ -2568,7 +2568,7 @@ function initMap(){
     const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ["aero", "partners", "battelli", "battelli3d", "fermate", "cantieri", "benzinai", "velox", "ponti", "poi", "depths"].filter(l => map.getLayer(l)) })[0];
     if (f) popupFor(f, e.lngLat);
   });
-  loadShared(); setInterval(loadShared, 60000);
+  loadShared(); if (!CV_GTV) setInterval(loadShared, 60000);
   map.on("idle", () => { try{ layerVis(); }catch(e){} });
   map.once("idle", () => setTimeout(() => window.__appReady && window.__appReady(), 1200));   // mappa disegnata: ora il resto   // se un cambio è arrivato mentre la mappa caricava, lo rimette a posto
   loadGraph(); loadPOI(); loadVelox(); loadChart(); loadPontili(); loadBricole(); loadBridges(); loadCantieri(); addAeroLayer(); addDiscos(); drawRive(); drawMyPlaces(); hookLongPress();
@@ -2865,7 +2865,7 @@ function paintLetters(){
   $("#laOpen").onclick = () => { box.classList.add("hidden"); readLetter(l); };
   $("#laLater").onclick = () => { LET_SEEN.add("c" + l.id); store.set("ln_let_seen", [...LET_SEEN].slice(-300)); paintLetters(); };
 }
-async function letterPoll(){
+async function letterPoll(){ if (CV_GTV) return; /* in GTVenice niente aggiornamenti in sottofondo */
   if (typeof PROFILE === "undefined" || !PROFILE || document.hidden) return;
   let r; try{ r = await rpc("letter_inbox", {}); }catch(e){ return; }
   if (!r || r.errore || !Array.isArray(r.lettere)) return;
@@ -8273,7 +8273,7 @@ function openStrikes(){
     <button class="btn ghost" onclick="closeSheet()">Chiudi</button>`);
 }
 $("#strikeBar").onclick = () => { if (VXBAN) return; if (calBanner()){ haptic(); setMode("my"); setPfTab("cal"); return; } openStrikes(); };
-setTimeout(loadStrikes, 4000); setInterval(() => { if (!document.hidden) loadStrikes(); }, 30 * 60000);
+setTimeout(loadStrikes, 4000); setInterval(() => { if (!document.hidden && !CV_GTV) loadStrikes(); }, 30 * 60000);
 /* ---------- meClick · Calendario: eventi personali; dal momento del promemoria fino all'inizio compaiono nel banner di Naviga ---------- */
 let CAL = store.get("ln_cal", []), calAt = 0;
 const calT = e => Date.parse(e.inizio);
@@ -8371,7 +8371,7 @@ async function calSave(F){
   closeSheet(); setMode("my"); setPfTab("cal"); paintStrikes(); toast(F.id ? "Evento aggiornato ✓" : "Evento aggiunto ✓");
 }
 $("#calAdd").onclick = () => { haptic(); calForm(null); };
-setTimeout(() => calLoad(true), 4500); setInterval(() => { if (!document.hidden){ calLoad(); paintStrikes(); } }, 60000);
+setTimeout(() => calLoad(true), 4500); setInterval(() => { if (!document.hidden && !CV_GTV){ calLoad(); paintStrikes(); } }, 60000);
 
 /* scheda dell'imbarcadero: subito le prossime partenze, col tasto per arrivarci (niente taxi qui) */
 let fmTimer = null;
@@ -10618,7 +10618,7 @@ $("#hudHide").onclick = () => { haptic(); hideToggle(); };
 setInterval(() => { if (!document.hidden) scheiLoad(); }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) scheiLoad(); });
 setTimeout(() => { scheiLoad(); segLoadPublic(); tesLoad(); }, 1200);
-setInterval(() => { if (!document.hidden){ segLoadPublic(); } }, 300000);
+setInterval(() => { if (!document.hidden && !CV_GTV){ segLoadPublic(); } }, 300000);
 
 // cammino: il telefono manda solo punti GPS buoni, il server misura (Haversine) e scarta i tratti sopra i 35 km/h
 let schWalkAt = 0, schWalkBusy = false;
@@ -11097,7 +11097,7 @@ async function hiddenLoad(){
   HIDDEN = new Map(); L.forEach(x => { if (!HIDDEN.has(x.l)) HIDDEN.set(x.l, new Set()); HIDDEN.get(x.l).add(x.v); }); hiddenLoad.L = L;
   hideApply();
 }
-setTimeout(hiddenLoad, 2000); setInterval(() => { if (!document.hidden) hiddenLoad(); }, 300000);
+setTimeout(hiddenLoad, 2000); setInterval(() => { if (!document.hidden && !CV_GTV) hiddenLoad(); }, 300000);
 // sulle mappe: un filtro per ogni livello (oltre a quello che c'era già)
 function hideApply(){
   if (!map) return;
@@ -11128,7 +11128,7 @@ async function editsLoad(){
   let L; try{ L = await rpc("map_edit_list", {}); }catch(e){ return; } if (!Array.isArray(L)) return;
   EDITS = new Map(L.map(x => [x.l + "|" + x.v, x])); editsLoad.L = L; editsApply();
 }
-setTimeout(editsLoad, 2200); setInterval(() => { if (!document.hidden) editsLoad(); }, 300000);
+setTimeout(editsLoad, 2200); setInterval(() => { if (!document.hidden && !CV_GTV) editsLoad(); }, 300000);
 // ogni setData delle sorgenti della mappa passa di qui: si applicano posizione, nome e colore decisi da tropss
 function editsPatch(){
   if (!map || editsPatch.ok) return; const s0 = map.getSource("velox"); if (!s0) return setTimeout(editsPatch, 1500);
@@ -13996,7 +13996,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=224").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=225").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
