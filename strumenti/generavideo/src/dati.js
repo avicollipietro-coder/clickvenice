@@ -160,5 +160,5 @@ const QUANTI = ["", "Una", "Due", "Tre", "Quattro", "Cinque"];
 const introTxt = (m, n) => m === "g" ? `${QUANTI[n]} cose da sapere su The Venice Game.` : `${QUANTI[n]} cose che clickVenice fa per te ${MONDI[m][1]}.`;
 const FINE = { clickvenice: "Provalo. clickVenice è gratis.", gioco: "Ci vediamo in The Venice Game." };
 // gruppi che stanno bene insieme, già pronti
-const INSIEME = [["Prima di uscire in barca", [43, 33, 56]], ["Senza prendere multe", [29, 30, 28]], ["Arrivi a Venezia", [84, 71, 88]], ["Se succede qualcosa", [62, 64, 61]], ["Fuori a pescare", [128, 122, 126]], ["Da un posto all'altro", [6, 77, 92]], ["Weekend a Venezia", [105, 104, 102]], ["Lavorare in laguna", [131, 135, 134]]];
-const PRIMI = [33, 29, 23, 46, 130, 71, 64, 77, 122, 131, 95, 140];
+const INSIEME = [["Prima di uscire in barca", [802, 803, 801]], ["In laguna senza pensieri", [805, 801, 807]], ["Girare Venezia", [804, 806]], ["Senza prendere multe", [29, 30, 28]], ["Arrivi a Venezia", [84, 71, 88]], ["Se succede qualcosa", [62, 64, 61]], ["Fuori a pescare", [128, 122, 126]], ["Da un posto all'altro", [6, 77, 92]], ["Weekend a Venezia", [105, 104, 102]], ["Lavorare in laguna", [131, 135, 134]]];
+const PRIMI = [29, 23, 130, 71, 64, 122, 131, 95, 140];
