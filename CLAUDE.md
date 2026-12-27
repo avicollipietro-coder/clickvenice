@@ -778,3 +778,4 @@
 - Solo Storia: Battle Royale, duello e «La tua posizione» tornano al menu (la posizione vera non si salva mai).
 - Il caricamento resta su finché attorno ci sono tessere, edifici e case rivestite (massimo 16 s).
 - `window.GTV_GIOCA`: mentre si gioca una versione nuova non ricarica più la pagina; entra quando l'app va in sottofondo o si esce.
+- Trim e lift (8.88, richiesta di Pietro): è alto l'indicatore centrale che si riempie (`clamp(56px,18vh,130px)`), i tasti + e − restano da 40 px.

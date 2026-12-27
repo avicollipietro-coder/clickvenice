@@ -212,23 +212,23 @@ const UI_CSS = `
   #bBoard.off{background:#c0392b}
   #trim{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(30px + var(--safe-b));display:none;flex-direction:column;align-items:stretch;width:52px;border-radius:26px;border:2px solid rgba(255,255,255,.9);background:rgba(5,7,6,.55);backdrop-filter:blur(4px);overflow:hidden}
   html.gtvBoat #trim{display:flex}
-  #camB{position:fixed;z-index:4;right:calc(21px + var(--safe-r));bottom:calc(2*clamp(44px,13.6vh,70px) + 104px + var(--safe-b));width:46px;height:46px;display:none}
-  #sirB{position:fixed;z-index:4;right:calc(77px + var(--safe-r));bottom:calc(2*clamp(44px,13.6vh,70px) + 104px + var(--safe-b));width:46px;height:46px;display:none;place-items:center} #sirB.on{background:#1d4ed8;border-color:#fff;animation:sirB .68s steps(2) infinite} @keyframes sirB{50%{background:#0b1f5c}}
+  #camB{position:fixed;z-index:4;right:calc(21px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b));width:46px;height:46px;display:none}
+  #sirB{position:fixed;z-index:4;right:calc(77px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b));width:46px;height:46px;display:none;place-items:center} #sirB.on{background:#1d4ed8;border-color:#fff;animation:sirB .68s steps(2) infinite} @keyframes sirB{50%{background:#0b1f5c}}
   html.gtvBig #sirB{display:none!important}
-  html.gtvBoat #camB{display:grid;place-items:center} #camB.on{background:#12A361;border-color:#fff} html.gtvBR #camB{bottom:calc(2*clamp(44px,13.6vh,70px) + 104px + var(--safe-b))}
+  html.gtvBoat #camB{display:grid;place-items:center} #camB.on{background:#12A361;border-color:#fff} html.gtvBR #camB{bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b))}
   html.gtvBoat #bTalk{bottom:calc(220px + var(--safe-b));background:#2f6b5a}
   #bTalk.pump,html.gtvBoat #bTalk.pump{background:#d9822b}
   #shop .shH{margin:14px 4px 4px;font:800 11px/1.2 system-ui;letter-spacing:.08em;color:#8aa;opacity:.9}
   html.gtvBoat #btns{display:none}
   html.gtvCar #btns, html.gtvCar #ammo, html.gtvCar #bAds, html.gtvCar #bReload{display:none!important}
-  #trim .tb{height:clamp(44px,13.6vh,70px);border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
+  #trim .tb{height:40px;border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
   #trim .tb:active{background:rgba(255,255,255,.18)}
   #trimL{font:italic 900 9px/1.1 system-ui;letter-spacing:.06em;text-align:center;color:#fff;padding:3px 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:linear-gradient(0deg,rgba(18,163,97,.55) var(--tp,0%),transparent var(--tp,0%))}
-  #trimL,#liftL{padding:8px 0!important}
+  #trimL,#liftL{padding:0!important;height:clamp(56px,18vh,130px);box-sizing:border-box;display:grid;place-content:center}   /* alto l'indicatore, non i tasti + e − (richiesta di Pietro) */
   #trimL b{display:block;font-size:17px;font-style:normal}
   #lift{position:fixed;z-index:4;right:calc(80px + var(--safe-r));bottom:calc(30px + var(--safe-b));display:none;flex-direction:column;align-items:stretch;width:52px;border-radius:26px;border:2px solid rgba(255,255,255,.9);background:rgba(5,7,6,.55);backdrop-filter:blur(4px);overflow:hidden}
   html.gtvBoat.gtvLift #lift{display:flex} html.gtvOar #lift{display:none!important}
-  #lift .tb{height:clamp(44px,13.6vh,70px);border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
+  #lift .tb{height:40px;border:0;background:none;color:#fff;font:900 24px/1 system-ui;touch-action:none;padding:0}
   #lift .tb:active{background:rgba(255,255,255,.18)}
   #liftL{font:italic 900 9px/1.1 system-ui;letter-spacing:.06em;text-align:center;color:#fff;padding:3px 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35);background:linear-gradient(0deg,rgba(42,143,216,.6) var(--lp,0%),transparent var(--lp,0%))}
   #liftL b{display:block;font-size:17px;font-style:normal} #lift.cav #liftL{background:linear-gradient(0deg,rgba(226,58,42,.7) var(--lp,0%),transparent var(--lp,0%))}
@@ -244,7 +244,7 @@ const UI_CSS = `
   #cruise.on{display:block}
   #lucch{position:fixed;z-index:4;display:none;place-items:center;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:50%;background:rgba(10,14,22,.6);border:2px solid rgba(255,255,255,.55);color:#fff;pointer-events:none}
   #lucch.si{background:#12A361;border-color:#fff;transform:scale(1.15)}
-  #assetto{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(2*clamp(44px,13.6vh,70px) + 80px + var(--safe-b));opacity:0;transition:opacity .25s;pointer-events:none;
+  #assetto{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 120px + var(--safe-b));opacity:0;transition:opacity .25s;pointer-events:none;
     font:italic 900 10px/1 system-ui;letter-spacing:.08em;color:#fff;border-radius:8px;padding:5px 8px;text-transform:uppercase;white-space:nowrap;background:#12A361}
   #assetto.on{opacity:1} #assetto.ing{background:#e07b16} #assetto.pla{background:#2f7bd9} #assetto.ass{background:#12A361} #assetto.fg{background:#d6312b} #assetto.rosa{background:#ff5fa8;font-size:13px;padding:6px 12px}
   html:not(.gtvBoat) #assetto, html.gtvOar #assetto{display:none}
