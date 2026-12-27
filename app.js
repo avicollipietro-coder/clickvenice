@@ -2570,11 +2570,11 @@ function initMap(){
         return;
       }
     }
-    const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ["aero", "partners", "battelli", "battelli3d", "fermate", "cantieri", "benzinai", "velox", "ponti", "poi", "depths"].filter(l => map.getLayer(l)) })[0];
+    const f = map.queryRenderedFeatures([[e.point.x - 10, e.point.y - 10], [e.point.x + 10, e.point.y + 10]], { layers: ["aero", "partners", "vxfm", "battelli", "battelli3d", "fermate", "cantieri", "benzinai", "velox", "ponti", "poi", "depths"].filter(l => map.getLayer(l)) })[0];
     if (f) popupFor(f, e.lngLat);
   });
   loadShared(); if (!CV_GTV) setInterval(loadShared, 60000);
-  map.on("idle", () => { try{ layerVis(); }catch(e){} });
+  map.on("idle", () => { try{ layerVis(); vfPaint(); }catch(e){} }); map.on("zoom", () => { try{ vfPaint(); }catch(e){} });
   map.once("idle", () => setTimeout(() => window.__appReady && window.__appReady(), 1200));   // mappa disegnata: ora il resto   // se un cambio è arrivato mentre la mappa caricava, lo rimette a posto
   loadGraph(); loadPOI(); loadVelox(); loadChart(); loadPontili(); loadBricole(); loadBridges(); loadCantieri(); addAeroLayer(); addDiscos(); drawRive(); drawMyPlaces(); hookLongPress();
   map.on("moveend", () => { if (map.getZoom() >= 15.3) drawBric3d(); });
@@ -2968,7 +2968,7 @@ function addLayers(){
   addVeloxIcons();
   map.addLayer({ id: "velox", type: "symbol", source: "velox", layout: { visibility: LY.velox ? "visible" : "none",
     "icon-image": ["match", ["get", "c"], "r", "vx-r", "g", "vx-g", "vx-o"],
-    "icon-size": ["interpolate", ["linear"], ["zoom"], 12, 0.5, 15, 0.75, 18, 1],
+    "icon-size": vfSize(VF_ZV),
     "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-pitch-alignment": "viewport", "icon-rotation-alignment": "viewport" } });
   map.addSource("ponti", { type: "geojson", data: empty });
   map.addLayer({ id: "ponti", type: "circle", source: "ponti", minzoom: 14.5, layout: { visibility: "none" }, paint: {
@@ -3188,6 +3188,7 @@ function hookLongPress(){
 function popupFor(f, ll){
   let html;
   if (f.layer.id === "aero"){ openAero(); return; }
+  if (f.layer.id === "vxfm") return vfTap(f, ll);
   if (f.layer.id === "partners"){ const p = PARTNERS.find(x => x.id === f.properties.id); if (p) openPartner(p); return; }
   if (f.layer.id === "cantieri"){ const c = CANT[f.properties.i]; if (c) openCantiere(c); return; }
   if (f.layer.id === "benzinai"){ const b = FUEL_ALL[f.properties.i]; if (b) openFuel(b); return; }
@@ -6562,7 +6563,7 @@ document.addEventListener("click", async e => {
 // i rossi lampeggiano piano
 setInterval(() => { if (!map || !map.getLayer("velox") || document.hidden) return; vxBlink.on = !vxBlink.on;
   if (!vxBlink.t){ vxBlink.t = 1; try{ map.setPaintProperty("velox", "icon-opacity-transition", { duration: 800, delay: 0 }); }catch(e){} }
-  try{ map.setPaintProperty("velox", "icon-opacity", ["case", ["==", ["get", "c"], "r"], vxBlink.on ? 1 : .45, 1]); }catch(e){} }, 900);
+  try{ map.setPaintProperty("velox", "icon-opacity", ["case", ["==", ["get", "c"], "r"], vxBlink.on ? 1 : .45, 1]); if (map.getLayer("vxfm")) map.setPaintProperty("vxfm", "icon-opacity", ["case", ["get", "r"], vxBlink.on ? 1 : .55, 1]); }catch(e){} }, 900);
 function vxBlink(){}
 function veloxIcon(col){
   const S = 72, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
@@ -6577,9 +6578,58 @@ function veloxIcon(col){
 function addVeloxIcons(){ if (!map) return; Object.entries(VX_COL).forEach(([k, col]) => { if (!map.hasImage("vx-" + k)) map.addImage("vx-" + k, veloxIcon(col), { pixelRatio: 2 }); }); }
 function drawVelox(){
   if (!map || !map.getSource("velox")) return;
-  map.getSource("velox").setData({ type: "FeatureCollection", features: VELOX.list.map(v => ({ type: "Feature",
-    properties: { id: v.id, s: v.state, n: v.name, c: v.col || "g" }, geometry: { type: "Point", coordinates: [v.lng, v.lat] } })) });
+  VF.v = VELOX.list.map(v => ({ type: "Feature", properties: { id: v.id, s: v.state, n: v.name, c: v.col || "g" }, geometry: { type: "Point", coordinates: [v.lng, v.lat] } })); vfPaint(true);
   map.getSource("velox-tratte").setData({ type: "FeatureCollection", features: [] });   // i tratti tra un velox e l'altro non si disegnano più
+}
+/* ---------- velox e imbarcaderi in una pillola sola (9.6, richiesta di Pietro) ----------
+   I velox stanno sugli imbarcaderi: quando i due simboli si toccherebbero sullo schermo diventano una pillola (imbarcadero a sinistra, un velox per cella a destra).
+   VF.v / VF.f = elementi interi; alle sorgenti «velox» e «fermate» vanno solo quelli rimasti da soli. Si rifà cambiando zoom o cosa si vede. */
+const VF = { v: [], f: [], k: "", g: [] }, VF_FC = L => ({ type: "FeatureCollection", features: L });
+const vfK = (z, P) => { for (let i = 1; i < P.length; i++) if (z <= P[i][0]) return P[i - 1][1] + (P[i][1] - P[i - 1][1]) * Math.max(0, z - P[i - 1][0]) / (P[i][0] - P[i - 1][0]); return P[P.length - 1][1]; };
+const VF_ZF = [[11, .45], [14, .75], [17, 1]], VF_ZV = [[12, .34], [15, .5], [18, .68]], vfSize = P => ["interpolate", ["linear"], ["zoom"], ...P.flat()];
+function vfIcon(cols){
+  const n = cols.length, W = 52 + 40 * n, c = document.createElement("canvas"); c.width = W; c.height = 48; const g = c.getContext("2d");
+  const pil = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+  const da = (im, S) => { const q = document.createElement("canvas"); q.width = q.height = S; q.getContext("2d").putImageData(im, 0, 0); return q; };
+  pil(1, 1, W - 2, 46, 23); g.fillStyle = "#12304a"; g.fill(); g.save(); pil(5, 5, W - 10, 38, 19); g.clip(); g.fillStyle = "#f2b738"; g.fillRect(0, 0, 47, 48);
+  g.drawImage(da(pontileIcon(), 48), 9, 10, 30, 30, 11, 9, 30, 30); g.restore();
+  cols.forEach((k, i) => g.drawImage(da(veloxIcon(VX_COL[k]), 72), 48 + 40 * i, 6, 36, 36));
+  return g.getImageData(0, 0, W, 48);
+}
+const vfOff = (l, P) => { const S = HIDDEN.get(l); return !!S && ["id", "n", "k"].some(k => P[k] !== undefined && S.has(k + "=" + P[k])); };
+function vfGruppi(z, pitch){
+  const kf = vfK(z, VF_ZF), kv = vfK(z, VF_ZV), m = 78271.517 * Math.cos(45.44 * Math.PI / 180) / Math.pow(2, z) / Math.cos(Math.min(60, pitch) * Math.PI / 180);   // metri per punto dello schermo (con la mappa inclinata i simboli si avvicinano)
+  const p = f => f.geometry.coordinates, d = (a, b) => hav(p(a)[1], p(a)[0], p(b)[1], p(b)[0]) / m, F = editsOn("fermate", VF_FC(VF.f)).features.map((f, i) => ({ f, i })).filter(x => !vfOff("fermate", x.f.properties)), V = editsOn("velox", VF_FC(VF.v)).features.map((f, i) => ({ f, i })).filter(x => !vfOff("velox", x.f.properties)), G = [];
+  V.forEach(v => { let b = null, bd = 17 * kv + 12 * kf; F.forEach(s => { const q = d(v.f, s.f); if (q < bd){ bd = q; b = s; } }); if (!b) return; const g = G.find(g => g.F.includes(b)); g ? g.V.push(v) : G.push({ F: [b], V: [v] }); });
+  // pontili della stessa fermata (A, B, C…) che finirebbero sotto la pillola: tutti insieme
+  for (let mosso = true; mosso;){ mosso = false;
+    for (const g of G){ const r = (13 + 10 * g.V.length + 12) * kf, n = g.F[0].f.properties.n, vic = s => g.F.some(q => d(q.f, s.f) < r);
+      const h = G.find(h => h !== g && h.F[0].f.properties.n === n && h.F.some(vic)); if (h){ g.F.push(...h.F); g.V.push(...h.V); G.splice(G.indexOf(h), 1); mosso = true; break; }
+      const s = F.find(s => s.f.properties.n === n && !G.some(q => q.F.includes(s)) && vic(s)); if (s){ g.F.push(s); mosso = true; break; } } }
+  G.forEach(g => g.V.sort((a, b) => p(a.f)[0] - p(b.f)[0]));
+  return G;
+}
+function vfPaint(forza){
+  if (!map || CV_GTV) return; const sv = map.getSource("velox"), sf = map.getSource("fermate"); if (!sv) return;
+  const vis = id => map.getLayer(id) && map.getLayoutProperty(id, "visibility") !== "none";
+  const on = sf && VF.v.length && VF.f.length && vis("velox") && vis("fermate") && !EDITMODE && !HIDEMODE && !VXED && !document.body.classList.contains("picking") && !document.body.classList.contains("anteprima");
+  const z = Math.round(map.getZoom() * 4) / 4, pt = Math.round(map.getPitch() / 10) * 10, k = on ? z + "/" + pt : "no"; if (k === VF.k && !forza && (!on || map.getSource("vxfm"))) return; VF.k = k;
+  const G = VF.g = on ? vfGruppi(z, pt) : [], uv = new Set(), uf = new Set(); G.forEach(g => { g.V.forEach(v => uv.add(v.i)); g.F.forEach(f => uf.add(f.i)); });
+  sv.setData(VF_FC(VF.v.filter((_, i) => !uv.has(i)))); if (sf) sf.setData(VF_FC(VF.f.filter((_, i) => !uf.has(i))));
+  if (!map.getSource("vxfm")){ if (!G.length) return; const su = map.getLayer("fermate-lbl") ? "fermate-lbl" : undefined;
+    map.addSource("vxfm", { type: "geojson", data: VF_FC([]) });
+    map.addLayer({ id: "vxfm", type: "symbol", source: "vxfm", layout: { "icon-image": ["get", "im"], "icon-size": vfSize(VF_ZF), "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-pitch-alignment": "viewport", "icon-rotation-alignment": "viewport" } }, su);
+    if (su) map.addLayer({ id: "vxfm-lbl", type: "symbol", source: "vxfm", minzoom: 14, layout: { "text-field": ["get", "t"], "text-size": 12, "text-offset": [0, 1.2], "text-anchor": "top", "text-font": ["Noto Sans Regular"] }, paint: { "text-color": "#050706", "text-halo-color": "#fff", "text-halo-width": 1.5 } }); }
+  // sopra i pontili in 3D, altrimenti da vicino il modello copre i simboli
+  try{ const O = map.getLayersOrder(), t = O.indexOf("sal3d"); if (t >= 0) ["velox", "fermate", "vxfm", "vxfm-lbl"].forEach(id => { const q = O.indexOf(id); if (q >= 0 && q < t) map.moveLayer(id, O[t + 1]); }); }catch(e){}
+  map.getSource("vxfm").setData(VF_FC(G.map((g, i) => { const c = g.V.map(v => VX_COL[v.f.properties.c] ? v.f.properties.c : "o").join(""), im = "vf-" + c, P = g.F.map(f => f.f.geometry.coordinates), s = g.F[0].f.properties; if (!map.hasImage(im)) map.addImage(im, vfIcon([...c]), { pixelRatio: 2 });
+    return { type: "Feature", properties: { i, im, r: c.includes("r"), t: s.n + (g.F.length === 1 && s.l ? " · " + s.l : "") }, geometry: { type: "Point", coordinates: [0, 1].map(j => P.reduce((a, q) => a + q[j], 0) / P.length) } }; })));
+}
+// tocco sulla pillola: a sinistra la fermata, a destra il velox di quella cella
+function vfTap(f, ll){
+  const g = VF.g[f.properties.i]; if (!g) return; const c = map.project(f.geometry.coordinates), x = (map.project(ll).x - c.x) / vfK(map.getZoom(), VF_ZF) + 13 + 10 * g.V.length;
+  if (x < 24){ const s = g.F[0].f, q = s.geometry.coordinates; return openFermata(s.properties.n, q[1], q[0]); }
+  popupFor({ layer: { id: "velox" }, properties: { id: g.V[Math.max(0, Math.min(g.V.length - 1, Math.floor((x - 24) / 20)))].f.properties.id } }, ll);
 }
 // tratte che partono da questo velox: l'altra estremità è dove finisce la misura
 function trattesFrom(id){
@@ -7679,7 +7729,7 @@ async function loadFermate(){
 }
 function drawFermate(){
   if (!map || !map.getSource("fermate")){ if (map && map.isStyleLoaded()) addFermateLayer(); else return; }
-  map.getSource("fermate").setData({ type: "FeatureCollection", features: FERMATE.map(f => ({ type: "Feature", properties: { n: f.n.replace(/\s*"[A-Z]"\s*$/, ""), l: (f.n.match(/"([A-Z])"\s*$/) || [])[1] || "" }, geometry: { type: "Point", coordinates: [f.lng, f.lat] } })) });
+  VF.f = FERMATE.map(f => ({ type: "Feature", properties: { n: f.n.replace(/\s*"[A-Z]"\s*$/, ""), l: (f.n.match(/"([A-Z])"\s*$/) || [])[1] || "" }, geometry: { type: "Point", coordinates: [f.lng, f.lat] } })); if (map.getSource("velox")) vfPaint(true); else map.getSource("fermate").setData(VF_FC(VF.f));
 }
 function addFermateLayer(){
   if (map.getSource("fermate")) return;
@@ -9841,12 +9891,12 @@ function fadeVis(id, show){
   if (FADE_T[id]) clearTimeout(FADE_T[id].t);
   props.forEach(pr => { try{ map.setPaintProperty(id, pr + "-transition", { duration: 500, delay: 0 }); }catch(e){} });
   if (show){
-    if (!vis){ props.forEach(pr => { try{ map.setPaintProperty(id, pr, 0); }catch(e){} }); map.setLayoutProperty(id, "visibility", "visible"); }
+    if (!vis){ props.forEach(pr => { try{ map.setPaintProperty(id, pr, 0); }catch(e){} }); map.setLayoutProperty(id, "visibility", "visible"); if (id === "velox" || id === "fermate") vfPaint(); }
     FADE_T[id] = { w: "in", t: setTimeout(() => { props.forEach(pr => { try{ map.setPaintProperty(id, pr, FADE_O[id][pr]); }catch(e){} }); FADE_T[id] = { w: "in", t: 0 }; }, 30) };
   } else {
     if (!vis){ FADE_T[id] = { w: "out", t: 0 }; return; }
     props.forEach(pr => { try{ map.setPaintProperty(id, pr, 0); }catch(e){} });
-    FADE_T[id] = { w: "out", t: setTimeout(() => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); }, 520) };
+    FADE_T[id] = { w: "out", t: setTimeout(() => { if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", "none"); if (id === "velox" || id === "fermate") vfPaint(); }, 520) };
   }
 }
 function fadeEl(el, show){
@@ -11071,10 +11121,11 @@ function hideApply(){
     const conds = Object.entries(per[id] || {}).map(([p, vals]) => ["!", ["in", ["to-string", ["get", p]], ["literal", vals]]]);
     const base = ORIGF[id], f = conds.length ? (base ? ["all", base].concat(conds) : (conds.length === 1 ? conds[0] : ["all"].concat(conds))) : base;
     try{ map.setFilter(id, f); }catch(e){} });
+  try{ vfPaint(true); }catch(e){}
   try{ drawFriends(); }catch(e){} try{ gondDraw(); }catch(e){} try{ npcDraw(); }catch(e){}
 }
 function hideToggle(){
-  HIDEMODE = !HIDEMODE; document.body.classList.toggle("hidemode", HIDEMODE); $("#hudHide").classList.toggle("on", HIDEMODE);
+  HIDEMODE = !HIDEMODE; document.body.classList.toggle("hidemode", HIDEMODE); $("#hudHide").classList.toggle("on", HIDEMODE); try{ vfPaint(); }catch(e){}
   toast(HIDEMODE ? "🙈 Modalità nascondi: tocca una cosa sulla mappa per nasconderla a tutti" : "Modalità nascondi spenta");
 }
 async function hideAsk(layer, val, label){
@@ -11115,12 +11166,13 @@ function editsOn(srcId, d){
 function editsApply(){
   if (!map) return;
   EDIT_LAYERS.forEach(l => { const ly = map.getLayer(l); if (!ly) return; const src = map.getSource(ly.source); if (src && src._cvRaw) try{ src.setData(src._cvRaw); }catch(e){} });
+  try{ vfPaint(true); }catch(e){}
   // anche le schede dei convenzionati usano nome e posizione nuovi
   (typeof PARTNERS !== "undefined" ? PARTNERS : []).forEach(p => { const e = EDITS.get("partners|id=" + p.id); if (!e) return; if (e.n) p.name = e.n; if (e.lat != null){ p.lat = e.lat; p.lng = e.lng; } });
 }
 function admEditToggle(on){
   EDITMODE = on == null ? !EDITMODE : on; MOVE_F = null; const b = $("#admEdit"); if (b) b.classList.toggle("on", EDITMODE);
-  document.body.classList.toggle("editmode", EDITMODE);
+  document.body.classList.toggle("editmode", EDITMODE); try{ vfPaint(); }catch(e){}
   if (EDITMODE){ $("#setPanel").classList.add("hidden"); $("#fabSet").classList.remove("on"); toast("✏️ Tocca il luogo da modificare sulla mappa", false, true); }
 }
 function admEditAt(e){

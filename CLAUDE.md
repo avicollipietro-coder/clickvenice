@@ -878,3 +878,9 @@
 - Tabelloni: un componente solo (`TB`, `openStation`, `tbLoad`, `tbPaint`, `trainStops`) per treni, voli, navi e bus; `openProma` è solo un rimando. `tbNm` scrive i nomi in minuscolo.
 - Bus e tram di Piazzale Roma e Mestre: calcolati sul telefono da `dati/actv-bus.json` (`tabelloneBus` in orari.js, azione `bus`), server solo di riserva. I bus del Lido non hanno corse in quel file.
 - Treni, voli e navi vengono dalle funzioni `stazioni`, `treno`, `voli`, che stanno solo su LAGUNA NAV: sulla beta compare l'avviso col link al sito ufficiale.
+
+## Velox più piccoli e pillola con l'imbarcadero (9.6, richiesta di Pietro del 27/12/2026)
+- I velox ufficiali stanno sugli stessi punti degli imbarcaderi: `vfPaint` (app.js, `VF`) li unisce in una pillola (livello `vxfm`, immagini `vf-<colori>`), con un velox per cella e i pontili A/B/C della stessa fermata quando si toccherebbero a quello zoom. Alle sorgenti `velox` e `fermate` vanno solo quelli rimasti da soli: per l'elenco intero usare `VF.v` / `VF.f`.
+- Niente pillole se uno dei due livelli è spento, in anteprima, scegliendo un punto, e coi comandi di tropss (modifica, nascondi, collegamenti). Tocco (`vfTap`): parte sinistra = fermata, cella a destra = quel velox.
+- Questi livelli stanno sopra `sal3d` (li sposta `vfPaint`), se no i pontili 3D li coprono. Con i 3D in movimento la mappa non arriva a `idle`: accendendo o spegnendo i livelli `vfPaint` parte da `fadeVis`.
+- Grandezze in `VF_ZV` (velox da soli) e `VF_ZF` (imbarcaderi e pillole).
