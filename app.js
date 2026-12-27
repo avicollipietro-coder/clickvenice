@@ -683,15 +683,15 @@ const APPS = [
   ["move", "ClickMove", "#fff,#fff", `<img src="app-move.webp" alt="">`],
   ["party", "ClickParty", "#fff,#fff", `<svg viewBox="0 0 1024 1024" style="width:92%;height:92%"><g stroke="#102a43" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"><path d="M430 60v110" fill="none"/><clipPath id="apPb"><circle cx="430" cy="500" r="330"/></clipPath><g clip-path="url(#apPb)" stroke="none"><path d="M100 170h660v660H100z" fill="#ff5a5f"/><path d="M100 170h330v220H100zM430 610h330v220H430z" fill="#ffc42e"/><path d="M430 170h330v220H430zM100 610h330v220H100zM290 390h140v220H290z" fill="#22959c"/></g><g fill="none"><path d="M118 390h624M118 610h624"/><ellipse cx="430" cy="500" rx="140" ry="330"/><circle cx="430" cy="500" r="330"/><path d="M850 130v110M795 185h110M900 350v70M865 385h70"/></g><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="#ff5a5f"/><path d="M480 470l410 160-138 48 138 128-44 42z" fill="#ffc42e" stroke="none"/><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="none"/></g></svg>`]];
 function apHub(titolo, L){
-  openSheet(`<h3>${titolo}</h3>${L.map(([k, ic, n, d]) => `<button class="sxRow" data-ah="${k}" style="border-radius:0"><i class="ic apIc">${sv5(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join("")}
+  openSheet(`<h3>${titolo}</h3>${L.map(([k, ic, n, d]) => `<button class="sxRow" data-ah="${k}" style="border-radius:0"><i class="ic ${ic.startsWith("mz:") ? "mzI" : "apIc"}">${ic.startsWith("mz:") ? mzImg(ic.slice(3)) : sv5(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join("")}
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Chiudi</button>`, "light");
   document.querySelectorAll("[data-ah]").forEach(b => b.onclick = () => { const f = L.find(x => x[0] === b.dataset.ah)[4]; haptic(); closeSheet(); setTimeout(f, 120); });
 }
 function apMove(){ apHub("ClickMove", [
-  ["mezzi", "bus", "Mezzi pubblici", "Battelli, bus, treni e aerei", () => trSel()],
-  ["taxi", "boat", "Taxi", "In barca o in auto", () => taxiStart()],
-  ["merci", "box", "Trasporto merci e traslochi", "In laguna e in terraferma", () => merciPick()],
-  ["auto", "key", "Noleggio auto", "Piazzale Roma e aeroporto", carRent]]); }
+  ["mezzi", "mz:battello", "Mezzi pubblici", "Battelli, bus, treni e aerei", () => trSel()],
+  ["taxi", "mz:taxi-acqueo", "Taxi", "In barca o in auto", () => taxiStart()],
+  ["merci", "mz:camion", "Trasporto merci e traslochi", "In laguna e in terraferma", () => merciPick()],
+  ["auto", "mz:auto", "Noleggio auto", "Piazzale Roma e aeroporto", carRent]]); }
 function apBusiness(){ const NO = ["barca", "facchino", "fattorino"]; apHub("ClickBusiness", [
   ["az", "brief", "ClickVenice per aziende", "Flotte, consegne e personale", aziendeOpen],
   ["pro", "tools", "Professionisti di Venezia", "Chiedi un preventivo", () => sxScegli("Professionisti di Venezia", Object.keys(SRV).filter(k => !NO.includes(k)))]]); }
@@ -5817,7 +5817,7 @@ function paintTravel(fit){
     if (!acqua) { PLAN.mode = "auto"; PLAN.sub.auto = "taxi"; }
     else if (!auto) { PLAN.mode = "barca"; PLAN.sub.barca = "taxi"; }
     else if (PLAN.mode === "auto") PLAN.sub.auto = "taxi"; else { PLAN.mode = "barca"; PLAN.sub.barca = "taxi"; }
-    const opt = [acqua && ["barca", "🚤 Taxi acqueo", PLAN.tx ? PLAN.tx.lo + "–" + PLAN.tx.hi + " €" : "…"], auto && ["auto", "🚕 Taxi in auto", "da " + kwSconto(kw.price) + " €"]].filter(Boolean);
+    const opt = [acqua && ["barca", mzImg("taxi-acqueo") + "Taxi acqueo", PLAN.tx ? PLAN.tx.lo + "–" + PLAN.tx.hi + " €" : "…"], auto && ["auto", mzImg("taxi") + "Taxi in auto", "da " + kwSconto(kw.price) + " €"]].filter(Boolean);
     const tb = $("#rbTaxi"); tb.innerHTML = opt.map(([k, n, p]) => `<button data-tx="${k}" class="${PLAN.mode === k ? "on" : ""}${opt.length === 1 ? " solo" : ""}">${n}<small>${p}</small></button>`).join("");
     tb.querySelectorAll("[data-tx]").forEach(b => b.onclick = () => { if (PLAN.mode === b.dataset.tx) return; haptic(); PLAN.mode = b.dataset.tx; paintTravel(true); if (PLAN.mode === "barca") planBoat(planSeq); });
   }
@@ -7121,22 +7121,27 @@ function keepSimple(l){
   return false;
 }
 // colore dell'acqua della mappa (scelto da tropss, uguale per tutti)
-let WATER_DEFAULT = "#8ec5e5";   // canali principali e laguna (i rii interni più chiari: WATER_RII); tropss può cambiarla per tutti
-let WATER_RII = "#a3d2ec";
+let WATER_DEFAULT = CV_GTV ? "#8ec5e5" : "#5fbfc0";   // canali principali e laguna (i rii interni più chiari: WATER_RII); tropss può cambiarla per tutti
+let WATER_RII = CV_GTV ? "#a3d2ec" : "#7fcfcd";
 let WATER_COL = store.get("ln_water_col", null), WATER_ORIG = null;
 // terra bianca (fondamenta, campi, pavimenti) e case color mattone
-const DAY_C = { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" };   // barene: marrone fango, non mattone
-const NIGHT_C = { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" };   // notte: calli blu ardesia, case mattone scuro, acqua blu notte
+// colori dei loghi di Pietro (8.91): acqua turchese, calli crema, case corallo con qualche giallo e arancio, bordi blu notte. Nel gioco restano i colori di prima
+const DAY_C = CV_GTV ? { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" }
+  : { land: "#fff3d6", far: "#fb877c", brick: "#fb877c", brick2: "#ffc94a", brick3: "#f79a5b", brickLine: "#12304a", canal: "#12304a", water: "#5fbfc0", rii: "#7fcfcd", barena: "#d9b45f" };
+const NIGHT_C = CV_GTV ? { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" }
+  : { land: "#1d2f45", far: "#7a4350", brick: "#8a4552", brick2: "#957138", brick3: "#8a5641", brickLine: "#0a1b2b", canal: "#d6f0ee", water: "#0f4a55", rii: "#175c66", barena: "#5c5132" };
 let NIGHT = false;
 const MC = () => NIGHT ? NIGHT_C : DAY_C;
 let LAND_COL = DAY_C.land, LAND_FAR = DAY_C.far, BRICK = DAY_C.brick, BRICK_LINE = DAY_C.brickLine, CANAL_LBL = DAY_C.canal;   // calli e campi avorio caldo, case terracotta desaturata
+// corallo le case senza altezza nota (quasi tutte), giallo e arancio alcune delle altre, scelte dall'altezza: così il colore non cambia mai sul bordo tra due tessere (col numero OpenStreetMap cambiava)
+function brickCol(){ const C = MC(); return C.brick2 ? ["match", ["round", ["to-number", ["get", "render_height"], 5]], [4, 8, 11, 14, 17, 21], C.brick2, [3, 7, 10, 13, 16, 19], C.brick3, BRICK] : BRICK; }
 function applyLandColors(){
   if (!map || !BASE_LAYERS.length) return; const base = new Set(BASE_LAYERS.map(l => l.id));
   BASE_LAYERS.forEach(l => { const id = l.id, water = /water|river|canal|ocean|sea|lake/i.test(id); if (!map.getLayer(id)) return;
     try{
       if (l.type === "background") map.setPaintProperty(id, "background-color", LAND_COL);
-      else if (l.type === "fill-extrusion" && /building/i.test(id)) map.setPaintProperty(id, "fill-extrusion-color", BRICK);
-      else if (l.type === "fill" && /building/i.test(id)){ map.setPaintProperty(id, "fill-color", BRICK); try{ map.setPaintProperty(id, "fill-outline-color", BRICK_LINE); }catch(e){}
+      else if (l.type === "fill-extrusion" && /building/i.test(id)) map.setPaintProperty(id, "fill-extrusion-color", brickCol());
+      else if (l.type === "fill" && /building/i.test(id)){ map.setPaintProperty(id, "fill-color", brickCol()); try{ map.setPaintProperty(id, "fill-outline-color", BRICK_LINE); }catch(e){}
         try{ map.setLayerZoomRange(id, 13, 24); }catch(e){} }   // case piatte a ogni zoom: restano mattone anche col 3D nascosto (2D o Secca)
       else if (l.type === "fill" && /landuse_residential/i.test(id)){ map.setPaintProperty(id, "fill-color", LAND_FAR); try{ map.setPaintProperty(id, "fill-opacity", 1); map.setLayerZoomRange(id, 0, 13.6); }catch(e){} }   // da lontano: zone abitate mattone chiaro
       else if (l.type === "fill" && /wetland|marsh/i.test(id)){ try{ map.setPaintProperty(id, "fill-pattern", null); }catch(e){}   // barene: tinta unita marrone, senza il disegno dell'erba
@@ -9689,7 +9694,8 @@ setInterval(() => { if (!map || typeof STZ_MK === "undefined") return;
 function addStations(){
   if (STZ_MK.length || !map) return;
   STZ.forEach(st => { const el = document.createElement("div"); el.className = "stz stz-" + st.k;
-    el.innerHTML = `<i><svg viewBox="0 0 24 24">${st.ic}</svg></i><span>${st.n}</span>`;
+    const mz = { treni: "treno", bus: "bus", aereo: "aereo" }[st.k];
+    el.innerHTML = `<i${mz ? ' class="mzI"' : ""}>${mz ? mzImg(mz) : `<svg viewBox="0 0 24 24">${st.ic}</svg>`}</i><span>${st.n}</span>`;
     el.onclick = ev => { ev.stopPropagation(); if (st.k === "marghera") return placeCard({ lat: st.lat, lng: st.lng }, st); if (st.k === "stadio") openStadium(st); else if (st.k === "bus" && (st.luogo === "proma" || st.luogo === "mestre")) openProma(st); else if (st.k === "treni" || st.k === "bus") openStation(st, "partenze"); else placeCard({ lat: st.lat, lng: st.lng }, st); };
     STZ_MK.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([st.lng, st.lat]).addTo(map)); });
 }
@@ -17823,7 +17829,7 @@ function zonaRifai(id){ const st = SAL.site && SAL.site[id], a = /^actv_(.+)/.ex
 function corStrato(){ if (!map || !map.getSource || CV_PAGE !== "naviga" && !CV_GTV) return; try{
   const F = COR.L.filter(q => q.t === "ed" && !q.d.via && q.d.r).map(q => ({ type: "Feature", properties: { h: q.d.pi ? q.d.pi * 3.2 : q.d.h || 9 }, geometry: { type: "Polygon", coordinates: q.d.r } })), D = { type: "FeatureCollection", features: F };
   if (map.getSource("cor-ed")) return map.getSource("cor-ed").setData(D); const b = salBuildingLayers()[0]; if (!F.length || !b) return; const col = map.getPaintProperty(b.id, "fill-extrusion-color");
-  map.addSource("cor-ed", { type: "geojson", data: D }); map.addLayer({ id: "cor-ed", type: "fill-extrusion", source: "cor-ed", minzoom: 14, paint: { "fill-extrusion-color": typeof col === "string" ? col : "#d9cdb8", "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": map.getPaintProperty(b.id, "fill-extrusion-opacity") ?? 1 } }, b.id); }catch(e){ console.warn("correzioni", e); } }
+  map.addSource("cor-ed", { type: "geojson", data: D }); map.addLayer({ id: "cor-ed", type: "fill-extrusion", source: "cor-ed", minzoom: 14, paint: { "fill-extrusion-color": typeof col === "string" ? col : BRICK, "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": map.getPaintProperty(b.id, "fill-extrusion-opacity") ?? 1 } }, b.id); }catch(e){ console.warn("correzioni", e); } }
 function corApplica(R){ if (!map) return; const Z = new Set(), PZ = R.some(q => q.t === "ponte"); try{
   R.forEach(q => { if (q.t === "ed") SAL_SITES.concat(SAL_DYN).forEach(z => { if (z.pronta || !z.box || !SAL.site || !SAL.site[z.id]) return; const m = .0004; if (q.lng > z.box[0] - m && q.lng < z.box[2] + m && q.lat > z.box[1] - m && q.lat < z.box[3] + m) Z.add(z.id); });
     if (q.t === "imb") Z.add("actv_" + q.d.f);
@@ -17970,9 +17976,9 @@ function verdeLayer(){
   if (!map || !VERDE.d || map.getSource("verde")) return;
   const F = []; VERDE.d.a.forEach(a => { if (a[0] === "t") return; F.push({ type: "Feature", properties: { k: a[0] }, geometry: { type: "Polygon", coordinates: a.slice(1).map(r => r.map(p => [p[1], p[0]])) } }); });
   try{
-    if (!map.hasImage("vd-prato")) map.addImage("vd-prato", verdeImg("#78a955", "#5f8f40", "#93c26b", 260));
-    if (!map.hasImage("vd-bosco")) map.addImage("vd-bosco", verdeImg("#4f8540", "#3c6e31", "#649a50", 320));
-    if (!map.hasImage("vd-campo")) map.addImage("vd-campo", verdeImg("#a9b86d", "#909f58", "#c2cf86", 200));
+    if (!map.hasImage("vd-prato")) map.addImage("vd-prato", verdeImg(...(CV_GTV ? ["#78a955", "#5f8f40", "#93c26b", 260] : ["#8ccf9b", "#6dbb88", "#a9dfae", 170])));
+    if (!map.hasImage("vd-bosco")) map.addImage("vd-bosco", verdeImg(...(CV_GTV ? ["#4f8540", "#3c6e31", "#649a50", 320] : ["#4fae8d", "#37937a", "#6cc3a0", 210])));
+    if (!map.hasImage("vd-campo")) map.addImage("vd-campo", verdeImg(...(CV_GTV ? ["#a9b86d", "#909f58", "#c2cf86", 200] : ["#dcd57f", "#c4bd62", "#ebe6a0", 130])));
     map.addSource("verde", { type: "geojson", data: { type: "FeatureCollection", features: F }, attribution: "Verde © OpenStreetMap" });
     // sotto strade, ponti ed edifici della mappa di base
     let before; const ord = map.getLayersOrder ? map.getLayersOrder() : map.getStyle().layers.map(l => l.id);
@@ -20948,22 +20954,23 @@ if ($("#mcRound")) $("#mcRound").onclick = () => { haptic(); setMode("my"); };
 
 
 /* ---------- Mezzi pubblici: prima il tipo di mezzo, poi la stazione, poi orari o prenotazione ---------- */
+const mzImg = n => `<img class="mz" src="mezzi/${n}.webp" alt="" draggable="false">`;   // disegni dei mezzi di Pietro (strumenti/loghi/mezzi.py)
 const TR_SEL = {
-  battelli: { n: "Battelli", d: "Vaporetti ACTV e Alilaguna", c: "#1d6fb8", ic: "boat",
+  battelli: { n: "Battelli", d: "Vaporetti ACTV e Alilaguna", c: "#1f8f96", ic: "boat", mz: "battello",
     st: [["Piazzale Roma"], ["Ferrovia"], ["Rialto"], ["San Marco", "San Zaccaria"], ["Fondamente Nove", "F.te Nove"], ["Lido S.M.E.", "Lido"], ["Murano Colonna", "Murano"], ["Burano"], ["Tronchetto"], ["Aeroporto", "Aeroporto"]] },
-  bus: { n: "Bus e tram", d: "ACTV terraferma e Lido", c: "#2b7bba", ic: "bus",
+  bus: { n: "Bus e tram", d: "ACTV terraferma e Lido", c: "#d98a10", ic: "bus", mz: "bus",
     st: [["Piazzale Roma", "proma"], ["Mestre Centro · Cialdini", "mestre"], ["Lido S.M.E.", "lido"]] },
-  treni: { n: "Treni", d: "Partenze e arrivi in tempo reale", c: "#c0392b", ic: "train",
+  treni: { n: "Treni", d: "Partenze e arrivi in tempo reale", c: "#e5484d", ic: "train", mz: "treno",
     st: [["Venezia Santa Lucia", "treni"]] },
-  taxi: { n: "Taxi", d: "In barca o in auto", c: "#f2b738", ic: "car",
+  taxi: { n: "Taxi", d: "In barca o in auto", c: "#f2b738", ic: "car", mz: "taxi",
     st: [["Chiama un taxi", "taxi"]] },
-  aerei: { n: "Aerei", d: "Voli dell'aeroporto Marco Polo", c: "#5b6b82", ic: "plane",
+  aerei: { n: "Aerei", d: "Voli dell'aeroporto Marco Polo", c: "#12304a", ic: "plane", mz: "aereo",
     st: [["Aeroporto Marco Polo · partenze", "partenze"], ["Aeroporto Marco Polo · arrivi", "arrivi"]] } };
 function trSel(kind){
   haptic();
   if (!kind){
     openSheet(`<h3>Mezzi pubblici</h3><p class="muted" style="margin-top:-4px">Che mezzo ti serve?</p>
-      <div class="trSel">${Object.entries(TR_SEL).map(([k, t]) => `<button data-trk="${k}" style="--tc:${t.c}"><i>${sv5(t.ic)}</i><span><b>${t.n}</b><small>${t.d}</small></span><em>›</em></button>`).join("")}</div>
+      <div class="trSel">${Object.entries(TR_SEL).map(([k, t]) => `<button data-trk="${k}" style="--tc:${t.c}"><i class="mzI">${mzImg(t.mz)}</i><span><b>${t.n}</b><small>${t.d}</small></span><em>›</em></button>`).join("")}</div>
       <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light");
     document.querySelectorAll("[data-trk]").forEach(b => b.onclick = () => trSel(b.dataset.trk)); return;
   }
@@ -20972,7 +20979,7 @@ function trSel(kind){
   openSheet(`<button class="trBack" id="trBack">‹ Mezzi pubblici</button><h3 style="color:${T.c}">${T.n}</h3>
     <p class="muted" style="margin-top:-4px">${kind === "battelli" ? "Scegli la fermata: vedi le prossime partenze" : kind === "aerei" ? "Tabellone dei voli" : "Scegli la stazione: vedi orari e partenze"}</p>
     ${kind === "battelli" ? `<div class="field" style="margin:0 0 10px"><input id="trQ" type="search" placeholder="🔍 Cerca tra tutte le fermate (es. Giudecca, Sant'Elena…)" autocomplete="off"></div><div class="trSel" id="trQL"></div>` : ""}
-    <div class="trSel" id="trMain">${T.st.map(([n, id], i) => `<button data-trst="${i}" style="--tc:${T.c}"><i>${sv5(T.ic)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("")}</div>
+    <div class="trSel" id="trMain">${T.st.map(([n, id], i) => `<button data-trst="${i}" style="--tc:${T.c}"><i class="mzI">${mzImg(T.mz)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("")}</div>
     <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light");
   $("#trBack").onclick = () => trSel();
   if (kind === "battelli"){ (async () => { try{ if (!FERMATE.length) await loadFermate(); }catch(e){} })();
@@ -20980,7 +20987,7 @@ function trSel(kind){
       if (!q){ out.innerHTML = ""; return; }
       const seen = new Set(), L = (FERMATE || []).map(f => f.n.replace(/\s*"[A-Z]"\s*$/, "")).filter(n => { const k = norm(n); if (seen.has(k) || !k.includes(q)) return false; seen.add(k); return true; })
         .sort((a, b) => norm(a).indexOf(q) - norm(b).indexOf(q) || a.localeCompare(b)).slice(0, 30);
-      out.innerHTML = L.length ? L.map(n => `<button data-trf="${esc(n)}" style="--tc:${T.c}"><i>${sv5(T.ic)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("") : `<p class="muted">${FERMATE.length ? "Nessuna fermata con questo nome" : "Carico le fermate…"}</p>`;
+      out.innerHTML = L.length ? L.map(n => `<button data-trf="${esc(n)}" style="--tc:${T.c}"><i class="mzI">${mzImg(T.mz)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("") : `<p class="muted">${FERMATE.length ? "Nessuna fermata con questo nome" : "Carico le fermate…"}</p>`;
       out.querySelectorAll("[data-trf]").forEach(b => b.onclick = () => trPick("battelli", b.dataset.trf + "|" + b.dataset.trf)); }; }
   document.querySelectorAll("[data-trst]").forEach(b => b.onclick = () => { const st = T.st[+b.dataset.trst]; trPick(kind, kind === "battelli" ? st[0] + "|" + (st[1] || st[0]) : st[1]); });
 }
@@ -21096,9 +21103,9 @@ function evIgForm(focus){
 
 /* Trasporto merci e traslochi: scelta della categoria a schede grandi, giovane e animata (niente prezzi) */
 const MERCI_UI = {
-  barca: { e: "🚤", c1: "#00c6ff", c2: "#0072ff", t: "In barca", x: "Bancali, attrezzature e forniture: arriva dove arriva l'acqua" },
-  facchino: { e: "🛋️", c1: "#ff9a3d", c2: "#ff4f6d", t: "Trasloco", x: "Mobili ed elettrodomestici, con i facchini fino al piano" },
-  fattorino: { e: "🛒", c1: "#34e89e", c2: "#0f9b6c", t: "A piedi", x: "Pacchi e commissioni veloci tra calli e ponti" } };
+  barca: { e: mzImg("barca"), c1: "#2fb3b5", c2: "#14737c", t: "In barca", x: "Bancali, attrezzature e forniture: arriva dove arriva l'acqua" },
+  facchino: { e: mzImg("camion"), c1: "#ff8a5c", c2: "#e8454b", t: "Trasloco", x: "Mobili ed elettrodomestici, con i facchini fino al piano" },
+  fattorino: { e: "🛒", c1: "#f0a52b", c2: "#c9720f", t: "A piedi", x: "Pacchi e commissioni veloci tra calli e ponti" } };
 function merciPick(){
   const K = ["barca", "facchino", "fattorino"];
   openSheet(`<div class="mpHead"><span class="mpBox">📦</span><h3>Trasporti &amp; traslochi</h3><p>Cosa spostiamo oggi? Scegli come 👇</p></div>

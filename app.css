@@ -3003,3 +3003,15 @@ body.zen #v-map > #fpZoomBar{transform:translate(14px,-50%)}
 #tabs button.pop .apTab{animation:tabHop .55s cubic-bezier(.34,1.56,.64,1)}
 body.srvDark #tabs button.on .apTab img,body.srvDark #tabs button.mid.on .logoTab{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)}
 body.srvDark #tabs button:not(.on) .apTab img,body.srvDark #tabs button.mid:not(.on) .logoTab{filter:grayscale(1) invert(1) opacity(.62)!important}
+
+/* 8.91: disegni dei mezzi di Pietro */
+img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag:none;user-select:none;pointer-events:none}
+.trSel i.mzI{width:52px;height:46px;border-radius:11px;background:#fff;padding:2px}
+#sheetIn .sxRow i.mzI{flex:0 0 56px;width:56px;height:48px;background:#fff;padding:1px}
+#rbTaxi .mz{width:50px;height:36px}
+.mpE .mz{width:52px;height:52px}
+.stz i{background:#12304a;border-color:#fff}
+.stz i.mzI{width:36px;height:36px;background:#fff;border:2px solid #12304a;padding:2px}
+.stz span{color:#12304a}
+#fabMenu .mz{width:36px;height:36px}
+.fab.taxifab{background:#fff;border:2px solid #12304a}

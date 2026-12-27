@@ -805,3 +805,7 @@
 - `strumenti/loghi/loghi.py nome=file.png …` ricava dai suoi png (simbolo + nome, fondo trasparente) `app-*.webp` (ClickApps e barra in basso), `logo*`, `icon-*`, `apple-touch-icon`, `favicon` (campanile + freccia), `gtvenice-*.png` e `gtvenice/menu-logo.webp` (nome bianco e contorno bianco, perché il menu è scuro). Se cambia un'icona alzare il suo `?v=` nei manifest, in index.html, installa.html e pagine.py; il menu-logo anche in app.js (`GTV_ASSETS`) e gtvenice.js.
 - I bordi blu scuro spariscono sui fondi scuri: riquadro bianco o contorno bianco. Il logo di ClickParty è un SVG di Claude nello stesso stile, in attesa del suo.
 - Il gioco si chiama **The Venice Game** nel menu, nei manifest e nel titolo; file, indirizzi e nomi nel codice restano `gtvenice`. L'icona dell'Officina ha ancora il campanile vecchio.
+
+## Colori della mappa e disegni dei mezzi (8.91, richiesta di Pietro del 27/12/2026)
+- `DAY_C` / `NIGHT_C` in app.js nella palette dei loghi: acqua turchese, calli crema, case corallo (`brickCol()`: gialle o arancio alcune, scelte da `render_height`, mai dal numero OSM: cambiava sul bordo tra le tessere), contorni blu notte `#12304a`. Con `CV_GTV` restano i colori di prima. I monumenti 3D tengono i colori veri. Prati in `verdeLayer`.
+- `mezzi/*.webp` (battello, bus, treno, aereo, taxi, auto, barca, camion, taxi-acqueo) da `strumenti/loghi/mezzi.py`; si mettono con `mzImg(nome)`: ClickMove, scelta dei mezzi (`TR_SEL.mz`), trasporti, tasto Taxi, segnaposto di treno, bus e aeroporto. Sono in SHELL.
