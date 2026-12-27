@@ -338,7 +338,7 @@ document.addEventListener("click", async e => {
 });
 
 /* ---------- un solo tasto centrale a scorrimento per cambiare modalità ---------- */
-const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca", "meteo"];
+const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca", "meteo", "move"];
 function showView(v){
   VIEWS.forEach(x => $("#v-" + x).classList.toggle("hidden", x !== v));
   if (v === "map" && map) setTimeout(() => map.resize(), 50);
@@ -351,15 +351,17 @@ function showView(v){
   if (v === "shop") renderShop();
   if (v === "mybarca") renderMyBarca(); else mbStop();
   if (v === "ship") renderShip();
-  if (v === "meteo") pvOpen(); else clearInterval(PV.t);
+  if (v === "meteo") pvOpen(); else { clearInterval(PV.t); PV.ed = false; }
+  if (v === "move") movePaint();
   if (v === "boat") setTimeout(() => { renderBoat(); paintEngChips(); }, 0);
 }
 const MODES = [
   { k: "shop", ic: "🛥️", n: "Barketplace", v: "shop" },   // pagina a sé: clickvenice.com/barketplace
-  { k: "mybarca", ic: "🛥️", n: "meBarca", v: "mybarca", hidden: true },   // si apre da meClick
-  { k: "meteo", ic: "🌤️", n: "Previsioni", v: "meteo" },
+  { k: "mybarca", ic: "🛥️", n: "myBarca", v: "mybarca" },
+  { k: "meteo", ic: "🌤️", n: "MeteoVenice", v: "meteo" },
+  { k: "move", ic: "🧭", n: "ClickMove", v: "move" },
   { k: "market", ic: "🍟", n: "Food", v: "map", am: "market" },
-  { k: "nautica", ic: "⚓", n: "Mappe", v: "map", am: "nautica" },
+  { k: "nautica", ic: "⚓", n: "VeniceMaps", v: "map", am: "nautica" },
   { k: "ship", ic: "🧰", n: "ClickApps", v: "ship" },
   { k: "sport", ic: "🎲", n: "Gioca", v: "map", am: "sport", hidden: true },   // Gioca ora si apre da meClick
   { k: "my", ic: "👤", n: "meClick", v: "profile" }
@@ -388,11 +390,12 @@ const TAB_IC = {
 // in Naviga la barra ha solo Barketplace, Naviga e meClick; nelle altre app tutte le voci
 // barra in basso: Barketplace, Naviga, meClick su tutte le pagine; Food e Servizi compaiono solo sulla loro pagina
 // Barketplace ha la sua pagina: lì il tasto è Barketplace, nelle altre app al suo posto c'è meBarca
-function tabModes(){ return ["meteo", "nautica", "ship"].map(k => MODES.find(x => x.k === k)); }   // Previsioni, Mappe, ClickApps su tutte le pagine (richiesta di Pietro, 8.89)
+function tabModes(){ return ["mybarca", "meteo", "nautica", "move", "ship"].map(k => MODES.find(x => x.k === k)); }   // cinque tasti su tutte le pagine (richiesta di Pietro, 8.92)
+const TAB_IMG = { mybarca: "mezzi/barca", meteo: "app-meteo", move: "app-move", ship: "app-apps" };
 function buildDial(){
   $("#tabs").innerHTML = tabModes().map(x => x.k === "nautica"
     ? `<button role="tab" data-pm="${x.k}" class="mid"><i class="ring"><img class="logoTab" src="app-maps.webp" alt="" draggable="false"></i><span>${x.n}</span></button>`
-    : x.k === "ship" || x.k === "meteo" ? `<button role="tab" data-pm="${x.k}"><i class="apTab" aria-hidden="true"><img src="app-${x.k === "ship" ? "apps" : "meteo"}.webp" alt="" draggable="false"></i><span>${x.n}</span></button>`
+    : TAB_IMG[x.k] ? `<button role="tab" data-pm="${x.k}"><i class="apTab" aria-hidden="true"><img src="${TAB_IMG[x.k]}.webp" alt="" draggable="false"></i><span>${x.n}</span></button>`
     : x.k === "market" ? `<button role="tab" data-pm="market"><i class="foodIc" aria-hidden="true"><img class="foodTab" src="food-tab.png" alt="" draggable="false"><img class="foodSmoke" src="food-smoke.png" alt="" draggable="false"><img class="foodSmoke s2" src="food-smoke.png" alt="" draggable="false"></i><span>${x.n}</span></button>`
     : `<button role="tab" data-pm="${x.k}"><svg viewBox="${x.k === "shop" || x.k === "mybarca" ? "3 7.5 21 16" : "0 0 24 24"}" aria-hidden="true">${x.k === "mybarca" ? TAB_IC.shop : TAB_IC[x.k] || ""}</svg><span>${x.n}</span></button>`).join("");
 }
@@ -655,8 +658,8 @@ function sxSuMisura(){
 }
 // tema della pagina Servizi: scuro di partenza; la barra in basso diventa nera solo mentre sei qui
 let SV5T = store.get("ln_srv_theme", "dark");
-function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food", "#v-meteo"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; });
-  document.body.classList.toggle("srvDark", SV5T === "dark" && (k === "ship" || k === "my" || k === "meteo" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo"); }
+function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; }); ["#v-meteo", "#v-move"].forEach(id => $(id).dataset.theme = NIGHT ? "dark" : "light");   // MeteoVenice e ClickMove: chiari di giorno, blu notte la sera, come la mappa
+  document.body.classList.toggle("srvDark", (NIGHT && (k === "meteo" || k === "move")) || SV5T === "dark" && (k === "ship" || k === "my" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo" || k === "move"); }
 // meClick: card del profilo con i numeri veri (amici, lettere da leggere, eventi in arrivo, schei)
 function mcHero(){
   const h = $("#mcHero"); if (!h) return;
@@ -687,17 +690,12 @@ function apHub(titolo, L){
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Chiudi</button>`, "light");
   document.querySelectorAll("[data-ah]").forEach(b => b.onclick = () => { const f = L.find(x => x[0] === b.dataset.ah)[4]; haptic(); closeSheet(); setTimeout(f, 120); });
 }
-function apMove(){ apHub("ClickMove", [
-  ["mezzi", "mz:battello", "Mezzi pubblici", "Battelli, bus, treni e aerei", () => trSel()],
-  ["taxi", "mz:taxi-acqueo", "Taxi", "In barca o in auto", () => taxiStart()],
-  ["merci", "mz:camion", "Trasporto merci e traslochi", "In laguna e in terraferma", () => merciPick()],
-  ["auto", "mz:auto", "Noleggio auto", "Piazzale Roma e aeroporto", carRent]]); }
 function apBusiness(){ const NO = ["barca", "facchino", "fattorino"]; apHub("ClickBusiness", [
   ["az", "brief", "ClickVenice per aziende", "Flotte, consegne e personale", aziendeOpen],
   ["pro", "tools", "Professionisti di Venezia", "Chiedi un preventivo", () => sxScegli("Professionisti di Venezia", Object.keys(SRV).filter(k => !NO.includes(k)))]]); }
 function paintSrv(){
   const GO = { maps: () => setMode("nautica"), game: () => { location.href = "./?modo=gtv"; }, market: () => setMode("shop"), meteo: () => setMode("meteo"),
-    business: apBusiness, fish: () => fsOpen(), move: apMove, party: () => openDiscos() };
+    business: apBusiness, fish: () => fsOpen(), move: () => setMode("move"), party: () => openDiscos() };
   const box = $("#shipTypes"); if (box.dataset.t === SV5T && box.firstElementChild) return apRich(); box.dataset.t = SV5T;
   box.innerHTML = `
     <header class="top rise"><div class="brand">Click<span>Apps</span></div>
@@ -7126,13 +7124,23 @@ let WATER_RII = CV_GTV ? "#a3d2ec" : "#7fcfcd";
 let WATER_COL = store.get("ln_water_col", null), WATER_ORIG = null;
 // terra bianca (fondamenta, campi, pavimenti) e case color mattone
 // colori dei loghi di Pietro (8.91): acqua turchese, calli crema, case corallo con qualche giallo e arancio, bordi blu notte. Nel gioco restano i colori di prima
-const DAY_C = CV_GTV ? { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" }
-  : { land: "#fff3d6", far: "#fb877c", brick: "#fb877c", brick2: "#ffc94a", brick3: "#f79a5b", brickLine: "#12304a", canal: "#12304a", water: "#5fbfc0", rii: "#7fcfcd", barena: "#d9b45f" };
-const NIGHT_C = CV_GTV ? { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" }
-  : { land: "#1d2f45", far: "#7a4350", brick: "#8a4552", brick2: "#957138", brick3: "#8a5641", brickLine: "#0a1b2b", canal: "#d6f0ee", water: "#0f4a55", rii: "#175c66", barena: "#5c5132" };
+// Stile scelto da ognuno in Impostazioni della mappa (MSTILE): illustrata o classica
+const STILI_MAPPA = {
+  classica: { day: { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" },
+    night: { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" },
+    prato: ["#78a955", "#5f8f40", "#93c26b", 260], bosco: ["#4f8540", "#3c6e31", "#649a50", 320], campo: ["#a9b86d", "#909f58", "#c2cf86", 200] },
+  illustrata: { day: { land: "#fff3d6", far: "#fb877c", brick: "#fb877c", brick2: "#ffc94a", brick3: "#f79a5b", brickLine: "#12304a", canal: "#12304a", water: "#5fbfc0", rii: "#7fcfcd", barena: "#d9b45f" },
+    night: { land: "#1d2f45", far: "#7a4350", brick: "#8a4552", brick2: "#957138", brick3: "#8a5641", brickLine: "#0a1b2b", canal: "#d6f0ee", water: "#0f4a55", rii: "#175c66", barena: "#5c5132" },
+    prato: ["#8ccf9b", "#6dbb88", "#a9dfae", 170], bosco: ["#4fae8d", "#37937a", "#6cc3a0", 210], campo: ["#dcd57f", "#c4bd62", "#ebe6a0", 130] } };
+let MSTILE = CV_GTV || store.get("ln_mapstile", "") === "classica" ? "classica" : "illustrata";
+function mapStile(k){ if (CV_GTV || !STILI_MAPPA[k]) return; MSTILE = k; store.set("ln_mapstile", k); paintStile(); applyNight(true);
+  ["prato", "bosco", "campo"].forEach(n => { try{ if (map && map.hasImage("vd-" + n)) map.updateImage("vd-" + n, verdeImg(...STILI_MAPPA[k][n])); }catch(e){} });
+  try{ if (map.getLayer("cor-ed")) map.setPaintProperty("cor-ed", "fill-extrusion-color", BRICK); }catch(e){} }
+function paintStile(){ document.querySelectorAll("#setPanel [data-stile]").forEach(b => { const on = b.dataset.stile === MSTILE; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
+document.querySelectorAll("#setPanel [data-stile]").forEach(b => b.onclick = () => { haptic(); mapStile(b.dataset.stile); }); paintStile();
 let NIGHT = false;
-const MC = () => NIGHT ? NIGHT_C : DAY_C;
-let LAND_COL = DAY_C.land, LAND_FAR = DAY_C.far, BRICK = DAY_C.brick, BRICK_LINE = DAY_C.brickLine, CANAL_LBL = DAY_C.canal;   // calli e campi avorio caldo, case terracotta desaturata
+const MC = () => STILI_MAPPA[MSTILE][NIGHT ? "night" : "day"];
+let LAND_COL, LAND_FAR, BRICK, BRICK_LINE, CANAL_LBL; { const C = MC(); LAND_COL = C.land; LAND_FAR = C.far; BRICK = C.brick; BRICK_LINE = C.brickLine; CANAL_LBL = C.canal; }   // calli e campi avorio caldo, case terracotta desaturata
 // corallo le case senza altezza nota (quasi tutte), giallo e arancio alcune delle altre, scelte dall'altezza: così il colore non cambia mai sul bordo tra due tessere (col numero OpenStreetMap cambiava)
 function brickCol(){ const C = MC(); return C.brick2 ? ["match", ["round", ["to-number", ["get", "render_height"], 5]], [4, 8, 11, 14, 17, 21], C.brick2, [3, 7, 10, 13, 16, 19], C.brick3, BRICK] : BRICK; }
 function applyLandColors(){
@@ -7177,7 +7185,7 @@ function nightWanted(){
 function applyNight(force){
   const want = nightWanted(); if (want === NIGHT && !force) return; NIGHT = want;
   const C = MC(); LAND_COL = C.land; LAND_FAR = C.far; BRICK = C.brick; BRICK_LINE = C.brickLine; CANAL_LBL = C.canal; WATER_DEFAULT = C.water; WATER_RII = C.rii;
-  document.body.classList.toggle("night", NIGHT);
+  document.body.classList.toggle("night", NIGHT); try{ sv5Theme(); }catch(e){}
   if (!map || !BASE_LAYERS.length) return;
   applyLandColors(); applyWaterColor();
   // scritte e strade della base: chiare su scuro di notte, originali di giorno
@@ -13427,59 +13435,108 @@ async function taMeteoOpen(){
     <p class="tpSrc">Previsioni Open-Meteo per il punto in cui sei</p>`;
   wxChart("wxC", H.temperature_2m.slice(i0, i0 + 25), getComputedStyle($("#swp")).getPropertyValue("--tc").trim() || "#ff2a1f", v => Math.round(v) + "°");
 }
-/* ---------- pagina Previsioni (8.89, nella barra al posto di meBarca): marea, tempo, vento, corrente e nebbia in una schermata ----------
-   Marea = TFC/tideNow, tempo = loadWxf (copia in ln_wxf per quando manca la rete), corrente = corr*. */
+/* ---------- MeteoVenice (8.92): widget che si incastrano; «Modifica» = togli, aggiungi, trascina ----------
+   Marea = TFC/tideNow, tempo = loadWxf (copia in ln_wxf per quando manca la rete), corrente = corr*. Widget = voce di PVW: nome, larghezza (1 o 2 colonne), altezza (4 o 8 righe), colore, disegno(D).
+   Ordine e presenza in ln_pvw (nei SYNC_KEYS). Nuovo widget = nuova voce in PVW: compare da solo tra quelli da aggiungere. */
 const PV = { t: 0 };
-function wxI(c, notte){   // disegni al posto delle emoji
-  const nub = (x, y, k, f) => `<path transform="translate(${x} ${y}) scale(${k})" d="M8 22h17a7 7 0 0 0 .5-14 10 10 0 0 0-19.2 2.7A5.7 5.7 0 0 0 8 22z" fill="${f}"/>`, G = "var(--pvNub)", g2 = "var(--pvNub2)";
-  const sole = (x, y, r) => notte ? `<path d="M${x + r * .9} ${y + r * .35}A${r} ${r} 0 1 1 ${x - r * .25} ${y - r}a${r * .8} ${r * .8} 0 0 0 ${r * 1.15} ${r * 1.35}z" fill="#ffd977"/>` : `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffb020"/><g stroke="#ffb020" stroke-width="2.2" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const q = a * Math.PI / 180, s = Math.sin(q), o = Math.cos(q); return `<path d="M${(x + s * (r + 2.5)).toFixed(1)} ${(y + o * (r + 2.5)).toFixed(1)}L${(x + s * (r + 5)).toFixed(1)} ${(y + o * (r + 5)).toFixed(1)}"/>`; }).join("")}</g>`;
-  const gocce = n => `<g stroke="#3d9be9" stroke-width="2.4" stroke-linecap="round">${[11, 18, 25].slice(0, n).map(x => `<path d="M${x} 28l-1.6 4.5"/>`).join("")}</g>`;
-  const b = c === 0 ? sole(18, 18, 8) : c <= 2 ? sole(13, 13, 5.5) + nub(5, 8, .92, G) : c === 3 ? nub(9, 0, .75, g2) + nub(2, 7, .95, G) : c <= 48 ? nub(3, 0, .95, G) + `<g stroke="${g2}" stroke-width="2.4" stroke-linecap="round"><path d="M7 26h22M11 31h16"/></g>`
-    : c <= 57 ? nub(3, 1, .98, G) + gocce(2) : c <= 67 || (c >= 80 && c <= 82) ? nub(3, 1, .98, G) + gocce(3) : c <= 77 || c <= 86 ? nub(3, 1, .98, G) + `<g fill="#8fd0ff"><circle cx="11" cy="29" r="2"/><circle cx="18" cy="32" r="2"/><circle cx="25" cy="29" r="2"/></g>` : nub(3, 1, .98, G) + `<path d="M19 22l-5 7h4l-2 6 7-9h-4l2-4z" fill="#ffb020"/>`;
+function wxI(c, notte){   // disegni nello stile dei loghi: bordo blu notte, giallo, turchese, corallo
+  const S = 'stroke="var(--pn)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"', nub = (x, y, k, f) => `<path transform="translate(${x} ${y}) scale(${k})" d="M8 22h17a7 7 0 0 0 .5-14 10 10 0 0 0-19.2 2.7A5.7 5.7 0 0 0 8 22z" fill="${f}" stroke="var(--pn)" stroke-width="${(2.2 / k).toFixed(2)}" stroke-linejoin="round"/>`, G = "#2ba3a8", g2 = "#ff6b66";
+  const sole = (x, y, r) => notte ? `<path d="M${x + r * .9} ${y + r * .35}A${r} ${r} 0 1 1 ${x - r * .25} ${y - r}a${r * .8} ${r * .8} 0 0 0 ${r * 1.15} ${r * 1.35}z" fill="#ffc42e" ${S}/>` : `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffc42e" ${S}/><g ${S}>${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const q = a * Math.PI / 180, s = Math.sin(q), o = Math.cos(q); return `<path d="M${(x + s * (r + 3.6)).toFixed(1)} ${(y + o * (r + 3.6)).toFixed(1)}L${(x + s * (r + 5.6)).toFixed(1)} ${(y + o * (r + 5.6)).toFixed(1)}"/>`; }).join("")}</g>`;
+  const gocce = n => `<g stroke="var(--pn)" stroke-width="2.6" stroke-linecap="round">${[11, 18, 25].slice(0, n).map(x => `<path d="M${x} 28l-1.6 5"/>`).join("")}</g>`;
+  const b = c === 0 ? sole(18, 18, 8) : c <= 2 ? sole(13, 13, 6) + nub(5, 8, .92, G) : c === 3 ? nub(9, 0, .75, g2) + nub(2, 7, .95, G) : c <= 48 ? nub(3, 0, .95, G) + `<g ${S}><path d="M7 27h22M11 32h16"/></g>`
+    : c <= 57 ? nub(3, 1, .98, G) + gocce(2) : c <= 67 || (c >= 80 && c <= 82) ? nub(3, 1, .98, G) + gocce(3) : c <= 77 || c <= 86 ? nub(3, 1, .98, G) + `<g fill="#fff" stroke="var(--pn)" stroke-width="1.6"><circle cx="11" cy="29" r="2.2"/><circle cx="18" cy="32" r="2.2"/><circle cx="25" cy="29" r="2.2"/></g>` : nub(3, 1, .98, G) + `<path d="M19 20l-6 8h4l-2 7 8-10h-4l2-5z" fill="#ffc42e" stroke="var(--pn)" stroke-width="1.6" stroke-linejoin="round"/>`;
   return `<svg class="wi" viewBox="0 0 36 36" aria-hidden="true">${b}</svg>`; }
 const pvHm = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }), pvFr = d => `<svg class="pvFr" viewBox="0 0 20 20" style="transform:rotate(${Math.round((d || 0) + 180)}deg)" aria-hidden="true"><path d="M10 2l5.5 15L10 13.5 4.5 17z" fill="currentColor"/></svg>`;
-function pvOpen(){ pvPaint(); const via = () => { if (!$("#v-meteo").classList.contains("hidden")) pvPaint(); };
-  Promise.resolve(loadForecast()).then(via).catch(() => {}); loadTide().then(via).catch(() => {}); loadWxf().then(J => { if (J) store.set("ln_wxf", { t: wxfAt, J }); via(); }).catch(() => { PV.err = 1; via(); });
-  clearInterval(PV.t); PV.t = setInterval(() => { if (!document.hidden) via(); }, 60000); }
+const pvNo = `<p class="pvM">Dato non arrivato: riprovo da solo.</p>`, pvN = (v, u) => `<div class="pvBig">${v}<small>${u}</small></div>`;
 function pvMarea(){
   const now = Date.now(), t0 = now - 3600e3, t1 = now + 35 * 3600e3, W = 360, H = 150, V = []; for (let t = t0; t <= t1; t += 1200e3){ const v = tideAt(t); if (v != null) V.push([t, v]); }
   const td = tideNow(), pk = TFC ? TFC.pts.filter(p => p.ts > now && p.ts < t1) : [], a = tideAt(now), b = tideAt(now + 1800e3), tr = a == null || b == null ? 0 : b - a >= 1 ? 1 : b - a <= -1 ? -1 : 0, nx = pk[0], alta = pk.find(p => p.cm >= 80);
-  if (V.length < 2) return `<section class="pvC"><h3>Marea</h3><p class="pvM">${td != null ? `Adesso <b>${taTideCm(td)} cm</b>. ` : ""}La previsione non è arrivata: riprovo da solo.</p></section>`;
+  if (V.length < 2) return `<h3>Marea</h3>${td != null ? pvN(taTideCm(td), "cm") : ""}<p class="pvM">La previsione non è arrivata: riprovo da solo.</p>`;
   const lo = Math.min(-20, ...V.map(v => v[1])) - 12, hi = Math.max(95, ...V.map(v => v[1])) + 26, X = t => (t - t0) / (t1 - t0) * W, Y = v => 128 - (v - lo) / (hi - lo) * 122, L = V.map((v, i) => (i ? "L" : "M") + X(v[0]).toFixed(1) + " " + Y(v[1]).toFixed(1)).join("");
   let ore = ""; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let t = h.getTime() + 3600e3; t < t1; t += 3600e3){ const o = new Date(t).getHours(); if (o % 6) continue; ore += `<path d="M${X(t).toFixed(1)} 4V128" class="gr"/><text x="${Math.min(W - 14, Math.max(14, X(t))).toFixed(1)}" y="143">${o ? String(o).padStart(2, "0") + ":00" : new Date(t).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" })}</text>`; }
-  return `<section class="pvC"><h3>Marea${TFC.stima ? " <em>stima</em>" : ""}</h3>
-    <div class="pvTop"><div class="pvBig">${td == null ? "–" : taTideCm(td)}<small>cm</small></div><p><b>${tr > 0 ? "Sta salendo" : tr < 0 ? "Sta calando" : "Ferma"}</b>${nx ? `<br>${nx.tipo === "max" ? "massima" : "minima"} ${taTideCm(nx.cm)} cm alle ${pvHm(nx.ts)}` : ""}</p></div>
+  return `<h3>Marea${TFC.stima ? " <em>stima</em>" : ""}</h3>
+    <div class="pvTop">${pvN(td == null ? "–" : taTideCm(td), "cm")}<p><b>${tr > 0 ? "Sta salendo" : tr < 0 ? "Sta calando" : "Ferma"}</b>${nx ? `<br>${nx.tipo === "max" ? "massima" : "minima"} ${taTideCm(nx.cm)} cm alle ${pvHm(nx.ts)}` : ""}</p></div>
     ${alta ? `<p class="pvAl${alta.cm >= 110 ? " r" : ""}">${alta.cm >= 110 ? "Acqua alta" : "Marea sostenuta"}: ${taTideCm(alta.cm)} cm ${new Date(alta.ts).toLocaleDateString("it-IT", { weekday: "long" })} alle ${pvHm(alta.ts)}</p>` : ""}
-    <svg class="pvCv" id="pvCv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento della marea">${ore}<path d="${L}L${X(V[V.length - 1][0]).toFixed(1)} 128L${X(V[0][0]).toFixed(1)} 128Z" class="ar"/>${hi > 112 ? `<path d="M0 ${Y(110).toFixed(1)}H${W}" class="al"/>` : ""}<path d="${L}" class="li"/>
-      ${pk.map(p => `<circle cx="${X(p.ts).toFixed(1)}" cy="${Y(p.cm).toFixed(1)}" r="3" class="pt"/><text class="vl" x="${Math.min(W - 16, Math.max(16, X(p.ts))).toFixed(1)}" y="${(p.tipo === "max" ? Y(p.cm) - 8 : Math.min(125, Y(p.cm) + 15)).toFixed(1)}">${taTideCm(p.cm)}</text>`).join("")}
-      <g id="pvCu"><path d="M${X(now).toFixed(1)} 4V128" class="cu"/><circle cx="${X(now).toFixed(1)}" cy="${Y(td ?? a ?? 0).toFixed(1)}" r="4.5" class="ad"/></g></svg>
-    <div class="pvDt" id="pvDt">Scorri il dito sulla curva per vedere le altre ore</div>
-    <div class="pvPk">${pk.slice(0, 4).map(p => `<div><small>${p.tipo === "max" ? "massima" : "minima"}</small><b>${taTideCm(p.cm)}</b><small>${pvHm(p.ts)}</small></div>`).join("")}</div>
-    <p class="pvS">${TFC.stima ? "Stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : "Previsione ufficiale del Comune di Venezia, Punta della Salute."}</p></section>`; }
+    <svg class="pvCv" id="pvCv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento della marea">${ore}<path d="${L}L${X(V[V.length - 1][0]).toFixed(1)} 128L${X(V[0][0]).toFixed(1)} 128Z" class="ar"/>${hi > 112 ? `<path d="M0 ${Y(110).toFixed(1)}H${W}" class="al"/>` : ""}<path d="${L}" class="lb"/><path d="${L}" class="li"/>
+      ${pk.map(p => `<circle cx="${X(p.ts).toFixed(1)}" cy="${Y(p.cm).toFixed(1)}" r="3.6" class="pt"/><text class="vl" x="${Math.min(W - 16, Math.max(16, X(p.ts))).toFixed(1)}" y="${(p.tipo === "max" ? Y(p.cm) - 9 : Math.min(125, Y(p.cm) + 16)).toFixed(1)}">${taTideCm(p.cm)}</text>`).join("")}
+      <g id="pvCu"><path d="M${X(now).toFixed(1)} 4V128" class="cu"/><circle cx="${X(now).toFixed(1)}" cy="${Y(td ?? a ?? 0).toFixed(1)}" r="5" class="ad"/></g></svg>
+    <div class="pvDt" id="pvDt">Scorri il dito sulla curva per le altre ore</div>`; }
+const PVW = {
+  marea: { n: "Marea", w: 2, h: 8, c: "tu", f: pvMarea },
+  tempo: { n: "Tempo adesso", w: 2, h: 4, c: "gc", f: D => `<h3>Tempo adesso</h3>${D.J ? `<div class="pvTop">${wxI(D.cc, D.nt(D.i0))}${pvN(Math.round(D.t), "°")}<p><b>${esc(WMO(D.cc)[1][0].toUpperCase() + WMO(D.cc)[1].slice(1))}</b>${D.vivo && D.cu.apparent_temperature != null ? `<br>percepita ${Math.round(D.cu.apparent_temperature)}°` : ""}</p></div><p class="pvM">${esc(D.av)}.</p>` : `<p class="pvM">${PV.err ? "Previsioni non disponibili: controlla la connessione." : "Carico le previsioni…"}</p>`}` },
+  vento: { n: "Vento", w: 1, h: 4, c: "co", f: D => `<h3>Vento</h3>${D.J ? `<div class="pvRiga">${pvN(Math.round(D.w), "km/h")}<span class="pvRo">${pvFr(D.wd)}</span></div><p class="pvM"><b>${esc(ventoNome(D.wd))}</b>${D.vivo && D.cu.wind_gusts_10m ? `<br>raffiche ${Math.round(D.cu.wind_gusts_10m)}` : ""}<br>${D.vmx === D.i0 ? "non aumenta" : `max ${Math.round(D.H.wind_speed_10m[D.vmx])} ${D.oh(D.vmx).replace("verso ", "")}`}</p>` : pvNo}` },
+  pioggia: { n: "Pioggia", w: 1, h: 4, c: "az", f: D => { if (!D.J) return `<h3>Pioggia</h3>${pvNo}`; let m = D.i0; for (let k = D.i0; k < D.fine; k++) if (D.H.precipitation_probability[k] > D.H.precipitation_probability[m]) m = k; const p = D.H.precipitation_probability[m]; return `<h3>Pioggia</h3><div class="pvRiga">${pvN(p, "%")}${wxI(p >= 10 ? 63 : 1)}</div><p class="pvM">${p < 10 ? "Niente pioggia nelle prossime 24 ore" : `Più probabile <b>${D.oh(m)}</b>`}</p>`; } },
+  ore: { n: "Ora per ora", w: 2, h: 4, c: "bi", f: D => `<h3>Ora per ora</h3>${D.J ? `<div class="pvH">${Array.from({ length: D.fine - D.i0 }, (_, n) => D.i0 + n).map(k => `<div><small>${k === D.i0 ? "ora" : D.H.time[k].slice(11, 13)}</small>${wxI(D.H.weather_code[k], D.nt(k))}<b>${Math.round(D.H.temperature_2m[k])}°</b><small class="pg">${D.H.precipitation_probability[k] >= 10 ? D.H.precipitation_probability[k] + "%" : "&nbsp;"}</small></div>`).join("")}</div>` : pvNo}` },
+  corrente: { n: "Corrente", w: 1, h: 4, c: "tu", f: D => { const p = D.co.find(x => x.tipo !== "stanca"), s = D.co.find(x => x.tipo === "stanca"); return `<h3>Corrente</h3>${p ? `<div class="pvBig m">${pvHm(p.t)}</div><p class="pvM">${p.tipo === "entra" ? "entra forte" : "esce forte"}${s ? `<br>ferma alle ${pvHm(s.t)}` : ""}</p><button class="pvBt" data-pvco>Sulla mappa</button>` : pvNo}`; } },
+  sole: { n: "Sole", w: 1, h: 4, c: "gi", f: D => { const s = sunTimes(new Date(), D.P.lat, D.P.lng), n = Date.now(), f = Math.min(1, Math.max(0, (n - s.alba) / (s.tramonto - s.alba))), a = Math.PI * (1 - f), su = n > s.alba && n < s.tramonto; return `<h3>Sole</h3><svg class="pvAr" viewBox="0 0 120 56" aria-hidden="true"><path d="M10 50A50 44 0 0 1 110 50" fill="none" stroke="var(--pn)" stroke-width="2.6" stroke-dasharray="1 6" stroke-linecap="round"/><path d="M2 50H118" stroke="var(--pn)" stroke-width="2.6" stroke-linecap="round"/>${su ? `<circle cx="${(60 + 50 * Math.cos(a)).toFixed(1)}" cy="${(50 - 44 * Math.sin(a)).toFixed(1)}" r="7" fill="#ff5a5f" stroke="var(--pn)" stroke-width="2.6"/>` : ""}</svg><div class="pvDue"><p>alba<b>${pvHm(s.alba)}</b></p><p>tramonto<b>${pvHm(s.tramonto)}</b></p></div>`; } },
+  giorni: { n: "7 giorni", w: 2, h: 8, c: "bi", f: D => { if (!D.J) return `<h3>7 giorni</h3>${pvNo}`; const Y = D.J.daily, mn = Math.min(...Y.temperature_2m_min), mx = Math.max(...Y.temperature_2m_max), q = v => (v - mn) / Math.max(1, mx - mn) * 100, oggi = romeYmd();
+    return `<h3>7 giorni</h3><div class="pvG">${Y.time.map((x, k) => x < oggi ? "" : `<div><b>${esc(wxDay(x))}</b>${wxI(Y.weather_code[k])}<small class="pg">${Y.precipitation_probability_max[k] >= 10 ? Y.precipitation_probability_max[k] + "%" : ""}</small><span>${Math.round(Y.temperature_2m_min[k])}°</span><i><u style="left:${q(Y.temperature_2m_min[k]).toFixed(0)}%;right:${(100 - q(Y.temperature_2m_max[k])).toFixed(0)}%"></u></i><span>${Math.round(Y.temperature_2m_max[k])}°</span></div>`).join("")}</div>`; } },
+  umidita: { n: "Umidità e nebbia", w: 1, h: 4, c: "bi", f: D => `<h3>Umidità</h3>${D.J ? `${pvN(Math.round(D.vivo ? D.cu.relative_humidity_2m : D.H.relative_humidity_2m[D.i0]), "%")}<p class="pvM">${D.neb < 0 ? "Niente nebbia nelle prossime 24 ore" : `<b>Possibile nebbia</b> ${D.oh(D.neb)}`}</p>` : pvNo}` },
+  pressione: { n: "Pressione", w: 1, h: 4, c: "ar", f: D => { const p = D.vivo ? D.cu.pressure_msl : null; return `<h3>Pressione</h3>${p ? `<div class="pvBig m">${Math.round(p)}<small>hPa</small></div><p class="pvM">${p >= 1020 ? "Alta: di solito tempo stabile" : p >= 1008 ? "Nella norma" : "Bassa: di solito tempo mosso"}</p>` : pvNo}`; } },
+  prossima: { n: "Prossima marea", w: 1, h: 4, c: "az", f: () => { const p = TFC && TFC.pts.find(x => x.ts > Date.now()); return `<h3>Prossima marea</h3>${p ? `${pvN(taTideCm(p.cm), "cm")}<p class="pvM"><b>${p.tipo === "max" ? "Massima" : "Minima"}</b> alle ${pvHm(p.ts)}${TFC.stima ? "<br>stima" : ""}</p>` : pvNo}`; } },
+  ventoOre: { n: "Vento ora per ora", w: 2, h: 4, c: "co", f: D => `<h3>Vento ora per ora, km/h</h3>${D.J ? `<div class="pvH">${Array.from({ length: 9 }, (_, n) => D.i0 + n * 3).filter(k => k < D.H.time.length).map(k => `<div><small>${k === D.i0 ? "ora" : D.H.time[k].slice(11, 13)}</small>${pvFr(D.H.wind_direction_10m[k])}<b>${Math.round(D.H.wind_speed_10m[k])}</b></div>`).join("")}</div>` : pvNo}` },
+  luna: { n: "Luna", w: 1, h: 4, c: "nt", f: () => { const f = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1 + 1) % 1, i = Math.round(f * 8) % 8, r = 20, k = Math.cos(2 * Math.PI * f), ce = f < .5; return `<h3>Luna</h3><svg class="pvLu" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="${r}" fill="#24506f" stroke="#fff3d6" stroke-width="2.4"/><path d="M24 4A${r} ${r} 0 0 ${ce ? 1 : 0} 24 44A${(Math.abs(k) * r).toFixed(1)} ${r} 0 0 ${(k > 0) === ce ? 0 : 1} 24 4Z" fill="#ffc42e"/></svg><p class="pvM"><b>${["Luna nuova", "Crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante", "Ultimo quarto", "Calante"][i]}</b></p>`; } }
+};
+const PV0 = ["marea", "tempo", "vento", "pioggia", "ore", "corrente", "sole", "giorni", "umidita", "pressione"];
+const pvLista = () => { const L = store.get("ln_pvw", null); return Array.isArray(L) ? L.filter((k, i) => PVW[k] && L.indexOf(k) === i) : PV0.slice(); };
+function pvOpen(){ pvPaint(); const via = () => { if (!$("#v-meteo").classList.contains("hidden")) pvPaint(); };
+  Promise.resolve(loadForecast()).then(via).catch(() => {}); loadTide().then(via).catch(() => {}); loadWxf().then(J => { if (J) store.set("ln_wxf", { t: wxfAt, J }); via(); }).catch(() => { PV.err = 1; via(); });
+  clearInterval(PV.t); PV.t = setInterval(() => { if (!document.hidden) via(); }, 60000); }
+function pvDati(){
+  const K = store.get("ln_wxf", null), J = WXF || (K && Date.now() - K.t < 2 * 864e5 ? K.J : null), P = lastPos || { lat: 45.4371, lng: 12.3326 }, D = { J, P, K, vivo: !!WXF, co: [] };
+  try{ D.co = corrPeaks(); }catch(e){}
+  if (!J) return D;
+  const cu = D.cu = J.current || {}, H = D.H = J.hourly, i0 = D.i0 = wxIdx(J), fine = D.fine = Math.min(i0 + 25, H.time.length), v = D.vivo;
+  D.cc = v ? cu.weather_code ?? H.weather_code[i0] : H.weather_code[i0]; D.t = v ? cu.temperature_2m : H.temperature_2m[i0]; D.w = v ? cu.wind_speed_10m : H.wind_speed_10m[i0]; D.wd = v ? cu.wind_direction_10m : H.wind_direction_10m[i0];
+  D.nt = k => { const d = new Date(Date.parse(H.time[k])); try{ const s = sunTimes(d, P.lat, P.lng); return d < s.alba || d > s.tramonto; }catch(e){ return false; } };
+  let pio = -1; D.neb = -1; D.vmx = i0; for (let k = i0; k < fine; k++){ if (pio < 0 && H.precipitation_probability[k] >= 50) pio = k; if (D.neb < 0 && H.temperature_2m[k] - H.dew_point_2m[k] < 1.5 && H.relative_humidity_2m[k] >= 94) D.neb = k; if (H.wind_speed_10m[k] > H.wind_speed_10m[D.vmx]) D.vmx = k; }
+  D.oh = k => k === i0 ? "adesso" : "verso le " + H.time[k].slice(11, 13);
+  const a = [pio >= 0 ? "pioggia probabile " + D.oh(pio) : "niente pioggia nelle prossime 24 ore", D.neb >= 0 ? "possibile nebbia " + D.oh(D.neb) : ""].filter(Boolean).join(", "); D.av = a[0].toUpperCase() + a.slice(1);
+  return D;
+}
 function pvPaint(){
-  const B = $("#pvB"); if (!B || PV.dito) return; const K = store.get("ln_wxf", null), J = WXF || (K && Date.now() - K.t < 2 * 864e5 ? K.J : null); let wx = "", ve = "";
-  if (J){ const cu = J.current || {}, H = J.hourly, D = J.daily, i0 = wxIdx(J), P = lastPos || { lat: 45.4371, lng: 12.3326 }, vec = !WXF, cc = vec ? H.weather_code[i0] : cu.weather_code ?? H.weather_code[i0], t = vec ? H.temperature_2m[i0] : cu.temperature_2m, w = vec ? H.wind_speed_10m[i0] : cu.wind_speed_10m, wd = vec ? H.wind_direction_10m[i0] : cu.wind_direction_10m;
-    const nt = k => { const d = new Date(Date.parse(H.time[k])); try{ const s = sunTimes(d, P.lat, P.lng); return d < s.alba || d > s.tramonto; }catch(e){ return false; } }, fine = Math.min(i0 + 25, H.time.length);
-    let pio = -1, neb = -1, vmx = i0; for (let k = i0; k < fine; k++){ if (pio < 0 && H.precipitation_probability[k] >= 50) pio = k; if (neb < 0 && H.temperature_2m[k] - H.dew_point_2m[k] < 1.5 && H.relative_humidity_2m[k] >= 94) neb = k; if (H.wind_speed_10m[k] > H.wind_speed_10m[vmx]) vmx = k; }
-    const oh = k => k === i0 ? "adesso" : "verso le " + H.time[k].slice(11, 13), av = [pio >= 0 ? "pioggia probabile " + oh(pio) : "niente pioggia nelle prossime 24 ore", neb >= 0 ? "possibile nebbia " + oh(neb) : ""].filter(Boolean).join(", ");
-    let hh = ""; for (let k = i0; k < fine; k++) hh += `<div><small>${k === i0 ? "ora" : H.time[k].slice(11, 13)}</small>${wxI(H.weather_code[k], nt(k))}<b>${Math.round(H.temperature_2m[k])}°</b><small class="pg">${H.precipitation_probability[k] >= 10 ? H.precipitation_probability[k] + "%" : "&nbsp;"}</small></div>`;
-    const mn = Math.min(...D.temperature_2m_min), mx = Math.max(...D.temperature_2m_max), q = v => (v - mn) / Math.max(1, mx - mn) * 100, oggi = romeYmd();
-    wx = `<section class="pvC"><h3>Tempo</h3><div class="pvTop">${wxI(cc, nt(i0))}<div class="pvBig">${Math.round(t)}<small>°</small></div><p><b>${esc(WMO(cc)[1][0].toUpperCase() + WMO(cc)[1].slice(1))}</b>${!vec && cu.apparent_temperature != null ? `<br>percepita ${Math.round(cu.apparent_temperature)}°, umidità ${Math.round(cu.relative_humidity_2m)}%` : ""}</p></div>
-      <p class="pvM">${esc(av[0].toUpperCase() + av.slice(1))}.</p><div class="pvH">${hh}</div>
-      <div class="pvG">${D.time.map((x, k) => x < oggi ? "" : `<div><b>${esc(wxDay(x))}</b>${wxI(D.weather_code[k])}<small class="pg">${D.precipitation_probability_max[k] >= 10 ? D.precipitation_probability_max[k] + "%" : ""}</small><span>${Math.round(D.temperature_2m_min[k])}°</span><i><u style="left:${q(D.temperature_2m_min[k]).toFixed(0)}%;right:${(100 - q(D.temperature_2m_max[k])).toFixed(0)}%"></u></i><span>${Math.round(D.temperature_2m_max[k])}°</span></div>`).join("")}</div>
-      <p class="pvS">Open-Meteo${vec ? `, salvate alle ${pvHm(K.t)}: ora manca la rete` : ""}</p></section>`;
-    ve = `<section class="pvC"><h3>Vento</h3><div class="pvTop"><span class="pvRo">${pvFr(wd)}</span><div class="pvBig">${Math.round(w)}<small>km/h</small></div><p><b>${esc(ventoNome(wd))}</b>${!vec && cu.wind_gusts_10m ? `<br>raffiche ${Math.round(cu.wind_gusts_10m)} km/h` : ""}</p></div>
-      <p class="pvM">${vmx === i0 ? "Nelle prossime 24 ore non aumenta." : `Più forte ${oh(vmx)}: ${Math.round(H.wind_speed_10m[vmx])} km/h da ${esc(ventoNome(H.wind_direction_10m[vmx]))}.`}</p>
-      <div class="pvH">${Array.from({ length: 9 }, (_, n) => i0 + n * 3).filter(k => k < H.time.length).map(k => `<div><small>${k === i0 ? "ora" : H.time[k].slice(11, 13)}</small>${pvFr(H.wind_direction_10m[k])}<b>${Math.round(H.wind_speed_10m[k])}</b></div>`).join("")}</div></section>`;
-  } else wx = `<section class="pvC"><h3>Tempo</h3><p class="pvM">${PV.err ? "Previsioni non disponibili: controlla la connessione." : "Carico le previsioni…"}</p></section>`;
-  let cr = ""; try{ const P = corrPeaks().slice(0, 4); if (P.length) cr = `<section class="pvC"><h3>Corrente</h3><div class="pvPk">${P.map(p => `<div><small>${p.tipo === "stanca" ? "ferma" : p.tipo === "entra" ? "entra forte" : "esce forte"}</small><b>${pvHm(p.t)}</b></div>`).join("")}</div><button class="pvBt" id="pvCo">Vedi le correnti sulla mappa</button></section>`; }catch(e){}
-  const y = B.querySelector(".pvH") ? [...B.querySelectorAll(".pvH")].map(x => x.scrollLeft) : []; B.innerHTML = pvMarea() + wx + ve + cr; B.querySelectorAll(".pvH").forEach((x, i) => x.scrollLeft = y[i] || 0);
-  const c = $("#pvCo"); if (c) c.onclick = () => { haptic(); if (CV_PAGE !== "naviga") return setMode("nautica"); if (!CORR.f && !CORR.busy) corrBuild(); setMode("nautica"); corrShow(); };
-  const S = $("#pvCv"); if (!S) return;   // dito sulla curva
+  const B = $("#pvB"); if (!B || PV.dito || PV.tr) return; const L = pvLista(), D = pvDati(), y = {}; B.querySelectorAll(".pvW").forEach(w => { const h = w.querySelector(".pvH"); if (h) y[w.dataset.w] = h.scrollLeft; });
+  B.classList.toggle("ed", !!PV.ed); $("#pvE").textContent = PV.ed ? "Fatto" : "Modifica"; $("#pvE").classList.toggle("on", !!PV.ed);
+  B.innerHTML = L.map(k => { const W = PVW[k]; let h; try{ h = W.f(D); }catch(e){ console.warn("widget", k, e); h = `<h3>${W.n}</h3>${pvNo}`; }
+    return `<section class="pvW c-${W.c} w${W.w} h${W.h}" data-w="${k}" aria-label="${W.n}"><div class="pvI"${PV.ed ? " inert" : ""}>${h}</div>${PV.ed ? `<button class="pvX" data-via="${k}" aria-label="Togli ${W.n}"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><button class="pvM2" data-mv="${k}" aria-label="Sposta ${W.n}: trascina, oppure usa le frecce"><svg viewBox="0 0 20 20"><path d="M4 6.500h12M4 10h12M4 13.500h12"/></svg></button>` : ""}</section>`; }).join("") || `<p class="pvVu">Nessun widget: aggiungine uno qui sotto.</p>`;
+  B.querySelectorAll(".pvW").forEach(w => { const h = w.querySelector(".pvH"); if (h && y[w.dataset.w]) h.scrollLeft = y[w.dataset.w]; });
+  const F = Object.keys(PVW).filter(k => !L.includes(k)), A = $("#pvA"); A.classList.toggle("hidden", !PV.ed);
+  A.innerHTML = PV.ed ? `<h3>Aggiungi</h3>${F.length ? `<div class="pvAg">${F.map(k => `<button class="c-${PVW[k].c}" data-ag="${k}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>${PVW[k].n}</button>`).join("")}</div>` : `<p>Li hai già messi tutti.</p>`}<button class="pvRi" id="pvRi">Rimetti come all'inizio</button>` : "";
+  $("#pvF").innerHTML = `${TFC && TFC.stima ? "La marea qui è una stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : TFC ? "Marea: previsione del Comune di Venezia, Punta della Salute." : ""} Tempo: Open-Meteo${D.J && !D.vivo ? `, salvato alle ${pvHm(D.K.t)}: ora manca la rete` : ""}.`;
+  B.querySelectorAll("[data-pvco]").forEach(c => c.onclick = () => { haptic(); if (CV_PAGE !== "naviga") return setMode("nautica"); if (!CORR.f && !CORR.busy) corrBuild(); setMode("nautica"); corrShow(); });
+  const S = $("#pvCv"); if (!S || PV.ed) return;   // dito sulla curva
   const muovi = e => { const r = S.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), t = Date.now() - 3600e3 + f * 36 * 3600e3, v = tideAt(t); if (v == null) return;
     $("#pvCu").querySelector("path").setAttribute("d", `M${f * 360} 4V128`); $("#pvCu").querySelector("circle").style.display = "none"; $("#pvDt").innerHTML = `<b>${new Date(t).toLocaleDateString("it-IT", { weekday: "short" })} ${pvHm(t)}</b> ${taTideCm(v)} cm`; };
   S.onpointerdown = e => { PV.dito = true; try{ S.setPointerCapture(e.pointerId); }catch(x){} muovi(e); }; S.onpointermove = e => { if (PV.dito) muovi(e); }; S.onpointerup = S.onpointercancel = () => { PV.dito = false; };
 }
+// gli altri widget scivolano al posto nuovo
+function pvFlip(fa, tranne){ const W = [...document.querySelectorAll("#pvB .pvW")].filter(w => w !== tranne), R = W.map(w => w.getBoundingClientRect()); fa(); if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+  W.forEach((w, i) => { if (!w.isConnected || !w.animate) return; const r = w.getBoundingClientRect(), x = R[i].left - r.left, y = R[i].top - r.top; if (Math.abs(x) + Math.abs(y) > 1) w.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }); }); }
+const pvSalva = () => store.set("ln_pvw", [...document.querySelectorAll("#pvB .pvW")].map(w => w.dataset.w));
+function pvModo(on){ PV.ed = on; haptic(); pvPaint(); }
+$("#pvE").onclick = () => pvModo(!PV.ed);
+$("#pvA").onclick = e => { const b = e.target.closest("[data-ag]"); if (b){ haptic(); store.set("ln_pvw", pvLista().concat(b.dataset.ag)); pvPaint(); const w = document.querySelector(`#pvB [data-w="${b.dataset.ag}"]`); if (w) w.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  if (e.target.closest("#pvRi")){ haptic(); store.set("ln_pvw", null); pvPaint(); } };
+$("#pvB").addEventListener("click", e => { const b = e.target.closest("[data-via]"); if (!b) return; haptic(); const w = b.closest(".pvW"); pvFlip(() => w.remove(), w); pvSalva(); pvPaint(); });
+$("#pvB").addEventListener("keydown", e => { const b = e.target.closest("[data-mv]"), d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!b || !d) return; e.preventDefault(); const w = b.closest(".pvW"), o = d < 0 ? w.previousElementSibling : w.nextElementSibling; if (!o) return; pvFlip(() => d < 0 ? o.before(w) : o.after(w)); pvSalva(); b.focus(); });
+$("#pvB").addEventListener("pointerdown", e => {
+  const b = e.target.closest("[data-mv]");
+  if (!b){ if (PV.ed || e.target.closest(".pvCv,.pvH,button")) return; const x = e.clientX, y = e.clientY, B = $("#pvB");   // tenendo premuto un widget si entra in Modifica
+    const t = setTimeout(() => { fine(); pvModo(true); }, 600), mv = v => { if (Math.hypot(v.clientX - x, v.clientY - y) > 9) fine(); }, fine = () => { clearTimeout(t); B.removeEventListener("pointermove", mv); ["pointerup", "pointercancel"].forEach(k => removeEventListener(k, fine)); }; B.addEventListener("pointermove", mv); ["pointerup", "pointercancel"].forEach(k => addEventListener(k, fine)); return; }
+  e.preventDefault(); haptic(); const w = b.closest(".pvW"), G = $("#pvB"), S = $("#pvS"), r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; let x = e.clientX, y = e.clientY, last = 0, raf = 0; PV.tr = true; w.classList.add("tr"); try{ G.setPointerCapture(e.pointerId); }catch(q){}
+  const posa = () => { const g = G.getBoundingClientRect(); w.style.transform = `translate(${x - ox - g.left - w.offsetLeft}px,${y - oy - g.top - w.offsetTop}px) scale(1.03)`; };
+  const passo = () => { raf = requestAnimationFrame(passo); const s = S.getBoundingClientRect(), k = y < s.top + 70 ? -9 : y > s.bottom - 70 ? 9 : 0; if (k) S.scrollTop += k; posa();
+    if (performance.now() - last < 240) return; const cx = x - ox + r.width / 2, cy = y - oy + r.height / 2, T = [...G.querySelectorAll(".pvW:not(.tr)")].find(o => { const q = o.getBoundingClientRect(); return cx > q.left && cx < q.right && cy > q.top && cy < q.bottom; }) || [...G.querySelectorAll(".pvW:not(.tr)")].find(o => { const q = o.getBoundingClientRect(); return x > q.left && x < q.right && y > q.top && y < q.bottom; });
+    if (T){ last = performance.now(); const dopo = w.compareDocumentPosition(T) & 4; pvFlip(() => { if (dopo){ while (w.nextElementSibling && w.previousElementSibling !== T) w.before(w.nextElementSibling); } else while (w.previousElementSibling && w.nextElementSibling !== T) w.after(w.previousElementSibling); }, w);   // si spostano gli altri: togliendo dalla pagina quello sotto il dito si perderebbe il dito
+      posa(); } };
+  const muovi = v => { x = v.clientX; y = v.clientY; }, giu = () => { cancelAnimationFrame(raf); ["pointermove", "pointerup", "pointercancel"].forEach(k => G.removeEventListener(k, k === "pointermove" ? muovi : giu)); PV.tr = false; w.classList.remove("tr"); w.style.transform = ""; pvSalva(); haptic(); };
+  G.addEventListener("pointermove", muovi); G.addEventListener("pointerup", giu); G.addEventListener("pointercancel", giu); passo(); });
+/* ---------- ClickMove: pagina sua nella barra (8.92), stesso stile di MeteoVenice ---------- */
+const MOVE = [["battello", "Battelli", "Vaporetti ACTV e Alilaguna", "tu", () => trSel("battelli")], ["bus", "Bus e tram", "Terraferma e Lido", "gi", () => trSel("bus")], ["treno", "Treni", "Partenze e arrivi", "co", () => trSel("treni")],
+  ["taxi-acqueo", "Taxi", "In barca o in auto", "az", () => taxiStart()], ["aereo", "Aerei", "Marco Polo", "ar", () => trSel("aerei")], ["camion", "Trasporti", "Merci e traslochi", "bi", () => merciPick()], ["auto", "Noleggio auto", "P.le Roma e aeroporto", "gc", () => carRent()]];
+function movePaint(){ const B = $("#mvB"); if (B.firstElementChild) return;
+  B.innerHTML = MOVE.map(([i, n, d, c], k) => `<button class="pvW mvT c-${c} ${k ? "w1" : "w2"} h4" data-mvt="${k}"><span><b>${n}</b><small>${d}</small></span>${mzImg(i)}</button>`).join("");
+  B.onclick = e => { const b = e.target.closest("[data-mvt]"); if (b){ haptic(); MOVE[+b.dataset.mvt][4](); } }; }
 async function taUmidOpen(){
   taPanel("UMIDITÀ", `<p class="tpSrc">Carico le previsioni…</p>`);
   let J; try{ J = await loadWxf(); }catch(e){ J = null; }
@@ -17976,9 +18033,9 @@ function verdeLayer(){
   if (!map || !VERDE.d || map.getSource("verde")) return;
   const F = []; VERDE.d.a.forEach(a => { if (a[0] === "t") return; F.push({ type: "Feature", properties: { k: a[0] }, geometry: { type: "Polygon", coordinates: a.slice(1).map(r => r.map(p => [p[1], p[0]])) } }); });
   try{
-    if (!map.hasImage("vd-prato")) map.addImage("vd-prato", verdeImg(...(CV_GTV ? ["#78a955", "#5f8f40", "#93c26b", 260] : ["#8ccf9b", "#6dbb88", "#a9dfae", 170])));
-    if (!map.hasImage("vd-bosco")) map.addImage("vd-bosco", verdeImg(...(CV_GTV ? ["#4f8540", "#3c6e31", "#649a50", 320] : ["#4fae8d", "#37937a", "#6cc3a0", 210])));
-    if (!map.hasImage("vd-campo")) map.addImage("vd-campo", verdeImg(...(CV_GTV ? ["#a9b86d", "#909f58", "#c2cf86", 200] : ["#dcd57f", "#c4bd62", "#ebe6a0", 130])));
+    if (!map.hasImage("vd-prato")) map.addImage("vd-prato", verdeImg(...STILI_MAPPA[MSTILE].prato));
+    if (!map.hasImage("vd-bosco")) map.addImage("vd-bosco", verdeImg(...STILI_MAPPA[MSTILE].bosco));
+    if (!map.hasImage("vd-campo")) map.addImage("vd-campo", verdeImg(...STILI_MAPPA[MSTILE].campo));
     map.addSource("verde", { type: "geojson", data: { type: "FeatureCollection", features: F }, attribution: "Verde © OpenStreetMap" });
     // sotto strade, ponti ed edifici della mappa di base
     let before; const ord = map.getLayersOrder ? map.getLayersOrder() : map.getStyle().layers.map(l => l.id);
@@ -20580,7 +20637,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_pvw", "ln_mapstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
@@ -20998,6 +21055,7 @@ async function trGo(kind, id){
   if (kind === "aerei"){ const st = STZ.find(x => x.k === "aereo"); if (st) openStation(st, id === "arrivi" ? "arrivi" : "partenze"); return; }
   if (kind === "bus"){ const st = STZ.find(x => x.k === "bus" && x.luogo === id); if (!st) return; if (id === "proma" || id === "mestre") openProma(st); else openStation(st, "partenze"); return; }
   if (kind === "battelli"){
+    if (MODES[modeIdx].k !== "nautica") setMode("nautica");   // la scheda della fermata sta sulla mappa
     const [nome, cerca] = String(id || "").split("|");
     try{ if (!FERMATE.length) await loadFermate(); }catch(e){}
     const q = norm(cerca || nome), f = (FERMATE || []).find(x => norm(x.n).startsWith(q)) || (FERMATE || []).find(x => norm(x.n).includes(q));

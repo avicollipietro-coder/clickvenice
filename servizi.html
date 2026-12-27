@@ -87,7 +87,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <title>clickVenice · Servizi</title>
 <script>/* Beta: solo sull'indirizzo di prova l'app si chiama «ClickVenice Beta» (su clickvenice.com non cambia niente) */
 (function(){if(location.hostname!=="avicollipietro-coder.github.io")return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="ClickVenice Beta",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=8.91">
+<link rel="stylesheet" href="app.css?v=8.92">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -399,6 +399,8 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- impostazioni della mappa: tocca una voce per mostrarla o nasconderla -->
     <div id="setPanel" class="hidden">
+      <div class="sh">STILE DELLA MAPPA</div>
+      <div class="sStile"><button data-stile="illustrata"><svg viewBox="0 0 64 34" aria-hidden="true"><path d="M0 0h64v34H0z" fill="#fff3d6"/><path d="M0 25C14 20 22 32 36 26s18-4 28-8v16H0z" fill="#5fbfc0"/><g stroke="#12304a" stroke-width="1.4"><path d="M5 5h13v11H5zM40 4h11v10H40z" fill="#fb877c"/><path d="M22 6h14v12H22z" fill="#ffc94a"/></g></svg><span>Illustrata</span></button><button data-stile="classica"><svg viewBox="0 0 64 34" aria-hidden="true"><path d="M0 0h64v34H0z" fill="#f4f1ea"/><path d="M0 25C14 20 22 32 36 26s18-4 28-8v16H0z" fill="#8ec5e5"/><g stroke="#b3634d" stroke-width="1.4"><path d="M5 5h13v11H5zM40 4h11v10H40z" fill="#c97a63"/><path d="M22 6h14v12H22z" fill="#c97a63"/></g></svg><span>Classica</span></button></div>
       <div class="sh">MOSTRA SULLA MAPPA</div>
       <button class="srow" data-set="vap"><svg viewBox="0 0 24 24"><path d="M3 16h18l-2.2 4H5.2z"/><rect x="6" y="9" width="12" height="7" rx="1.5"/><path d="M9.5 9V6.5h5V9M9 12.5h1.5M13.5 12.5H15"/></svg><span>ACTV / Alilaguna</span><i class="sw"></i></button>
       <button class="srow" data-set="benzinai"><svg viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 8h5"/><path d="M14 10h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg><span>Benzinai</span><i class="sw"></i></button>
@@ -602,7 +604,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   <!-- myBARCA: la tua barca in 3D che gira, personalizzala o confronta i modelli -->
   <section class="view hidden" id="v-mybarca" data-theme="dark">
     <div class="scroll" id="mbScroll">
-      <div class="mbHead"><h2><i>me</i>BARCA</h2><span class="mbStripes"><b></b><b></b><b></b></span></div>
+      <div class="mbHead"><h2><i>my</i>BARCA</h2><span class="mbStripes"><b></b><b></b><b></b></span></div>
       <div id="mbStage"><canvas id="mbCv"></canvas><div id="mbWait">Preparo la barca…</div>
         <div id="mbEdBar"><button id="mbEdX">✓ Fine</button><span id="mbEdHint">Tocca la barca o il motore</span><button id="mbEdBoat">Barca</button><button id="mbEdEng">Motore</button></div>
         <div id="mbPanel" class="hidden"></div></div>
@@ -614,8 +616,10 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
     </div>
   </section>
 
-  <!-- PREVISIONI: marea, tempo, vento, corrente -->
-  <section class="view hidden" id="v-meteo" data-theme="dark"><div class="scroll" id="pvS"><h2 class="pvT">Previsioni</h2><div id="pvB"></div></div></section>
+  <!-- METEOVENICE: marea, tempo, vento, corrente -->
+  <section class="view hidden pvP" id="v-meteo" data-theme="light"><div class="scroll" id="pvS"><header class="pvHd"><img src="app-meteo.webp" alt=""><h2>MeteoVenice</h2><button id="pvE">Modifica</button></header><div id="pvB" class="pvGr"></div><div id="pvA" class="hidden"></div><p id="pvF"></p></div></section>
+  <!-- CLICKMOVE: come ti sposti -->
+  <section class="view hidden pvP" id="v-move" data-theme="light"><div class="scroll"><header class="pvHd"><img src="app-move.webp" alt=""><h2>ClickMove</h2></header><div id="mvB" class="pvGr"></div></div></section>
 
   <section class="view hidden" id="v-ship" data-theme="dark">
     <div class="scroll lightv sv5" id="shipScroll">
@@ -837,6 +841,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=1"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "servizi";</script>
-<script src="app.js?v=8.91"></script>
+<script src="app.js?v=8.92"></script>
 </body>
 </html>
