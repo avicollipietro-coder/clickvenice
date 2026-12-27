@@ -16,7 +16,7 @@ import { negozio } from "./negozio.js?v=10";
 import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
-import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSegno, mappaInit } from "./mappa.js?v=3";
+import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSegno, mappaInit } from "./mappa.js?v=4";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -277,12 +277,12 @@ const UI_CSS = `
   #rtap{position:absolute;inset:0;z-index:2;cursor:pointer}
   #radar.big #rtap{display:none}
   #rnorth{position:absolute;inset:0;z-index:3;pointer-events:none}
-  #rnorth b{position:absolute;left:50%;top:0;margin:-10px 0 0 -10px;width:20px;height:20px;border-radius:50%;background:#fff;color:#111;font:800 11px/20px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5);will-change:transform}
+  #rnorth b{position:absolute;left:50%;top:0;margin:-10px 0 0 -10px;width:20px;height:20px;border-radius:50%;background:#fff;color:#12304a;font:800 11px/20px system-ui;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.5);will-change:transform}
   #radar.big #rnorth{display:none}
   #radar{overflow:visible} #radar.big{overflow:hidden} #rclip{position:absolute;inset:0;overflow:hidden;border-radius:10px} #radar.big #rclip{display:none}   /* la N sta a cavallo della cornice, fuori dal ritaglio */
-  .wp svg{width:26px;height:26px;fill:#c13cff;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+  .wp svg{width:26px;height:26px;fill:#ef5a4c;stroke:#fff;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
   #wpbox{position:fixed;z-index:4;left:calc(12px + var(--safe-l));top:calc(142px + var(--safe-t));max-width:calc(100vw - 24px);display:none;align-items:center;gap:8px;background:rgba(5,7,6,.6);border-radius:99px;padding:6px 6px 6px 12px;font:italic 800 15px/1 system-ui}
-  #wpbox i{width:12px;height:12px;border-radius:3px;background:#c13cff}
+  #wpbox i{width:12px;height:12px;border-radius:3px;background:#ef5a4c}
   #rwpx{width:32px;height:32px;border-radius:50%;border:0;background:rgba(255,255,255,.18);font-size:16px;line-height:1}
   .maplibregl-ctrl-attrib{font-size:10px}
   .maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{z-index:4}
@@ -7500,14 +7500,32 @@ window.GTV = { S, map, walkable, bits };   // per le prove
 /* ---------- radar e mappa grande (come GTA) ----------
    Il radar piccolo è disegnato a mano su un canvas con le stesse tessere delle collisioni (acqua, case, ponti): costa quasi niente.
    La mappa grande (MapLibre) si crea solo la prima volta che la apri e quando è chiusa non disegna. */
-const RAD = $("#radar"), RCV = $("#rcv"), RG = RCV.getContext("2d", { willReadFrequently: true }), RN = 96, RR = 210;   // 96×96 campioni, raggio 210 m (richiesta di Pietro: mappa più lontana, come Fortnite)
+const RAD = $("#radar"), RCV = $("#rcv"), RG = RCV.getContext("2d", { willReadFrequently: true }), RR = 210;   // raggio 210 m (richiesta di Pietro: mappa più lontana, come Fortnite)
 // il radar è un rettangolo (come la mappa di Fortnite): si disegna il quadrato e se ne vede la fascia centrale (altezza/larghezza = RV)
 const RV = () => Math.min(1, (RAD.clientHeight || 1) / (RAD.clientWidth || 1));
 const rOut = (u, v) => Math.abs(u) > .9 || Math.abs(v) > .9 * RV();
 function rClamp(u, v){ const f = Math.min(1, .9 / Math.max(1e-6, Math.abs(u)), .9 * RV() / Math.max(1e-6, Math.abs(v))); return [u * f, v * f]; }
-const RIMG = RG.createImageData(RN, RN), RTMP = document.createElement("canvas"); RTMP.width = RTMP.height = RN; const RTG = RTMP.getContext("2d", { willReadFrequently: true });
-let RLAST = null;
-const RCOL = { u: [44, 47, 52], g: [61, 65, 72], b: [108, 114, 124], w: [59, 111, 166], p: [154, 160, 168] };
+let RLAST = null;   // null = il fondo del radar è da rifare (tessere nuove, teletrasporto)
+/* mappa piccola coi colori di VeniceMaps (9.0): un riquadro di 620 m disegnato una volta sola col nord in alto dalle tessere delle collisioni (contorno delle case e prati compresi) e poi solo girato; si rifà dopo 45 m, a tessere nuove o quando fa sera */
+const mapPal = () => { let k = "classica"; try{ if (localStorage.getItem("ln_stilemappa") === '"illustrata"') k = "illustrata"; }catch(e){} let n = false; try{ n = !!NIGHT; }catch(e){} const Z = STILI_MAPPA[k], C = Z[n ? "night" : "day"]; return { k: k + n, C, prato: Z.prato[0], notte: n,
+  case: C.brick2 ? ["match", ["round", ["to-number", ["get", "render_height"], 5]], [4, 8, 11, 14, 17, 21], C.brick2, [3, 7, 10, 13, 16, 19], C.brick3, C.brick] : C.brick }; };
+const fermate = () => { try{ return ACTV_F ? ACTV_F.map(f => [f[3], f[2], String(f[1]).replace(/\s*"[A-Z]"\s*$/, "")]) : []; }catch(e){ return []; } };
+const imbIco = () => { try{ return pontileIcon(); }catch(e){ return null; } };
+const RB = { M: 310, N: 512, c: null, d: null, at: null, k: "", n: -1, t: 0, ico: null };
+const hx = h => { const n = parseInt(h.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; };
+function radBase(){ const k = gmM(S.lat), P = mapPal(), now = performance.now(), A = RB.at, nuove = (RLAST === null || RB.n !== GMT.size) && now - RB.t > 700;
+  if (A && !nuove && RB.k === P.k && Math.hypot((S.lat - A.lat) * k.y, (S.lng - A.lng) * k.x) < 45) return RB;
+  const N = RB.N, M = RB.M; if (!RB.c){ RB.c = document.createElement("canvas"); RB.d = document.createElement("canvas"); RB.c.width = RB.c.height = RB.d.width = RB.d.height = N; RB.i = new ImageData(N, N); RB.u = new Uint32Array(RB.i.data.buffer); }
+  const O = { lat: S.lat, lng: S.lng }, U = RB.u, C = P.C, cW = hx(C.water), cB = hx(C.brick), cL = hx(C.brickLine), t0 = tileOf(O.lat, O.lng), q = (1 << GMT_Z) / 360 / k.x, X = new Int32Array(N), XT = new Int32Array(N), st = 2 * M / N;
+  for (let i = 0; i < N; i++){ const fx = t0.fx + (-M + (i + .5) * st) * q, tx = Math.floor(fx); XT[i] = tx; X[i] = Math.min(GMT_S - 1, Math.floor((fx - tx) * GMT_S)); }
+  const BB = BASIN ? { e: (O.lng - BASIN.lng) * BASIN.kx, n: (O.lat - BASIN.lat) * BASIN.ky, b: BASIN.bb } : null, W = RB.w || (RB.w = new Uint8Array(N * N));
+  for (let j = 0; j < N; j++){ const n = M - (j + .5) * st, fy = t0.fy - n * q, ty = Math.floor(fy), row = Math.min(GMT_S - 1, Math.floor((fy - ty) * GMT_S)) * GMT_S, y = BB ? n + BB.n : 0, by = BB && y >= BB.b[1] && y <= BB.b[3]; let ot = null, m = null;
+    for (let i = 0; i < N; i++){ if (XT[i] !== ot){ ot = XT[i]; m = GMT.get(ot + "/" + ty) || null; } const b = m ? m[row + X[i]] : 0, o = j * N + i; let v = b & 4 ? 0 : b & 1 ? 1 : b & 2 ? 2 : 0;
+      if (by){ const x = -M + (i + .5) * st + BB.e; if (x >= BB.b[0] && x <= BB.b[2] && pip([BASIN.P], x, y)) v = 1; }
+      W[o] = v; U[o] = v === 1 ? cW : v === 2 ? cB : 0; if (i && j){ if (v === 2 ? W[o - 1] !== 2 || W[o - N] !== 2 : 0) U[o] = cL; else { if (W[o - 1] === 2 && v !== 2) U[o - 1] = cL; if (W[o - N] === 2 && v !== 2) U[o - N] = cL; } } } }
+  RB.d.getContext("2d").putImageData(RB.i, 0, 0); const g = RB.c.getContext("2d"); g.fillStyle = C.land; g.fillRect(0, 0, N, N);
+  try{ const V = window.VERDE_NEAR && window.VERDE_NEAR(O.lat, O.lng, M); if (V && V.length){ g.fillStyle = P.prato; g.globalAlpha = P.notte ? .3 : .7; g.beginPath(); for (const R of V) for (const r of R) r.forEach(([x, y], i) => { const a = ((x - O.lng) * k.x + M) / st, b = (M - (y - O.lat) * k.y) / st; i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.fill("evenodd"); g.globalAlpha = 1; } }catch(e){}
+  g.drawImage(RB.d, 0, 0); RB.at = O; RB.k = P.k; RB.n = GMT.size; RB.t = now; RLAST = O; RB.C = C; return RB; }
 // la N scorre lungo la cornice della mappa piccola, dalla parte del nord (richiesta di Pietro: sulla cornice, non dentro)
 function nordCornice(){ const w = RAD.offsetWidth / 2 - 1, h = RAD.offsetHeight / 2 - 1; if (w < 5) return; const a = -S.yaw * Math.PI / 180, x = Math.sin(a), y = -Math.cos(a), k = Math.min(w / Math.max(1e-6, Math.abs(x)), h / Math.max(1e-6, Math.abs(y)));
   $("#rnorth b").style.transform = `translate(${(x * k).toFixed(1)}px,${(y * k + h).toFixed(1)}px)`; }
@@ -7515,28 +7533,13 @@ function drawRadar(){ const _t0 = performance.now(); try{ return drawRadar_(); }
 function drawRadar_(){
   const W = RCV.clientWidth || 122, dpr = Math.min(2, devicePixelRatio || 1);
   if (RCV.width !== Math.round(W * dpr)){ RCV.width = RCV.height = Math.round(W * dpr); }
-  const k = gmM(S.lat), yr = S.yaw * Math.PI / 180, cy = Math.cos(yr), sy = Math.sin(yr), D = RIMG.data;
-  // il fondo (acqua, case, ponti) si ricalcola solo se ti sei spostato di 2 m, hai girato la visuale di 2° o sono arrivate tessere nuove
-  const moved = !RLAST || Math.hypot((S.lat - RLAST.lat) * k.y, (S.lng - RLAST.lng) * k.x) > 2 || Math.abs(((S.yaw - RLAST.yaw) % 360 + 540) % 360 - 180) > 2 || RLAST.n !== GMT.size;
-  if (moved){ RLAST = { lat: S.lat, lng: S.lng, yaw: S.yaw, n: GMT.size };
-  // conversione locale (piana) dei metri in pixel di tessera: niente log e tan per ogni campione
-  const t0 = tileOf(S.lat, S.lng), n2 = 1 << GMT_Z, dfx = n2 / 360 / k.x, dfy = -n2 / 360 / k.x;
-  let key = "", m = null;
-  const BB0 = BASIN ? { e: (S.lng - BASIN.lng) * BASIN.kx, n: (S.lat - BASIN.lat) * BASIN.ky } : null;
-  for (let j = 0; j < RN; j++) for (let i = 0; i < RN; i++){
-    const u = (i + .5) / RN * 2 - 1, v = 1 - (j + .5) / RN * 2;   // u a destra, v in avanti (verso dove guarda la telecamera)
-    const e = (u * cy + v * sy) * RR, nn = (v * cy - u * sy) * RR;
-    const fx = t0.fx + e * dfx, fy = t0.fy + nn * dfy, tx = Math.floor(fx), ty = Math.floor(fy), kk = tx + "/" + ty;
-    if (kk !== key){ key = kk; m = GMT.get(kk) || null; }
-    let b = m ? m[Math.min(GMT_S - 1, Math.floor((fy - ty) * GMT_S)) * GMT_S + Math.min(GMT_S - 1, Math.floor((fx - tx) * GMT_S))] : null;
-    if (BB0){ const x = e + BB0.e, y = nn + BB0.n, bb = BASIN.bb; if (x >= bb[0] && x <= bb[2] && y >= bb[1] && y <= bb[3] && pip([BASIN.P], x, y)) b = 1; }
-    const c = b === null ? RCOL.u : (b & 4) ? RCOL.p : (b & 1) ? RCOL.w : (b & 2) ? RCOL.b : RCOL.g, o = (j * RN + i) * 4;
-    D[o] = c[0]; D[o + 1] = c[1]; D[o + 2] = c[2]; D[o + 3] = 255;
-  }
-  RTG.putImageData(RIMG, 0, 0); }
-  const s = RCV.width; RG.imageSmoothingEnabled = true; RG.drawImage(RTMP, 0, 0, s, s);
+  const k = gmM(S.lat), yr = S.yaw * Math.PI / 180, cy = Math.cos(yr), sy = Math.sin(yr), s = RCV.width, B0 = radBase();
+  RG.fillStyle = B0.C.land; RG.fillRect(0, 0, s, s); RG.save(); RG.imageSmoothingEnabled = true; RG.translate(s / 2, s / 2); RG.rotate(-yr); { const q = s / 2 / RR, x = (B0.at.lng - S.lng) * k.x * q, y = -(B0.at.lat - S.lat) * k.y * q, z = RB.M * q; RG.drawImage(B0.c, x - z, y - z, 2 * z, 2 * z); } RG.restore();
+  // imbarcaderi
+  if (!RB.ico){ const I = imbIco(); if (I){ RB.ico = I; if (I instanceof ImageData || !(I instanceof HTMLCanvasElement)){ const c = document.createElement("canvas"); c.width = I.width; c.height = I.height; c.getContext("2d").putImageData(I instanceof ImageData ? I : new ImageData(new Uint8ClampedArray(I.data), I.width, I.height), 0, 0); RB.ico = c; } } }
+  if (RB.ico) for (const [lo, la] of (RB.F && RB.F.length ? RB.F : (RB.F = fermate()))){ const e = (lo - S.lng) * k.x, n = (la - S.lat) * k.y; if (Math.abs(e) > RR * 1.2 || Math.abs(n) > RR * 1.2) continue; const u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR, z = s / 9; RG.drawImage(RB.ico, (u + 1) / 2 * s - z / 2, (1 - v) / 2 * s - z / 2, z, z * RB.ico.height / RB.ico.width); }
   // percorso del navigatore: linea viola (come il GPS di GTA)
-  if (S.route && S.route.length > 1){ RG.save(); RG.strokeStyle = "#c13cff"; RG.lineWidth = s / 26; RG.lineJoin = RG.lineCap = "round"; RG.globalAlpha = .95; RG.beginPath();
+  if (S.route && S.route.length > 1){ RG.save(); RG.strokeStyle = "#ef5a4c"; RG.lineWidth = s / 26; RG.lineJoin = RG.lineCap = "round"; RG.globalAlpha = .95; RG.beginPath();
     let on = false; for (let i = Math.max(0, (S.routeI || 0) - 1); i < S.route.length; i++){ const p = i === Math.max(0, (S.routeI || 0) - 1) ? S : S.route[i];
       const e = (p.lng - S.lng) * k.x, n = (p.lat - S.lat) * k.y; if (Math.hypot(e, n) > RR * 1.6 && on) break;
       const u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR, x = (u + 1) / 2 * s, y = (1 - v) / 2 * s; on ? RG.lineTo(x, y) : RG.moveTo(x, y); on = true; }
@@ -7545,33 +7548,33 @@ function drawRadar_(){
   // destinazione: dentro il radar la bandierina, fuori una freccia sul bordo (come GTA)
   if (S.wp){ const e = (S.wp.lng - S.lng) * k.x, n = (S.wp.lat - S.lat) * k.y;
     let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; const edge = rOut(u, v); if (edge) [u, v] = rClamp(u, v);
-    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s; RG.fillStyle = "#c13cff"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 60;
+    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s; RG.fillStyle = "#ef5a4c"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 60;
     RG.beginPath(); RG.arc(x, y, s / (edge ? 22 : 18), 0, 7); RG.fill(); RG.stroke(); }
   // cantieri: quadratino giallo con la C (sul bordo se lontani)
   for (const sh of DU ? [] : SHOPS){ const e = (sh.lng - S.lng) * k.x, n = (sh.lat - S.lat) * k.y; if (Math.hypot(e, n) > 3000) continue;
     let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
-    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 14; RG.fillStyle = "#ffc400"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.fillRect(x - z, y - z, 2 * z, 2 * z); RG.strokeRect(x - z, y - z, 2 * z, 2 * z);
-    RG.fillStyle = "#111"; RG.font = `900 ${Math.round(z * 1.5)}px system-ui`; RG.textAlign = "center"; RG.textBaseline = "middle"; RG.fillText("C", x, y + z * .1); }
+    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 14; RG.fillStyle = "#ffc42e"; RG.strokeStyle = "#12304a"; RG.lineWidth = s / 90; RG.fillRect(x - z, y - z, 2 * z, 2 * z); RG.strokeRect(x - z, y - z, 2 * z, 2 * z);
+    RG.fillStyle = "#12304a"; RG.font = `900 ${Math.round(z * 1.5)}px system-ui`; RG.textAlign = "center"; RG.textBaseline = "middle"; RG.fillText("C", x, y + z * .1); }
   // distributori: goccia verde con la pompa (solo entro 1,5 km; sul bordo se fuori dal radar)
   for (const P of (PUMP.L || [])){ const e = (P.lng - S.lng) * k.x, n = (P.lat - S.lat) * k.y; if (Math.hypot(e, n) > 1500) continue;
     let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
-    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 16; RG.fillStyle = "#12A361"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.arc(x, y, z, 0, 7); RG.fill(); RG.stroke();
-    RG.fillStyle = "#111"; RG.fillRect(x - z * .38, y - z * .45, z * .5, z * .9); RG.fillRect(x + z * .12, y - z * .2, z * .32, z * .12); }
+    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 16; RG.fillStyle = "#12304a"; RG.strokeStyle = "#12304a"; RG.lineWidth = s / 90; RG.beginPath(); RG.arc(x, y, z, 0, 7); RG.fill(); RG.stroke();
+    RG.fillStyle = "#fff"; RG.fillRect(x - z * .38, y - z * .45, z * .5, z * .9); RG.fillRect(x + z * .12, y - z * .2, z * .32, z * .12); }
   // le tue barche in acqua: barchetta bianca e azzurra (sul bordo se lontane entro 3 km); niente armi né tabaccherie sul radar (richiesta di Pietro)
   for (const B of DU || BR.on ? [] : boats){ if (!B.hullId || B === S.boat || B.sink || B.gone || !B.lat) continue; const e = (B.lng - S.lng) * k.x, n = (B.lat - S.lat) * k.y; if (Math.hypot(e, n) > 3000) continue; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
-    const z = s / 17; RG.save(); RG.translate((u + 1) / 2 * s, (1 - v) / 2 * s); RG.fillStyle = "#37b6ff"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 80; RG.beginPath(); RG.moveTo(-z * 1.15, -z * .1); RG.lineTo(z * 1.15, -z * .1); RG.lineTo(z * .7, z * .75); RG.lineTo(-z * .7, z * .75); RG.closePath(); RG.fill(); RG.stroke(); RG.beginPath(); RG.moveTo(0, -z * .25); RG.lineTo(0, -z * 1.1); RG.lineTo(z * .7, -z * .3); RG.closePath(); RG.fillStyle = "#fff"; RG.fill(); RG.restore(); }
+    const z = s / 17; RG.save(); RG.translate((u + 1) / 2 * s, (1 - v) / 2 * s); RG.fillStyle = "#14808a"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 80; RG.beginPath(); RG.moveTo(-z * 1.15, -z * .1); RG.lineTo(z * 1.15, -z * .1); RG.lineTo(z * .7, z * .75); RG.lineTo(-z * .7, z * .75); RG.closePath(); RG.fill(); RG.stroke(); RG.beginPath(); RG.moveTo(0, -z * .25); RG.lineTo(0, -z * 1.1); RG.lineTo(z * .7, -z * .3); RG.closePath(); RG.fillStyle = "#fff"; RG.fill(); RG.restore(); }
   // casa (livello 2): casetta bianca
   if (!DU) for (const H of radCase()){ const e = (H.lng - S.lng) * k.x, n = (H.lat - S.lat) * k.y; let u = (e * cy - n * sy) / RR, v = (e * sy + n * cy) / RR; [u, v] = rClamp(u, v);
-    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 15; RG.fillStyle = "#fff"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.moveTo(x, y - z); RG.lineTo(x + z, y); RG.lineTo(x + z * .7, y); RG.lineTo(x + z * .7, y + z); RG.lineTo(x - z * .7, y + z); RG.lineTo(x - z * .7, y); RG.lineTo(x - z, y); RG.closePath(); RG.fill(); RG.stroke(); }
+    const x = (u + 1) / 2 * s, y = (1 - v) / 2 * s, z = s / 15; RG.fillStyle = "#ef5a4c"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 70; RG.beginPath(); RG.moveTo(x, y - z); RG.lineTo(x + z, y); RG.lineTo(x + z * .7, y); RG.lineTo(x + z * .7, y + z); RG.lineTo(x - z * .7, y + z); RG.lineTo(x - z * .7, y); RG.lineTo(x - z, y); RG.closePath(); RG.fill(); RG.stroke(); }
   // io al centro: freccia bianca nella direzione del personaggio rispetto alla visuale
   RG.save(); RG.translate(s / 2, s / 2); RG.rotate((S.hdg - S.yaw) * Math.PI / 180); const a = s / 13;
-  RG.fillStyle = "#fff"; RG.strokeStyle = "#111"; RG.lineWidth = s / 90; RG.beginPath(); RG.moveTo(0, -a); RG.lineTo(a * .7, a * .8); RG.lineTo(0, a * .4); RG.lineTo(-a * .7, a * .8); RG.closePath(); RG.fill(); RG.stroke(); RG.restore();
+  RG.fillStyle = "#12304a"; RG.strokeStyle = "#fff"; RG.lineWidth = s / 55; RG.beginPath(); RG.moveTo(0, -a); RG.lineTo(a * .7, a * .8); RG.lineTo(0, a * .4); RG.lineTo(-a * .7, a * .8); RG.closePath(); RG.fill(); RG.stroke(); RG.restore();
 }
 // casa principale e altre case comprate
 function radCase(){ const L = [HOME]; for (const c of new Set([...(AFF.own || []), AFF.k, AFF.b.k])){ const p = c && casC(c); if (p && isFinite(p.lat) && Math.abs(p.lat - HOME.lat) + Math.abs(p.lng - HOME.lng) > 1e-5) L.push(p); } return L; }
 let radar = null, meMk = null, meMt = null, casMk = [], wpMk = null, big = false;
 const wpEl = document.createElement("div"); wpEl.className = "wp"; wpEl.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 21V4M6 4h11l-3 4 3 4H6"/></svg>';
-function radarPaint(){ mappaStile(radar); }
+let radK = ""; function radarPaint(){ const P = mapPal(); radK = P.k; mappaStile(radar, Object.assign(P, { F: fermate(), icona: imbIco() })); }
 function bigMap(){
   if (radar) return radar;
   radar = new maplibregl.Map({ container: "rmap", style: STYLE_VECTOR, center: [S.lng, S.lat], zoom: 15.2, bearing: 0, pitch: 0, pixelRatio: 1,
@@ -7587,7 +7590,8 @@ function bigMap(){
   meMt = new maplibregl.Marker({ element: meT, offset: [0, 34] }).setLngLat([S.lng, S.lat]).addTo(radar); meMk = new maplibregl.Marker({ element: meEl, rotationAlignment: "map" }).setLngLat([S.lng, S.lat]).addTo(radar);
   const lont = () => RAD.classList.toggle("lontano", radar.getZoom() < 14.2); radar.on("zoom", lont); lont();
   radar.on("click", e => {
-    setDest({ lat: e.lngLat.lat, lng: e.lngLat.lng, name: "" });
+    let f = null; try{ const q = e.point; f = radar.getLayer("mp-imb") && radar.queryRenderedFeatures([[q.x - 12, q.y - 12], [q.x + 12, q.y + 12]], { layers: ["mp-imb"] })[0]; }catch(x){}
+    if (f) setDest({ lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0], name: f.properties.n }); else setDest({ lat: e.lngLat.lat, lng: e.lngLat.lng, name: "" });
     setTimeout(closeBig, 350);
   });
   radarWp();
@@ -7606,7 +7610,7 @@ function radarTick(){
 function mpDest(){ const w = S.wp, E = $("#mpDe"); $("#mpCo").textContent = S.lat.toFixed(4).replace(".", ",") + "° N  " + S.lng.toFixed(4).replace(".", ",") + "° E"; E.classList.toggle("on", !!w); if (!w) return; const k = gmM(S.lat), d = Math.hypot((w.lat - S.lat) * k.y, (w.lng - S.lng) * k.x); E.children[1].textContent = w.name || ""; E.children[2].textContent = d < 1000 ? Math.round(d) + " m" : (d / 1000).toFixed(1).replace(".", ",") + " km"; }
 // si apre su tutta Venezia (se sei in città), altrimenti su di te
 function openBig(){ document.documentElement.classList.add("gtvBig"); big = true; RAD.classList.add("big"); S.jx = S.jy = 0; S.keys = {};
-  const r = bigMap(); requestAnimationFrame(() => { r.resize(); const L = innerWidth > innerHeight, citta = S.lat > 45.422 && S.lat < 45.451 && S.lng > 12.300 && S.lng < 12.372; if (citta) r.fitBounds([[12.303, 45.4245], [12.3685, 45.4475]], { padding: L ? { top: 66, bottom: 40, left: 10, right: 40 } : { top: 130, bottom: 60, left: 8, right: 50 }, animate: false }); else r.jumpTo({ center: [S.lng, S.lat], bearing: 0, zoom: 14 });
+  document.documentElement.classList.toggle("gmN", mapPal().notte); const nuova = !radar, r = bigMap(); if (!nuova && radK && (radK !== mapPal().k || !r.getSource("mp-imb"))) try{ radarPaint(); }catch(e){} requestAnimationFrame(() => { r.resize(); const L = innerWidth > innerHeight, citta = S.lat > 45.422 && S.lat < 45.451 && S.lng > 12.300 && S.lng < 12.372; if (citta) r.fitBounds([[12.303, 45.4245], [12.3685, 45.4475]], { padding: L ? { top: 66, bottom: 40, left: 10, right: 40 } : { top: 130, bottom: 60, left: 8, right: 50 }, animate: false }); else r.jumpTo({ center: [S.lng, S.lat], bearing: 0, zoom: 14 });
     meMk.setLngLat([S.lng, S.lat]); meMt.setLngLat([S.lng, S.lat]); meMk.setRotation(S.hdg); mpDest(); casMk.forEach(m => m.remove()); casMk = radCase().slice(1).map(c => new maplibregl.Marker({ element: mappaSegno("casa altra", ""), anchor: "bottom" }).setLngLat([c.lng, c.lat]).addTo(r)); });
 }
 function closeBig(){ big = false; MPI.chiudi(); RAD.classList.remove("big"); document.documentElement.classList.remove("gtvBig"); radarTick(); }
@@ -9381,7 +9385,7 @@ function ptGuarda(){ const P = ON.pt; let o = null; for (const i of P.squadra){ 
 function ptTick(dt, now){ const P = ON.pt; if (!P.via) return; const g = P.giro(), t = P.adesso(), me = S.boat || S; if (!PTG.F || now - PTG.fT > 3000){ PTG.fT = now; PTG.F = P.forza(); }
   const fuori = !PTG.out && P.fuori(me); if (!PTG.out && !P.fine && !VITA.ko && g > 1 && !PON.trip){ PTG.int = g > 2 && P.raggio() < 150 && ptRiparo() ? PTG.int + dt : 0; if (PTG.int > 18 && !PTG.iA){ PTG.iA = 1; hint("La tempesta sta entrando: esci!", 4000); } if (PTG.int < 1) PTG.iA = 0;   // quando la zona è ormai piccola al chiuso si resta al massimo mezzo minuto
     if (fuori || PTG.int > 30){ VITA.hp -= P.dps(t) * dt; VITA.t = now; vitaShow(); if (VITA.hp <= 0){ VITA.hp = 0; PTG.da = 0; vitaKo(); } } }
-  const gp = g + "/" + (g === 3 ? P.passo() : 0); if (PTG.giro !== gp){ PTG.giro = gp; ptMuro(P.zona()); if (big && g === 3) ptMappa(); RLAST = null; } if (PTG.muro){ const O = PTG.muro.userData.O, k = gmM(S.lat); PTG.muro.position.set((O.lng - S.lng) * k.x, 0, -(O.lat - S.lat) * k.y); PTG.muro.visible = !TAB.in; }
+  const gp = g + "/" + (g === 3 ? P.passo() : 0); if (PTG.giro !== gp){ PTG.giro = gp; ptMuro(P.zona()); if (big && g === 3) ptMappa();  } if (PTG.muro){ const O = PTG.muro.userData.O, k = gmM(S.lat); PTG.muro.position.set((O.lng - S.lng) * k.x, 0, -(O.lat - S.lat) * k.y); PTG.muro.visible = !TAB.in; }
   if (PTG.out) ptGuarda(); if (!P.fine){ ptStrade(now); ptGente(dt, now); }
   if (now - PTG.tH > 250){ PTG.tH = now; const Z = P.zona(); P.schermo({ fuori, metri: fuori && Z.length ? P.bordo(Z, me).d : 0, compagni: [...P.squadra].map(i => { const v = P.veri.get(i), o = ON.P.get(i), q = o && (o.vis || o.qui); return { nm: v.nm, col: ptCol(i), vivo: v.vivo && !(o && o.ko), hp: o ? o.hp : 100, d: q ? distOf(S, q) : null }; }) }); }
   if (now - PTG.t > 1000){ const w = Math.min(3, (now - PTG.t) / 1000); PTG.t = now; if (!P.fine) ptPunti(w); ptCompare(now); P.controlla(); } }

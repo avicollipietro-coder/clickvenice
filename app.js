@@ -183,7 +183,7 @@ function introThenOpen(){
   const logo = document.querySelector("#ob-brand .logoCV"), reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
   if (!logo || reduce){ openApp(); return; }
   const c = document.createElement("div"); c.id = "obCursor";
-  c.innerHTML = '<svg viewBox="0 0 24 30" width="30" height="38"><path d="M3 2 L3 24 L8.6 18.6 L12.4 27.4 L16.2 25.8 L12.4 17.2 L20 17.2 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  c.innerHTML = '<svg viewBox="0 0 24 30" width="30" height="38"><path d="M3 2 L3 24 L8.6 18.6 L12.4 27.4 L16.2 25.8 L12.4 17.2 L20 17.2 Z" fill="#fff" stroke="#12304a" stroke-width="1.6" stroke-linejoin="round"/></svg>';
   const r = logo.getBoundingClientRect(), tx = r.left + r.width * 0.62, ty = r.top + r.height * 0.55;
   c.style.transition = "none"; c.style.transform = `translate(${innerWidth * 0.82}px, ${innerHeight + 20}px)`;   // parte da sotto, fuori schermo
   document.body.appendChild(c); void c.offsetWidth; c.style.transition = "";
@@ -659,9 +659,10 @@ function sxSuMisura(){
     store.set("ln_ship_contatto", Object.assign({}, last, { nome, tel })); haptic(); closeSheet(); toast("Richiesta " + r.codice + " inviata ✓ · ti rispondiamo presto"); loadShipMine(); };
 }
 // tema della pagina Servizi: scuro di partenza; la barra in basso diventa nera solo mentre sei qui
-let SV5T = store.get("ln_srv_theme", "dark");
-function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; }); ["#v-meteo", "#v-move", "#v-inbarca"].forEach(id => $(id).dataset.theme = NIGHT ? "dark" : "light");   // MeteoVenice e ClickMove: chiari di giorno, blu notte la sera, come la mappa
-  document.body.classList.toggle("srvDark", (NIGHT && (k === "meteo" || k === "move" || k === "mybarca")) || SV5T === "dark" && (k === "ship" || k === "my" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo" || k === "move" || k === "mybarca"); }
+let SV5T = "light";   // 8.99: un tema solo per tutta l'app, chiaro di giorno e blu notte la sera (NIGHT); sole e luna girano la stessa scelta della mappa (ln_night)
+function temaGira(){ haptic(); const want = !NIGHT; store.set("ln_night", want === sunAlt(new Date()) < -6 ? "auto" : want ? "on" : "off"); applyNight(true); }
+function sv5Theme(){ SV5T = NIGHT ? "dark" : "light"; const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; }); ["#v-meteo", "#v-move", "#v-inbarca"].forEach(id => $(id).dataset.theme = NIGHT ? "dark" : "light");   // MeteoVenice e ClickMove: chiari di giorno, blu notte la sera, come la mappa
+  document.body.classList.toggle("srvDark", NIGHT); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo" || k === "move" || k === "mybarca"); }
 // meClick: card del profilo con i numeri veri (amici, lettere da leggere, eventi in arrivo, schei)
 function mcHero(){
   const h = $("#mcHero"); if (!h) return;
@@ -707,7 +708,7 @@ function paintSrv(){
   $("#sv5Me").onclick = () => { haptic(); setMode("my"); }; try{ mcRoundPaint(); }catch(e){}
   B_delay();
   $("#sv5Bento").onclick = e => { const b = e.target.closest("[data-ap]"); if (b){ haptic(); GO[b.dataset.ap](); } };
-  $("#sv5Theme").onclick = () => { haptic(); SV5T = SV5T === "dark" ? "light" : "dark"; store.set("ln_srv_theme", SV5T); sv5Theme(); box.dataset.t = SV5T; };
+  $("#sv5Theme").onclick = () => { temaGira(); box.dataset.t = SV5T; };
   sv5Theme(); apRich();
 }
 // «Le tue richieste» si vede solo quando ce n'è almeno una
@@ -1659,7 +1660,7 @@ $("#feedMore").onclick = () => loadFeed(true);
 $("#mcHero").addEventListener("click", e => { haptic(); const d = e.target.closest("[data-mh]");
   if (!d) return setPfTab("me");
   if (d.dataset.mh === "friends") setPfTab("friends"); else if (d.dataset.mh === "let") $("#pfLetBtn").click(); else if (d.dataset.mh === "cal") setPfTab("cal"); else if (d.dataset.mh === "schei"){ try{ scheiSheet(); }catch(_){ setPfTab("me"); } } });
-$("#mcThemeBtn").addEventListener("click", () => { haptic(); SV5T = SV5T === "dark" ? "light" : "dark"; store.set("ln_srv_theme", SV5T); sv5Theme(); });
+$("#mcThemeBtn").addEventListener("click", temaGira);
 setInterval(() => { if (!document.hidden && MODES[modeIdx] && MODES[modeIdx].k === "my") mcHero(); }, 20000);
 
 $("#cmFile").onchange = async e => { const f = e.target.files[0]; if (!f) return;
@@ -2077,8 +2078,8 @@ function bkSvg(t){
   if (t === "elica") return `<svg viewBox="0 0 100 100" style="width:84px;height:84px"><g fill="#2b7bba" stroke="#0b2545" stroke-width="2.5" stroke-linejoin="round"><path d="M50 50C44 30 46 12 58 8c10 6 4 26-8 42z"/><path d="M50 50c20-3 36 5 37 18-8 8-26-2-37-18z"/><path d="M50 50c-12 16-30 26-38 18 1-13 18-21 38-18z"/></g><circle cx="50" cy="50" r="9" fill="#0b2545"/><circle cx="50" cy="50" r="3.5" fill="#5bc0eb"/></svg>`;
   if (t === "acc") return `<svg viewBox="0 0 100 100" style="width:80px;height:80px"><path d="M30 78l30-30" stroke="#0b2545" stroke-width="9" stroke-linecap="round"/><path d="M58 22a16 16 0 0 0 20 20l-8 8-20-20z" fill="#2b7bba" stroke="#0b2545" stroke-width="2.5" stroke-linejoin="round"/><circle cx="30" cy="78" r="4" fill="#5bc0eb"/><path d="M20 30h22M31 19v22" stroke="#f2b738" stroke-width="5" stroke-linecap="round"/></svg>`;
   if (t === "motore") return `<svg viewBox="0 0 100 100" style="width:80px;height:80px"><rect x="33" y="14" width="34" height="32" rx="8" fill="#0b2545" stroke="#18a0db" stroke-width="2.5"/><path d="M40 24h20M40 31h14" stroke="#f2b738" stroke-width="2.2" stroke-linecap="round"/><path d="M42 46h16l-3 32H45z" fill="#27272a"/><path d="M35 76h28l4 6H31z" fill="#18a0db"/></svg>`;
-  if (t === "pilotina") return `<svg viewBox="0 0 180 90"><path d="M18 58h138l12-14H55l-8-14H24z" fill="#fff" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><rect x="30" y="35" width="14" height="8" rx="2" fill="#18a0db"/><path d="M10 66c15-3 30-3 45 0s30 3 45 0 30-3 45 0 20 2 25 0" stroke="#2b7bba" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
-  return `<svg viewBox="0 0 180 90"><path d="M16 54c35 6 105 6 144-6l-8 14c-35 8-98 8-128 0z" fill="#18a0db" stroke="#111" stroke-width="2.5" stroke-linejoin="round"/><path d="M88 52V37h12l4 15" stroke="#111" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M12 69c18-3 36-3 54 0s36 3 54 0 36-3 50 0" stroke="#2b7bba" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+  if (t === "pilotina") return `<svg viewBox="0 0 180 90"><path d="M18 58h138l12-14H55l-8-14H24z" fill="#fff" stroke="#12304a" stroke-width="2.5" stroke-linejoin="round"/><rect x="30" y="35" width="14" height="8" rx="2" fill="#18a0db"/><path d="M10 66c15-3 30-3 45 0s30 3 45 0 30-3 45 0 20 2 25 0" stroke="#2b7bba" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
+  return `<svg viewBox="0 0 180 90"><path d="M16 54c35 6 105 6 144-6l-8 14c-35 8-98 8-128 0z" fill="#18a0db" stroke="#12304a" stroke-width="2.5" stroke-linejoin="round"/><path d="M88 52V37h12l4 15" stroke="#12304a" stroke-width="2.2" fill="none" stroke-linecap="round"/><path d="M12 69c18-3 36-3 54 0s36 3 54 0 36-3 50 0" stroke="#2b7bba" stroke-opacity=".45" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>`;
 }
 function bkPh(x, big){
   return `<div class="bkph${big ? " big" : ""}">${x.foto ? `<img loading="lazy" src="${esc(x.foto)}" alt="">` : bkSvg(x.categoria === "elica" ? "elica" : x.categoria === "accessorio" ? "acc" : x.tipo)}
@@ -6564,10 +6565,10 @@ setInterval(() => { if (!map || !map.getLayer("velox") || document.hidden) retur
 function vxBlink(){}
 function veloxIcon(col){
   const S = 72, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
-  g.beginPath(); g.arc(36, 36, 31, 0, Math.PI * 2); g.fillStyle = "#111"; g.fill(); g.lineWidth = 8; g.strokeStyle = col; g.stroke();
+  g.beginPath(); g.arc(36, 36, 31, 0, Math.PI * 2); g.fillStyle = "#12304a"; g.fill(); g.lineWidth = 8; g.strokeStyle = col; g.stroke();
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
   g.fillStyle = "#fff"; rr(28, 21, 16, 8, 2); g.fill(); rr(17, 26, 38, 25, 5); g.fill();
-  g.beginPath(); g.arc(36, 39, 8.5, 0, Math.PI * 2); g.fillStyle = "#111"; g.fill();
+  g.beginPath(); g.arc(36, 39, 8.5, 0, Math.PI * 2); g.fillStyle = "#12304a"; g.fill();
   g.beginPath(); g.arc(36, 39, 4.5, 0, Math.PI * 2); g.fillStyle = "#fff"; g.fill();
   g.fillStyle = col; rr(46, 29, 6, 4, 1.5); g.fill();
   return g.getImageData(0, 0, S, S);
@@ -7196,7 +7197,7 @@ function nightWanted(){
 function applyNight(force){
   const want = nightWanted(); if (want === NIGHT && !force) return; NIGHT = want;
   const C = MC(); LAND_COL = C.land; LAND_FAR = C.far; BRICK = C.brick; BRICK_LINE = C.brickLine; CANAL_LBL = C.canal; WATER_DEFAULT = C.water; WATER_RII = C.rii;
-  document.body.classList.toggle("night", NIGHT); try{ sv5Theme(); }catch(e){}
+  { const m = document.querySelector("#tcMeta"); if (m && !CV_GTV) m.content = NIGHT ? "#0f2030" : "#ffffff"; } document.body.classList.toggle("night", NIGHT); try{ sv5Theme(); }catch(e){} try{ window.nottePelle && nottePelle(); }catch(e){}
   if (!map || !BASE_LAYERS.length) return;
   applyLandColors(); applyWaterColor();
   // scritte e strade della base: chiare su scuro di notte, originali di giorno
@@ -7318,11 +7319,11 @@ const CANT_L = { legno: "🪵 Legno", vetroresina: "🧪 Vetroresina", gondole: 
   soccorso: "🆘 Soccorso", noleggio: "🔑 Noleggio", vendita: "🏷️ Vendita", carburante: "⛽ Carburante" };
 function cantIcon(){
   const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
-  g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fillStyle = "#111"; g.fill(); g.lineWidth = 5; g.strokeStyle = "#c9ccd1"; g.stroke();
+  g.beginPath(); g.arc(32, 32, 28, 0, Math.PI * 2); g.fillStyle = "#12304a"; g.fill(); g.lineWidth = 5; g.strokeStyle = "#c9ccd1"; g.stroke();
   g.save(); g.translate(32, 32); g.rotate(-Math.PI / 4); g.fillStyle = "#fff";
   g.fillRect(-3.5, -4, 7, 22);                                     // manico della chiave
   g.beginPath(); g.arc(0, -10, 9.5, 0, Math.PI * 2); g.fill();      // testa
-  g.fillStyle = "#111"; g.fillRect(-3.5, -22, 7, 12);              // bocca
+  g.fillStyle = "#12304a"; g.fillRect(-3.5, -22, 7, 12);              // bocca
   g.restore();
   return g.getImageData(0, 0, S, S);
 }
@@ -7386,12 +7387,12 @@ function fuelImg(txt, k, terra){
   const id = "fz-" + k + txt + (terra ? "t" : ""); if (map.hasImage(id)) return id;
   const R = 2, w = 74, h = terra ? 52 : 40, c = document.createElement("canvas"); c.width = w * R; c.height = h * R; const g = c.getContext("2d"); g.scale(R, R);
   const col = k === "d" ? "#f2b738" : "#2e9e4f";
-  g.fillStyle = "#111"; g.beginPath(); g.roundRect(2, 2, w - 4, 28, 9); g.fill();
+  g.fillStyle = "#12304a"; g.beginPath(); g.roundRect(2, 2, w - 4, 28, 9); g.fill();
   g.beginPath(); g.moveTo(w / 2 - 7, 29); g.lineTo(w / 2, 38); g.lineTo(w / 2 + 7, 29); g.fill();
   g.fillStyle = col; g.beginPath(); g.roundRect(6, 7, 18, 18, 5); g.fill();
-  g.fillStyle = "#111"; g.font = "bold 12px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(k === "d" ? "D" : "B", 15, 16.5);
+  g.fillStyle = "#12304a"; g.font = "bold 12px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(k === "d" ? "D" : "B", 15, 16.5);
   g.fillStyle = "#fff"; g.font = "bold 14px system-ui,sans-serif"; g.fillText(txt, 48, 16.5);
-  if (terra){ g.font = "bold 10px system-ui,sans-serif"; g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeText("🚶 a terra", w / 2, 45); g.fillStyle = "#111"; g.fillText("🚶 a terra", w / 2, 45); }
+  if (terra){ g.font = "bold 10px system-ui,sans-serif"; g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeText("🚶 a terra", w / 2, 45); g.fillStyle = "#12304a"; g.fillText("🚶 a terra", w / 2, 45); }
   map.addImage(id, g.getImageData(0, 0, w * R, h * R), { pixelRatio: R }); return id;
 }
 let FUEL_ALL = [];
@@ -7455,7 +7456,7 @@ function fuelFix(s){
   const fd = $("#ffDel"); if (fd) fd.onclick = () => send(null, null);
 }
 function openCantiere(c){
-  const chips = (c.lavori || []).map(k => `<span class="pill" style="background:#eceef1;color:#111">${CANT_L[k] || esc(k)}</span>`).join(" ");
+  const chips = (c.lavori || []).map(k => `<span class="pill" style="background:#eceef1;color:#12304a">${CANT_L[k] || esc(k)}</span>`).join(" ");
   const brands = (c.marchi || []).length ? `<p style="margin:10px 0 4px"><b>Motori e marchi:</b> ${c.marchi.map(esc).join(", ")}</p>` : "";
   const ph = c.tel ? c.tel.replace(/[^+\d]/g, "") : "";
   openSheet(`<h3>🔧 ${esc(c.n)}</h3>
@@ -7786,7 +7787,7 @@ document.querySelectorAll("#aeroBox [data-vt]").forEach(b => b.onclick = () => {
 function aeroIcon(){
   const S = 46, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
   g.beginPath(); g.arc(S/2, S/2, 20, 0, 7); g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 3; g.strokeStyle = "#050706"; g.stroke();
-  g.save(); g.translate(S/2, S/2); g.rotate(-0.35); g.fillStyle = "#050706";
+  g.save(); g.translate(S/2, S/2); g.rotate(-0.35); g.fillStyle = "#12304a";
   g.beginPath(); g.moveTo(0, -13); g.quadraticCurveTo(2.2, -11, 2.2, -4); g.lineTo(13, 3); g.lineTo(13, 6); g.lineTo(2.2, 2);
   g.lineTo(2.2, 9); g.lineTo(5.5, 12); g.lineTo(5.5, 14); g.lineTo(0, 12.5); g.lineTo(-5.5, 14); g.lineTo(-5.5, 12); g.lineTo(-2.2, 9);
   g.lineTo(-2.2, 2); g.lineTo(-13, 6); g.lineTo(-13, 3); g.lineTo(-2.2, -4); g.quadraticCurveTo(-2.2, -11, 0, -13); g.closePath(); g.fill(); g.restore();
@@ -7959,11 +7960,11 @@ function addBoatsLayer(){
 function pontileIcon(){
   const S = 48, c = document.createElement("canvas"); c.width = c.height = S; const g = c.getContext("2d");
   const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
-  rr(3, 3, 42, 42, 9); g.fillStyle = "#f2b738"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#111"; g.stroke();
-  g.fillStyle = "#111";
+  rr(3, 3, 42, 42, 9); g.fillStyle = "#f2b738"; g.fill(); g.lineWidth = 4; g.strokeStyle = "#12304a"; g.stroke();
+  g.fillStyle = "#12304a";
   g.beginPath(); g.moveTo(11, 20); g.lineTo(24, 11); g.lineTo(37, 20); g.closePath(); g.fill();   // tettoia
   g.fillRect(14, 20, 3.5, 10); g.fillRect(30.5, 20, 3.5, 10); g.fillRect(10, 29, 28, 4);          // pali e pontile
-  g.lineWidth = 2.6; g.strokeStyle = "#111"; g.lineCap = "round"; g.beginPath();                    // onda
+  g.lineWidth = 2.6; g.strokeStyle = "#12304a"; g.lineCap = "round"; g.beginPath();                    // onda
   for (let x = 11; x <= 37; x += 1){ const y = 38 + Math.sin((x - 11) / 26 * Math.PI * 3) * 1.8; x === 11 ? g.moveTo(x, y) : g.lineTo(x, y); }
   g.stroke();
   return g.getImageData(0, 0, S, S);
@@ -7974,7 +7975,7 @@ function battelloIcon(){
   g.beginPath(); g.moveTo(20, 3); g.bezierCurveTo(33, 14, 35, 26, 35, 36); g.lineTo(35, 62); g.quadraticCurveTo(35, 69, 28, 69);
   g.lineTo(12, 69); g.quadraticCurveTo(5, 69, 5, 62); g.lineTo(5, 36); g.bezierCurveTo(5, 26, 7, 14, 20, 3); g.closePath();
   g.fillStyle = "#ffffff"; g.fill(); g.lineWidth = 3.5; g.strokeStyle = "#111"; g.stroke();
-  g.fillStyle = "#111"; g.beginPath(); g.moveTo(20, 10); g.lineTo(26, 18); g.lineTo(14, 18); g.closePath(); g.fill();   // prua
+  g.fillStyle = "#12304a"; g.beginPath(); g.moveTo(20, 10); g.lineTo(26, 18); g.lineTo(14, 18); g.closePath(); g.fill();   // prua
   g.fillRect(12, 59, 16, 3);                                                                                        // poppa
   return g.getImageData(0, 0, W, H);
 }
@@ -8634,7 +8635,7 @@ function taxiAsk(pre){
           return `<div class="txsum"><div>📍 <b>${esc(v.da.name)}</b></div><div class="txarr">↓</div><div>🏁 <b>${esc(v.a.name)}</b></div>
             <p>${v.pax} ${v.pax === 1 ? "persona" : "persone"}${v.note ? " · " + esc(v.note) : ""}</p>
             <div class="txprice">${est.lo}–${est.hi} €</div><p class="wzh">Prezzo indicativo · circa ${est.min} min · ${String(est.km).replace(".", ",")} km. Il prezzo vero lo conferma il tassista.</p></div>
-            <div class="wzopts"><button class="wzo" id="wzTxGo" style="background:#050706;border-color:#050706;color:#fff;text-align:center;font-size:18px">🚕 Chiama i tassisti</button></div>`; },
+            <div class="wzopts"><button class="wzo" id="wzTxGo" style="background:#12304a;border-color:#12304a;color:#fff;text-align:center;font-size:18px">🚕 Chiama i tassisti</button></div>`; },
         bind: v => { $("#wzTxGo").onclick = async () => { $("#wzTxGo").disabled = true; const est = WZ.v._est;
           try{ const r = await rpc("taxi_call", { p_from: v.da.name, p_flat: v.da.lat, p_flng: v.da.lng, p_to: v.a.name, p_tlat: v.a.lat, p_tlng: v.a.lng, p_pax: v.pax, p_note: v.note || "", p_phone: "", p_price: est.p, p_km: est.km });
             if (r && r.errore){ $("#wzTxGo").disabled = false; return toast(r.errore === "troppe" ? "Hai fatto troppe richieste nell'ultima ora." : "Esci e rientra con il tuo account per chiamare un taxi."); }
@@ -8647,28 +8648,28 @@ function renderTaxi(){
   const box = $("#trBody"); loadPontiliActv();
   if (txRide) return renderTaxiWait();
   box.innerHTML = `<h4 style="color:#b45309">🚕 Taxi acqueo</h4><p class="trnote" style="margin-top:0">La richiesta arriva a tutti i tassisti convenzionati: il primo che accetta prende la corsa. Prima di mandarla vedi il prezzo indicativo.</p>
-    <button class="btn small" id="txStart" style="width:100%;background:#050706;color:#fff">🚕 Chiama un taxi</button><div id="txDrv"></div>`;
+    <button class="btn small" id="txStart" style="width:100%;background:#12304a;color:#fff">🚕 Chiama un taxi</button><div id="txDrv"></div>`;
   $("#txStart").onclick = () => taxiAsk();
   renderDriverBox();
 }
 function renderTaxiWait(){
   const box = $("#trBody"), r = txRide; if (!box || trTab !== "taxi") return;
   if (r.stato === "taken"){
-    box.innerHTML = `<h4 style="color:#050706">🚕 Taxi in arrivo!</h4><p style="margin:4px 0;font-size:15px"><b>@${esc(r.tassista || "tassista")}</b>${r.barca ? " · " + esc(r.barca) : ""} ha preso la tua corsa.</p>
+    box.innerHTML = `<h4 style="color:#12304a">🚕 Taxi in arrivo!</h4><p style="margin:4px 0;font-size:15px"><b>@${esc(r.tassista || "tassista")}</b>${r.barca ? " · " + esc(r.barca) : ""} ha preso la tua corsa.</p>
       <p class="trnote">${esc(r.da)} → ${esc(r.a)} · indicativo ${r.prezzo} €</p>
-      ${r.telefono ? `<a class="btn small" style="display:block;text-align:center;text-decoration:none;background:#050706;color:#fff" href="tel:${esc(r.telefono.replace(/[^+\d]/g, ""))}">📞 Chiama il tassista</a>` : ""}
-      <button class="btn small ghost" id="txEnd" style="width:100%;margin-top:8px;color:#111;background:#eee;border:0">Fatto, chiudi</button>`;
+      ${r.telefono ? `<a class="btn small" style="display:block;text-align:center;text-decoration:none;background:#12304a;color:#fff" href="tel:${esc(r.telefono.replace(/[^+\d]/g, ""))}">📞 Chiama il tassista</a>` : ""}
+      <button class="btn small ghost" id="txEnd" style="width:100%;margin-top:8px;color:#12304a;background:#eee;border:0">Fatto, chiudi</button>`;
     $("#txEnd").onclick = () => { txRide = null; store.set("ln_taxi_ride", null); txPollStop(); renderTaxi(); }; return;
   }
   if (r.stato === "scaduta"){
-    box.innerHTML = `<h4>🚕 Nessun taxi disponibile</h4><p class="trnote">Nessun tassista convenzionato ha accettato in 15 minuti.</p><button class="btn small" id="txAgain" style="width:100%;background:#f2992e;color:#111">Riprova</button>`;
+    box.innerHTML = `<h4>🚕 Nessun taxi disponibile</h4><p class="trnote">Nessun tassista convenzionato ha accettato in 15 minuti.</p><button class="btn small" id="txAgain" style="width:100%;background:#f2992e;color:#12304a">Riprova</button>`;
     $("#txAgain").onclick = () => { txRide = null; store.set("ln_taxi_ride", null); renderTaxi(); }; return;
   }
   const m = Math.floor((Date.now() - r.t) / 60000);
   box.innerHTML = `<h4 style="color:#b45309">🚕 Cerco un taxi…</h4><div class="txwait"><i></i><i></i><i></i></div>
     <p class="trnote">Richiesta mandata a tutti i tassisti convenzionati ${m ? "da " + m + " min" : "adesso"}. Il primo che accetta prende la corsa.</p>
     <p class="trnote">${esc(r.da)} → ${esc(r.a)} · indicativo ${r.prezzo} €</p>
-    <button class="btn small ghost" id="txStop" style="width:100%;color:#111;background:#eee;border:0">Annulla la richiesta</button>`;
+    <button class="btn small ghost" id="txStop" style="width:100%;color:#12304a;background:#eee;border:0">Annulla la richiesta</button>`;
   $("#txStop").onclick = async () => { try{ await rpc("taxi_cancel", {}); }catch(e){} txRide = null; store.set("ln_taxi_ride", null); txPollStop(); renderTaxi(); };
 }
 async function txPoll(){ if (CV_GTV) return; /* in GTVenice niente aggiornamenti in sottofondo */
@@ -8713,9 +8714,9 @@ function renderDriverBox(){
   const ap = txBoard.aperte || [], mie = txBoard.mie || [];
   box.innerHTML = `<div class="txdh"><b>🧑‍✈️ Sei tassista</b><label class="txsw"><input type="checkbox" id="txOnSw" ${txOn ? "checked" : ""}> ricevo corse</label></div>` +
     mie.map(r => `<div class="txr mine"><b>In corso:</b> ${esc(r.da)} → ${esc(r.a)} · ${r.persone} pers. · ~${r.prezzo} €<br><span class="trnote">@${esc(r.cliente)}${r.nota ? " · " + esc(r.nota) : ""}</span>
-      <div class="txb">${r.telefono ? `<a class="btn small" href="tel:${esc(r.telefono)}" style="text-decoration:none">📞</a>` : ""}<button class="btn small" data-txgo="${r.id}">⚓ Portami</button><button class="btn small ghost" data-txdone="${r.id}" style="color:#111;background:#eee;border:0">Fatta ✓</button></div></div>`).join("") +
+      <div class="txb">${r.telefono ? `<a class="btn small" href="tel:${esc(r.telefono)}" style="text-decoration:none">📞</a>` : ""}<button class="btn small" data-txgo="${r.id}">⚓ Portami</button><button class="btn small ghost" data-txdone="${r.id}" style="color:#12304a;background:#eee;border:0">Fatta ✓</button></div></div>`).join("") +
     (txOn ? (ap.length ? ap.map(r => `<div class="txr"><b>${esc(r.da)} → ${esc(r.a)}</b><br><span class="trnote">${r.persone} pers. · ${String(r.km || "").replace(".", ",")} km · ~${r.prezzo} € · ${r.min ? r.min + " min fa" : "adesso"}${r.nota ? " · " + esc(r.nota) : ""}</span>
-      <div class="txb"><button class="btn small" data-txok="${r.id}" style="background:#050706;color:#fff">✓ Accetta la corsa</button></div></div>`).join("") : `<p class="trnote">Nessuna richiesta aperta in questo momento.</p>`) : `<p class="trnote">Non ricevi corse.</p>`);
+      <div class="txb"><button class="btn small" data-txok="${r.id}" style="background:#12304a;color:#fff">✓ Accetta la corsa</button></div></div>`).join("") : `<p class="trnote">Nessuna richiesta aperta in questo momento.</p>`) : `<p class="trnote">Non ricevi corse.</p>`);
   $("#txOnSw").onchange = e => { txOn = e.target.checked; store.set("ln_taxi_on", txOn); renderDriverBox(); };
   box.querySelectorAll("[data-txok]").forEach(b => b.onclick = async () => { b.disabled = true;
     try{ const j = await rpc("taxi_accept", { p_id: +b.dataset.txok }); toast(j && j.ok ? "Corsa tua ✓ il cliente è avvisato" : "Troppo tardi: l'ha già presa un altro tassista."); haptic(); }catch(e){ toast("Controlla la connessione."); }
@@ -9479,17 +9480,17 @@ async function chiusure(E){ E.innerHTML = "<p>Carico…</p>"; let d = null; try{
     ((d.righe || []).map(r => { const i = r.info || {}, g = i.g || {}, m = g.mem || {}; return `<details class="strR" style="display:block"><summary style="font-weight:700;font-size:14px;padding:4px 0">${esc(ora(r.at))} · ${esc(r.fn === "chiusura improvvisa" ? "Chiusa " + (i.tipo || "") : r.fn === "errore" ? "Errore" : "Scheda grafica persa")}<br><span style="font-weight:500;color:#5b6570">${esc([i.tel, i.os, i.mod, "versione " + (i.ver || "?")].filter(Boolean).join(" · "))}, dopo ${esc(dur(+i.t || 0))}</span></summary>
       <p style="margin:6px 0;overflow-wrap:anywhere">${[i.msg && "Errore: " + i.msg, i.dove, g.dove && "Dov'eri: " + g.dove + (g.lat ? ` (${g.lat}, ${g.lng})` : ""), g.fps != null && "Fotogrammi al secondo: " + g.fps, m.mod != null && `Memoria stimata: ${m.mod} MB di modelli, ${m.img} MB di immagini`, g.legg && "Modalità leggera: livello " + g.legg, g.zone != null && `Zone 3D: ${g.zone}, liberate ${g.libere}`, (i.err || []).length && "Errori prima: " + i.err.join(" | "), (i.passi || []).length && "Ultimi passi: " + i.passi.join(" › ")].filter(Boolean).map(x => esc(String(x))).join("<br>")}</p></details>`; }).join("") || "<p>Nessuna chiusura registrata finora.</p>"); }
 function strOpen(){ if (!isTropss()) return; let P = $("#strP"); if (P) P.remove(); P = document.createElement("div"); P.id = "strP";
-  P.innerHTML = `<style>#strP{position:fixed;inset:0;z-index:2147483000;background:#f3f5f7;color:#111;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;font:500 15px/1.35 "Plus Jakarta Sans",system-ui;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))}#strP *{box-sizing:border-box}#strP .strW{max-width:620px;margin:0 auto}
-    #strP .strH{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:#f3f5f7;padding:4px 0 8px;z-index:1}#strP h2{margin:0;font-size:21px;font-weight:800}#strMsg{font-size:12.5px;color:#12A361;font-weight:700;min-height:17px}#strP .strX{width:42px;height:42px;border:0;border-radius:50%;background:#111;color:#fff;font-size:17px;flex:none}
+  P.innerHTML = `<style>#strP{position:fixed;inset:0;z-index:2147483000;background:#f3f5f7;color:#12304a;overflow:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;font:500 15px/1.35 "Plus Jakarta Sans",system-ui;padding:calc(12px + env(safe-area-inset-top,0px)) 16px calc(28px + env(safe-area-inset-bottom,0px))}#strP *{box-sizing:border-box}#strP .strW{max-width:620px;margin:0 auto}
+    #strP .strH{display:flex;align-items:center;justify-content:space-between;gap:10px;position:sticky;top:0;background:#f3f5f7;padding:4px 0 8px;z-index:1}#strP h2{margin:0;font-size:21px;font-weight:800}#strMsg{font-size:12.5px;color:#12A361;font-weight:700;min-height:17px}#strP .strX{width:42px;height:42px;border:0;border-radius:50%;background:#12304a;color:#fff;font-size:17px;flex:none}
     #strP section{background:#fff;border-radius:18px;padding:14px 14px 6px;margin:8px 0 12px}#strP h3{margin:0 0 3px;font-size:16px;font-weight:800}#strP p{margin:0 0 8px;font-size:13px;color:#5b6570}#strP .strR{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eceff2}#strP .strR>span{flex:1;font-weight:600;font-size:14px}
-    #strP .strR b{min-width:86px;text-align:center;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}#strP .strR button{width:44px;height:44px;border:0;border-radius:14px;background:#111;color:#fff;font-size:23px;line-height:1;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}#strP .strR button:disabled{opacity:.25}
+    #strP .strR b{min-width:86px;text-align:center;font-size:16px;font-weight:800;font-variant-numeric:tabular-nums}#strP .strR button{width:44px;height:44px;border:0;border-radius:14px;background:#12304a;color:#fff;font-size:23px;line-height:1;font-weight:700;touch-action:manipulation;user-select:none;-webkit-user-select:none}#strP .strR button:disabled{opacity:.25}
     #strP .strS{display:flex;justify-content:space-between;margin:2px 0 10px}#strP .strS span{display:grid;justify-items:center;gap:4px}#strP .strS b{width:44px;height:44px;border-radius:50%;border:5px solid #d5121b;display:grid;place-items:center;font-size:14px;font-weight:800;background:#fff}#strP .strS small{font-size:11.5px;color:#5b6570}
     #strP .strD{border:0;background:none;color:#5b6570;font:600 13px/1 inherit;padding:12px 0;text-decoration:underline}</style>
     <div class="strW"><div class="strH"><div><h2>Strumenti tropss</h2><div id="strMsg"></div></div><button class="strX" aria-label="Chiudi">✕</button></div>` +
-    `<section><h3>Segnalazioni di bug</h3><p>Quelle che hai mandato dal gioco, con la schermata.</p><button id="strBg" style="border:0;font:700 15px/1 inherit;background:#111;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri le segnalazioni</button><div id="strBgL"></div></section>` +
-    `<section><h3>Chiusure improvvise</h3><p>Quando il gioco o l'app si chiudono da soli, e com'era la situazione.</p><button id="strCh" style="border:0;font:700 15px/1 inherit;background:#111;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri il registro</button><div id="strChL"></div></section>` +
+    `<section><h3>Segnalazioni di bug</h3><p>Quelle che hai mandato dal gioco, con la schermata.</p><button id="strBg" style="border:0;font:700 15px/1 inherit;background:#12304a;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri le segnalazioni</button><div id="strBgL"></div></section>` +
+    `<section><h3>Chiusure improvvise</h3><p>Quando il gioco o l'app si chiudono da soli, e com'era la situazione.</p><button id="strCh" style="border:0;font:700 15px/1 inherit;background:#12304a;color:#fff;border-radius:14px;padding:14px 18px;margin:0 0 10px">Apri il registro</button><div id="strChL"></div></section>` +
     `<section><h3>Barche caricate da te</h3><p>Carica un modello 3D (file .glb), scrivi quanto pesa e la barca compare nel gioco per tutti, alla Darsena della Misericordia. Usa solo modelli che hai il diritto di usare.</p><div id="strB3"></div></section>` +
-    REG_DEF.map((g, i) => `<section><h3>${g.t}</h3>${g.s ? `<p>${g.s}</p>` : ""}${g.scala ? `<div class="strS"></div>` : ""}` + (g.chiuso ? `<details><summary style="font-weight:700;font-size:14px;padding:10px 0">Mostra le ${g.r.length} barche</summary>` : "") + g.r.map(r => r.kg ? `<label class="strR" data-reg="${r.k}"><span>${esc(r.n)}</span><input type="number" inputmode="numeric" min="${r.min}" max="${r.max}" style="width:104px;height:44px;border:1.5px solid #d9dee3;border-radius:12px;text-align:right;padding:0 10px;font:800 16px/1 inherit;color:#111;background:#fff;user-select:text;-webkit-user-select:text">kg</label>` : `<div class="strR" data-reg="${r.k}"><span>${r.n}</span><button data-m aria-label="Meno">−</button><b></b><button data-p aria-label="Più">+</button></div>`).join("") + `${g.chiuso ? "</details>" : ""}<button class="strD" data-g="${i}">Rimetti i valori iniziali</button></section>`).join("") + `</div>`;
+    REG_DEF.map((g, i) => `<section><h3>${g.t}</h3>${g.s ? `<p>${g.s}</p>` : ""}${g.scala ? `<div class="strS"></div>` : ""}` + (g.chiuso ? `<details><summary style="font-weight:700;font-size:14px;padding:10px 0">Mostra le ${g.r.length} barche</summary>` : "") + g.r.map(r => r.kg ? `<label class="strR" data-reg="${r.k}"><span>${esc(r.n)}</span><input type="number" inputmode="numeric" min="${r.min}" max="${r.max}" style="width:104px;height:44px;border:1.5px solid #d9dee3;border-radius:12px;text-align:right;padding:0 10px;font:800 16px/1 inherit;color:#12304a;background:#fff;user-select:text;-webkit-user-select:text">kg</label>` : `<div class="strR" data-reg="${r.k}"><span>${r.n}</span><button data-m aria-label="Meno">−</button><b></b><button data-p aria-label="Più">+</button></div>`).join("") + `${g.chiuso ? "</details>" : ""}<button class="strD" data-g="${i}">Rimetti i valori iniziali</button></section>`).join("") + `</div>`;
   document.body.appendChild(P); ["pointerdown", "pointermove", "touchstart", "touchmove", "wheel", "keydown"].forEach(e => P.addEventListener(e, x => x.stopPropagation(), { passive: true }));
   P.querySelector("#strBg").onclick = () => { const E = P.querySelector("#strBgL"); import("./bug.js?v=1").then(m => m.bugLista(E, rpc)).catch(() => { E.textContent = "Non si carica: controlla la connessione."; }); };
   P.querySelector("#strCh").onclick = () => chiusure(P.querySelector("#strChL"));
@@ -9863,7 +9864,7 @@ function prPaint(){
 }
 /* ---------- stadio Penzo: prossime 5 partite del Venezia in casa, a tema arancioneroverde, con biglietti ---------- */
 let STADIO = null, STADIO_BIG = null;
-const SD_BALL = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#111" stroke-width="2.5"/><path d="M32 20l11 8-4 13H25l-4-13z" fill="#111"/><path d="M32 20V6M43 28l13-5M39 41l8 12M25 41l-8 12M21 28L8 23" stroke="#111" stroke-width="2.5" fill="none"/><path d="M24 4.5l8 1.5 8-1.5M58 19l-2 4 3.5 8M52 52l-5 1-4.5 7M12 52l5 1 4.5 7M6 19l2 4-3.5 8" stroke="#111" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>`;
+const SD_BALL = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#12304a" stroke-width="2.5"/><path d="M32 20l11 8-4 13H25l-4-13z" fill="#12304a"/><path d="M32 20V6M43 28l13-5M39 41l8 12M25 41l-8 12M21 28L8 23" stroke="#12304a" stroke-width="2.5" fill="none"/><path d="M24 4.5l8 1.5 8-1.5M58 19l-2 4 3.5 8M52 52l-5 1-4.5 7M12 52l5 1 4.5 7M6 19l2 4-3.5 8" stroke="#12304a" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>`;
 const SD_STATO = { vendita: ["In vendita", "ok"], quasi: ["Quasi esauriti", "warn"], esaurito: ["Esauriti", "ko"], annunciata: ["Prevendita annunciata", "info"], presto: ["Non ancora in vendita", "off"], nd: ["Stato non disponibile", "off"] };
 async function openStadium(st){
   openSheet(`<div class="sdHero"><div class="sdBalls" aria-hidden="true">${SD_BALL}${SD_BALL}${SD_BALL}</div>
@@ -9962,29 +9963,29 @@ function pk2MezzoCalc(A, B){
 // carrello portapacchi arancione con le stelle a 3 ruote per i gradini dei ponti, inclinato verso l'omino che lo spinge
 const CARR = box => `<g transform="translate(31 31.5) rotate(-34)">
     <path d="M-3 -3.2L-.5 -12" stroke="#f2b738" stroke-width="1.5" stroke-linecap="round"/>
-    ${box ? `<rect x="1.2" y="-8.4" width="9.6" height="7.4" rx="1" fill="#c8915a" stroke="#111" stroke-width="1.2"/><path d="M1.2 -5.8h9.6M6 -8.4v2.6" stroke="#7a5230" stroke-width=".9"/>
-      <rect x="1.6" y="-15.4" width="7.6" height="6.6" rx="1" fill="#d9a46b" stroke="#111" stroke-width="1.2"/><path d="M1.6 -13h7.6M5.4 -15.4v2.4" stroke="#7a5230" stroke-width=".9"/>
-      <rect x="2" y="-20.4" width="5.4" height="4.6" rx=".8" fill="#e0b27a" stroke="#111" stroke-width="1.1"/>` : ""}
-    <path d="M0 0V-23.5" stroke="#f2b738" stroke-width="2.6" stroke-linecap="round"/><path d="M0 -23.5l-2.4 -1.6" stroke="#111" stroke-width="3" stroke-linecap="round"/>
+    ${box ? `<rect x="1.2" y="-8.4" width="9.6" height="7.4" rx="1" fill="#c8915a" stroke="#12304a" stroke-width="1.2"/><path d="M1.2 -5.8h9.6M6 -8.4v2.6" stroke="#7a5230" stroke-width=".9"/>
+      <rect x="1.6" y="-15.4" width="7.6" height="6.6" rx="1" fill="#d9a46b" stroke="#12304a" stroke-width="1.2"/><path d="M1.6 -13h7.6M5.4 -15.4v2.4" stroke="#7a5230" stroke-width=".9"/>
+      <rect x="2" y="-20.4" width="5.4" height="4.6" rx=".8" fill="#e0b27a" stroke="#12304a" stroke-width="1.1"/>` : ""}
+    <path d="M0 0V-23.5" stroke="#f2b738" stroke-width="2.6" stroke-linecap="round"/><path d="M0 -23.5l-2.4 -1.6" stroke="#12304a" stroke-width="3" stroke-linecap="round"/>
     <path d="M0 -.6H10" stroke="#f2b738" stroke-width="2.2" stroke-linecap="round"/><path d="M0 -6H1.6M0 -12H1.6M0 -18H1.6" stroke="#f2b738" stroke-width="1.4"/>
     <g transform="translate(-3 -3.2)"><path d="M0 -3.6L3.1 1.8L-3.1 1.8Z" fill="#c9ced3" stroke="#8c949b" stroke-width=".9" stroke-linejoin="round"/>
       <circle cx="0" cy="-3.6" r="2.3" fill="#222"/><circle cx="3.1" cy="1.8" r="2.3" fill="#222"/><circle cx="-3.1" cy="1.8" r="2.3" fill="#222"/>
       <circle cx="0" cy="-3.6" r=".9" fill="#7a8a80"/><circle cx="3.1" cy="1.8" r=".9" fill="#7a8a80"/><circle cx="-3.1" cy="1.8" r=".9" fill="#7a8a80"/><circle r="1" fill="#9aa3a0"/></g></g>`;
-const OMINO_SVG = `<svg viewBox="0 0 46 38"><g fill="none" stroke="#111" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5" r="3.2" fill="#111"/><path d="M8 9l1 10M9 19l-4 9M9 19l4 9M8.5 12l7.5 3.2"/></g>${CARR(false)}</svg>`;
+const OMINO_SVG = `<svg viewBox="0 0 46 38"><g fill="none" stroke="#12304a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="5" r="3.2" fill="#12304a"/><path d="M8 9l1 10M9 19l-4 9M9 19l4 9M8.5 12l7.5 3.2"/></g>${CARR(false)}</svg>`;
 const OMINO_PACCO = OMINO_SVG.replace(CARR(false), CARR(true));
 const OMINO_BARCA = `<svg viewBox="0 0 46 38"><path d="M2 35c4-2 7-2 11 0s7 2 11 0 7-2 11 0 7 2 9 0" fill="none" stroke="#2b7bba" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M3 25h40l-4 7.5H8.5z" fill="#fff" stroke="#111" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 28.5h36" stroke="#3dc991" stroke-width="2"/>
-  <rect x="18" y="17" width="8" height="8" rx="1" fill="#c8915a" stroke="#111" stroke-width="1.3"/><rect x="27" y="19" width="7" height="6" rx="1" fill="#d9a46b" stroke="#111" stroke-width="1.3"/><rect x="21" y="12.5" width="6" height="4.5" rx="1" fill="#e0b27a" stroke="#111" stroke-width="1.2"/>
-  <g fill="none" stroke="#111" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="2.8" fill="#111"/><path d="M9 9.5v8.5M9 18l-2.5 7M9 18l2.5 7M9 12l5 3"/><path d="M14 15v-3"/></g>
-  <path d="M40 25l3-6" stroke="#111" stroke-width="1.6" stroke-linecap="round"/></svg>`;
+  <path d="M3 25h40l-4 7.5H8.5z" fill="#fff" stroke="#12304a" stroke-width="1.8" stroke-linejoin="round"/><path d="M5 28.5h36" stroke="#3dc991" stroke-width="2"/>
+  <rect x="18" y="17" width="8" height="8" rx="1" fill="#c8915a" stroke="#12304a" stroke-width="1.3"/><rect x="27" y="19" width="7" height="6" rx="1" fill="#d9a46b" stroke="#12304a" stroke-width="1.3"/><rect x="21" y="12.5" width="6" height="4.5" rx="1" fill="#e0b27a" stroke="#12304a" stroke-width="1.2"/>
+  <g fill="none" stroke="#12304a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="2.8" fill="#12304a"/><path d="M9 9.5v8.5M9 18l-2.5 7M9 18l2.5 7M9 12l5 3"/><path d="M14 15v-3"/></g>
+  <path d="M40 25l3-6" stroke="#12304a" stroke-width="1.6" stroke-linecap="round"/></svg>`;
 const OMINO_TAXI = `<svg viewBox="0 0 46 38"><path d="M2 35c4-2 7-2 11 0s7 2 11 0 7-2 11 0 7 2 9 0" fill="none" stroke="#2b7bba" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/>
-  <path d="M3 25h40l-4 7H8z" fill="#8a4b22" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><path d="M5 27.5h36" stroke="#c98a4b" stroke-width="1.1"/>
-  <path d="M14 25l2-7h15l4 7z" fill="#f4f1ea" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><path d="M18 19.5h4v4h-4zM24 19.5h5l2 4h-7z" fill="#8ec5e5" stroke="#111" stroke-width=".9"/>
-  <rect x="19.5" y="12.5" width="9" height="4.6" rx="1" fill="#f2b738" stroke="#111" stroke-width="1"/><text x="24" y="16.2" font-size="3.6" font-weight="900" text-anchor="middle" fill="#111" font-family="sans-serif">TAXI</text></svg>`;
+  <path d="M3 25h40l-4 7H8z" fill="#8a4b22" stroke="#12304a" stroke-width="1.3" stroke-linejoin="round"/><path d="M5 27.5h36" stroke="#c98a4b" stroke-width="1.1"/>
+  <path d="M14 25l2-7h15l4 7z" fill="#f4f1ea" stroke="#12304a" stroke-width="1.3" stroke-linejoin="round"/><path d="M18 19.5h4v4h-4zM24 19.5h5l2 4h-7z" fill="#8ec5e5" stroke="#12304a" stroke-width=".9"/>
+  <rect x="19.5" y="12.5" width="9" height="4.6" rx="1" fill="#f2b738" stroke="#12304a" stroke-width="1"/><text x="24" y="16.2" font-size="3.6" font-weight="900" text-anchor="middle" fill="#12304a" font-family="sans-serif">TAXI</text></svg>`;
 const OMINO_AUTO = `<svg viewBox="0 0 46 38"><path d="M4 33h38" stroke="#9aa0a8" stroke-width="1.6" stroke-linecap="round" stroke-dasharray="4 3"/>
-  <path d="M6 28v-5l4-7h22l6 7 3 1v4z" fill="#f2b738" stroke="#111" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 17.5h8v5h-11zM22 17.5h9l4.5 5H22z" fill="#cfe6f5" stroke="#111" stroke-width=".9"/>
-  <circle cx="13" cy="29" r="3.4" fill="#222" stroke="#111"/><circle cx="33" cy="29" r="3.4" fill="#222" stroke="#111"/><circle cx="13" cy="29" r="1.2" fill="#bbb"/><circle cx="33" cy="29" r="1.2" fill="#bbb"/>
-  <rect x="17" y="11.5" width="9" height="4.2" rx="1" fill="#fff" stroke="#111" stroke-width=".9"/><text x="21.5" y="14.8" font-size="3.4" font-weight="900" text-anchor="middle" fill="#111" font-family="sans-serif">TAXI</text></svg>`;
+  <path d="M6 28v-5l4-7h22l6 7 3 1v4z" fill="#f2b738" stroke="#12304a" stroke-width="1.3" stroke-linejoin="round"/><path d="M12 17.5h8v5h-11zM22 17.5h9l4.5 5H22z" fill="#cfe6f5" stroke="#12304a" stroke-width=".9"/>
+  <circle cx="13" cy="29" r="3.4" fill="#222" stroke="#12304a"/><circle cx="33" cy="29" r="3.4" fill="#222" stroke="#12304a"/><circle cx="13" cy="29" r="1.2" fill="#bbb"/><circle cx="33" cy="29" r="1.2" fill="#bbb"/>
+  <rect x="17" y="11.5" width="9" height="4.2" rx="1" fill="#fff" stroke="#12304a" stroke-width=".9"/><text x="21.5" y="14.8" font-size="3.4" font-weight="900" text-anchor="middle" fill="#12304a" font-family="sans-serif">TAXI</text></svg>`;
 const OMINI = { carrello: OMINO_SVG, pacco: OMINO_PACCO, barca: OMINO_BARCA, taxi: OMINO_TAXI, auto: OMINO_AUTO };
 const DRONE = { on: false, id: 0, dir: 1, tm: null, t0: 0, ours: false };
 function droneStop(){ if (!DRONE.on) return; DRONE.on = false; DRONE.id++; clearTimeout(DRONE.tm); if (DRONE.ours){ DRONE.ours = false; try{ map.stop(); }catch(e){} } }
@@ -11370,7 +11371,7 @@ const STAZI = [   // sui pontili veri delle gondole (OpenStreetMap), gli stessi 
   ["Bacino Orseolo", 45.43432, 12.33703], ["Molo · Palazzo Ducale", 45.43315, 12.33994], ["Danieli · Riva degli Schiavoni", 45.43350, 12.34136], ["Santa Maria del Giglio", 45.43162, 12.33300], ["San Moisè · Vallaresso", 45.43262, 12.33576], ["San Tomà", 45.43549, 12.32827], ["Santa Sofia", 45.44044, 12.33454], ["Rialto · Riva del Carbon", 45.43706, 12.33501], ["Accademia", 45.43173, 12.32953], ["Ferrovia", 45.44120, 12.32230], ["Piazzale Roma", 45.43860, 12.31946], ["San Simeon Piccolo", 45.44032, 12.32197]
 ];
 let GON_MK = [];
-const GON_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2.5 18.5c7 4.6 20.5 4.6 27-3.2l-1.3-.7c-6.6 6-18.5 5.6-25 2.4z" fill="#111"/><path d="M27.6 15.2 29.4 8.6l1 .3-1.6 6.8z" fill="#111"/><path d="M29 10.2l2-.5M28.7 11.6l2-.5M28.4 13l2-.5" stroke="#111" stroke-width=".9"/><path d="M3.6 18.4 2.4 14.8" stroke="#111" stroke-width="1.3"/><circle cx="8.5" cy="11.2" r="1.4" fill="#111"/><path d="M8.5 12.6v4.6M8.5 14l5.5 6.3" stroke="#111" stroke-width="1.3" stroke-linecap="round"/><path d="M6.6 10h3.8" stroke="#f2b738" stroke-width="1.2"/></svg>`;
+const GON_SVG = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2.5 18.5c7 4.6 20.5 4.6 27-3.2l-1.3-.7c-6.6 6-18.5 5.6-25 2.4z" fill="#12304a"/><path d="M27.6 15.2 29.4 8.6l1 .3-1.6 6.8z" fill="#12304a"/><path d="M29 10.2l2-.5M28.7 11.6l2-.5M28.4 13l2-.5" stroke="#12304a" stroke-width=".9"/><path d="M3.6 18.4 2.4 14.8" stroke="#12304a" stroke-width="1.3"/><circle cx="8.5" cy="11.2" r="1.4" fill="#12304a"/><path d="M8.5 12.6v4.6M8.5 14l5.5 6.3" stroke="#12304a" stroke-width="1.3" stroke-linecap="round"/><path d="M6.6 10h3.8" stroke="#f2b738" stroke-width="1.2"/></svg>`;
 function gondDraw(){
   if (!map || !map.getStyle()) return setTimeout(gondDraw, 3000);
   if (!map.getSource("traghetti")){
@@ -12272,7 +12273,7 @@ function cmSelfieIntro(){
   $("#cmMine").textContent = "";
   $("#cmBody").innerHTML = `<div class="cmempty"><div class="big">🤳</div><h3 style="color:#fff">Fatti un selfie</h3>
     <p style="line-height:1.45">In Click Match si entra solo con un selfie scattato adesso, niente foto dalla galleria. Il selfie vale <b>48 ore</b>: poi ne fai uno nuovo.</p>
-    <button class="btn" id="cmCam" style="max-width:260px;background:#111;color:#fff">📸 Scatta il selfie</button></div>`;
+    <button class="btn" id="cmCam" style="max-width:260px;background:#12304a;color:#fff">📸 Scatta il selfie</button></div>`;
   $("#cmCam").onclick = cmCamera;
 }
 async function cmCamera(){
@@ -12311,7 +12312,7 @@ async function cmVote(like){
     if (r && r.match){
       buzz([100, 60, 100, 60, 200]);
       $("#cmBody").innerHTML = `<div class="cmcard" style="background-image:url('${esc(p.foto)}')"><div class="cmmatch"><div style="font-size:54px">💥</div><h2>È un Click!</h2><p>Tu e @${esc(p.nome)} vi siete cliccati a vicenda.</p>
-        <button class="btn" id="cmChat" style="background:#fff;color:#111;border:1px solid #111">💬 Scrivi a @${esc(p.nome)}</button><button class="btn ghost" id="cmGoOn" style="margin-top:10px">Continua</button></div></div>`;
+        <button class="btn" id="cmChat" style="background:#fff;color:#12304a;border:1px solid #111">💬 Scrivi a @${esc(p.nome)}</button><button class="btn ghost" id="cmGoOn" style="margin-top:10px">Continua</button></div></div>`;
       $("#cmChat").onclick = () => { meetMode("map"); openChat(p.nome); }; $("#cmGoOn").onclick = cmCard;
     } else cmCard();
   }, 280);
@@ -14311,7 +14312,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=233").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=234").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -14349,7 +14350,7 @@ function foodPage(){
     <label class="fdSearch">${ic("pin")}<input id="fdQ" placeholder="Cerca un locale o un piatto" autocomplete="off"></label>
     <nav class="fdChips" id="fdChips">${FD_CAT.map(([k, n]) => `<button data-c="${k}" aria-pressed="${FD.cat === k}">${n}</button>`).join("")}</nav>
     <div id="fdConv"></div><div class="fdH"><h3 id="fdTitle">Vicino a te</h3><small id="fdCount"></small></div><div id="fdList" class="fdList"><p class="fdMuted">Carico i locali…</p></div>`;
-  $("#fdTheme").onclick = () => { haptic(); SV5T = SV5T === "dark" ? "light" : "dark"; store.set("ln_srv_theme", SV5T); sv5Theme(); };
+  $("#fdTheme").onclick = temaGira;
   $("#fdChips").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; haptic(); FD.cat = b.dataset.c; FD.n = 40; $("#fdChips").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b)); fdPaint(); };
   let qt; $("#fdQ").oninput = e => { clearTimeout(qt); qt = setTimeout(() => { FD.q = e.target.value; FD.n = 40; fdPaint(); }, 180); };
   fdPaint();

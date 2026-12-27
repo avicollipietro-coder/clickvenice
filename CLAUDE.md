@@ -844,3 +844,14 @@
 
 ## Grandezza dei widget in Barca e Meteo (8.98, richiesta di Pietro del 27/12/2026)
 - Modifica → Aspetto → barra «Grandezza dei widget», 60-160%, una per pagina (`ln_pvz` = { pv, ib }, in `SYNC_KEYS`). `pvGrande`: `zoom` sul contenuto (`.pvI`), righe della griglia in proporzione, 4/2/1 colonne secondo lo spazio vero. Un widget nuovo va guardato anche al 60 e al 160%.
+
+## Di notte tutto blu, niente nero (8.99, richiesta di Pietro del 27/12/2026)
+- Un tema solo per tutta l'app: chiaro di giorno, blu notte la sera (`NIGHT`). `SV5T` lo segue (non è più una scelta a parte: `ln_srv_theme` non si usa); sole e luna = `temaGira()`, che cambia `ln_night` e torna su automatico quando la scelta coincide con l'ora.
+- Il nero non si usa più: testi e tasti scuri `#12304a`; di notte fondo `#081420`, riquadri `#0f2030`, righe `#1c3143`. Fuori restano solo il cruscotto Tullio Abbate e il gioco.
+- `notte.js` (in SHELL; dopo app.js in index.html): di notte rilegge i pezzi nati chiari (`ROOT`: fogli, ricerca, impostazioni della mappa, pagine vecchie) e ne gira i colori; un foglio nuovo non deve fare niente. Escludere un pezzo: `data-nonotte`. Una pagina nuova chiara va aggiunta a `ROOT`.
+
+## Mappa del gioco come VeniceMaps (9.0, richiesta di Pietro del 27/12/2026; vale al posto di quanto scritto prima su aspetto di mappa grande, radar e `RCOL`)
+- Mappa grande (`mappa.js`): stile minimal con le variabili `--g*` di index.html (di sera `html.gmN`), logo e nome VeniceMaps in cima, tasto «Menu» al posto di «Esci» (`?modo=gtv`: torna al menu del gioco, dove c'è «Continua»).
+- Colori da `STILI_MAPPA` con lo stile scelto in Mappe e di notte quelli della notte (`mapPal()` in gtvenice.js). Solo mappa e imbarcaderi ACTV (`fermate()`, stesso simbolo di Mappe `pontileIcon`); toccarne uno lo mette come destinazione. Niente scritte.
+- Radar piccolo: `radBase()` disegna un riquadro di 620 m (512 × 512, nord in alto) dalle tessere delle collisioni, col contorno delle case e i prati, e poi lo gira soltanto; si rifà dopo 45 m, a tessere nuove (`RLAST = null`) o quando cambia la palette.
+- `#rbar` ha `opacity: .995` apposta: del tutto opaca, Chrome lasciava una striscia vuota in fondo alla mappa.
