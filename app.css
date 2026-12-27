@@ -3046,7 +3046,7 @@ img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag
 
 /* 8.93: stile «Minimal» di MeteoVenice e ClickMove: carattere dei loghi (Exo 2), un fondo solo, il colore solo sui dati */
 @font-face{font-family:"Exo2V";font-weight:100 900;font-display:swap;src:url(exo2.woff2) format("woff2")}
-:is(#pvSt,#ibSt){display:flex;align-items:center;gap:8px;max-width:760px;margin:0 auto 18px;font-size:14px;font-weight:700} :is(#pvSt,#ibSt).hidden{display:none} :is(#pvSt,#ibSt) span{margin-right:auto} :is(#pvSt,#ibSt) button{min-height:44px;padding:0 15px;border-radius:13px;border:2px solid color-mix(in srgb,var(--tx) 25%,transparent);background:none;color:var(--tx);font-family:inherit;font-weight:700;font-size:14px;line-height:1} :is(#pvSt,#ibSt) [aria-pressed="true"]{background:var(--tx);border-color:var(--tx);color:var(--bg)}
+:is(#pvSt,#ibSt){display:flex;flex-wrap:wrap;align-items:center;gap:8px;max-width:760px;margin:0 auto 18px;font-size:14px;font-weight:700} :is(#pvSt,#ibSt).hidden{display:none} :is(#pvSt,#ibSt) span{flex:0 0 100%} :is(#pvSt,#ibSt) button{min-height:44px;padding:0 15px;border-radius:13px;border:2px solid color-mix(in srgb,var(--tx) 25%,transparent);background:none;color:var(--tx);font-family:inherit;font-weight:700;font-size:14px;line-height:1} :is(#pvSt,#ibSt) [aria-pressed="true"]{background:var(--tx);border-color:var(--tx);color:var(--bg)}
 .pvP.mn{--bg:#f4f7f9;--tx:#12304a;--ln:#dde5eb;--bi:#fff;--bt:#12304a;--mu:#566c80;--ac:#14808a;--so:#e09a00;--co:#d93a41;font-family:"Exo2V",system-ui,sans-serif}
 .pvP.mn[data-theme="dark"]{--bg:#081420;--tx:#eaf2f7;--ln:#1c3143;--bi:#0f2030;--bt:#eaf2f7;--mu:#93a9bb;--ac:#3fc3cb;--so:#ffc42e;--co:#ff7a75}
 .mn .pvHd img{width:36px;height:36px;padding:0;border:0;border-radius:0;background:none} .mn .pvHd h2{font-size:clamp(18px,5.6vw,22px);font-weight:700;letter-spacing:.01em;text-transform:uppercase}
@@ -3092,3 +3092,23 @@ img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag
 .ibGo{width:100%;min-height:52px;margin-top:20px;border:0;border-radius:13px;background:var(--a);color:var(--b);font-family:inherit;font-weight:700;font-size:17px;cursor:pointer} .ibAl2{display:flex;flex-direction:column;margin-top:8px} .ibAl2 button{min-height:48px;padding:0;border:0;background:none;color:var(--a);font-family:inherit;font-weight:600;font-size:16px;cursor:pointer}
 .ibSh button:focus-visible{outline:3px solid var(--a);outline-offset:2px}
 .ibF input::-webkit-calendar-picker-indicator{display:none!important}
+
+/* 8.95: barca in 3D nel riquadro */
+#tabs button[data-pm="ship"] .apTab img{object-fit:contain;width:32px;height:34px;margin:-18px 0 0 -16px}
+.pvW.h6{grid-row:span 6}
+.ibBa{flex-direction:column;align-items:stretch;gap:9px;cursor:default} .ibBa .ibIm{flex:1;min-height:0;height:auto;position:relative} .ibIm.ib3{background:linear-gradient(#e6f1f6,#cfe5ea);touch-action:pan-y} [data-theme="dark"] .ibIm.ib3{background:linear-gradient(#16304a,#0f4350)} .ib3C{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none} .ibIm.ib3 svg{max-height:100%}
+button.ibTx{flex:none;display:flex;align-items:flex-end;gap:12px;padding:0;border:0;background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer} .ibTx>span{flex:1;min-width:0} .ibTx h3{margin-bottom:2px!important} .ibTx b{-webkit-line-clamp:1} .ibTx small{margin-top:2px} .ibTx em{flex:none;margin:0 0 1px;font-size:13.5px}
+.ibL span img{display:block;width:100%;height:100%;object-fit:cover}
+/* 8.95: stile Colorato (il colore dal numero, vedi PV_K) */
+.mn.co .pvW.ck{--pt:var(--ki);--tx:var(--ki);--pn:var(--ki);--mu:var(--ki);--ac:var(--ki);--so:var(--ki);--co:var(--ki);--bi:var(--kb);background:var(--kb);border-color:transparent;transition:background-color .5s} .mn.co .ck .ibV>div+div{border-color:color-mix(in srgb,var(--ki) 35%,transparent)} .mn.co .ck .ibS .fo{opacity:.4} .mn.co .ck .ibS .aq{fill:color-mix(in srgb,var(--ki) 13%,transparent)}
+.pvAq{position:absolute;inset:0;border-radius:15px;overflow:hidden} .pvAq>div{position:absolute;left:0;right:0;bottom:0;background:#8bd3de} .pvAq svg{position:absolute;left:0;bottom:calc(100% - 1px);width:200%;height:9px;fill:#8bd3de;animation:pvOnda 7s linear infinite} [data-theme="dark"] .pvAq>div{background:#125c6c} [data-theme="dark"] .pvAq svg{fill:#125c6c} .pvAq+.pvI{position:relative;--mu:var(--tx)}
+@keyframes pvOnda{to{transform:translateX(-50%)}} @media (prefers-reduced-motion:reduce){.pvAq svg{animation:none}}
+.pvH b.tk{min-width:34px;padding:3px 0;border-radius:8px;text-align:center;font-size:15px}
+.mn.co .mvR:nth-child(4n+1){--ac:#14808a} .mn.co .mvR:nth-child(4n+2){--ac:#b87a00} .mn.co .mvR:nth-child(4n+3){--ac:#d93a41} .mn.co .mvR:nth-child(4n+4){--ac:#2f6fc0} .mn.co[data-theme="dark"] .mvR:nth-child(4n+1){--ac:#3fc3cb} .mn.co[data-theme="dark"] .mvR:nth-child(4n+2){--ac:#ffc42e} .mn.co[data-theme="dark"] .mvR:nth-child(4n+3){--ac:#ff7a75} .mn.co[data-theme="dark"] .mvR:nth-child(4n+4){--ac:#7fb4f5}
+#ibB .pvW.ibAl{--tx:#fff;--ki:#fff;--so:#fff;--kb:#cf2f37}
+/* 8.95: mappa piccola in Barca */
+.ibMp{display:block;position:relative;flex:1;min-height:0;width:100%;height:calc(100% - 34px);padding:0;border:0;border-radius:12px;overflow:hidden;background:#45b2c4;cursor:pointer} [data-theme="dark"] .ibMp{background:#0b4454}
+.ibMpC,.ibMpC>div{position:absolute!important;inset:0;pointer-events:none} .ibMpC small{position:absolute;right:5px;bottom:3px;padding:0 4px;border-radius:4px;background:rgba(255,255,255,.75);color:#12304a;font-size:9.5px;line-height:14px}
+.ibMpF{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;transition:transform .4s} .ibMpF svg{width:100%;height:100%;overflow:visible} .ibMpF path{fill:#e5484d;stroke:#fff;stroke-width:2.5;stroke-linejoin:round} .ibMpF.fe path,.ibMpF:not(.fe) circle{display:none} .ibMpF circle{fill:#e5484d;stroke:#fff;stroke-width:2.5} .ibMpC.no .ibMpF{display:none}
+.ibMn{display:flex;align-items:baseline;gap:10px;margin:9px 0 0!important;line-height:22px} .ibMn b{flex:1;min-width:0;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ibMn span{flex:none;font-size:14px;color:var(--mu,inherit)}
+.pvW[data-w="mappa"] .pvI{display:flex;flex-direction:column} .pvW[data-w="mappa"] .lv{flex:none} .pvW[data-w="mappa"] .ibMp{height:auto}
