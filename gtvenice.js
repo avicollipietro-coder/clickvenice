@@ -819,6 +819,25 @@ new GLTFLoader().load("gtvenice/marinaio.glb?v=2", async g => {
 () => { $("#lt").textContent = "Non riesco a caricare il personaggio. Controlla la connessione e ricarica."; });
 
 let playing = false;
+/* ---------- riprendere da dov'eri dopo una ricarica (richiesta di Pietro) ----------
+   Ogni 5 s e quando la pagina si chiude `ln_gtv_ripresa` tiene dove sei all'aperto (o sullo yacht, col suo viaggio) e la barca che guidi; al chiuso, in volo e in missione resta l'ultimo punto buono.
+   All'apertura app.js (`gtvBoot`) mette `window.GTV_RIP`: `pronta` porta lì la mappa e aspetta case e tessere con la schermata di caricamento ancora su, `vai` rimette te e la barca. Solo Storia: Battle Royale e duello finiscono con la pagina. */
+const RIP = { r: NOST || ON || POS ? null : window.GTV_RIP || null, t0: 0, ok: 0,
+  salva(){ if (!playing || NOST || ON || POS || ESP.on || MIS.on || VITA.ko || S.pass || RESC.st || SKY.on || ELI.on || S.cl || PON.trip || BEL.gru || BEL.can || !S.moored) return; if (!CRO.on && (wlIn() || LOC.sit)) return; if (CRO.low) return;
+    const p = store.get("ln_gtv_ripresa", null) || {}, R = { t: Date.now(), n: performance.now() - RIP.ok > 6e4 ? 0 : p.n || 0, lat: S.lat, lng: S.lng, fl: Math.round((S.fl || 0) * 100) / 100, h: Math.round(S.boat ? S.boat.h : S.hdg), sk: SK.on ? 1 : 0 }, B = S.boat;
+    if (CRO.on){ const q = croLocal(S); R.cro = { t: CRO.t, x: q.x, z: q.z, y: S.fl - WL, h: S.hdg - CRO.h }; }
+    if (B){ R.b = { k: B.noSave ? null : boatKey(B), trim: B.trim, fuel: B.fuel, tank: B.tank, hp: B.hp }; if (!B.hullId && !B.gond && !B.moto && !B.x3) try{ const j = JSON.stringify(B.spec); if (j.length < 6000) R.b.spec = JSON.parse(j); }catch(e){} }
+    store.set("ln_gtv_ripresa", R); },
+  pronta(){ const R = RIP.r, now = performance.now(); if (R.cro) return true; if (!RIP.t0){ RIP.t0 = now; S.lat = R.lat; S.lng = R.lng; S.fl = 0; S.y = S.vy = 0; S.hdg = S.yaw = R.h || 0; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } WATER.lat = 1e3; WATER.tried = false; RLAST = null; $("#lt").textContent = "Riprendo da dov'eri…"; try{ map.jumpTo({ center: [S.lng, S.lat], zoom: 17, pitch: 60, bearing: S.yaw }); }catch(e){} }
+    return now - RIP.t0 > 16000 || (now - RIP.t0 > 1500 && bits(R) !== null && bldReady(R) && !BLD.riT && !!CASE.walls && !CASE.job && CASE.bldT === BLD.t); },   // anche le case già rivestite: altrimenti per qualche secondo si vede la città vuota
+  vai(){ const R = RIP.r; RIP.ok = performance.now(); setTimeout(() => { RIP.r = null; }, 6000);
+    if (R.cro){ if (!croStart()) return; CRO.t = Math.max(CRO.T0, R.cro.t || 0); CRO.i = 0; croTick(0); if (yFloor(R.cro.x, R.cro.z, R.cro.y) !== null) yacMetti(R.cro.x, R.cro.z, R.cro.y, CRO.h + (R.cro.h || 0)); return hint("Ripreso da dov'eri", 2600); }
+    CRO.done = true; S.lat = R.lat; S.lng = R.lng; S.hdg = S.yaw = R.h || 0; S.y = S.vy = S.v = 0; S.tpA = -2; S.cam = { lat: S.lat, lng: S.lng, z: 0 };
+    if (R.b){ let B = R.b.k ? boatByKey(R.b.k) : null; const at = { lat: R.lat, lng: R.lng }; if (!B) B = addBoat(R.b.spec || FLEET[0], at, R.h, null, { noSave: true });   // rubata: una uguale
+      if (B){ boatEnsure(B); B.lat = R.lat; B.lng = R.lng; B.h = R.h; B.v = 0; B.trim = R.b.trim || 0; if (R.b.tank) B.tank = R.b.tank; if (R.b.fuel != null) B.fuel = R.b.fuel; if (R.b.hp > 0) B.hp = R.b.hp; S.fl = 0; boardNear = B; boardToggle(); } }
+    else { const f = floorAt(S, (R.fl || 0) + .3); S.fl = S.camE = R.fl > .3 && f !== undefined ? f : 0; if (S.fl < .3 && !inWater(S) && blockedAt(S, 0)) unstick(); if (R.sk) try{ skSet(true); }catch(e){} }
+    hint("Ripreso da dov'eri", 2600); } };
+setInterval(() => { try{ RIP.salva(); }catch(e){} }, 5000); addEventListener("pagehide", () => { try{ RIP.salva(); }catch(e){} }); document.addEventListener("visibilitychange", () => { if (document.hidden) try{ RIP.salva(); }catch(e){} });
 $("#cred").onclick = () => $("#load").classList.toggle("cred");
 // dal menu iniziale: Magazzino e Impostazioni aprono subito la loro schermata
 function menuVai(){ const k = window.GTV_VAI; window.GTV_VAI = null; if (!k || NOST) return; try{
@@ -828,7 +847,7 @@ const audSblocca = () => { if (!playing || document.hidden) return; try{ const c
 for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, audSblocca, true);
 // prima di partire si aspetta che le barche siano al loro posto (al massimo 12 s): senza, il lancio della Battle Royale salterebbe
 let attesa = 0;
-function parti(){ if (playing) return; if (EMB && !S.moored && attesa++ < 60) return setTimeout(parti, 200); if (ON && !ON.pt.via){ if (!ON.pt.ld) ON.pt.caricato(); return setTimeout(parti, 120); } $("#load").style.display = "none"; playing = true; try{ if (POS) posInizio(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
+function parti(){ if (playing) return; if (EMB && !S.moored && attesa++ < 60) return setTimeout(parti, 200); if (ON && !ON.pt.via){ if (!ON.pt.ld) ON.pt.caricato(); return setTimeout(parti, 120); } if (RIP.r && !RIP.pronta()) return setTimeout(parti, 200); $("#load").style.display = "none"; playing = window.GTV_GIOCA = true; try{ if (POS) posInizio(); else if (RIP.r) RIP.vai(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (RIP.r) return; if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
@@ -6453,7 +6472,7 @@ addEventListener("keydown", e => { if (e.code === "KeyN" && sirBoat(S.boat)) sir
 $("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length; const V = VIEWS[S.view].fp ? VIEWS[0] : VIEWS[S.view]; S.zoom = V.z; S.pitch = V.p; store.set("ln_gtv_view3", S.view);
   if (VIEWS[S.view].fp) hint(S.gun ? "Prima persona · trascina per mirare, tocca lo schermo per sparare" : "Prima persona · prendi la pistola a un vigile per sparare", 2400); });
 $("#bInfo").addEventListener("click", e => { e.stopPropagation(); $("#info").style.display = "flex"; });
-$("#bExit").addEventListener("click", () => { try{ saveGame(); }catch(e){} });
+$("#bExit").addEventListener("click", () => { try{ saveGame(); RIP.salva(); const R = store.get("ln_gtv_ripresa", null); if (R){ R.esci = 1; store.set("ln_gtv_ripresa", R); } RIP.salva = () => {}; }catch(e){} });   // uscendo apposta si torna al menu, dove c'è «Continua»
 const MPI = mappaInit({ volume: v => { try{ if (SND.out) SND.out.gain.value = .95 * v; }catch(e){} }, radio: v => { if (RADIO.g) RADIO.g.gain.value = .32 * v; else if (RADIO.a) RADIO.a.volume = .32 * v; } });
 const audLab = () => { const b = $("#bAud"); b.classList.toggle("off", !SND.on); b.setAttribute("aria-label", SND.on ? "Suoni accesi: tocca per spegnere" : "Suoni spenti: tocca per accendere");
   b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z"/>' + (SND.on ? '<path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>' : '<path d="M17 9l5 6M22 9l-5 6"/>') + '</svg>'; };
@@ -9443,3 +9462,4 @@ if (window.GTV_DBG) Object.assign(GTV_DBG, { MON, monTick, monCell });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { SHK, trema, affondaUrto, schianto, boatCrash, scafoKg, PER, perMax, NPC, monMare });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { ESP, espEntra, espEsci, bits, SOL, LOC });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { RIP, CRO });

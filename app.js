@@ -314,10 +314,11 @@ async function enablePush(){
 let instEvt = null;
 if ("serviceWorker" in navigator) window.addEventListener("load", () => {
   const had = !!navigator.serviceWorker.controller; let done = false;
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (had && !done){ done = true; location.reload(); } });
+  // mentre si gioca non si ricarica: la versione nuova entra appena si lascia il gioco o l'app va in sottofondo (poi la partita riprende da dov'era)
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had || done) return; done = true; const via = () => location.reload(); if (!window.GTV_GIOCA) return via(); toast("Versione nuova pronta: entra quando esci dal gioco"); document.addEventListener("visibilitychange", () => { if (document.hidden) via(); }); });
   navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update(); document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update(); });
     setInterval(() => { if (!document.hidden) r.update().catch(() => {}); }, 5 * 60000);   // anche con l'app aperta a lungo (es. in GTVenice) ogni 5 minuti guarda se c'è una versione nuova
-    r.addEventListener("updatefound", () => { const w = r.installing; if (w && had) w.addEventListener("statechange", () => { if (w.state === "installed") try{ toast("Aggiorno clickVenice…"); }catch(e){} }); });
+    r.addEventListener("updatefound", () => { const w = r.installing; if (w && had) w.addEventListener("statechange", () => { if (w.state === "installed" && !window.GTV_GIOCA) try{ toast("Aggiorno clickVenice…"); }catch(e){} }); });
   }).catch(() => {});
 });
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instEvt = e; });
@@ -13962,11 +13963,17 @@ function gtvBoot(){
   const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
   if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
     const pick = () => { gtvLand(); M.classList.add("wait"); gtvStart(); };
+    // riprendere la partita dopo una ricarica (gtvenice.js, `ripSalva`): entro 30 minuti si torna da soli dov'eri, dopo c'è il tasto «Continua». Se la pagina si è chiusa due volte di fila appena ripresa si resta nel menu
+    const R = store.get("ln_gtv_ripresa", null), eta = R && R.t ? Date.now() - R.t : 1e12, ripr = auto => { R.n = auto ? (R.n || 0) + 1 : 0; store.set("ln_gtv_ripresa", R); if (!R.avvio) window.GTV_RIP = R; pick(); };
+    // altre modalità: dopo una ricarica si resta nel menu (la Storia lasciata prima resta su «Continua»)
+    ["#gmOn", "#gmPos", "#gmDu"].forEach(k => { const b = $(k); if (b) b.addEventListener("click", () => { const q = store.get("ln_gtv_ripresa", null); if (q){ q.esci = 1; store.set("ln_gtv_ripresa", q); } }); });
+    if (R && !R.esci && eta < 18e5 && eta > -6e4 && (R.n || 0) < 2) return ripr(true);
+    if (R && !R.avvio && eta < 7 * 864e5){ const b = $("#gmCont"); b.hidden = false; b.onclick = () => { haptic(); ripr(false); }; $("#gmGioca").classList.remove("main"); }
     const vai = k => () => { haptic(); window.GTV_VAI = k; pick(); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
     $("#gmGioca").onclick = () => { haptic(); M.classList.add("modi"); }; $("#gmInd").onclick = () => { haptic(); M.classList.remove("modi"); };
     $("#gmGar").onclick = vai("magazzino"); $("#gmImp").onclick = vai("impostazioni");
     try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "LIV " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "V. " + APP_VER; }catch(e){}
-    $("#gmStoria").onclick = () => { haptic(); pick(); };
+    $("#gmStoria").onclick = () => { haptic(); store.set("ln_gtv_ripresa", { t: Date.now(), avvio: 1 }); pick(); };
     $("#gmOn").onclick = () => { haptic(); onlineVia(() => pick()); };
     $("#gmPos").onclick = () => { haptic(); try{ askCompass(); }catch(e){} posizioneVia(() => pick()); };   // la bussola su iPhone si può chiedere solo dentro al tocco
     $("#gmDu").onclick = () => { haptic(); duelloVia(m => m.menu(() => { gtvLand(); M.classList.add("wait"); gtvStart(); }, () => {})); };
@@ -14000,7 +14007,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=229").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=230").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 

@@ -771,3 +771,10 @@
 - Trim al massimo da quasi fermi col gas = `B.rosa`: la barca non avanza, colonna d'acqua e banner rosa «ROSA». Finisce abbassando il trim o lasciando il gas.
 - La colonna (anche in corsa) affonda al primo colpo la barca su cui ricade, qualunque peso; mai le proprie ferme. In Online passa da `boatShot` col danno del razzo.
 - `S.bview` 2 = prima persona (solo in barca, in macchina restano due visuali): telecamera negli occhi di chi guida, osso della testa ridotto a zero, corpo e braccio con l'arma si vedono.
+
+## Riprendere da dov'eri dopo una ricarica (8.87; `RIP` in gtvenice.js, `gtvBoot` in app.js; richiesta di Pietro del 27/12/2026)
+- `ln_gtv_ripresa` (solo su quel telefono): ogni 5 s e a pagina chiusa posizione, quota, skate, barca guidata (carburante, trim, scafo) o punto dello yacht col suo viaggio. Al chiuso, in volo, in missione resta l'ultimo punto buono all'aperto. Macchine e bici: si riprende a piedi nello stesso punto.
+- All'apertura: entro 30 minuti si riparte da soli senza menu; dopo (fino a 7 giorni) o uscendo con «Esci» c'è «Continua» in cima al menu. Due chiusure di fila entro 1 minuto dalla ripresa (`n`) = si resta nel menu. Tempi scelti da Claude.
+- Solo Storia: Battle Royale, duello e «La tua posizione» tornano al menu (la posizione vera non si salva mai).
+- Il caricamento resta su finché attorno ci sono tessere, edifici e case rivestite (massimo 16 s).
+- `window.GTV_GIOCA`: mentre si gioca una versione nuova non ricarica più la pagina; entra quando l'app va in sottofondo o si esce.
