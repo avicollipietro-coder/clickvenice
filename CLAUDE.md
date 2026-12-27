@@ -779,3 +779,9 @@
 - Il caricamento resta su finché attorno ci sono tessere, edifici e case rivestite (massimo 16 s).
 - `window.GTV_GIOCA`: mentre si gioca una versione nuova non ricarica più la pagina; entra quando l'app va in sottofondo o si esce.
 - Trim e lift (8.88, richiesta di Pietro): è alto l'indicatore centrale che si riempie (`clamp(56px,18vh,130px)`), i tasti + e − restano da 40 px.
+
+## Genera Video (`generavideo/`, richiesta di Pietro del 27/12/2026)
+- App a sé (avicollipietro-coder.github.io/clickvenice/generavideo/) che crea video promozionali sul telefono, anche senza rete; non è collegata da nessun menu. Tutto in `generavideo/index.html` (scene, testi delle 128 funzioni, mappa, logo, carattere, mp4-muxer MIT); ha il suo `sw.js` (cache `genera-video-…`: se cambia index.html cambiare il nome) e il suo manifest.
+- `sw.js` principale: non deve mai rispondere per `/generavideo/` né cancellare le cache `genera-video-`.
+- Dati della mappa e percorsi ricavati da `dati/acqua.json` e `dati/server-canali.json` (© OpenStreetMap, scritto nei video).
+- Nome nuovo del gioco (Pietro, 27/12/2026): **The Venice Game**, col logo ad ala; già usato in Genera Video, nell'app ci sono ancora GTVenice e Venice Gran Turismo.
