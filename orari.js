@@ -113,6 +113,10 @@ function prevDay(ymd, wd) {
   const d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)) - 864e5);
   return { ymd: d.toISOString().slice(0, 10).replace(/-/g, ""), wd: (wd + 6) % 7 };
 }
+function nextDay(ymd, wd) {
+  const d = new Date(Date.UTC(+ymd.slice(0, 4), +ymd.slice(4, 6) - 1, +ymd.slice(6, 8)) + 864e5);
+  return { ymd: d.toISOString().slice(0, 10).replace(/-/g, ""), wd: (wd + 1) % 7 };
+}
 function active(sv, ymd, wd) {
   if (!sv) return false;
   if (sv.meno.includes(ymd)) return false;
@@ -150,7 +154,8 @@ function serviceDay(g, pi) {
 function threeDays(g) {
   return PFX.map((_, pi) => {
     const d = serviceDay(g, pi), p = prevDay(d.ymd, d.wd);
-    return { d, y: equivDay(g, p.ymd, p.wd, pi) };
+    const x = nextDay(d.ymd, d.wd);
+    return { d, y: equivDay(g, p.ymd, p.wd, pi), x: equivDay(g, x.ymd, x.wd, pi) };
   });
 }
 function connections(g, fromMin, toMin, conBus) {
@@ -158,8 +163,9 @@ function connections(g, fromMin, toMin, conBus) {
   const now = days[0].d, out = [];
   g.p.trips.forEach((t, ti) => {
     if (!conBus && isBusTrip(t)) return;
-    const { d, y } = days[pfxOf(String(t[1]))];
-    for (const [ymd, wd, off] of [[d.ymd, d.wd, 0], [y.ymd, y.wd, -1440]]) {
+    const { d, y, x } = days[pfxOf(String(t[1]))];
+    for (const [ymd, wd, off] of [[d.ymd, d.wd, 0], [y.ymd, y.wd, -1440], [x.ymd, x.wd, 1440]]) {
+      if (off > 0 && toMin < 1440) continue;
       if (!active(g.p.services[t[1]], ymd, wd)) continue;
       const f = t[3];
       for (let k = 0; k + 3 < f.length; k += 3) {
@@ -251,7 +257,7 @@ function csa(g, conns, from, to, t0, maxCorse) {
   for (const c of conns) {
     const [dep, arr, s1, s2, ti] = c, g1 = g.stopGroup[s1], g2 = g.stopGroup[s2];
     if (dep > lim) break;
-    const key = ti * 2 + (c[5] ? 1 : 0);
+    const key = ti * 3 + Math.round(c[5] / 1440) + 1;
     let ride = inTrip.get(key);
     const ready = best[g1] + (via[g1] && !via[g1].walk ? 2 : 0), canBoard = ready <= dep && rides[g1] < maxCorse;
     if (!ride) {
@@ -365,7 +371,7 @@ export async function actv(testo) {
   const q = new URLSearchParams(testo), az = q.get("azione") || "partenze";
   try {
     const g = await load(az === "viaggio" && q.get("bus") !== "0");
-    if (az === "fermate") return json({ pontili: g.glist.filter((x) => !x.bus).map((x) => [x.n, +x.lat.toFixed(6), +x.lng.toFixed(6)]), linee: g.p.routes.filter((r) => r[3] !== "Bus").map((r) => [r[1], r[2], r[3]]) });
+    if (az === "fermate") return json({ pontili: g.glist.filter((x) => !x.bus).map((x) => [x.n, +x.lat.toFixed(6), +x.lng.toFixed(6), [...new Set(x.st.flatMap((i) => [...g.linesAt.get(i) || []]))]]), linee: g.p.routes.filter((r) => r[3] !== "Bus").map((r) => [r[1], r[2], r[3]]) });
     const now = romeNow();
     if (az === "posizioni") {
       const days = threeDays(g);
@@ -395,8 +401,8 @@ export async function actv(testo) {
     if (az === "partenze") {
       const st = findGroup(g, q.get("pontile") || "");
       if (!st) return json({ errore: "pontile_non_trovato" }, 404);
-      const n = Math.min(30, +(q.get("n") || 12));
-      const { conns } = connections(g, now.min - 1, now.min + 240, false);
+      const ore = Math.max(1, Math.min(24, +(q.get("ore") || 4))), n = Math.min(1500, +(q.get("n") || 12));
+      const { conns } = connections(g, now.min - 1, now.min + ore * 60, false);
       const seen = /* @__PURE__ */ new Set(), out = [];
       for (const c of conns) {
         if (g.stopGroup[c[2]] !== st.i) continue;
@@ -439,9 +445,9 @@ export async function actv(testo) {
       const A = places(g, q.get("da") || "", 1e3, q.get("dw")), B = places(g, q.get("a") || "", 800, q.get("aw"));
       if (!A.length || !B.length) return json({ errore: "pontile_non_trovato", da: A[0]?.g.n, a: B[0]?.g.n }, 404);
       if (A.length === 1 && B.length === 1 && A[0].g.i === B[0].g.i) return json({ errore: "stesso_pontile" }, 400);
-      const t0 = now.min + Math.max(0, Math.min(180, +(q.get("fra") || 0)));
+      const t0 = now.min + Math.max(0, Math.min(1440, +(q.get("fra") || 0)));
       const conBus = q.get("bus") !== "0";
-      const { conns } = connections(g, t0, t0 + 300, conBus);
+      const { conns } = connections(g, t0, t0 + 60 * Math.max(1, Math.min(24, +(q.get("ore") || 5))), conBus);
       const veloce = csa(g, conns, A, B, t0, 5), diretto = csa(g, conns, A, B, t0, 1);
       if (!veloce && !diretto && A.some((x) => B.some((y) => y.g.i === x.g.i))) return json({ errore: "stesso_pontile" }, 400);
       const opz = (diretto && veloce && diretto.fine <= veloce.fine + 4 ? [diretto] : [veloce, diretto]).filter(Boolean).map((o) => ({ arrivo: hhmm(o.arrivo), durata_min: o.arrivo - now.min, fine_min: o.fine_min, da: o.da, a: o.a, cambi: Math.max(0, o.legs.filter((l) => l.tipo !== "piedi").length - 1), bus: o.legs.some((l) => l.tipo === "bus"), tappe: o.legs }));

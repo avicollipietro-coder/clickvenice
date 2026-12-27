@@ -866,3 +866,9 @@
 
 ## Radar delle bricole a giro intero (9.3, richiesta di Pietro del 27/12/2026)
 - Widget Bricole: `ibBric` dà `q` (davanti, per l'avviso) e `n` (la più vicina in ogni direzione, entro 5 km); il radar mostra tutte le bricole attorno, la più vicina è rossa col bordo bianco e la linea tratteggiata, N sul bordo. Il raggio (`IB_RG`) si allarga da solo finché la più vicina si vede. In moto la prua è in alto, da fermi il nord.
+
+## Battelli: fermate, corse e linea più veloce (9.4, richiesta di Pietro del 27/12/2026)
+- Trasporti → Battelli = `vpApri()` (un foglio `.vp`, sempre minimal, blu di notte, funziona anche nelle pagine senza mappa): `vpLista` (tutte le fermate A-Z) → `vpFermata` (tutte le corse delle 24 ore, filtro per linea) → «Dove vuoi arrivare?» → `vpViaggio` (la corsa che arriva prima, poi le altre) → `vpLinea` (tutte le fermate della corsa). `VPB.st` = pagine da cui si torna indietro.
+- `VP_NOMI`: nomi per esteso; nomi dell'orario con lo stesso nome per esteso sono una fermata sola (ACTV + Alilaguna + «a richiesta»). `vpNome(n)` va usato ovunque si scriva una fermata o una direzione.
+- `orari.js` v2: `partenze` con `ore` (fino a 24) e `n` fino a 1500; `viaggio` con `ore` e `fra` fino a 1440; dopo mezzanotte contano anche le corse di domani; `fermate` dà anche le linee. In questo non è più uguale alla funzione Supabase `actv`.
+- `#corsaBox` (fermata e corsa sopra la mappa): stessi colori e carattere, con «Dove vuoi arrivare?». Fusina e Sant'Erasmo Forte Massimiliano sono in elenco ma senza orari.

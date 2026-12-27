@@ -7703,7 +7703,7 @@ let ORW = null, orN = 0; const ORQ = new Map();
 function orari(f, q){
   return new Promise((ok, ko) => {
     if (ORW === false) return ko("orari");
-    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=1", { type: "module" });
+    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=2", { type: "module" });
       ORW.onmessage = e => { const p = ORQ.get(e.data.id); if (!p) return; ORQ.delete(e.data.id); e.data.err ? p.ko(e.data.err) : p.ok(e.data.r); };
       ORW.onerror = () => { ORW = false; ORQ.forEach(p => p.ko("orari")); ORQ.clear(); };
     }catch(e){ ORW = false; return ko(e); }
@@ -8174,7 +8174,7 @@ const isTropss = () => !!(PROFILE && String(PROFILE.clickname || "").toLowerCase
 function corsaList(){
   const st = CORSA_ST; if (!st) return; const F = st.F, o = st.o;
   $("#cbList").innerHTML = F.map((f, i) => `<div class="cbRow${i === 0 ? " first" : ""}${i === F.length - 1 ? " last" : ""}"><span class="cbT">${esc(f.arr)}</span><span class="cbDot"></span>
-    <span class="cbN">${esc(f.n)}${i === 0 ? `<small>${o.boat ? "prossima fermata" : "partenza"}</small>` : i === F.length - 1 ? "<small>capolinea</small>" : ""}</span>
+    <span class="cbN">${esc(vpNome(f.n))}${i === 0 ? `<small>${o.boat ? "prossima fermata" : "partenza"}</small>` : i === F.length - 1 ? "<small>capolinea</small>" : ""}</span>
     ${st.edit && i < F.length - 1 ? `<button class="cbFix" data-seg="${i}">\u270f\ufe0f fino a ${esc(F[i + 1].n)}${VP_MANUAL.has(vpKey(f.lat, f.lng, F[i + 1].lat, F[i + 1].lng)) ? " \u00b7 a mano" : ""}</button>` : ""}</div>`).join("")
     + (st.edit ? `<div class="cbMsg">Tocca \u270f\ufe0f su un tratto: il percorso tra le due fermate si cancella e lo ridisegni col dito sulla mappa.</div>` : "");
   document.querySelectorAll("#cbList .cbFix").forEach(b => b.onclick = () => drawStart(+b.dataset.seg));
@@ -8414,7 +8414,7 @@ async function openFermata(nm, lat, lng){
   try{ closePopups(); trkStop(); }catch(e){} drawStop(true); corsaSeq++; CORSA_ST = null;
   if (map && map.getSource("corsa")) map.getSource("corsa").setData({ type: "FeatureCollection", features: [] });
   const seq = corsaSeq, box = $("#corsaBox"); box.classList.remove("hidden"); box.style.setProperty("--lc", "#9aa0a8"); box.style.setProperty("--ld", "#111");
-  $("#cbHead").innerHTML = `<span class="cbDir">${esc(nm)}</span><button id="cbPin" aria-label="Naviga" title="Naviga">${PIN_IC}</button><button id="cbClose" aria-label="Chiudi">\u00d7</button>`;
+  $("#cbHead").innerHTML = `<span class="cbDir">${esc(vpNome(nm))}</span><button id="cbPin" aria-label="Naviga" title="Naviga">${PIN_IC}</button><button id="cbClose" aria-label="Chiudi">\u00d7</button>`;
   $("#cbClose").onclick = () => { clearInterval(fmTimer); closeCorsa(); };
   $("#cbPin").onclick = () => { clearInterval(fmTimer); closeCorsa(); openPlan({ name: nm, lat, lng }); };
   { const st = strikesSoon(1)[0]; $("#cbNote").textContent = st ? `\u26a0\ufe0e ${strikeName(st)} ${strikeDay(st.giorno)}: corse a rischio fuori dalle fasce garantite` : "Orari ufficiali ACTV e Alilaguna, senza ritardi"; }
@@ -8424,7 +8424,7 @@ async function openFermata(nm, lat, lng){
     if (seq !== corsaSeq) return clearInterval(fmTimer);
     const L = (j && j.partenze) || [];
     if (!j){ $("#cbList").innerHTML = `<div class="cbMsg">Orari non disponibili: controlla la connessione.</div>`; return; }
-    if (j.pontile) $("#cbHead .cbDir").textContent = j.pontile;
+    if (j.pontile) $("#cbHead .cbDir").textContent = vpNome(j.pontile);
     // gli imbarcaderi del pontile (A, B, C…) con le linee di ognuno
     const IMB = (j.imbarcaderi || []).filter(o => o.l && o.l !== "·");
     const imbHtml = IMB.length > 1 ? `<div class="imbList">${IMB.map(o => `<span><b class="imbL">${esc(o.l)}</b>${o.linee.map(l => lineBadge(l)).join("")}</span>`).join("")}</div>` : "";
@@ -8432,9 +8432,10 @@ async function openFermata(nm, lat, lng){
     L.forEach(p => { const dl = stopDelay(p.linea, p.ora, lat, lng); p.rit = dl !== null && Math.abs(dl) >= 2 ? Math.round(dl) : null; if (p.rit !== null) anyLate = true;
       if (p.rit !== null){ const hm = String(p.ora).split(":"), x = (+hm[0] * 60 + +hm[1] + p.rit + 1440) % 1440; p.oraVera = String(Math.floor(x / 60)).padStart(2, "0") + ":" + String(x % 60).padStart(2, "0"); p.tra_min = Math.max(0, p.tra_min + p.rit); } });
     if (anyLate) $("#cbNote").textContent = "Ritardi calcolati dal GPS dei battelli ACTV";
-    $("#cbList").innerHTML = imbHtml + (L.length ? L.map((p, k) => `<div class="dep fmRow" data-k="${k}">${lineBadge(p.linea, p.colore)}<span class="dd">${esc(cleanDir(p.direzione))}${p.prossima && norm(p.prossima) !== norm(cleanDir(p.direzione)) ? `<small style="display:block;opacity:.7;font-size:11px">via ${esc(p.prossima)}</small>` : ""}</span>
+    $("#cbList").innerHTML = `<button class="cbDv" id="cbAr">Dove vuoi arrivare?</button>` + imbHtml + (L.length ? L.map((p, k) => `<div class="dep fmRow" data-k="${k}">${lineBadge(p.linea, p.colore)}<span class="dd">${esc(vpNome(p.direzione))}${p.prossima && norm(vpNome(p.prossima)) !== norm(vpNome(p.direzione)) ? `<small style="display:block;opacity:.7;font-size:11px">via ${esc(vpNome(p.prossima))}</small>` : ""}</span>
       ${p.banchina ? `<span class="imbB" title="Imbarcadero ${esc(p.banchina)}"><small>imb.</small><b>${esc(p.banchina)}</b></span>` : ""}<span class="dt"><b>${p.tra_min <= 0 ? "ora" : p.tra_min < 60 ? p.tra_min + " min" : (p.oraVera || p.ora)}</b>${p.rit != null ? `<small class="${p.rit > 0 ? "late" : "early"}">${p.rit > 0 ? "+" + p.rit : p.rit} min · ${p.oraVera}</small><small style="text-decoration:line-through">${p.ora}</small>` : `<small>${p.ora}</small>`}</span></div>`).join("")
       : `<div class="cbMsg">Nessuna partenza nelle prossime 4 ore.</div>`);
+    $("#cbAr").onclick = () => { haptic(); vpApri(j.pontile || nm, lat, lng, true); };
     document.querySelectorAll("#cbList .fmRow").forEach(el => el.onclick = () => { const p = L[+el.dataset.k], hm = String(p.ora || "").split(":"); clearInterval(fmTimer);
       openCorsa({ linea: p.linea, dir: p.direzione, la: lat, lng, t: +hm[0] * 60 + +hm[1], tol: 400, az: p.azienda, nx: p.prossima }); });
   };
@@ -8445,7 +8446,7 @@ async function openCorsa(o){
   const col = lineColor(o.linea, ali ? "Alilaguna" : "ACTV"), light = hexLight(col);
   try{ closePopups(); }catch(e){}
   box.classList.remove("hidden"); box.style.setProperty("--lc", light ? "#9aa0a8" : col); box.style.setProperty("--ld", light ? "#111" : col);
-  $("#cbHead").innerHTML = `${lineBadge(o.linea)}<span class="cbDir">\u2192 ${esc(cleanDir(o.dir))}</span>${o.k ? TRK_BTN : ""}${isTropss() ? `<button id="cbEdit" aria-label="Correggi i percorsi" title="Correggi i percorsi">\u270f\ufe0f</button>` : ""}<button id="cbClose" aria-label="Chiudi">\u00d7</button>`;
+  $("#cbHead").innerHTML = `${lineBadge(o.linea)}<span class="cbDir">${esc(vpNome(o.dir))}</span>${o.k ? TRK_BTN : ""}${isTropss() ? `<button id="cbEdit" aria-label="Correggi i percorsi" title="Correggi i percorsi">\u270f\ufe0f</button>` : ""}<button id="cbClose" aria-label="Chiudi">\u00d7</button>`;
   $("#cbClose").onclick = closeCorsa; $("#cbNote").textContent = ""; CORSA_ST = null; drawStop(true); paintTrkBtn();
   if ($("#cbEdit")) $("#cbEdit").onclick = () => { if (!CORSA_ST) return; CORSA_ST.edit = !CORSA_ST.edit; $("#cbEdit").classList.toggle("on", CORSA_ST.edit); corsaList(); };
   $("#cbList").innerHTML = `<div class="cbMsg">Carico le fermate\u2026</div>`;
@@ -21216,8 +21217,99 @@ const TR_SEL = {
     st: [["Chiama un taxi", "taxi"]] },
   aerei: { n: "Aerei", d: "Voli dell'aeroporto Marco Polo", c: "#12304a", ic: "plane", mz: "aereo",
     st: [["Aeroporto Marco Polo · partenze", "partenze"], ["Aeroporto Marco Polo · arrivi", "arrivi"]] } };
+/* ---------- Battelli (9.4, richiesta di Pietro): tutte le fermate in ordine alfabetico → prossime corse → arrivo → linea più veloce. Un foglio solo, sempre minimal, chiaro di giorno e blu di notte ---------- */
+// nomi scritti per esteso; più nomi dell'orario con lo stesso nome qui = una fermata sola (ACTV, Alilaguna e «a richiesta» insieme)
+const VP_NOMI = { "f te nove": "Fondamente Nove", "p le roma": "Piazzale Roma", "lido s m e": "Lido Santa Maria Elisabetta", "lido s nicolo ferry": "Lido San Nicolò Ferry", "lido s nicolo": "Lido San Nicolò", "lazzaretto n": "Lazzaretto Nuovo", "lazzaretto": "Lazzaretto Nuovo", "capannone": "Sant'Erasmo Capannone", "bacini": "Bacini - Arsenale Nord", "orto": "Madonna dell'Orto",
+  "ferrovia compartimentale": "Ferrovia", "ferrovia compartimentale ex f30": "Ferrovia", "zattere gesuati": "Zattere", "s zaccaria": "San Zaccaria", "s marco san zaccaria": "San Zaccaria", "s marco": "San Marco Giardinetti", "s marco giardinetti": "San Marco Giardinetti", "s marco vallaresso": "San Marco Vallaresso", "s alvise": "Sant'Alvise", "s angelo": "Sant'Angelo", "s basilio": "San Basilio",
+  "s erasmo capannone": "Sant'Erasmo Capannone", "s erasmo chiesa": "Sant'Erasmo Chiesa", "s erasmo punta vela": "Sant'Erasmo Punta Vela", "s erasmo forte mass": "Sant'Erasmo Forte Massimiliano", "s giobbe": "San Giobbe", "s giorgio": "San Giorgio", "s lazzaro": "San Lazzaro", "s marcuola casino": "San Marcuola - Casinò", "s maria del giglio": "Santa Maria del Giglio",
+  "s maria del mare ferry": "Santa Maria del Mare Ferry", "s marta": "Santa Marta", "s pietro di castello": "San Pietro di Castello", "s samuele": "San Samuele", "s servolo": "San Servolo", "s silvestro": "San Silvestro", "s stae": "San Stae", "san stae": "San Stae", "s toma": "San Tomà", "s elena stadio penzo": "Sant'Elena - Stadio Penzo", "s elena": "Sant'Elena - Stadio Penzo" };
+const vpBase = n => cleanDir(String(n || "").replace(/^per\s+/i, "").replace(/\s*A RICHIEST\w*$/i, "").replace(/[.\s]+$/, "")).trim();
+const vpNome = n => { const b = vpBase(n); return VP_NOMI[norm(b)] || b; };
+const VPB = { L: null, st: [], t: null, seq: 0 };
+const vpOra = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0"); }, vpMin = h => { const p = String(h).split(":"); return +p[0] * 60 + +p[1]; };
+const vpDur = m => m < 60 ? m + " min" : Math.floor(m / 60) + " h" + (m % 60 ? " " + m % 60 + " min" : "");
+const vpLin = L => [...L].sort((a, b) => a.localeCompare(b, "it", { numeric: true }));
+async function vpElenco(){ if (VPB.L) return VPB.L; const j = await ACTV("azione=fermate"), M = new Map();
+  const add = (n, lat, lng, linee, q) => { const k = vpNome(n); let o = M.get(k); if (!o) M.set(k, o = { n: k, g: [], linee: new Set(), k: "" }); if (q) o.g.push({ q: n, lat, lng }); if (o.lat == null || (linee.length && !o.linee.size)){ o.lat = lat; o.lng = lng; } linee.forEach(x => o.linee.add(x)); o.k += " " + norm(n) + " " + norm(k); };
+  j.pontili.forEach(([n, la, lo, li]) => { if (/^(Deposito|Parcheggio)/i.test(n) || (li && !li.length)) return; add(n, la, lo, li || [], true); });
+  try{ if (!FERMATE.length) await loadFermate(); FERMATE.forEach(f => { const n = f.n.replace(/\s*"[A-Z]"\s*$/, ""); if (!/^(Deposito|Parcheggio)/i.test(n) && !M.has(vpNome(n))) add(n, f.lat, f.lng, [], false); }); }catch(e){}
+  return VPB.L = [...M.values()].sort((a, b) => a.n.localeCompare(b.n, "it")); }
+function vpTrova(nm, lat, lng){ const L = VPB.L || [], n = vpNome(nm), q = norm(nm); return L.find(x => x.n === n) || L.find(x => x.k.includes(q)) || (lat != null ? L.slice().sort((a, b) => hav(lat, lng, a.lat, a.lng) - hav(lat, lng, b.lat, b.lng))[0] : null); }
+const vpFr = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>`;
+// pagina del foglio: h = titolo, corpo; VPB.st = da dove si è venuti
+function vpFoglio(tit, corpo, sotto){ clearInterval(VPB.t); VPB.seq++;
+  openSheet(`<div class="vp" data-nonotte><header class="vpH">${VPB.st.length > 1 ? `<button id="vpBk" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` : ""}<h3>${esc(tit)}</h3><button id="vpX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>${sotto || ""}</header><div id="vpB">${corpo}</div></div>`, "ibSh vpS" + (NIGHT ? " nt" : ""));
+  $("#sheetIn").scrollTop = 0; $("#vpX").onclick = () => { clearInterval(VPB.t); closeSheet(); }; if ($("#vpBk")) $("#vpBk").onclick = () => { haptic(); VPB.st.pop(); VPB.st[VPB.st.length - 1](); }; return VPB.seq; }
+const vpVai = f => { haptic(); VPB.st.push(f); f(); }, vpVivo = s => s === VPB.seq && $("#vpB") && !$("#sheet").classList.contains("hidden");
+async function vpApri(nm, lat, lng, arrivo){ VPB.st = []; const home = () => vpLista();
+  if (!nm) return vpVai(home);
+  VPB.st = [home]; try{ await vpElenco(); }catch(e){} const f = vpTrova(nm, lat, lng); if (!f) return home(); if (arrivo) VPB.st.push(() => vpFermata(f)); vpVai(arrivo ? () => vpLista(f) : () => vpFermata(f)); }
+// elenco A-Z; con «da» si sceglie l'arrivo
+async function vpLista(da){
+  const s = vpFoglio(da ? "Dove vuoi arrivare?" : "Battelli", `<p class="vpM">Carico le fermate…</p>`, `<input id="vpQ" type="search" placeholder="Cerca una fermata" aria-label="Cerca una fermata" autocomplete="off">${da ? `<p class="vpM">Parti da <b>${esc(da.n)}</b></p>` : ""}`);
+  let L; try{ L = await vpElenco(); }catch(e){ if (vpVivo(s)) $("#vpB").innerHTML = `<p class="vpM">Non riesco a leggere gli orari. Controlla la connessione e riapri.</p>`; return; } if (!vpVivo(s)) return;
+  const riga = (f, d) => `<button class="vpR" data-f="${L.indexOf(f)}"><span><b>${esc(f.n)}</b><small>${d != null ? "la più vicina a te · " + fmtDist(d) : f.linee.size ? (f.linee.size === 1 ? "linea " : "linee ") + esc(vpLin(f.linee).map(x => x.replace("Alilaguna ", "Alilaguna ").trim()).join(", ")) : "orari non disponibili"}</small></span>${vpFr}</button>`;
+  const T = L.filter(f => f !== da && !(da && !f.g.length)), vic = !da && lastPos ? T.filter(f => f.g.length).map(f => [f, hav(lastPos.lat, lastPos.lng, f.lat, f.lng)]).sort((a, b) => a[1] - b[1])[0] : null;
+  const paint = () => { const q = norm($("#vpQ").value); let h = "", l = "";
+    if (!q && vic && vic[1] < 5000) h += `<div class="vpVi">${riga(vic[0], vic[1])}</div>`;
+    const R = q ? T.filter(f => f.k.includes(q)) : T; R.forEach(f => { const c = f.n[0].toUpperCase(); if (!q && c !== l){ l = c; h += `<h4>${c}</h4>`; } h += riga(f); });
+    $("#vpB").innerHTML = h || `<p class="vpM">Nessuna fermata con questo nome.</p>`; };
+  paint(); $("#vpQ").oninput = paint; $("#vpB").onclick = e => { const b = e.target.closest("[data-f]"); if (!b) return; const f = L[+b.dataset.f]; vpVai(da ? () => vpViaggio(da, f) : () => vpFermata(f)); };
+}
+const vpSciopero = () => { try{ const st = strikesSoon(1)[0]; return st ? `<p class="vpAv">${esc(strikeName(st))} ${esc(strikeDay(st.giorno))}: corse a rischio fuori dalle fasce garantite</p>` : ""; }catch(e){ return ""; } };
+const vpNota = od => `<p class="vpM vpNo">Orari ufficiali ACTV e Alilaguna${od ? `. L'orario nuovo non è ancora nell'app: uso quello di ${new Date(od.slice(0, 4) + "-" + od.slice(4, 6) + "-" + od.slice(6)).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" })}, qualche corsa può essere cambiata.` : "."}</p>`;
+// scheda della fermata: tutte le corse delle prossime 24 ore
+function vpFermata(f){
+  const s = vpFoglio(f.n, `<p class="vpM">Carico le corse…</p>`); let P = [], filtro = "", quante = 30, od = null;
+  const carica = async () => { if (!vpVivo(s)) return clearInterval(VPB.t); if (document.hidden && P.length) return;
+    try{ const R = await Promise.all(f.g.map(g => ACTV("azione=partenze&ore=24&n=1500&pontile=" + encodeURIComponent(g.q)).catch(() => null))); if (!vpVivo(s)) return; const ok = R.filter(Boolean); if (f.g.length && !ok.length) throw 0;
+      od = (ok.find(r => r.orario_del) || {}).orario_del || null; P = ok.flatMap(r => r.partenze || []).filter(p => p.tra_min >= 0); P.forEach(p => { let d = null; try{ d = stopDelay(p.linea, p.ora, f.lat, f.lng); }catch(e){} p.t = p.tra_min; if (d !== null && Math.abs(d) >= 2){ p.rit = Math.round(d); p.t = Math.max(0, p.t + p.rit); } }); P.sort((a, b) => a.t - b.t); disegna(); }
+    catch(e){ if (vpVivo(s) && !P.length) $("#vpB").innerHTML = `<p class="vpM">Orari non disponibili. Controlla la connessione.</p>`; } };
+  const disegna = () => { const LL = vpLin(new Set(P.map(p => p.linea))), Q = filtro ? P.filter(p => p.linea === filtro) : P; const ad = romeMinNow(); let dom = false;
+    $("#vpB").innerHTML = (f.g.length ? `<button class="vpDv" id="vpAr"><small>Da ${esc(f.n)} a</small><b>Dove vuoi arrivare?</b>${vpFr}</button>` : "") + vpSciopero()
+      + (LL.length > 1 ? `<div class="vpF"><button data-l="" aria-pressed="${!filtro}">Tutte</button>${LL.map(l => `<button data-l="${esc(l)}" aria-pressed="${l === filtro}">${lineBadge(l, (P.find(p => p.linea === l) || {}).colore)}</button>`).join("")}</div>` : "")
+      + (Q.length ? `<h4>Prossime corse</h4>` : `<p class="vpM">${f.g.length ? "Nessuna corsa nelle prossime 24 ore." : "Gli orari di questa fermata non sono nei dati ACTV e Alilaguna."}</p>`)
+      + Q.slice(0, quante).map(p => { let g = ""; if (!dom && ad + p.tra_min >= 1440){ dom = true; g = `<h4>Domani</h4>`; } const di = vpNome(p.direzione), via = p.prossima && vpNome(p.prossima) !== di ? "via " + vpNome(p.prossima) : "";
+        return `${g}<button class="vpC" data-c="${P.indexOf(p)}">${lineBadge(p.linea, p.colore)}<span><b>${esc(di)}</b><small>${esc([via, p.banchina && "imbarcadero " + p.banchina].filter(Boolean).join(" · "))}</small></span><i><b>${p.t < 1 ? "ora" : p.t < 60 ? p.t + " min" : p.ora}</b>${p.t < 60 || p.rit ? `<small${p.rit ? ` class="${p.rit > 0 ? "ri" : "an"}"` : ""}>${p.ora}${p.rit ? (p.rit > 0 ? " +" : " ") + p.rit + " min" : ""}</small>` : ""}</i></button>`; }).join("")
+      + (Q.length > quante ? `<button class="vpAl" id="vpPiu">Mostra altre corse</button>` : "") + `<button class="vpAl" id="vpMp">Vedi la fermata sulla mappa</button>` + (P.length ? vpNota(od) : ""); };
+  $("#vpB").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.id === "vpAr") return vpVai(() => vpLista(f)); if (b.id === "vpPiu"){ quante += 60; return disegna(); }
+    if (b.id === "vpMp"){ haptic(); clearInterval(VPB.t); if (CV_PAGE !== "naviga") return trPick("battelli", f.n + "|" + (f.g[0] ? f.g[0].q : f.n)); closeSheet(); return vpMappa(f); }
+    if (b.dataset.l != null){ haptic(); filtro = b.dataset.l; quante = 30; const x = (b.parentNode || {}).scrollLeft; disegna(); const F = $("#vpB .vpF"); if (F) F.scrollLeft = x; return; }
+    if (b.dataset.c != null){ const p = P[+b.dataset.c]; vpVai(() => vpLinea({ linea: p.linea, colore: p.colore, dir: p.direzione, la: p.imb_lat, lng: p.imb_lng, t: vpMin(p.ora), tol: 60, az: p.azienda, nx: p.prossima })); } };
+  carica(); VPB.t = setInterval(carica, 30000);
+}
+function vpMappa(f){ if (MODES[modeIdx].k !== "nautica") setMode("nautica"); try{ setFollow(false); map.flyTo({ center: [f.lng, f.lat], zoom: 16, duration: 700 }); }catch(e){} if (f.g.length) openFermata(f.n, f.lat, f.lng); }
+// scheda della linea: tutte le fermate di quella corsa; «fino» = dove si scende
+async function vpLinea(o){
+  const s = vpFoglio(vpNome(o.dir), `<p class="vpM">Carico le fermate…</p>`, `<div class="vpLi">${lineBadge(o.linea, o.colore)}<span>direzione</span></div>`);
+  let j; try{ j = await CORSA(`linea=${encodeURIComponent(o.linea)}&dir=${encodeURIComponent(o.dir)}&la=${o.la}&lo=${o.lng}&t=${o.t}&tol=${o.tol || 60}&tutto=1${o.nx ? "&nx=" + encodeURIComponent(o.nx) : ""}`); }catch(e){ j = null; } if (!vpVivo(s)) return;
+  if (!j || !Array.isArray(j.fermate) || !j.fermate.length){ $("#vpB").innerHTML = `<p class="vpM">Non trovo le fermate di questa corsa.</p>`; return; }
+  const F = j.fermate, q = j.qui || 0; let z = o.fino ? F.findIndex((x, i) => i > q && vpNome(x.n) === vpNome(o.fino)) : -1; const ali = /^Alilaguna /.test(o.linea), col = lineColor(o.linea, ali ? "Alilaguna" : "ACTV"), n = (z > 0 ? z : F.length - 1) - q;
+  $("#vpB").innerHTML = `<p class="vpM">${n} ${n === 1 ? "fermata" : "fermate"} · ${vpDur(Math.round(F[q + n].ar - F[q].dep))}</p><ol class="vpT" style="--lc:${hexLight(col) ? (NIGHT ? "#eaf2f7" : "#9aa9b6") : NIGHT ? `color-mix(in srgb,${col} 62%,#fff)` : col}">${F.map((x, i) => `<li class="${i < q || (z > 0 && i > z) ? "no" : ""}${i === q || i === z ? " qui" : ""}"><time>${i === q ? vpOra(x.dep) : esc(x.arr)}</time><span><b>${esc(vpNome(x.n))}</b>${i === q ? "<small>sali qui</small>" : i === z ? "<small>scendi qui</small>" : i === F.length - 1 ? "<small>capolinea</small>" : ""}</span></li>`).join("")}</ol>${CV_PAGE === "naviga" ? `<button class="vpAl" id="vpMp">Vedi il percorso sulla mappa</button>` : ""}`;
+  if ($("#vpMp")) $("#vpMp").onclick = () => { haptic(); closeSheet(); if (MODES[modeIdx].k !== "nautica") setMode("nautica"); openCorsa({ linea: o.linea, dir: o.dir, la: o.la, lng: o.lng, t: o.t, tol: o.tol, az: o.az, nx: o.nx }); };
+  const el = $("#vpB .qui"); if (el && q > 4) el.scrollIntoView({ block: "center" });
+}
+// partenza → arrivo: la corsa che arriva prima, poi quelle dopo; di due che arrivano insieme resta quella che parte più tardi
+async function vpViaggio(A, B){
+  const s = vpFoglio(`${A.n} → ${B.n}`, `<p class="vpM">Cerco la linea più veloce…</p>`), w = f => encodeURIComponent(f.g.map(g => g.q + "~0").join("|")), R = []; let od = null, dir = null, err = "", ad = 0, sel = 0;
+  const vesti = (o, ad) => { const T = o.tappe, p0 = T.find(t => t.tipo !== "piedi"); if (!p0) return null; const prima = T.slice(0, T.indexOf(p0)).reduce((m, t) => m + t.min, 0), dep = ((vpMin(p0.parte) - ad) % 1440 + 1440) % 1440 - prima, arr = o.durata_min + (o.fine_min || 0); return { o, dep, arr, k: T.map(t => (t.linea || "p") + t.parte).join() }; };
+  const chiedi = async (fra, ore) => { const j = await ACTV(`azione=viaggio&bus=0&fra=${fra}&ore=${ore}&da=${encodeURIComponent(A.g[0].q)}&a=${encodeURIComponent(B.g[0].q)}&dw=${w(A)}&aw=${w(B)}`); od = j.orario_del || od; if (j.errore) err = j.errore; return j; };
+  try{ let fra = 0; for (let i = 0; i < 9 && R.length < 5; i++){ let j = await chiedi(fra, 5); if (!vpVivo(s)) return; if (!j.errore && !(j.opzioni || []).length && !R.length){ j = await chiedi(fra, 20); if (!vpVivo(s)) return; } const L = (j.opzioni || []).map(o => vesti(o, vpMin(j.adesso))).filter(Boolean); if (!L.length) break; const v = L[0]; if (!i){ ad = vpMin(j.adesso); }
+      if (L[1] && !dir) dir = L[1]; while (R.length && R[R.length - 1].arr >= v.arr) R.pop(); if (!R.some(x => x.k === v.k)) R.push(v); fra = Math.max(fra, v.dep) + 1; } }catch(e){ err = err || "rete"; }
+  if (!vpVivo(s)) return;
+  if (!R.length){ $("#vpB").innerHTML = `<p class="vpM">${err === "stesso_pontile" ? "Le due fermate sono la stessa: scegline un'altra." : err === "rete" ? "Orari non disponibili. Controlla la connessione." : "Nessun collegamento solo in battello tra queste due fermate nelle prossime ore."}</p>`; return; }
+  const veloce = R[0]; if (dir && !R.some(x => x.k === dir.k) && dir.arr > veloce.arr) R.push(dir); R.sort((a, b) => a.arr - b.arr);
+  const cambi = x => x.o.cambi ? x.o.cambi + (x.o.cambi === 1 ? " cambio" : " cambi") : "diretto", bad = x => x.o.tappe.filter(t => t.tipo !== "piedi").map(t => lineBadge(t.linea, t.colore)).join("");
+  const disegna = () => { const x = R[sel], T = x.o.tappe, dom = ad + x.dep >= 1440;
+    $("#vpB").innerHTML = vpSciopero() + `<section class="vpBe"><p>${sel ? "Corsa scelta" : "La più veloce"}</p><div class="vpBi">${bad(x)}</div><strong>${vpOra(ad + x.dep)}<em>→</em>${vpOra(ad + x.arr)}</strong><span>${x.dep < 1 ? "parte ora" : dom ? "parte domani" : "parte tra " + vpDur(x.dep)} · ${vpDur(x.arr - x.dep)} · ${cambi(x)}</span></section>`
+      + T.map((t, i) => t.tipo === "piedi" ? `<p class="vpPi">A piedi fino a ${esc(vpNome(t.a))}, ${t.min} min</p>` : `<button class="vpC vpG" data-t="${i}">${lineBadge(t.linea, t.colore)}<span><b>${t.parte} ${esc(vpNome(t.da))}</b><small>${esc(["direzione " + vpNome(t.direzione), t.da_imb && "imbarcadero " + t.da_imb].filter(Boolean).join(" · "))}</small><b>${t.arriva} ${esc(vpNome(t.a))}</b></span>${vpFr}</button>`).join("")
+      + (R.length > 1 ? `<h4>Altre corse</h4>${R.map((y, i) => i === sel ? "" : `<button class="vpC" data-o="${i}"><span class="vpBi">${bad(y)}</span><span><b>${vpOra(ad + y.dep)} → ${vpOra(ad + y.arr)}</b><small>${vpDur(y.arr - y.dep)} · ${cambi(y)}${i ? "" : " · la più veloce"}</small></span></button>`).join("")}` : "") + `<button class="vpAl" id="vpIn">Inverti partenza e arrivo</button>` + vpNota(od); };
+  disegna(); $("#vpB").onclick = e => { const b = e.target.closest("button"); if (!b) return; if (b.id === "vpIn"){ haptic(); VPB.st.pop(); VPB.st.push(() => vpViaggio(B, A)); return vpViaggio(B, A); } if (b.dataset.o != null){ haptic(); sel = +b.dataset.o; disegna(); $("#sheetIn").scrollTop = 0; return; }
+    if (b.dataset.t != null){ const t = R[sel].o.tappe[+b.dataset.t]; vpVai(() => vpLinea({ linea: t.linea, colore: t.colore, dir: t.direzione, la: t.da_lat, lng: t.da_lng, t: vpMin(t.parte), tol: 400, az: t.azienda, nx: t.prossima, fino: t.a })); } };
+}
 function trSel(kind){
-  haptic();
+  haptic(); if (kind === "battelli") return vpApri();
   if (!kind){
     openSheet(`<h3>Mezzi pubblici</h3><p class="muted" style="margin-top:-4px">Che mezzo ti serve?</p>
       <div class="trSel">${Object.entries(TR_SEL).map(([k, t]) => `<button data-trk="${k}" style="--tc:${t.c}"><i class="mzI">${mzImg(t.mz)}</i><span><b>${t.n}</b><small>${t.d}</small></span><em>›</em></button>`).join("")}</div>
@@ -21227,19 +21319,11 @@ function trSel(kind){
   const T = TR_SEL[kind];
   if (kind === "taxi") return trPick("taxi", "taxi");
   openSheet(`<button class="trBack" id="trBack">‹ Mezzi pubblici</button><h3 style="color:${T.c}">${T.n}</h3>
-    <p class="muted" style="margin-top:-4px">${kind === "battelli" ? "Scegli la fermata: vedi le prossime partenze" : kind === "aerei" ? "Tabellone dei voli" : "Scegli la stazione: vedi orari e partenze"}</p>
-    ${kind === "battelli" ? `<div class="field" style="margin:0 0 10px"><input id="trQ" type="search" placeholder="🔍 Cerca tra tutte le fermate (es. Giudecca, Sant'Elena…)" autocomplete="off"></div><div class="trSel" id="trQL"></div>` : ""}
+    <p class="muted" style="margin-top:-4px">${kind === "aerei" ? "Tabellone dei voli" : "Scegli la stazione: vedi orari e partenze"}</p>
     <div class="trSel" id="trMain">${T.st.map(([n, id], i) => `<button data-trst="${i}" style="--tc:${T.c}"><i class="mzI">${mzImg(T.mz)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("")}</div>
     <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light");
   $("#trBack").onclick = () => trSel();
-  if (kind === "battelli"){ (async () => { try{ if (!FERMATE.length) await loadFermate(); }catch(e){} })();
-    $("#trQ").oninput = () => { const q = norm($("#trQ").value.trim()), out = $("#trQL"); $("#trMain").style.display = q ? "none" : "";
-      if (!q){ out.innerHTML = ""; return; }
-      const seen = new Set(), L = (FERMATE || []).map(f => f.n.replace(/\s*"[A-Z]"\s*$/, "")).filter(n => { const k = norm(n); if (seen.has(k) || !k.includes(q)) return false; seen.add(k); return true; })
-        .sort((a, b) => norm(a).indexOf(q) - norm(b).indexOf(q) || a.localeCompare(b)).slice(0, 30);
-      out.innerHTML = L.length ? L.map(n => `<button data-trf="${esc(n)}" style="--tc:${T.c}"><i class="mzI">${mzImg(T.mz)}</i><span><b>${esc(n)}</b></span><em>›</em></button>`).join("") : `<p class="muted">${FERMATE.length ? "Nessuna fermata con questo nome" : "Carico le fermate…"}</p>`;
-      out.querySelectorAll("[data-trf]").forEach(b => b.onclick = () => trPick("battelli", b.dataset.trf + "|" + b.dataset.trf)); }; }
-  document.querySelectorAll("[data-trst]").forEach(b => b.onclick = () => { const st = T.st[+b.dataset.trst]; trPick(kind, kind === "battelli" ? st[0] + "|" + (st[1] || st[0]) : st[1]); });
+  document.querySelectorAll("[data-trst]").forEach(b => b.onclick = () => { const st = T.st[+b.dataset.trst]; trPick(kind, st[1]); });
 }
 function trPick(kind, id){ closeSheet(); if (CV_PAGE !== "naviga") return cvGo("nautica", "azione=tr&t=" + kind + "&s=" + encodeURIComponent(id)); trGo(kind, id); }
 async function trGo(kind, id){
@@ -21252,7 +21336,7 @@ async function trGo(kind, id){
     const [nome, cerca] = String(id || "").split("|");
     try{ if (!FERMATE.length) await loadFermate(); }catch(e){}
     const q = norm(cerca || nome), f = (FERMATE || []).find(x => norm(x.n).startsWith(q)) || (FERMATE || []).find(x => norm(x.n).includes(q));
-    if (!f) return toast("Non trovo la fermata " + nome);
+    if (!f){ try{ await vpElenco(); }catch(e){} const v = vpTrova(nome); if (v) return vpMappa(v); return toast("Non trovo la fermata " + nome); }
     try{ map.flyTo({ center: [f.lng, f.lat], zoom: 16, duration: 700 }); }catch(e){}
     openFermata(f.n.replace(/\s*"[A-Z]"\s*$/, ""), f.lat, f.lng);
   }
