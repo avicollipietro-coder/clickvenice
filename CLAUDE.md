@@ -918,3 +918,13 @@
 - Finestre delle case: il vetro (riconosciuto dal colore dell'atlante) riflette il cielo; quelle accese la sera no. Pavimento: chiazze umide, poche di giorno, di più la sera, con la luce delle lanterne.
 - Senza riflessi: copie lontane, imbarcaderi e palazzi rifatti da app.js, vetrine dei negozi, persone.
 - Impostazioni gioco → «Riflessi su barche e vetri» (`IMP.lucidi`), `?lucidi=0`; spento da solo al livello Android 3. Un materiale nuovo con `lucidoMat` finisce in `LUC.L`, così l'interruttore lo ricompila.
+
+## Ombre del sole (9.96; `OMB`, `ombShader`, `ombCalcola`, `ombTick`, `ombChi`, `ombProietta` in gtvenice.js; richiesta di Pietro del 28/12/2026, quarto passo della grafica)
+- Nessuna shadow map. Case: `ombCalcola` calcola dalle altezze di `BLD` (± 112 m, 512 × 512, 256 in modalità leggera e Android) la quota fino a cui arriva l'ombra in ogni punto; i materiali leggono quel numero. Si rifà ogni 40 m, a case nuove o col sole spostato di mezzo grado. Fanno ombra solo gli edifici: non ponti, alberi, imbarcaderi, tende, altane.
+- Entra in ogni materiale con luci tramite `THREE.Material.prototype.onBeforeCompile` (gioco e 3D di app.js, stesso three.js). Un materiale con un `onBeforeCompile` suo deve chiamare `ombShader(sh, R)`; dopo le luci c'è la variabile `omb` (1 = sole, 0 = ombra). In ombra si toglie solo la luce diretta.
+- Personaggio, passanti, barche e macchine entro 28 m (14 in leggera): stessi modelli schiacciati a terra o sull'acqua con lo stencil (livelli 3 e 4 della telecamera). Vanno sul piano, non salgono sui muri. Non in volo, sullo yacht, in prima persona, arrampicandosi.
+- Di giorno la luce sta fino a 20° più alta del sole vero (`el` in `cielTick`): col sole di dicembre calli e campi restavano tutti in ombra. Il disco in cielo è al posto vero.
+- Impostazioni gioco → «Ombre del sole» (`IMP.ombre`), `?ombre=0`; spente al livello Android 3 e al chiuso. Prove: `?alt=21&az=230&notte=0`.
+
+## Tasto «Scendi» rimasto acceso (9.96, segnalazione di Pietro)
+- Per far rifare il tasto a `boardTick` si mette `boardShown = null`, MAI `""`: `""` vuol dire «nessuna barca vicina, già nascosto», quindi scendendo lontano da riva il tasto non spariva più.
