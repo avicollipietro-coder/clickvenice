@@ -3112,3 +3112,9 @@ button.ibTx{flex:none;display:flex;align-items:flex-end;gap:12px;padding:0;borde
 .ibMpF{position:absolute;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;transition:transform .4s} .ibMpF svg{width:100%;height:100%;overflow:visible} .ibMpF path{fill:#e5484d;stroke:#fff;stroke-width:2.5;stroke-linejoin:round} .ibMpF.fe path,.ibMpF:not(.fe) circle{display:none} .ibMpF circle{fill:#e5484d;stroke:#fff;stroke-width:2.5} .ibMpC.no .ibMpF{display:none}
 .ibMn{display:flex;align-items:baseline;gap:10px;margin:9px 0 0!important;line-height:22px} .ibMn b{flex:1;min-width:0;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ibMn span{flex:none;font-size:14px;color:var(--mu,inherit)}
 .pvW[data-w="mappa"] .pvI{display:flex;flex-direction:column} .pvW[data-w="mappa"] .lv{flex:none} .pvW[data-w="mappa"] .ibMp{height:auto}
+/* 8.97: iniziali degli account con l'alfabeto di Pietro; logo e nome in cima a clickVenice */
+.lz{display:block;width:78%;aspect-ratio:1;margin:auto;background:url(lettere.webp) 0 0/700% 400% no-repeat;border-radius:0;pointer-events:none}
+.avL{background:#fff!important;box-shadow:inset 0 0 0 1.5px var(--av,#12304a)} .big.avL,#pfAvatar.avL{box-shadow:inset 0 0 0 2.500px var(--av,#12304a)}
+:is(#mcRound,.mcRoundS).ini .mcIni{display:block;width:100%} :is(#mcRound,.mcRoundS).ini{background:#fff!important}
+#v-ship .sv5 .cvLogo{display:flex;align-items:center;gap:11px;margin:0;line-height:0} .cvLogo img{height:46px;width:auto} .cvLogo img.nm{height:20px}
+.srvDark .cvLogo img{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)} .srvDark .cvLogo img.nm{filter:brightness(0) invert(1)}

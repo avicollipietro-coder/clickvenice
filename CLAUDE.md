@@ -836,3 +836,8 @@
 - La tua barca (`IB3`): modelli `mbModel` nel riquadro, si girano col dito, toccando si apre `ibBarca`; un solo disegnatore, che fa anche le foto dell'elenco. Senza WebGL o senza rete resta `bbSvg`.
 - Mappa (`IBM`, `ibMap*`): seconda mappa MapLibre piccola, non interattiva, nord in alto, zoom dalla velocità, canali entro 1,5 km (`G.ways`) con nome e limite, bricole; toccandola si apre Mappe lì. Si butta 30 s dopo l'uscita. Nomi in una sorgente a parte: se mancano i caratteri le linee restano.
 - Segnaposto di San Basilio (`nave-piccola`), Porto Marghera (`nave-grande`) e stadio Penzo (`stadio`): disegni di Pietro in `mezzi/`, collegati in `addStations`.
+
+## Iniziali, logo in cima e menu del gioco minimal (8.97, richieste di Pietro del 27/12/2026; vale al posto di quanto scritto nella 8.58 sui colori del menu)
+- Iniziale degli account = alfabeto disegnato da Pietro: `lettere.webp` (7 × 4, A-Z) da `strumenti/loghi/lettere.py`. Si mette con `iniz(nome)` (`<em class="lz">`: mai `<i>`, in `#mcRound` è il pallino rosso); cerchio bianco col bordo del colore scelto dalla persona (`avL`, `--av`). Accenti tolti, numeri scritti come prima; chi ha scelto un'emoji la tiene. Nuovo posto con l'iniziale = `avatarHtml`, `avPaint` o `iniz`.
+- Pagina clickVenice: in cima logo e nome (`.cvLogo`, `clickvenice-nome.webp`, bianco sul tema scuro).
+- Menu e caricamento del gioco: stile minimal (Exo 2, riquadri chiari, icone a tratto), colori nelle variabili `--g*` in cima a index.html; di sera blu notte (`html.gmN`, da `nightWanted`). Due loghi: `menu-logo-g.webp` coi suoi colori di giorno, `menu-logo.webp` bianco la sera. Le due scene sono le stesse.

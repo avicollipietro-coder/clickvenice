@@ -255,10 +255,10 @@ const UI_CSS = `
   #hint{left:50%;top:calc(170px + var(--safe-t));transform:translateX(-50%);text-align:center;font-weight:700;font-size:14px;transition:opacity .6s;max-width:86vw}
   /* stessa grafica del menu (.gmP, .gmArt, .gmB in index.html) */
   #load{z-index:9;display:grid}
-  #load h1 b{display:block;color:#ffc93c} html.gtvBR #load h1{font:700 clamp(24px,7vh,44px)/1 "Exo 2",system-ui;text-transform:uppercase}
-  #load p{margin:0;color:#d3e4ee;font-size:clamp(14px,3vh,17px);font-weight:700}
-  #bar{width:100%;flex:none;height:8px;border-radius:9px;background:rgba(255,255,255,.18);overflow:hidden}
-  #bar i{display:block;height:100%;width:0;background:#3fe0f5;transition:width .2s}
+  #load h1 b{display:block;color:var(--ga)} html.gtvBR #load h1{font:700 clamp(24px,7vh,44px)/1 "Exo 2",system-ui;text-transform:uppercase}
+  #load p{margin:0;color:var(--gt);font-size:clamp(15px,4vh,18px);font-weight:500}
+  #bar{width:100%;flex:none;height:6px;border-radius:9px;background:var(--gl);overflow:hidden}
+  #bar i{display:block;height:100%;width:0;background:var(--ga);transition:width .2s}
   #load small{display:none} #load.cred small{display:block}
   #info small{color:#bfa79a;font-size:12px;max-width:340px}
   #info a{color:#ffd59a}
@@ -466,7 +466,7 @@ const UI_HTML = `
 </div>
 
 <div id="load"><div class="gmP">
-  <h1><img src="gtvenice/menu-logo.webp?v=2" alt="The Venice Game"></h1>
+  <h1><img class="gi" src="gtvenice/menu-logo-g.webp?v=1" alt="The Venice Game"><img class="no" src="gtvenice/menu-logo.webp?v=2" alt="The Venice Game"></h1>
   <p id="lt">Carico il personaggio…</p>
   <div id="bar"><i></i></div>
   <small class="gmC">Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/entropy9ine" target="_blank" rel="noopener">EntropyNine</a>, licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>

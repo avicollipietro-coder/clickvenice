@@ -670,7 +670,7 @@ function mcHero(){
   const am = num($("#frCount") && $("#frCount").textContent), let_ = $("#pfLetBadge") && !$("#pfLetBadge").classList.contains("hidden") ? num($("#pfLetBadge").textContent) : "0";
   let ev = 0; try{ ev = (CAL || []).filter(e => Date.parse(e.inizio) > Date.now()).length; }catch(e){}
   let sc = "–"; try{ if (SCHEI && SCHEI.saldo != null) sc = Math.round(SCHEI.saldo); }catch(e){}
-  let av = ""; try{ av = avatarHtml(PROFILE); }catch(e){ av = `<span class="av">${esc((PROFILE.clickname || "?")[0].toUpperCase())}</span>`; }
+  let av = ""; try{ av = avatarHtml(PROFILE); }catch(e){ av = `<span class="av">${iniz(PROFILE.clickname)}</span>`; }
   h.innerHTML = `<div class="mhMe">${av}<div><h3>Ciao, ${esc(PROFILE.clickname || "")}</h3><p>@${esc(PROFILE.clickname || "")}</p></div><span class="mhGear"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.6-2-3.4-2.4 1a7.4 7.4 0 0 0-1.7-1L15 3.5h-4l-.4 2.5a7.4 7.4 0 0 0-1.7 1l-2.4-1-2 3.4 2 1.6a7.6 7.6 0 0 0 0 2l-2 1.6 2 3.4 2.4-1a7.4 7.4 0 0 0 1.7 1l.4 2.5h4l.4-2.5a7.4 7.4 0 0 0 1.7-1l2.4 1 2-3.4z"/></svg></span></div>
     <div class="mhStats"><div data-mh="friends"><b>${am}</b><small>Amici</small></div><div data-mh="let"><b>${let_}</b><small>Lettere</small></div><div data-mh="cal"><b>${ev}</b><small>Eventi</small></div><div data-mh="schei"><b>${sc}</b><small>Schei</small></div></div>`;
 }
@@ -700,7 +700,7 @@ function paintSrv(){
     business: apBusiness, fish: () => fsOpen(), move: () => setMode("move"), party: () => openDiscos() };
   const box = $("#shipTypes"); if (box.dataset.t === SV5T && box.firstElementChild) return apRich(); box.dataset.t = SV5T;
   box.innerHTML = `
-    <header class="top rise"><div class="brand">click<span>Venice</span></div>
+    <header class="top rise"><h1 class="cvLogo"><img src="logo-mark.webp" alt=""><img class="nm" src="clickvenice-nome.webp" alt="clickVenice"></h1>
       <div class="top-r"><button class="icon-btn theme" id="sv5Theme" aria-label="${SV5T === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro"}">${sv5("moon").replace('class="ic"', 'class="ic moon"')}${sv5("sun").replace('class="ic"', 'class="ic sun"')}</button>
         <button class="mcRoundS" id="sv5Me" aria-label="MyClick"><small>My</small>Click</button></div></header>
     <section id="sv5Bento" class="apGrid" aria-label="Le app di clickVenice">${APPS.map(([k, n, c, l]) => `<button class="apT rise" data-ap="${k}"><i style="background:linear-gradient(160deg,${c})">${l}</i><b>${n}</b></button>`).join("")}</section>`;
@@ -1513,14 +1513,18 @@ $("#pfGameBtn").onclick = () => { haptic(); setMode("sport"); };
 /* ---------- meClick: profilo personalizzato e amici ---------- */
 let MY = store.get("ln_my", null);
 const MY_COLORS = ["#050706", "#c8102e", "#0a8f4e", "#d6336c", "#6d28d9", "#f59e0b", "#0891b2", "#334155"];
-function avatarHtml(p, big){ const c = (p && p.colore) || "#050706", t = (p && p.emoji) || ((p && p.nome) || "?")[0].toUpperCase();
-  return `<span class="av${big ? " big" : ""}" data-noico style="background:${c}">${esc(t)}</span>`; }
+// iniziale di un account con l'alfabeto disegnato da Pietro (lettere.webp, 7 x 4, A-Z); numeri e altri segni restano scritti
+function iniz(nome){ const c = (String(nome || "?").trim()[0] || "?").normalize("NFD")[0].toUpperCase(), n = c.charCodeAt(0) - 65;
+  return n >= 0 && n < 26 && c.length === 1 ? `<em class="lz" role="img" aria-label="${c}" style="background-position:${(n % 7 * 100 / 6).toFixed(3)}% ${(Math.floor(n / 7) * 100 / 3).toFixed(3)}%"></em>` : esc(c); }
+function avPaint(el, me, nome){ if (!el) return; const e = me && me.emoji, h = e ? esc(e) : iniz(nome), L = !e && h[0] === "<"; if (el._h !== h){ el._h = h; el.innerHTML = h; } el.classList.toggle("avL", L); el.style.setProperty("--av", (me && me.colore) || "#12304a"); el.style.background = L ? "" : (me && me.colore) || "#12304a"; }
+function avatarHtml(p, big){ const c = (p && p.colore) || "#12304a", e = p && p.emoji, h = e ? esc(e) : iniz(p && (p.nome || p.clickname)), L = !e && h[0] === "<";
+  return `<span class="av${big ? " big" : ""}${L ? " avL" : ""}" data-noico style="--av:${c}${L ? "" : ";background:" + c}">${h}</span>`; }
 function paintMe(){
   if (!PROFILE) return; const me = (MY && MY.io) || { nome: PROFILE.clickname };
-  const a = $("#pfAvatar"); a.textContent = me.emoji || PROFILE.clickname[0].toUpperCase(); a.style.background = me.colore || "";
+  avPaint($("#pfAvatar"), me, PROFILE.clickname);
   $("#pfName").textContent = "@" + PROFILE.clickname;
   $("#pfSub").textContent = me.bio || "clickVenice";
-  ["#pfMini", "#cmAv"].forEach(s => { const el = $(s); el.textContent = me.emoji || PROFILE.clickname[0].toUpperCase(); el.style.background = me.colore || "#050706"; });
+  ["#pfMini", "#cmAv"].forEach(s => { avPaint($(s), me, PROFILE.clickname); });
   $("#cmText").placeholder = "A cosa stai pensando, @" + PROFILE.clickname + "?";
 }
 async function loadFriends(){
@@ -1618,7 +1622,7 @@ async function loadPfStati(){
   const fr = new Set(((MY && MY.amici) || []).map(a => a.nome));
   L = L.filter(x => x.mio || fr.has(x.nome)); STATI = STATI.length ? STATI : L;
   box.classList.toggle("hidden", !L.length);
-  box.innerHTML = L.map((x, i) => `<button data-st="${i}"><i style="${x.foto ? `background-image:url('${x.foto}')` : ""}">${x.foto ? "" : esc(x.nome[0].toUpperCase())}</i><span>${x.mio ? "Tu" : "@" + esc(x.nome)}</span><b data-noico>${(MEET_KINDS[x.tipo] || [""])[0]}</b></button>`).join("");
+  box.innerHTML = L.map((x, i) => `<button data-st="${i}"><i style="${x.foto ? `background-image:url('${x.foto}')` : ""}">${x.foto ? "" : iniz(x.nome)}</i><span>${x.mio ? "Tu" : "@" + esc(x.nome)}</span><b data-noico>${(MEET_KINDS[x.tipo] || [""])[0]}</b></button>`).join("");
   box.querySelectorAll("[data-st]").forEach(b => b.onclick = () => openStato(L[+b.dataset.st]));
 }
 
@@ -9525,7 +9529,7 @@ function drawStati(){
   if (!map || appMode !== "incontra") return;
   STATI.filter(s => !meetFilter || s.tipo === meetFilter).forEach(s => {
     const el = document.createElement("div"); el.className = "stm" + (s.mio ? " mine" : "") + (s.match ? " match" : "");
-    el.innerHTML = `<div class="ph" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : esc(s.nome[0].toUpperCase())}</div><span>${MEET_KINDS[s.tipo][0]}</span>`;
+    el.innerHTML = `<div class="ph" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : iniz(s.nome)}</div><span>${MEET_KINDS[s.tipo][0]}</span>`;
     el.onclick = ev => { ev.stopPropagation(); openStato(s); };
     meetMarkers.push(new maplibregl.Marker({ element: el }).setLngLat([s.lng, s.lat]).addTo(map));
   });
@@ -9591,7 +9595,7 @@ function placeSuggest(){
 function openStato(s){
   const k = MEET_KINDS[s.tipo];
   openSheet(`<div class="stcard">
-    <div class="stphoto" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : esc(s.nome[0].toUpperCase())}</div>
+    <div class="stphoto" style="${s.foto ? `background-image:url('${s.foto}')` : ""}">${s.foto ? "" : iniz(s.nome)}</div>
     <h3 style="margin:12px 0 2px">@${esc(s.nome)}</h3>
     <div class="pill" style="font-size:13px">${k[0]} ${k[1]}</div>
     ${s.testo ? `<p style="font-size:16px;line-height:1.4;margin:10px 0">${esc(s.testo)}</p>` : ""}
@@ -14247,12 +14251,12 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=2", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
   document.documentElement.classList.add("gtv"); gtvPrecache();
-  const M = document.getElementById("gtvMenu"), H = document.documentElement.classList;
+  const M = document.getElementById("gtvMenu"), H = document.documentElement.classList; H.toggle("gmN", nightWanted());   // menu e caricamento chiari di giorno, blu notte la sera come le altre pagine
   if (M && H.contains("gtvMenu")){   // menu del gioco: si sceglie la modalità prima di caricare gtvenice.js (BR.on si legge all'import)
     const pick = () => { gtvLand(); M.classList.add("wait"); gtvStart(); };
     // riprendere la partita dopo una ricarica (gtvenice.js, `ripSalva`): entro 30 minuti si torna da soli dov'eri, dopo c'è il tasto «Continua». Se la pagina si è chiusa due volte di fila appena ripresa si resta nel menu
@@ -14264,7 +14268,7 @@ function gtvBoot(){
     const vai = k => () => { haptic(); window.GTV_VAI = k; pick(); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
     $("#gmGioca").onclick = () => { haptic(); M.classList.add("modi"); }; $("#gmInd").onclick = () => { haptic(); M.classList.remove("modi"); };
     $("#gmGar").onclick = vai("magazzino"); $("#gmImp").onclick = vai("impostazioni");
-    try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "LIV " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "V. " + APP_VER; }catch(e){}
+    try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "livello " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "versione " + APP_VER; }catch(e){}
     $("#gmStoria").onclick = () => { haptic(); store.set("ln_gtv_ripresa", { t: Date.now(), avvio: 1 }); pick(); };
     $("#gmOn").onclick = () => { haptic(); onlineVia(() => pick()); };
     $("#gmPos").onclick = () => { haptic(); try{ askCompass(); }catch(e){} posizioneVia(() => pick()); };   // la bussola su iPhone si può chiedere solo dentro al tocco
@@ -14299,7 +14303,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=232").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=233").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -21251,7 +21255,7 @@ function shipPinsOff(){ if (SHIP_PINS){ SHIP_PINS.forEach(m => m.remove()); SHIP
 /* ---------- MyClick: dopo il login, l'iniziale del nome utente al posto della scritta ---------- */
 function mcRoundPaint(){
   const nm = typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname ? String(PROFILE.clickname).trim() : "";
-  const html = nm ? `<b class="mcIni">${esc(nm[0].toUpperCase())}</b>` : `<small>My</small>Click`;
+  const html = nm ? `<b class="mcIni">${iniz(nm)}</b>` : `<small>My</small>Click`;
   ["#mcRound", "#sv5Me"].forEach(id => { const b = $(id); if (!b) return; const k = nm ? "u:" + nm : "-"; if (b.dataset.k === k) return; b.dataset.k = k;
     const badge = b.querySelector("i"); b.innerHTML = html; if (badge) b.appendChild(badge); b.classList.toggle("ini", !!nm); b.setAttribute("aria-label", nm ? "MyClick · " + nm : "MyClick"); });
 }
