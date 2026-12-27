@@ -788,4 +788,7 @@
 - La voce resta sul telefono (IndexedDB `generavideo`, chiave `voce:<testo>`): cambiando un testo quella frase va registrata di nuovo.
 - `sw.js` principale: non deve mai rispondere per `/generavideo/` né cancellare le cache `genera-video-`.
 - Dati della mappa © OpenStreetMap, scritto nei video.
+- Temi della prima fase (`src/temi.js`, scelti da Pietro il 27/12/2026): acqua sotto, marea, correnti, battelli in diretta, navigatore, Venezia in 3D, benzinai. Ognuno ha 6 aperture (`A`) e 6 spiegazioni (`S`) che si combinano con 8 finali (`FINI`) = 288 video per tema; ogni apertura deve stare bene con ogni spiegazione, e ogni spiegazione deve reggersi da sola (nei video con più temi l'apertura non si sente). Le combinazioni già generate stanno in `usati` sul telefono. Non cambiare l'ordine delle frasi né i testi già registrati: la voce è legata al testo.
+- Da fare quando esistono davvero: collegamento al motore (oggi solo tropss, pannello MG-, Chrome su Android) e GPS antifurto (nell'app non c'è).
+- Monumenti in 3D nei video: `real/m3.py real/m3.json` fotografa i glb di gtvenice/ (senza le case attorno).
 - Nome nuovo del gioco (Pietro, 27/12/2026): **The Venice Game**, col logo ad ala; già usato in Genera Video, nell'app ci sono ancora GTVenice e Venice Gran Turismo.

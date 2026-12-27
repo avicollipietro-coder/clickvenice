@@ -22,7 +22,8 @@ APPS={
 'merci':dict(n='Trasporti',i='merci',z=[215,560,430]),'mercip':dict(i='merci',z=[215,600,430],e=[16,620,398,98]),'aziende':dict(n='Aziende',i='aziende',z=[215,600,430]),'servizi':dict(n='Servizi',i='servizi',z=[215,330,430]),
 }
 o='/home/claude/gv/out/generavideo/schermi/'; os.makedirs(o,exist_ok=True)
-for f in os.listdir(o): os.remove(o+f)
+for f in os.listdir(o):
+    if not f.startswith('m3_'): os.remove(o+f)
 U=sorted({x[k] for x in APPS.values() for k in('i','b') if k in x}); t=0
 for u in U:
     p=f'/tmp/cap/{u}.png'

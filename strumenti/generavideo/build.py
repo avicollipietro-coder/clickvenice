@@ -4,9 +4,10 @@ S='/home/claude/gv/';b=lambda p:base64.b64encode(open(p,'rb').read()).decode(); 
 h=R('pagina2.html'); mux=open(S+'lib/node_modules/mp4-muxer/build/mp4-muxer.js').read()
 lic='/*! mp4-muxer, MIT License, Copyright (c) 2023 Vanilagy */\n'
 A={k:f'data:image/{e};base64,'+b(S+f'assets/{k}.{e}') for k,e in [('terra','png'),('laguna','png'),('tvg','webp'),('tvgm','webp'),('cv','webp')]}
-js=R('scene.js')+R('scene2.js')+R('scene3.js').replace('%%APPS%%',R('../assets/apps.json'))+R('dati.js')+R('suono.js')+R('motore2.js')+R('ui2.js').replace('%%ARCHIVIO%%',R('archivio.js'))
+js=R('scene.js')+R('scene2.js')+R('scene3.js').replace('%%APPS%%',R('../assets/apps.json'))+R('dati.js')+R('temi.js')+R('suono.js')+R('motore2.js')+R('ui2.js').replace('%%ARCHIVIO%%',R('archivio.js'))
 for k,v in [('FONT','data:font/woff2;base64,'+b('/home/claude/avicollipietro-coder/clickvenice/gtvenice/exo2-700.woff2')),('MUX',lic+mux.replace('</script','<\\/script')),('MAPPA',open(S+'assets/mappa.json',encoding='utf8').read()),('ASSET',json.dumps(A)),('JS',js)]: h=h.replace('%%'+k+'%%',v)
 o=S+'out/generavideo/'; os.makedirs(o,exist_ok=True); open(o+'index.html','w',encoding='utf8').write(h)
+for x in os.listdir(S+'assets/m3'): shutil.copy(S+'assets/m3/'+x,o+'schermi/'+x)
 SCH=sorted(os.listdir(o+'schermi')); ver=hashlib.sha1(h.encode()+b''.join(open(o+'schermi/'+x,'rb').read() for x in SCH)).hexdigest()[:8]
 open(o+'sw.js','w').write('''// Genera Video: funziona da sola, anche senza rete
 const C = "genera-video-%s", F = ["./", "index.html", "manifest.webmanifest", "icona-192.png", "icona-512.png", "icona-180.png"].concat(%s.map(x => "schermi/" + x + ".webp"));
