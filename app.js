@@ -391,8 +391,8 @@ const TAB_IC = {
 function tabModes(){ return ["meteo", "nautica", "ship"].map(k => MODES.find(x => x.k === k)); }   // Previsioni, Mappe, ClickApps su tutte le pagine (richiesta di Pietro, 8.89)
 function buildDial(){
   $("#tabs").innerHTML = tabModes().map(x => x.k === "nautica"
-    ? `<button role="tab" data-pm="${x.k}" class="mid"><i class="ring"><img class="logoTab" src="logo-tab.png" alt="" draggable="false"></i><span>${x.n}</span></button>`
-    : x.k === "ship" ? `<button role="tab" data-pm="ship"><i class="srvIc" aria-hidden="true"><img class="srvPh" src="srv-phone.png" alt="" draggable="false"><b class="srvRip"></b><svg class="srvHand" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 8.5l10 4.3-4.4 1.3-1.3 4.4z" fill="#ff6a00" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/><path d="M6 4l1 2.1M3.3 7.6l2.2.8M10 3l-.2 2.3M4.3 12l1.9-1.1" stroke="#ff6a00" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></i><span>${x.n}</span></button>`
+    ? `<button role="tab" data-pm="${x.k}" class="mid"><i class="ring"><img class="logoTab" src="app-maps.webp" alt="" draggable="false"></i><span>${x.n}</span></button>`
+    : x.k === "ship" || x.k === "meteo" ? `<button role="tab" data-pm="${x.k}"><i class="apTab" aria-hidden="true"><img src="app-${x.k === "ship" ? "apps" : "meteo"}.webp" alt="" draggable="false"></i><span>${x.n}</span></button>`
     : x.k === "market" ? `<button role="tab" data-pm="market"><i class="foodIc" aria-hidden="true"><img class="foodTab" src="food-tab.png" alt="" draggable="false"><img class="foodSmoke" src="food-smoke.png" alt="" draggable="false"><img class="foodSmoke s2" src="food-smoke.png" alt="" draggable="false"></i><span>${x.n}</span></button>`
     : `<button role="tab" data-pm="${x.k}"><svg viewBox="${x.k === "shop" || x.k === "mybarca" ? "3 7.5 21 16" : "0 0 24 24"}" aria-hidden="true">${x.k === "mybarca" ? TAB_IC.shop : TAB_IC[x.k] || ""}</svg><span>${x.n}</span></button>`).join("");
 }
@@ -674,14 +674,14 @@ let SV5_F = "all";
 /* ---------- ClickApps (8.89, richiesta di Pietro): otto tasti quadrati, solo logo e nome sotto ----------
    Nuova app = voce in APPS (logo SVG 64×64 o immagine) + azione in GO. ClickMove e ClickBusiness aprono un foglio con le loro voci (`apHub`). */
 const APPS = [
-  ["maps", "VeniceMaps", "#fff,#eef3f6", `<img src="logo-tab.png" alt="" style="width:52%">`],
-  ["game", "VeniceGame", "#fff,#fff", `<img src="app-game.webp" alt="" style="width:100%;max-width:none">`],
-  ["market", "VeniceMarketplace", "#fff,#dcebf6", `<img src="barketplace.webp" alt="" style="width:88%">`],
-  ["meteo", "ClickMeteo", "#4db4ee,#1c67b8", `<svg viewBox="0 0 64 64"><g stroke="#ffd34d" stroke-width="3.6" stroke-linecap="round"><path d="M23 6v5M7 22h5M11.7 10.7l3.5 3.5M34.3 10.7l-3.5 3.5M11.7 33.3l3.5-3.5"/></g><circle cx="23" cy="22" r="8.5" fill="#ffd34d"/><path d="M25 42h22a9 9 0 0 0 .6-18 13 13 0 0 0-24.8 3.5A7.4 7.4 0 0 0 25 42z" fill="#fff"/><path d="M8 52c5.3-4.5 10.7-4.5 16 0s10.7 4.5 16 0 10.7-4.5 16 0" fill="none" stroke="#7df0e4" stroke-width="4.4" stroke-linecap="round"/></svg>`],
-  ["business", "ClickBusiness", "#3a4a63,#141c2a", `<svg viewBox="0 0 64 64"><path d="M23 20v-5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v5" fill="none" stroke="#fff" stroke-width="4"/><rect x="8" y="19" width="48" height="33" rx="6" fill="#ff8a3d"/><path d="M8 31c8 5 16 7 24 7s16-2 24-7v-6a6 6 0 0 0-6-6H14a6 6 0 0 0-6 6z" fill="#fff"/><rect x="28" y="33" width="8" height="10" rx="2.5" fill="#141c2a"/></svg>`],
-  ["fish", "ClickFish", "#25c0ae,#0a6470", `<svg viewBox="0 0 64 64"><path d="M46 5v17a7 7 0 0 1-13 3.6" fill="none" stroke="#ffd34d" stroke-width="3.8" stroke-linecap="round"/><path d="M33 25.6l-1.5 6 5.8-2.3z" fill="#ffd34d"/><path d="M6 41c7-11 18-14 28-10 5 2 8.5 5 11.5 8l12-8c-3 7-3 13 0 20l-12-8c-3 3-6.5 6-11.5 8-10 4-21 1-28-10z" fill="#fff"/><circle cx="17" cy="38.5" r="2.8" fill="#0a6470"/><path d="M25 33c3 5 3 11 0 16" fill="none" stroke="#0a6470" stroke-width="2.6" stroke-linecap="round"/></svg>`],
-  ["move", "ClickMove", "#ff9440,#d94c14", `<svg viewBox="0 0 64 64"><path d="M14 17h31a4 4 0 0 1 4 4v14H12V19a2 2 0 0 1 2-2z" fill="#fff"/><path d="M24 17v-6h12v6" fill="#fff"/><g fill="#1d4e89"><rect x="17" y="22.5" width="7.5" height="7.5" rx="1.5"/><rect x="27.5" y="22.5" width="7.5" height="7.5" rx="1.5"/><rect x="38" y="22.5" width="7.5" height="7.5" rx="1.5"/></g><path d="M5 35h54l-6 12H12z" fill="#1d4e89"/><path d="M6.5 38h51" stroke="#ffd34d" stroke-width="2.6"/><path d="M6 54c5.200-4 10.4-4 15.6 0s10.4 4 15.6 0 10.4-4 15.6 0" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/></svg>`],
-  ["party", "ClickParty", "#a94df0,#4a1691", `<svg viewBox="0 0 64 64"><path d="M32 4v9" stroke="#fff" stroke-width="3"/><circle cx="32" cy="33" r="20" fill="#fff"/><g fill="none" stroke="#7a2fc8" stroke-width="2.4"><path d="M32 13v40M12 33h40M15 23h34M15 43h34"/><ellipse cx="32" cy="33" rx="10" ry="20"/></g><path d="M22 23h10v10H22z" fill="#ff5fa8"/><path d="M32 33h10v10H32z" fill="#ffd34d"/><path d="M9 8l1.8 4.200L15 14l-4.200 1.8L9 20l-1.8-4.200L3 14l4.200-1.8zM55 46l1.6 3.900 3.900 1.6-3.900 1.6L55 57l-1.6-3.900-3.900-1.6 3.900-1.6z" fill="#ffd34d"/></svg>`]];
+  ["maps", "VeniceMaps", "#fff,#fff", `<img src="app-maps.webp" alt="">`],
+  ["game", "VeniceGame", "#fff,#fff", `<img src="app-game.webp" alt="">`],
+  ["market", "VeniceMarketplace", "#fff,#fff", `<img src="app-market.webp" alt="">`],
+  ["meteo", "ClickMeteo", "#fff,#fff", `<img src="app-meteo.webp" alt="">`],
+  ["business", "ClickBusiness", "#fff,#fff", `<img src="app-business.webp" alt="">`],
+  ["fish", "ClickFish", "#fff,#fff", `<img src="app-fish.webp" alt="">`],
+  ["move", "ClickMove", "#fff,#fff", `<img src="app-move.webp" alt="">`],
+  ["party", "ClickParty", "#fff,#fff", `<svg viewBox="0 0 1024 1024" style="width:92%;height:92%"><g stroke="#102a43" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"><path d="M430 60v110" fill="none"/><clipPath id="apPb"><circle cx="430" cy="500" r="330"/></clipPath><g clip-path="url(#apPb)" stroke="none"><path d="M100 170h660v660H100z" fill="#ff5a5f"/><path d="M100 170h330v220H100zM430 610h330v220H430z" fill="#ffc42e"/><path d="M430 170h330v220H430zM100 610h330v220H100zM290 390h140v220H290z" fill="#22959c"/></g><g fill="none"><path d="M118 390h624M118 610h624"/><ellipse cx="430" cy="500" rx="140" ry="330"/><circle cx="430" cy="500" r="330"/><path d="M850 130v110M795 185h110M900 350v70M865 385h70"/></g><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="#ff5a5f"/><path d="M480 470l410 160-138 48 138 128-44 42z" fill="#ffc42e" stroke="none"/><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="none"/></g></svg>`]];
 function apHub(titolo, L){
   openSheet(`<h3>${titolo}</h3>${L.map(([k, ic, n, d]) => `<button class="sxRow" data-ah="${k}" style="border-radius:0"><i class="ic apIc">${sv5(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join("")}
     <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Chiudi</button>`, "light");
@@ -1357,7 +1357,7 @@ const RADIO_FN = body => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/radio", { m
 async function radioList(){ try{ const L = await api("radio_brani?select=id,stazione,titolo,artista,url,durata_s&order=stazione.asc,id.asc"); return Array.isArray(L) ? L : []; }catch(e){ return null; } }
 async function radioAdmin(){
   if (!isTropss()) return;
-  openSheet(`<h3>📻 Radio di GTVenice</h3>
+  openSheet(`<h3>📻 Radio di The Venice Game</h3>
     <p class="muted" style="margin-top:-4px;line-height:1.45">Le canzoni che carichi qui si ascoltano nel gioco a bordo delle barche, stazione per stazione, come le radio di GTA. File audio fino a 40 MB (mp3, m4a, wav, ogg). Carica solo brani che hai il diritto di usare.</p>
     <div class="card" style="margin:0 0 10px">
       <div class="field"><input id="raS" maxlength="40" list="raSL" placeholder="Stazione, es. Radio Laguna"><datalist id="raSL"></datalist></div>
@@ -14014,7 +14014,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=2", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -14066,7 +14066,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=231").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=232").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 

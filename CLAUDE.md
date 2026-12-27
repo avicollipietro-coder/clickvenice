@@ -800,3 +800,8 @@
 - meBarca e Venice Card: tasti in cima a meClick (`.pfQ`), anche senza account.
 - Previsioni (`#v-meteo`, `PV`, `pvOpen`, `pvPaint`, `pvMarea`, `wxI` = disegni del tempo): marea con curva di 36 ore da scorrere col dito, tempo ora per ora e 7 giorni, vento, corrente (`corrPeaks`). Copia in `ln_wxf` per quando manca la rete.
 - Marea senza server (sulla beta la funzione `dati` non c'è): `tfcModello` prende massime e minime dal modello Open-Meteo con lo scarto iniziale di `dati` (86 cm, 50 min) e scrive «stima».
+
+## Loghi di Pietro (8.90, 27/12/2026)
+- `strumenti/loghi/loghi.py nome=file.png …` ricava dai suoi png (simbolo + nome, fondo trasparente) `app-*.webp` (ClickApps e barra in basso), `logo*`, `icon-*`, `apple-touch-icon`, `favicon` (campanile + freccia), `gtvenice-*.png` e `gtvenice/menu-logo.webp` (nome bianco e contorno bianco, perché il menu è scuro). Se cambia un'icona alzare il suo `?v=` nei manifest, in index.html, installa.html e pagine.py; il menu-logo anche in app.js (`GTV_ASSETS`) e gtvenice.js.
+- I bordi blu scuro spariscono sui fondi scuri: riquadro bianco o contorno bianco. Il logo di ClickParty è un SVG di Claude nello stesso stile, in attesa del suo.
+- Il gioco si chiama **The Venice Game** nel menu, nei manifest e nel titolo; file, indirizzi e nomi nel codice restano `gtvenice`. L'icona dell'Officina ha ancora il campanile vecchio.

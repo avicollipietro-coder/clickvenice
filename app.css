@@ -2994,3 +2994,12 @@ body.zen #v-map > #fpZoomBar{transform:translate(14px,-50%)}
 .pvFr{width:20px;height:20px;color:var(--ac)} .pvRo{width:58px;height:58px;border-radius:50%;border:2px solid var(--li);display:grid;place-items:center;flex:none} .pvRo .pvFr{width:32px;height:32px}
 .pvBt{width:100%;min-height:46px;margin-top:11px;border:0;border-radius:13px;background:var(--tx);color:var(--sf);font:700 15px/1 inherit;font-family:inherit}
 @media (min-width:700px){#v-ship .sv5 .apGrid{grid-template-columns:repeat(4,1fr);max-width:620px}}
+
+/* 8.90: loghi di Pietro nella barra e in ClickApps */
+#v-ship .sv5 .apT img{width:84%;max-width:none;height:auto}
+#tabs .apTab{display:block;width:26px;height:26px;flex:none;position:relative}
+#tabs .apTab img{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;-webkit-user-drag:none;user-select:none;pointer-events:none;transition:filter .25s}
+#tabs button:not(.on) .apTab img{filter:grayscale(1) opacity(.55)}
+#tabs button.pop .apTab{animation:tabHop .55s cubic-bezier(.34,1.56,.64,1)}
+body.srvDark #tabs button.on .apTab img,body.srvDark #tabs button.mid.on .logoTab{filter:drop-shadow(0 0 .8px #fff) drop-shadow(0 0 .8px #fff)}
+body.srvDark #tabs button:not(.on) .apTab img,body.srvDark #tabs button.mid:not(.on) .logoTab{filter:grayscale(1) invert(1) opacity(.62)!important}
