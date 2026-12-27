@@ -841,3 +841,6 @@
 - Iniziale degli account = alfabeto disegnato da Pietro: `lettere.webp` (7 × 4, A-Z) da `strumenti/loghi/lettere.py`. Si mette con `iniz(nome)` (`<em class="lz">`: mai `<i>`, in `#mcRound` è il pallino rosso); cerchio bianco col bordo del colore scelto dalla persona (`avL`, `--av`). Accenti tolti, numeri scritti come prima; chi ha scelto un'emoji la tiene. Nuovo posto con l'iniziale = `avatarHtml`, `avPaint` o `iniz`.
 - Pagina clickVenice: in cima logo e nome (`.cvLogo`, `clickvenice-nome.webp`, bianco sul tema scuro).
 - Menu e caricamento del gioco: stile minimal (Exo 2, riquadri chiari, icone a tratto), colori nelle variabili `--g*` in cima a index.html; di sera blu notte (`html.gmN`, da `nightWanted`). Due loghi: `menu-logo-g.webp` coi suoi colori di giorno, `menu-logo.webp` bianco la sera. Le due scene sono le stesse.
+
+## Grandezza dei widget in Barca e Meteo (8.98, richiesta di Pietro del 27/12/2026)
+- Modifica → Aspetto → barra «Grandezza dei widget», 60-160%, una per pagina (`ln_pvz` = { pv, ib }, in `SYNC_KEYS`). `pvGrande`: `zoom` sul contenuto (`.pvI`), righe della griglia in proporzione, 4/2/1 colonne secondo lo spazio vero. Un widget nuovo va guardato anche al 60 e al 160%.

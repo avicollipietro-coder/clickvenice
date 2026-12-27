@@ -13538,7 +13538,7 @@ function pvPaint(){
   B.querySelectorAll(".pvW").forEach(w => { pvTingi(w, D); const h = w.querySelector(".pvH"); if (h && y[w.dataset.w]) h.scrollLeft = y[w.dataset.w]; }); if (PGC.p === "ib"){ ib3Metti(); ibMapMetti(); }
   const F = Object.keys(PVW).filter(k => !L.includes(k)), A = pq("A"); A.classList.toggle("hidden", !PV.ed);
   A.innerHTML = PV.ed ? `<h3>Aggiungi</h3>${F.length ? `<div class="pvAg">${F.map(k => `<button class="c-${PVW[k].c}" data-ag="${k}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>${PVW[k].n}</button>`).join("")}</div>` : `<p>Li hai già messi tutti.</p>`}<button class="pvRi" id="pvRi">Rimetti come all'inizio</button>` : "";
-  const St = pq("St"); St.classList.toggle("hidden", !PV.ed); St.innerHTML = PV.ed ? `<span>Aspetto</span>${Object.keys(PV_STILI).map(k => `<button data-pvst="${k}" aria-pressed="${k === store.get("ln_pvstile", "minimal")}">${PV_STILI[k]}</button>`).join("")}` : "";
+  const St = pq("St"); St.classList.toggle("hidden", !PV.ed); St.innerHTML = PV.ed ? `<span>Aspetto</span>${Object.keys(PV_STILI).map(k => `<button data-pvst="${k}" aria-pressed="${k === store.get("ln_pvstile", "minimal")}">${PV_STILI[k]}</button>`).join("")}<label class="pvZl" for="${PGC.p}Z">Grandezza dei widget</label><div class="pvZr"><i>A</i><input type="range" id="${PGC.p}Z" min="${PVZ_MIN}" max="${PVZ_MAX}" step="5" value="${pvZ(PGC.p)}"><i>A</i><button data-pvz100 aria-label="Rimetti la grandezza normale">${pvZ(PGC.p)}%</button></div>` : ""; pvGrande(PGC.p);
   pq("F").innerHTML = PGC.p === "ib" ? "Lo scandaglio è un calcolo (carta dei fondali più marea), non una misura. Le bricole vengono da OpenStreetMap e possono mancarne. Il GPS sbaglia di qualche metro: guarda sempre fuori." : `${TFC && TFC.stima ? "La marea qui è una stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : TFC ? "Marea: previsione del Comune di Venezia, Punta della Salute." : ""} Tempo: Open-Meteo${D.J && !D.vivo ? `, salvato alle ${pvHm(D.K.t)}: ora manca la rete` : ""}.`;
   B.querySelectorAll("[data-pvco]").forEach(c => c.onclick = () => { haptic(); if (CV_PAGE !== "naviga") return setMode("nautica"); if (!CORR.f && !CORR.busy) corrBuild(); setMode("nautica"); corrShow(); });
   const S = $("#pvCv"); if (!S || PV.ed) return;   // dito sulla curva
@@ -13546,6 +13546,10 @@ function pvPaint(){
     $("#pvCu").querySelector("path").setAttribute("d", `M${f * 360} 4V128`); $("#pvCu").querySelector("circle").style.display = "none"; $("#pvDt").innerHTML = `<b>${new Date(t).toLocaleDateString("it-IT", { weekday: "short" })} ${pvHm(t)}</b> ${taTideCm(v)} cm`; };
   S.onpointerdown = e => { PV.dito = true; try{ S.setPointerCapture(e.pointerId); }catch(x){} muovi(e); }; S.onpointermove = e => { if (PV.dito) muovi(e); }; S.onpointerup = S.onpointercancel = () => { PV.dito = false; };
 }
+// grandezza dei widget (8.98), una per pagina: si ingrandisce il contenuto (`zoom` su .pvI), non la griglia, così trascinamento e dito sulla curva non cambiano. Colonne: 4, 2 o 1 secondo quanto spazio vero resta a ognuna
+const PVZ_MIN = 60, PVZ_MAX = 160, pvZ = p => { const v = +(store.get("ln_pvz", {}) || {})[p] || 100; return Math.min(PVZ_MAX, Math.max(PVZ_MIN, v)); };
+function pvGrande(p, v){ const B = $("#" + p + "B"); if (!B) return; const W = B.clientWidth || Math.min(760, innerWidth - 28), z = Math.min((v || pvZ(p)) / 100, W / (pvMin() ? 215 : 245)), m = innerWidth <= 350 ? 136 : 146, c = [4, 2].find(n => (W / z - 10 * (n - 1)) / n >= m) || 1; B.style.setProperty("--z", z); B.style.setProperty("--cn", c); B.style.setProperty("--c2", Math.min(2, c)); if (p === "ib" && IB3.ok) ib3Fai(); }
+addEventListener("resize", () => ["pv", "ib"].forEach(p => pvGrande(p)));
 // gli altri widget scivolano al posto nuovo
 function pvFlip(fa, tranne){ const W = [...pq("B").querySelectorAll(".pvW")].filter(w => w !== tranne), R = W.map(w => w.getBoundingClientRect()); fa(); if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   W.forEach((w, i) => { if (!w.isConnected || !w.animate) return; const r = w.getBoundingClientRect(), x = R[i].left - r.left, y = R[i].top - r.top; if (Math.abs(x) + Math.abs(y) > 1) w.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }); }); }
@@ -13554,7 +13558,11 @@ function pvModo(on){ PV.ed = on; haptic(); pvPaint(); }
 pvStile();
 ["pv", "ib"].forEach(p => {
 $("#" + p + "E").onclick = () => pvModo(!PV.ed);
-$("#" + p + "St").onclick = e => { const b = e.target.closest("[data-pvst]"); if (b){ haptic(); pvStile(b.dataset.pvst); pvPaint(); } };
+let pvZset;
+$("#" + p + "St").onclick = e => { const b = e.target.closest("[data-pvst]"); if (b){ haptic(); pvStile(b.dataset.pvst); pvPaint(); } if (e.target.closest("[data-pvz100]")){ haptic(); pvZset(100); pvPaint(); } };
+{ const St = $("#" + p + "St"); pvZset = v => { const o = store.get("ln_pvz", {}) || {}; o[p] = v; store.set("ln_pvz", o); };
+  St.addEventListener("input", e => { if (e.target.type !== "range") return; const v = +e.target.value; PV.dito = true; St.querySelector("[data-pvz100]").textContent = v + "%"; pvGrande(p, v); });
+  St.addEventListener("change", e => { if (e.target.type !== "range") return; PV.dito = false; pvZset(+e.target.value); haptic(); }); }
 $("#" + p + "A").onclick = e => { const b = e.target.closest("[data-ag]"); if (b){ haptic(); store.set(PGC.k, pvLista().concat(b.dataset.ag)); pvPaint(); const w = pq("B").querySelector(`[data-w="${b.dataset.ag}"]`); if (w) w.scrollIntoView({ block: "center", behavior: "smooth" }); }
   if (e.target.closest("#pvRi")){ haptic(); store.set(PGC.k, null); pvPaint(); } };
 $("#" + p + "B").addEventListener("click", e => { const b = e.target.closest("[data-via]"); if (!b) return; haptic(); const w = b.closest(".pvW"); pvFlip(() => w.remove(), w); pvSalva(); pvPaint(); });
@@ -13612,7 +13620,7 @@ function ib3Crea(b){ const T = IB3.T, e0 = MB.env; let g; MB.env = IB3.r.__env; 
   const s = new T.Box3().setFromObject(G).getSize(new T.Vector3()); G.userData = { R: Math.hypot(s.x, s.z) / 2, H: s.y, y: new T.Box3().setFromObject(G).max.y }; return G; }
 const ib3Butta = G => G && G.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) [].concat(o.material).forEach(m => m.dispose()); });
 function ib3Disegna(G, w, h, yaw, pr){ const { r, S, cam, aq } = IB3, u = G.userData, p = .3; r.setPixelRatio(pr); r.setSize(w, h, false); S.add(G); G.rotation.y = yaw; aq.scale.setScalar(u.R * 1.12); cam.aspect = w / h; const tv = Math.tan(cam.fov * Math.PI / 360), d = Math.max(u.R * 1.08 / (tv * cam.aspect) + u.R * .35, (u.R * Math.sin(p) + u.y * .62) / tv + u.R * .5); cam.position.set(0, Math.sin(p) * d + u.y * .3, Math.cos(p) * d); cam.lookAt(0, u.y * .33, 0); cam.updateProjectionMatrix(); r.render(S, cam); S.remove(G); }
-function ib3Fai(){ const s = IB3.cv && IB3.cv.parentNode; if (!s || !IB3.G || !s.clientWidth) return; ib3Disegna(IB3.G, s.clientWidth, s.clientHeight, IB3.yaw, Math.min(2, devicePixelRatio || 1)); }
+function ib3Fai(){ const s = IB3.cv && IB3.cv.parentNode; if (!s || !IB3.G || !s.clientWidth) return; ib3Disegna(IB3.G, s.clientWidth, s.clientHeight, IB3.yaw, Math.min(3, Math.min(2, devicePixelRatio || 1) * pvZ("ib") / 100)); }
 async function ib3Metti(){ const s = $("#ib3S"); if (!s || IB3.no) return; if (IB3.ok){ s.append(IB3.cv); ib3Fai(); }
   try{ await ib3Apri(); const b = mbBoatNow(), k = ib3K(b); if (k !== IB3.k){ const G = ib3Crea(b); ib3Butta(IB3.G); IB3.G = G; IB3.k = k; } const q = $("#ib3S"); if (!q) return; if (IB3.cv.parentNode !== q) q.replaceChildren(IB3.cv); IB3.ok = true; ib3Fai(); }catch(e){ if (!IB3.r) IB3.no = /webgl/i.test(String(e)); console.warn("barca 3D", e); } }   // senza rete o senza scheda grafica resta il disegno
 // foto piccola di una barca per l'elenco: una per volta, tenuta finché l'app è aperta
@@ -20813,7 +20821,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_pvw", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_stilemappa", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_stilemappa", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
