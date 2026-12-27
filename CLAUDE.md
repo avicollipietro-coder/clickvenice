@@ -898,3 +898,9 @@
 - `ricTick`: ogni pattuglia di `RIC.pool` che non è in `RIC.cops` si nasconde da sola.
 - Prova: `t180` (l'agente scende, risale, ci si sposta di 30 m: non deve più vedersi).
 - `roundRect` manca su iPadOS 15: app.js lo aggiunge (senza, `fuelImg` si fermava e i benzinai non comparivano).
+
+## Acqua con riflessi (9.8; `ACQ`, `acqOnde`, `acqCase`, `acqTick`, `acqPassi`, `acqHex` in gtvenice.js; richiesta di Pietro del 27/12/2026: grafica più realistica, primo passo)
+- Stesso piano e stesso disegno di prima (`WATER.mat`), cambia lo shader: tre strati di onde, verde guardando in basso e specchio di sbieco, luccichio del sole, case riflesse coi loro colori (`b.rgb`, scritto da `caseGen`), scafi vicini che scuriscono l'acqua, notte scura. Le case si leggono da una tela dall'alto (256 × 256, colore + altezza) seguendo il raggio: nessun secondo disegno della scena. Ponti, barche, bricole e persone NON si riflettono.
+- `acqHex()` = colore dell'acqua della mappa, giorno e notte: oltre ~70-100 m e dall'alto lo shader sfuma lì. Se si cambiano i colori dello shader rimisurarlo all'orizzonte in laguna. `WATER_HEX` vale solo ad acqua spenta.
+- Passi del raggio: 13, modalità leggera 9, Android 8 / 5 / 0. Impostazioni gioco → «Acqua con riflessi» (`IMP.acqua`), `?acqua=0`. Prove: `lavoro/aq.py`, `aq2.py`, `aq3.py`. Peso mai misurato su telefoni veri.
+- Prossimi passi proposti: luce che cambia con l'ora e foschia, materiali (vetro, metallo, pietra bagnata), ombre del sole vicine, rilievo dei muri.

@@ -16,7 +16,7 @@ import { negozio } from "./negozio.js?v=11";
 import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
-import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=5";
+import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=6";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -615,8 +615,8 @@ function lite(){
     if (off && map.getLayoutProperty(id, "visibility") !== "none") try{ map.setLayoutProperty(id, "visibility", "none"); }catch(e){}
     // l'acqua della mappa con lo stesso colore di quella disegnata dal gioco: niente linea dove finisce l'acqua del gioco, anche lontano in barca
     if (!off){ const sl = l.sourceLayer || l["source-layer"];
-      try{ if (sl === "water" && l.type === "fill" && map.getPaintProperty(id, "fill-color") !== WATER_HEX){ map.setPaintProperty(id, "fill-color", WATER_HEX); map.setPaintProperty(id, "fill-opacity", 1); } }catch(e){}
-      try{ if (sl === "waterway" && l.type === "line" && map.getPaintProperty(id, "line-color") !== WATER_HEX) map.setPaintProperty(id, "line-color", WATER_HEX); }catch(e){}
+      try{ if (sl === "water" && l.type === "fill" && map.getPaintProperty(id, "fill-color") !== acqHex()){ map.setPaintProperty(id, "fill-color", acqHex()); map.setPaintProperty(id, "fill-opacity", 1); } }catch(e){}
+      try{ if (sl === "waterway" && l.type === "line" && map.getPaintProperty(id, "line-color") !== acqHex()) map.setPaintProperty(id, "line-color", acqHex()); }catch(e){}
       try{ if (sl === "building" && l.type === "fill-extrusion" && !CASE_HX.has(id)){ CASE_HX.add(id); map.setPaintProperty(id, "fill-extrusion-height", CASE_HEXPR); } }catch(e){} }
   });
 }
@@ -5240,6 +5240,7 @@ function* caseGen(){
     if (st === "casaSemplice" && R() < .2) st = "casaSempliceMattoni"; if (b.cor && CASA_STILE[b.cor.st]) st = b.cor.st;
     const sp = CASA_STILE[st], cid = A.idx[st], shV = R() < .5 ? 0 : 1, brick = !!sp.brick;
     const pal = CASA_PAL[st], pcol0 = pal ? pal[Math.floor(R() * pal.length) % pal.length] : null, pcol = b.cor && b.cor.col && !CASA_STILE[st].brick ? b.cor.col : pcol0, lum = .95 + R() * .1;
+    b.rgb = pcol || (brick ? "#a95c3e" : null);   // colore per il riflesso nell'acqua (`acqCase`)
     if (pcol){ const t = hexRGB(pcol); tint = t.map((v, i) => v / CASA_NEU[i] * lum); } else tint = [1, 1, 1];
     const rl = .84 + R() * .26; rtint = [rl, rl * (.94 + R() * .1), rl * (.9 + R() * .14)];
     const balFl = sp.noBal || fl < 3 ? [] : (st === "palazzettoCanale" || st === "mattoniGotico") && fl >= 4 ? [1, 2] : [1];
@@ -8008,12 +8009,67 @@ WATER.mat.polygonOffset = true; WATER.mat.polygonOffsetFactor = -1;
 /* niente acqua dentro le barche (richiesta di Pietro): il pagliolo sta pochi centimetri sopra l'acqua e da lontano o di sbieco l'acqua lo copriva. Il piano dell'acqua
    non si disegna dentro la pianta degli scafi vicini (al massimo 6): [x, z del centro, rotta in radianti, alta sull'acqua sì/no] e [mezza lunghezza, mezza larghezza]. */
 const BUCO = { a: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 0, 0)) }, b: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector2()) }, t: 0, L: [] };
-WATER.mat.customProgramCacheKey = () => "buco";
-WATER.mat.onBeforeCompile = h => { h.uniforms.uBa = BUCO.a; h.uniforms.uBb = BUCO.b;
-  h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vBu;").replace("#include <project_vertex>", "#include <project_vertex>\nvBu = (modelMatrix * vec4(transformed, 1.)).xz;");
-  h.fragmentShader = h.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vBu; uniform vec4 uBa[6]; uniform vec2 uBb[6];").replace("void main() {", `void main() {
+/* ---------- Acqua che riflette (`ACQ`, richiesta di Pietro: grafica più realistica) ----------
+   Un solo disegno, lo stesso piano di prima. Onde fini dalla tela `acqOnde` (pendenze, ripetuta ogni 48 m), riflesso secondo l'angolo (di fronte si vede il verde, di sbieco lo specchio),
+   luccichio del sole (`SC.U.uSole`) e case riflesse: una tela dall'alto (`acqCase`, 256 × 256 su ±112 m: colore dell'intonaco e altezza in alfa) in cui lo shader segue il raggio a passi
+   crescenti. Passi secondo il dispositivo (`acqPassi`: 13, modalità leggera 9, Android 8 / 5 / 0). Al bordo del piano e dall'alto sfuma nel colore dell'acqua della mappa (`acqHex`).
+   Impostazioni gioco → «Acqua con riflessi»; `?acqua=0` la spegne per le prove. */
+const ACQ = { H: 112, N: 256, key: "", t: 0, hex: "", U: { uOn: { value: null }, uCa: { value: null }, uCo: { value: new THREE.Vector3(0, 0, 112) }, uWo: { value: new THREE.Vector2() }, uFar: { value: new THREE.Color() }, uAn: { value: 0 }, uCs: { value: 0 } } };
+const acqOn = () => MPV.acqua !== false && !/[?&]acqua=0/.test(location.search);
+const acqPassi = () => !acqOn() ? -1 : ANDR || QT ? [13, 8, 5, 0][Q.l] : LEGG ? 9 : 13;
+const acqHex = () => !acqOn() ? WATER_HEX : BRI.night ? "#2b4f58" : "#8fb7b1";
+function acqOnde(){ const N = 256, D = new Uint8Array(N * N * 4), W = []; let s = 911; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 34; i++){ const f = 2 + r() * 15, a = r() * 6.283, kx = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), l = Math.hypot(kx, ky) || 1; W.push([kx, ky, r() * 6.283, 1 / Math.pow(l, .75) / l]); }   // onde intere nella tela: si ripete senza cuciture
+  const P = new Float32Array(N * N * 2); let m = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++){ let x = 0, y = 0; for (const [kx, ky, p, a] of W){ const q = (kx * i + ky * j) / N * 6.28319 + p, c = Math.cos(q) + .35 * Math.cos(2 * q); x += kx * a * c; y += ky * a * c; } const o = (j * N + i) * 2; P[o] = x; P[o + 1] = y; m += x * x + y * y; }
+  m = Math.sqrt(m / N / N) * 2.6; for (let i = 0; i < N * N; i++){ D[i * 4] = 127.5 + 127.5 * Math.max(-1, Math.min(1, P[i * 2] / m)); D[i * 4 + 1] = 127.5 + 127.5 * Math.max(-1, Math.min(1, P[i * 2 + 1] / m)); D[i * 4 + 3] = 255; }
+  const T = new THREE.DataTexture(D, N, N); T.wrapS = T.wrapT = THREE.RepeatWrapping; T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; T.anisotropy = ANDR ? 2 : 4; T.needsUpdate = true; return T; }
+function acqCase(){ const N = ACQ.N, H = ACQ.H, B = BLD, C = ACQ.cv || (ACQ.cv = [0, 1].map(() => { const c = document.createElement("canvas"); c.width = c.height = N; return c.getContext("2d", { willReadFrequently: true }); })), s = N / 2 / H;
+  const ox = (B.O.lng - WATER.lng) * B.k.x, oy = (B.O.lat - WATER.lat) * B.k.y, [a, b] = C; a.fillStyle = "#b9a184"; a.fillRect(0, 0, N, N); b.fillStyle = "#000"; b.fillRect(0, 0, N, N); a.lineWidth = 2; let nq = 0;
+  for (const q of B.list.slice().sort((x, y) => x.h - y.h)){ const g = q.bb; if (g[2] + ox < -H || g[0] + ox > H || g[3] + oy < -H || g[1] + oy > H) continue; nq++; const v = Math.min(255, Math.round((q.h + .5) * 4));
+    for (const c of C){ c.beginPath(); for (const R of q.R) R.forEach((p, i) => { const X = (p[0] + ox + H) * s, Y = (H - p[1] - oy) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.fillStyle = c.strokeStyle = c === a ? q.rgb || "#d3c6ae" : `rgb(${v},${v},${v})`; if (c === a) c.stroke(); c.fill("evenodd"); } }
+  const A = a.getImageData(0, 0, N, N).data, h = b.getImageData(0, 0, N, N).data, D = new Uint8Array(A.length); for (let i = 0; i < D.length; i += 4){ D[i] = A[i]; D[i + 1] = A[i + 1]; D[i + 2] = A[i + 2]; D[i + 3] = h[i]; }
+  let T = ACQ.U.uCa.value; if (T && T.image.data.length === D.length) T.image.data.set(D); else { T = new THREE.DataTexture(D, N, N); T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; ACQ.U.uCa.value = T; } T.needsUpdate = true; ACQ.U.uCs.value = nq ? 1 : 0; }
+function acqTick(now){ const p = acqPassi(), U = ACQ.U, key = "acqua" + p; if (ACQ.pk !== key){ ACQ.pk = key; WATER.mat.needsUpdate = true; }
+  if (ACQ.hex !== acqHex()){ ACQ.hex = acqHex(); U.uFar.value.set(ACQ.hex); lite(); } if (p < 0) return;
+  if (!U.uOn.value) U.uOn.value = acqOnde(); const k = gmM(S.lat); U.uAn.value += ((BRI.night ? 1 : 0) - U.uAn.value) * .05;
+  const f = v => ((v % 48) + 48) % 48; U.uWo.value.set(f((S.lng - 12.33) * k.x), f(-(S.lat - 45.43) * k.y));   // punto fermo sull'acqua: le onde non scorrono con la barca
+  U.uCo.value.set((WATER.lng - S.lng) * k.x, -(WATER.lat - S.lat) * k.y, ACQ.H);
+  if (p && BLD.O && now - ACQ.t > 700){ const q = [WATER.lat, WATER.lng, BLD.t, CASE.bldT].join(); if (q !== ACQ.key){ ACQ.key = q; ACQ.t = now; acqCase(); } } }
+WATER.mat.customProgramCacheKey = () => "acqua" + acqPassi();
+WATER.mat.onBeforeRender = (R, s, c) => { const v = LUC.v.set(0, 0, 1, 0).applyMatrix4(LUC.I.copy(c.projectionMatrix).invert()); LUC.cam.value.set(v.x / v.w, v.y / v.w, v.z / v.w); };
+WATER.mat.onBeforeCompile = h => { const p = acqPassi(); Object.assign(h.uniforms, { uBa: BUCO.a, uBb: BUCO.b }, ACQ.U, { uLc: LUC.cam, uSole: SC.U.uSole, uCol: LUC.col, uT: SC.U.uT });
+  h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vBu; varying float vBy;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 q = modelMatrix * vec4(transformed, 1.); vBu = q.xz; vBy = q.y; }");
+  h.fragmentShader = h.fragmentShader.replace("#include <common>", `#include <common>
+    varying vec2 vBu; varying float vBy; uniform vec4 uBa[6]; uniform vec2 uBb[6]; float scafo = 0.;
+    uniform sampler2D uOn, uCa; uniform vec3 uCo, uLc, uCol, uFar; uniform vec4 uSole; uniform vec2 uWo; uniform float uT, uAn, uCs;
+    vec2 pend(vec2 p){ return texture2D(uOn, p).xy * 2. - 1.; }
+    vec2 caUv(vec2 p){ return vec2(p.x - uCo.x, p.y - uCo.y) / (2. * uCo.z) + .5; }`).replace("void main() {", `void main() {
     for (int i = 0; i < 6; i++){ if (uBa[i].w < .5) continue; vec2 d = vBu - uBa[i].xy, f = vec2(sin(uBa[i].z), -cos(uBa[i].z)); float u = dot(d, f) / uBb[i].x, w = dot(d, vec2(-f.y, f.x)) / uBb[i].y;
-      if (u > -1. && u < 1. && abs(w) < (u < .1 ? 1. : sqrt(max(0., 1. - pow((u - .1) / .9, 1.8))))) discard; }`); };
+      if (u > -1. && u < 1. && abs(w) < (u < .1 ? 1. : sqrt(max(0., 1. - pow((u - .1) / .9, 1.8))))) discard;
+      vec2 o = max(vec2(abs(u), abs(w)) - 1., 0.) * uBb[i]; scafo = max(scafo, 1. - smoothstep(0., .9, length(o))); }`);
+  if (p < 0) return;
+  h.fragmentShader = h.fragmentShader.replace("#include <opaque_fragment>", `{
+    vec3 P = vec3(vBu.x, vBy, vBu.y), V = P - uLc; float D = length(V); V /= D; vec2 w = vBu + uWo;
+    // tre strati di onde che vanno in direzioni diverse
+    vec2 s = pend(w / 16. + uT * vec2(.011, .006)) * .055 + pend(w.yx / 6. + uT * vec2(-.021, .027)) * .06 + pend(w / 2. + uT * vec2(.05, -.062)) * .05 * (1. - smoothstep(8., 45., D));
+    s *= mix(1., .45, smoothstep(15., 90., D)); vec3 N = normalize(vec3(-s.x, 1., -s.y)), R = reflect(V, N); R.y = max(abs(R.y), .015); R = normalize(R);
+    float cs = max(0., dot(-V, N)), F = min(.86, .035 + .965 * pow(1. - cs, 4.2));
+    vec3 cielo = mix(mix(vec3(.66, .80, .90), vec3(.20, .43, .74), smoothstep(.02, .7, R.y)) * uCol, vec3(.012, .022, .045), uAn), E = cielo; float muro = 0.;
+    ${p ? `float t = .5, t0 = 0.; vec4 c = vec4(0.); bool hit = false;
+    for (int i = 0; i < ${p}; i++){ if (uCs < .5 || R.y * t > 34.) break; vec2 q = caUv(vBu + R.xz * t); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) break; c = textureLod(uCa, q, 0.); if (c.a * 63.75 > 1. && c.a * 63.75 > R.y * t){ hit = true; break; } t0 = t; t *= ${(110 ** (1 / p)).toFixed(3)}; }
+    if (hit){ for (int i = 0; i < 4; i++){ float m = (t0 + t) * .5; vec4 z = textureLod(uCa, caUv(vBu + R.xz * m), 0.); if (z.a * 63.75 > 1. && z.a * 63.75 > R.y * m){ t = m; c = z; } else t0 = m; }
+      float y = R.y * t, l = fract((abs(R.x) > abs(R.z) ? vBu.y + uWo.y + R.z * t : vBu.x + uWo.x + R.x * t) / 2.6);   // file di finestre, ogni 2,6 m e 3,2 m di piano come nelle facciate
+      float fi = smoothstep(.27, .33, l) * (1. - smoothstep(.67, .73, l)), py = fract(max(0., y - .5) / 3.2); fi *= smoothstep(.24, .3, py) * (1. - smoothstep(.72, .78, py));
+      muro = 1. - smoothstep(70., 105., t); vec3 cm = pow(c.rgb, vec3(2.2)) * mix(.72, .5, uAn) * mix(.4, 1., smoothstep(.1, 1.2, y)); cm = mix(cm, vec3(.03, .045, .05), fi * .8 * (1. - smoothstep(25., 60., t))); E = mix(cielo, cm, muro); }` : ""}
+    float chiuso = ${p ? "smoothstep(.02, .16, textureLod(uCa, caUv(vBu), 4.5).a)" : "0."};   // tra le case arriva meno cielo: acqua più scura
+    vec3 fondo = mix(vec3(.040, .165, .135), vec3(.022, .095, .078), chiuso) * mix(1., .42, uAn) * (1. + 2.2 * (s.x + s.y));
+    vec3 col = mix(fondo, E * mix(vec3(.74, .93, .84), vec3(.95, .95, .88), muro), F);
+    col += vec3(1., .93, .80) * uCol * uSole.w * (1. - muro) * (1. - uAn) * (9. * pow(max(0., dot(R, uSole.xyz)), 420.) + .5 * pow(max(0., dot(R, uSole.xyz)), 40.));
+    col *= 1. - .5 * scafo;
+    vec2 e = abs(vBu - uCo.xy); float k = max(smoothstep(68., 100., max(e.x, e.y)), smoothstep(12., 60., uLc.y));
+    outgoingLight = mix(col, uFar, k); diffuseColor.a = mix(.97, 1., k); }
+    #include <opaque_fragment>`); };
 function bucoTick(now){ const k = gmM(S.lat); if (now - BUCO.t > 400){ BUCO.t = now; const L = [], put = B => { if (!B || B.moto || !B.lat || !B.L || (B.gond && !(B.m && B.m.userData.nuova)) || B.sink || B.cap || B.gone || B.placed === false || B.croL || !B.g || !B.g.visible || (B.m && !B.m.visible)) return; const d = Math.hypot((B.lat - S.lat) * k.y, (B.lng - S.lng) * k.x); if (d < 45) L.push([B === S.boat ? -1 : d, B]); };
     boats.forEach(put); NPC.boats.forEach(put); copAttive().forEach(put); ONG.boats.forEach(put); L.sort((a, b) => a[0] - b[0]); BUCO.L = L.slice(0, 6).map(x => x[1]); }
   for (let i = 0; i < 6; i++){ const B = BUCO.L[i], v = BUCO.a.value[i]; if (!B || !B.g.visible || B.sink || B.g.position.y > (B.bel ? .22 : .45)){ v.w = 0; continue; }   // in volo sull'onda l'acqua sotto si vede
@@ -8272,7 +8328,7 @@ function waterTick(){
   // maglia fatta con la griglia (tessere non pronte): ogni 3 s si riprova coi contorni veri
   if (WATER.g && !WATER.vec && !WATER.tried && !AQW.pend){ WATER.tried = true; const gq = vecGather(k, 100); if (gq) vecRequest(gq); }
   if (WATER.g) WATER.g.position.set((WATER.lng - S.lng) * k.x, 0, -(WATER.lat - S.lat) * k.y);
-  lagTick();
+  lagTick(); try{ acqTick(performance.now()); }catch(e){ if (!ACQ.err){ ACQ.err = 1; console.warn("acqua", e); } }
 }
 setInterval(() => { WATER.tried = false; }, 3000);   // tessere arrivate dopo: si riprova
 /* ---------- salire e scendere dalla barca (la guida della barca arriva dopo: per ora si sta a bordo) ---------- */

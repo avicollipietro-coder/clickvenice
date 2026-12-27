@@ -2,7 +2,7 @@
    la mappa ha i colori di VeniceMaps e gli imbarcaderi. gtvenice.js mette `MAPPA_HTML` dentro #radar e chiama `mappaStile` (colori), `mappaSegno` (segnaposto) e `mappaInit` (tasti e impostazioni).
    Le impostazioni stanno in `ln_gtv_imp` e valgono solo per questo telefono. */
 const leggi = () => { try{ return JSON.parse(localStorage.getItem("ln_gtv_imp")) || {}; }catch(e){ return {}; } };
-export const IMP = Object.assign({ vol: 100, radio: 100, vista: 100, vibra: true, dati: true, mem: true }, leggi());
+export const IMP = Object.assign({ vol: 100, radio: 100, vista: 100, vibra: true, dati: true, mem: true, acqua: true }, leggi());
 const salva = () => { try{ localStorage.setItem("ln_gtv_imp", JSON.stringify(IMP)); }catch(e){} };
 // vibrazione spenta: ogni `navigator.vibrate` del gioco passa da qui
 const vib0 = navigator.vibrate ? navigator.vibrate.bind(navigator) : null;
@@ -98,7 +98,7 @@ export function mappaInit(G){ const $ = s => document.querySelector(s), RR = $("
   const applica = k => { if (k === "vol" || !k) G.volume(IMP.vol / 100); if (k === "radio" || !k) G.radio(IMP.radio / 100); document.documentElement.classList.toggle("mpDati", IMP.dati); document.documentElement.classList.toggle("mpMem", IMP.mem); };
   const barra = (k, n, a, b) => { const r = document.createElement("label"); r.className = "mpR"; r.innerHTML = `<span>${n}</span><input type="range" min="${a}" max="${b}" step="5"><output></output>`; const i = r.children[1], o = r.children[2], v = () => { o.textContent = IMP[k] + "%"; i.style.setProperty("--p", (IMP[k] - a) / (b - a) * 100 + "%"); }; i.value = IMP[k]; v(); i.addEventListener("input", () => { IMP[k] = +i.value; v(); applica(k); }); i.addEventListener("change", salva); RR.append(r); };
   const leva = (k, n) => { const r = document.createElement("div"); r.className = "mpR"; r.innerHTML = `<span>${n}</span><button class="sw" role="switch" aria-label="${n}" aria-checked="${!!IMP[k]}"></button>`; const b = r.lastElementChild; b.addEventListener("click", () => { IMP[k] = !IMP[k]; b.setAttribute("aria-checked", !!IMP[k]); applica(k); salva(); if (k === "vibra" && IMP[k] && vib0) vib0(25); }); RR.append(r); };
-  barra("vol", "Volume", 0, 100); barra("radio", "Radio", 0, 100); barra("vista", "Velocità della visuale", 40, 200); if (vib0) leva("vibra", "Vibrazione"); leva("dati", "Fotogrammi e dati tecnici"); leva("mem", "Memoria usata");
+  barra("vol", "Volume", 0, 100); barra("radio", "Radio", 0, 100); barra("vista", "Velocità della visuale", 40, 200); if (vib0) leva("vibra", "Vibrazione"); leva("acqua", "Acqua con riflessi"); leva("dati", "Fotogrammi e dati tecnici"); leva("mem", "Memoria usata");
   const st = document.createElement("button"); st.id = "bStr"; st.style.display = "none"; st.textContent = "Strumenti tropss"; RR.append(st);
   const apri = s => { $("#mpImp").classList.toggle("on", s); $("#bImp").classList.toggle("on", s); }; $("#bImp").addEventListener("click", e => { e.stopPropagation(); apri(!$("#mpImp").classList.contains("on")); }); $("#mpImp").addEventListener("click", e => { e.stopPropagation(); if (e.target.id === "mpImp" || e.target.closest(".x")) apri(false); });
   applica(); return { chiudi: () => apri(false), applica }; }
