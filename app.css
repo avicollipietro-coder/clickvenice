@@ -3033,3 +3033,7 @@ body.night :is(#board,#fish,#fsRul,#fsCal,#v-shop,#sheetIn.mnS){--f:#081420;--b:
 
 #v-shop .asP em{margin:2px 0 0!important;padding:0!important;background:none!important;color:var(--ro)!important;font-size:13.5px!important;font-weight:500!important} .asPh svg{width:56px;height:28px} .tbD b,.fsCt b{text-wrap:balance}
 body.night :is(#v-shop,.mnS) :is(.bkph,.asPh) [stroke="#12304a"]{stroke:#d5e4ec} body.night :is(#v-shop,#fish,#sheetIn.mnS){color-scheme:dark}
+
+/* gestione dei benzinai (9.7) */
+.fuL{margin:12px 0;border-radius:14px;overflow:hidden;background:var(--b);border:1px solid var(--l)} .fuL button{display:block;width:100%;min-height:52px;padding:9px 14px;border:0;border-top:1px solid var(--l);background:none;color:var(--t);text-align:left} .fuL button:first-child{border-top:0} .fuL b{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere} .fuL small{color:var(--m);font-size:13px} .fuH{margin:18px 0 0;color:var(--t);font-size:16px} #sheetIn.mnS .btn[data-fup]{white-space:normal}
+#sheetIn.mnS .btn[id^="fu"]+.btn,#sheetIn.mnS .btn[data-fup]+.btn,#sheetIn.mnS .fuL+.btn{margin-top:8px} #sheetIn.mnS #fuDel{background:none;border:1px solid var(--ro);color:var(--ro)} #sheetIn.mnS #fuNmOk{flex:0 0 auto;width:auto;padding-inline:18px;margin-top:0}

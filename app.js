@@ -2542,6 +2542,7 @@ function initMap(){
     if (GM){ const fr = map.queryRenderedFeatures([[e.point.x - 16, e.point.y - 16], [e.point.x + 16, e.point.y + 16]], { layers: ["frman", "frdot"].filter(l => map.getLayer(l)) })[0];
       if (fr && fr.properties.n) friendMenu(fr.properties.n); return; }
     if (addMode === "luogoadd"){ addMode = null; $("#modeHint").classList.add("hidden"); return extraForm(e.lngLat); }
+    if (addMode === "fuel"){ addMode = null; $("#modeHint").classList.add("hidden"); return fuelPunto(e.lngLat); }
     if (addMode === "gmpark"){ addMode = null; $("#modeHint").classList.add("hidden"); return gmParkSet(e.lngLat); }
     if (addMode === "segpick"){ addMode = null; $("#modeHint").classList.add("hidden"); return segForm(e.lngLat.lat, e.lngLat.lng); }
     if (appMode === "market" && DLVSEL && map.getLayer("partners")){ const pf = map.queryRenderedFeatures([[e.point.x - 14, e.point.y - 14], [e.point.x + 14, e.point.y + 14]], { layers: ["partners"] })[0];
@@ -7436,29 +7437,85 @@ const fuelOvr = s => { const o = (FUEL_OVR || []).find(x => x.hk === s._hk); ret
 function fuelPrice(s, k){ const o = fuelOvr(s); if (o && o[k] != null) return +o[k]; const p = s.p || {}; return p[k] || p[k + "s"] || p[k + "2"] || p[k + "2s"] || null; }
 function fuelImg(txt, k, terra){
   const id = "fz-" + k + txt + (terra ? "t" : ""); if (map.hasImage(id)) return id;
-  const R = 2, w = 74, h = terra ? 52 : 40, c = document.createElement("canvas"); c.width = w * R; c.height = h * R; const g = c.getContext("2d"); g.scale(R, R);
-  const col = k === "d" ? "#f2b738" : "#2e9e4f";
-  g.fillStyle = "#12304a"; g.beginPath(); g.roundRect(2, 2, w - 4, 28, 9); g.fill();
+  const R = 2, w = txt ? 74 : terra ? 62 : 30, x0 = txt ? 0 : (w - 30) / 2, h = terra ? 52 : 40, c = document.createElement("canvas"); c.width = w * R; c.height = h * R; const g = c.getContext("2d"); g.scale(R, R);
+  const col = txt && k === "d" ? "#f2b738" : "#2e9e4f";
+  g.fillStyle = "#12304a"; g.beginPath(); g.roundRect(x0 + 2, 2, w - 2 * x0 - 4, 28, 9); g.fill();
   g.beginPath(); g.moveTo(w / 2 - 7, 29); g.lineTo(w / 2, 38); g.lineTo(w / 2 + 7, 29); g.fill();
-  g.fillStyle = col; g.beginPath(); g.roundRect(6, 7, 18, 18, 5); g.fill();
-  g.fillStyle = "#12304a"; g.font = "bold 12px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(k === "d" ? "D" : "B", 15, 16.5);
+  g.fillStyle = col; g.beginPath(); g.roundRect(x0 + 6, 7, 18, 18, 5); g.fill();
+  g.fillStyle = "#12304a"; g.font = "bold 12px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; if (txt) g.fillText(k === "d" ? "D" : "B", 15, 16.5);
+  else { g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x0 + 9.5, 9.5, 7.5, 13, 1.5); g.fill(); g.fillStyle = col; g.fillRect(x0 + 11, 11.5, 4.5, 3.5); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0 + 17, 15.5); g.lineTo(x0 + 19, 15.5); g.lineTo(x0 + 19, 20.5); g.arcTo(x0 + 21.5, 23, x0 + 21.5, 19, 1.2); g.lineTo(x0 + 21.5, 13.5); g.lineTo(x0 + 19.5, 11); g.stroke(); }
   g.fillStyle = "#fff"; g.font = "bold 14px system-ui,sans-serif"; g.fillText(txt, 48, 16.5);
   if (terra){ g.font = "bold 10px system-ui,sans-serif"; g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeText("🚶 a terra", w / 2, 45); g.fillStyle = "#12304a"; g.fillText("🚶 a terra", w / 2, 45); }
   map.addImage(id, g.getImageData(0, 0, w * R, h * R), { pixelRatio: R }); return id;
 }
-let FUEL_ALL = [];
+let FUEL_ALL = [], FUEL_VIA = [];
+// elenco unico dei distributori: Ministero + aggiunti da tropss + segnalati, già con nome e posto cambiati da tropss; quelli eliminati finiscono in FUEL_VIA. Lo usa anche il gioco
+function fuelLista(){
+  const via = [], ok = L => L.map(s => { if (!s._hk) s._hk = s.id ? "i" + s.id : s.extra ? "x" + s.extra : s.seg ? "s" + s.seg : (+s.lat).toFixed(5) + "," + (+s.lng).toFixed(5);
+      const E = EDITS.get("benzinai|hk=" + s._hk); return E ? Object.assign({}, s, { mod: 1 }, E.n ? { nome: E.n } : {}, E.lat != null ? { lat: E.lat, lng: E.lng } : {}) : s; })
+    .filter(s => { const v = isHidden("benzinai", "hk=" + s._hk); if (v) via.push(s); return !v; });
+  const lontano = L => x => !L.some(s => dist(s, x) < 60);
+  const F = ok(FUEL), ex = ok((EXTRA || []).filter(x => x.t === "benzinaio" || x.t === "benzinaio_terra").map(x => ({ nome: x.n, lat: x.lat, lng: x.lng, p: {}, terra: x.t === "benzinaio_terra", extra: x.id }))).filter(lontano(F));
+  const sg = ok((SEG_PUB || []).filter(x => x.tipo === "benzinaio").map(x => ({ nome: (x.nota || "Benzinaio").split(" · ")[0], lat: x.lat, lng: x.lng, p: {}, terra: / · a terra/.test(x.nota || ""), seg: x.id }))).filter(lontano(F.concat(ex)));
+  FUEL_VIA = via; return F.concat(ex, sg);
+}
 function drawFuel(){ if (CV_GTV) return; /* in GTVenice non serve */
   if (!map || !map.getSource("benzinai")) return; const k = fuelKind();
-  // quelli aggiunti da tropss (senza prezzo del Ministero), se non c'è già un distributore a meno di 60 m
-  const ex = (typeof EXTRA !== "undefined" ? EXTRA : []).filter(x => x.t === "benzinaio" || x.t === "benzinaio_terra")
-    .filter(x => !FUEL.some(s => dist(s, x) < 60)).map(x => ({ nome: x.n, lat: x.lat, lng: x.lng, p: {}, terra: x.t === "benzinaio_terra", extra: x.id }));
-  const exs = (typeof SEG_PUB !== "undefined" ? SEG_PUB : []).filter(x => x.tipo === "benzinaio").filter(x => !FUEL.some(s => dist(s, x) < 60) && !ex.some(s => dist(s, x) < 60))
-    .map(x => ({ nome: (x.nota || "Benzinaio").split(" · ")[0], lat: x.lat, lng: x.lng, p: {}, terra: / · a terra/.test(x.nota || ""), seg: x.id }));
-  FUEL_ALL = FUEL.concat(ex, exs);
-  FUEL_ALL.forEach(s => { if (!s._hk) s._hk = s.id ? "i" + s.id : s.extra ? "x" + s.extra : s.seg ? "s" + s.seg : (+s.lat).toFixed(5) + "," + (+s.lng).toFixed(5); });   // chiave fissa per le modifiche di tropss
+  FUEL_ALL = fuelLista();
   map.getSource("benzinai").setData({ type: "FeatureCollection", features: FUEL_ALL.map((s, i) => { const pr = fuelPrice(s, k);
-    return { type: "Feature", properties: { i, hk: s._hk, nome: s.nome || s.marca || "Distributore", img: fuelImg(pr ? pr.toFixed(3).replace(".", ",") : "—", k, s.terra) }, geometry: { type: "Point", coordinates: [s.lng, s.lat] } }; }) });
+    return { type: "Feature", properties: { i, hk: s._hk, nome: s.nome || s.marca || "Distributore", img: fuelImg(pr ? pr.toFixed(3).replace(".", ",") : "", k, s.terra) }, geometry: { type: "Point", coordinates: [+s.lng, +s.lat] } }; }) });
+  fuelSP();
 }
+/* ---------- gestione dei benzinai, solo tropss (9.7): elenco, aggiungi, sposta, nome, prezzi, elimina, rimetti ---------- */
+const fuelNome = s => s.nome || s.marca || "Distributore", FUEL_M = { s: null };
+function fuelAdm(){
+  if (!isTropss()) return; try{ drawFuel(); }catch(e){}
+  const L = (FUEL_ALL.length ? FUEL_ALL : fuelLista()).slice().sort((a, b) => !!a.terra - !!b.terra || fuelNome(a).localeCompare(fuelNome(b), "it")), V = FUEL_VIA.slice();
+  const pz = s => { const b = fuelPrice(s, "b"), d = fuelPrice(s, "d"), f = v => (+v).toFixed(3).replace(".", ","); return [b ? "benzina " + f(b) : "", d ? "gasolio " + f(d) : ""].filter(Boolean).join(", ") || "senza prezzo"; };
+  openSheet(`<h3>Benzinai</h3><button class="btn" id="fuNew">Aggiungi un benzinaio</button><div class="fuL">${L.map((s, i) => `<button data-fu="${i}"><b>${esc(fuelNome(s))}</b><small>${s.terra ? "a terra, " : ""}${pz(s)}${s.mod ? ", modificato" : ""}</small></button>`).join("")}</div>
+    ${V.length ? `<h4 class="fuH">Eliminati</h4><div class="fuL">${V.map((s, i) => `<button data-fuv="${i}"><b>${esc(fuelNome(s))}</b><small>Rimetti sulla mappa</small></button>`).join("")}</div>` : ""}<button class="btn ghost" onclick="closeSheet()">Chiudi</button>`, "light mnS");
+  $("#fuNew").onclick = () => fuelTocca(null);
+  document.querySelectorAll("[data-fu]").forEach(b => b.onclick = () => fuelAdm1(L[+b.dataset.fu]));
+  document.querySelectorAll("[data-fuv]").forEach(b => b.onclick = async () => { const s = V[+b.dataset.fuv], j = await rpc("map_hide", { p_layer: "benzinai", p_val: "hk=" + s._hk, p_label: fuelNome(s), p_hide: false }).catch(() => null);
+    if (!j || !j.ok) return toast("Non riuscito, riprova."); const H = HIDDEN.get("benzinai"); if (H) H.delete("hk=" + s._hk); hideApply(); drawFuel(); toast("Di nuovo sulla mappa"); fuelAdm(); });
+}
+const fuelF = s => ({ layer: "benzinai", val: "hk=" + s._hk });
+function fuelAdm1(s){
+  if (!isTropss()) return; const PN = MYPL.map(x => x).sort((a, b) => (b.t || 0) - (a.t || 0)).slice(0, 3);
+  openSheet(`<h3>${esc(fuelNome(s))}</h3><p class="muted" style="margin:-4px 0 12px">${esc([s.marca, s.ind].filter(Boolean).join(", ") || (s.terra ? "a terra" : "sull'acqua"))}</p>
+    <button class="btn" id="fuMv">Sposta: tocca la mappa</button>${PN.map((x, i) => `<button class="btn ghost" data-fup="${i}">Metti sul segnaposto «${esc(x.n)}»</button>`).join("")}
+    <button class="btn ghost" id="fuSee">Vedi sulla mappa</button><button class="btn ghost" id="fuPz">Prezzi</button>
+    <div class="field" style="margin-top:12px"><label for="fuNm">Nome</label><div class="row" style="gap:6px"><input id="fuNm" maxlength="80" value="${esc(fuelNome(s))}" style="flex:1"><button class="btn small" id="fuNmOk">Salva</button></div></div>
+    ${s.mod ? `<button class="btn ghost" id="fuRe">Torna com'era</button>` : ""}<button class="btn danger" id="fuDel">Elimina</button><button class="btn ghost" id="fuBk">Tutti i benzinai</button>`, "light mnS");
+  $("#fuMv").onclick = () => fuelTocca(s); $("#fuBk").onclick = fuelAdm; $("#fuPz").onclick = () => fuelFix(s);
+  document.querySelectorAll("[data-fup]").forEach(b => b.onclick = () => fuelSposta(s, PN[+b.dataset.fup]));
+  $("#fuSee").onclick = () => { closeSheet(); try{ setMode("nautica"); }catch(e){} follow = false; map.flyTo({ center: [+s.lng, +s.lat], zoom: 16.5 }); };
+  $("#fuNmOk").onclick = () => { const v = $("#fuNm").value.trim(); if (v.length < 2) return toast("Scrivi il nome"); admSave(fuelF(s), { nome: v }, "Nome cambiato ✓"); };
+  if ($("#fuRe")) $("#fuRe").onclick = () => admSave(fuelF(s), { reset: true }, "Tornato com'era ✓");
+  $("#fuDel").onclick = async () => { if (!confirm(`Eliminare «${fuelNome(s)}» dalla mappa per tutti?`)) return;
+    const v = "hk=" + s._hk, j = await (s.extra ? rpc("luogo_del", { p_id: s.extra }) : rpc("map_hide", { p_layer: "benzinai", p_val: v, p_label: fuelNome(s).slice(0, 80), p_hide: true })).catch(() => null);
+    if (!j || !j.ok) return toast("Non eliminato, riprova.");
+    if (s.extra){ EXTRA = EXTRA.filter(x => x.id !== s.extra); store.set("ln_extra", EXTRA); } else { if (!HIDDEN.has("benzinai")) HIDDEN.set("benzinai", new Set()); HIDDEN.get("benzinai").add(v); hideApply(); }
+    drawFuel(); haptic(); toast("Eliminato"); fuelAdm(); };
+}
+const fuelSposta = (s, p) => { if (s._hk === "i55458") store.set("ln_fuel_sp", 1); return admSave(fuelF(s), { lat: +(+p.lat).toFixed(6), lng: +(+p.lng).toFixed(6) }, "Benzinaio spostato ✓"); };
+function fuelTocca(s){ closeSheet(); try{ setMode("nautica"); }catch(e){} if (LY.benzinai === false){ LY.benzinai = true; store.set("ln_layers", LY); layerVis(); try{ paintSet(); }catch(e){} }
+  if (s){ follow = false; map.flyTo({ center: [+s.lng, +s.lat], zoom: Math.max(15.5, map.getZoom()) }); } FUEL_M.s = s; addMode = "fuel"; const h = $("#modeHint"); h.textContent = s ? "Tocca il punto nuovo del benzinaio" : "Tocca la mappa dove si trova il benzinaio"; h.classList.remove("hidden"); }
+function fuelPunto(ll){ const s = FUEL_M.s; FUEL_M.s = null; if (s) return fuelSposta(s, ll); let terra = false;
+  const gia = FUEL_ALL.find(x => dist(x, ll) < 60); if (gia){ toast("Qui c'è già «" + fuelNome(gia) + "»"); return fuelAdm1(gia); }
+  openSheet(`<h3>Nuovo benzinaio</h3><div class="field"><label for="fuNn">Nome</label><input id="fuNn" maxlength="60" placeholder="es. Distributore Sacca Fisola"></div><div class="mnSeg" id="fuTp"><button class="on" data-t="">Sull'acqua</button><button data-t="1">A terra</button></div>
+    <button class="btn" id="fuOk" style="margin-top:14px">Aggiungi</button><button class="btn ghost" onclick="closeSheet()">Annulla</button>`, "light mnS");
+  document.querySelectorAll("#fuTp button").forEach(b => b.onclick = () => { terra = !!b.dataset.t; document.querySelectorAll("#fuTp button").forEach(x => x.classList.toggle("on", x === b)); });
+  $("#fuOk").onclick = async () => { const n = $("#fuNn").value.trim(); if (n.length < 2) return toast("Scrivi il nome"); $("#fuOk").disabled = true; const t = terra ? "benzinaio_terra" : "benzinaio";
+    const j = await rpc("luogo_add", { p_nome: n, p_tipo: t, p_lat: ll.lat, p_lng: ll.lng }).catch(() => null); if (!j || !j.ok){ if ($("#fuOk")) $("#fuOk").disabled = false; return toast(j && j.errore === "fuori_zona" ? "Il punto è fuori dalla zona" : "Non aggiunto, riprova."); }
+    EXTRA = EXTRA.concat({ id: j.id, n, t, lat: ll.lat, lng: ll.lng }); store.set("ln_extra", EXTRA); drawFuel(); closeSheet(); haptic(); toast("Benzinaio aggiunto per tutti ✓"); };
+}
+/* una volta sola, sul telefono di tropss: il distributore del cantiere di San Pietro (il Ministero lo dà a Rialto) va sul segnaposto che Pietro ha messo lì prima della 9.7; i segnaposto stanno solo sul telefono */
+let FUEL_SP = false;
+function fuelSP(){ if (FUEL_SP || !isTropss() || !editsLoad.L || store.get("ln_fuel_sp", 0)) return; const s = FUEL_ALL.find(x => x._hk === "i55458"); if (!s) return;
+  const p = MYPL.filter(x => (x.t || 0) < Date.UTC(2026, 11, 27, 23) && dist(x, { lat: 45.4346, lng: 12.3594 }) < 450).sort((a, b) => (b.t || 0) - (a.t || 0))[0]; if (!p) return;
+  FUEL_SP = true; rpc("map_edit_set", { p_layer: "benzinai", p_val: "hk=i55458", p_data: { lat: p.lat, lng: p.lng } }).then(j => { if (!j || !j.ok){ setTimeout(() => FUEL_SP = false, 60000); return; }
+    store.set("ln_fuel_sp", 1); EDITS.set("benzinai|hk=i55458", Object.assign({ l: "benzinai", v: "hk=i55458" }, EDITS.get("benzinai|hk=i55458"), { lat: p.lat, lng: p.lng })); editsApply(); toast("Benzinaio di San Pietro messo sul tuo segnaposto ✓"); }).catch(() => { setTimeout(() => FUEL_SP = false, 60000); }); }
 async function loadFuel(force){
   if (!CV_GTV || force) try{ const o = await api("rpc/fuel_overrides", { method: "POST", body: {} }); if (Array.isArray(o)){ FUEL_OVR = o; store.set("ln_fuel_ovr", o); } }catch(e){}
   // nel gioco i prezzi bastano una volta al mese (si aggiornano insieme alla mappa); in Naviga ogni ora
@@ -7478,17 +7535,14 @@ function openFuel(s){
   const riga = (n, key, on) => `<div style="display:flex;justify-content:space-between;padding:9px 12px;border-radius:12px;margin:6px 0;background:${on ? "#111" : "#eceef1"};color:${on ? "#fff" : "#111"}"><b>${n}</b><span>${eur(fuelPrice(s, key))}${!ov && s.p[key + "s"] && s.p[key] && s.p[key + "s"] !== s.p[key] ? ` <small style="opacity:.7">(self ${eur(s.p[key + "s"])})</small>` : ""}</span></div>`;
   openSheet(`<h3>⛽ ${esc(s.nome || s.marca || "Distributore")}</h3>
     <p class="muted" style="margin:-6px 0 10px">${esc([s.marca, s.ind].filter(Boolean).join(" · "))}</p>
-    ${riga("Benzina", "b", k === "b")}${riga("Gasolio", "d", k === "d")}
+    ${fuelPrice(s, "b") ? riga("Benzina", "b", k === "b") : ""}${fuelPrice(s, "d") ? riga("Gasolio", "d", k === "d") : ""}
     ${s.terra ? `<p style="margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff4d6;color:#5a4300;font-size:13px">🚶 Distributore a terra: ormeggia vicino e scendi con la tanica, la pompa non è sulla riva.</p>` : `<p style="margin:8px 0;font-size:13px">⚓ Pompa sulla riva: ci arrivi direttamente in barca.</p>`}
     ${vecchio ? `<p style="margin:8px 0;padding:9px 12px;border-radius:12px;background:#fff4d6;color:#5a4300;font-size:13px">Il distributore non comunica un prezzo nuovo dal ${esc(String(s.dt).slice(0, 10))}: alla pompa potrebbe essere diverso.</p>` : ""}
-    <p class="muted" style="font-size:12px;margin:8px 0">${!Object.keys(s.p).length && !ov ? "Prezzi non disponibili (aggiunto a mano) · " : ""}${b.fuel ? "La tua barca va a " + esc(b.fuel.toLowerCase()) : "Nessuna barca registrata: mostro la benzina"} · ${ov ? "prezzo aggiornato da @" + esc(ov.by) + " il " + esc(new Date(ov.at).toLocaleDateString("it-IT")) : "prezzi comunicati al Ministero" + (s.dt ? " il " + esc(String(s.dt).slice(0, 10)) : "")}</p>
-    ${isTropss() ? `<button class="btn ghost" style="margin-top:4px" id="fuelFix">Correggi i prezzi</button>` : ""}
-    <div class="row" style="margin-top:12px"><button class="btn" id="fuelGo"><svg class="navIc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8L20.5 3.5l-7.3 17-2.1-7.6z"/></svg>Naviga</button><button class="btn ghost" onclick="closeSheet()">Chiudi</button></div>
-    ${s.extra && isTropss() ? `<button class="btn ghost" style="margin-top:10px;color:#d32f2f" id="fuelDel">Togli questo distributore</button>` : ""}`);
-  const fd = $("#fuelDel"); if (fd) fd.onclick = async () => { const j = await rpc("luogo_del", { p_id: s.extra }).catch(() => null);
-    if (j && j.ok){ EXTRA = EXTRA.filter(x => x.id !== s.extra); store.set("ln_extra", EXTRA); closeSheet(); drawFuel(); toast("Tolto"); } else toast("Non riuscito"); };
+    <p class="muted" style="font-size:12px;margin:8px 0">${!fuelPrice(s, "b") && !fuelPrice(s, "d") ? "Prezzi non disponibili" : `${b.fuel ? "La tua barca va a " + esc(b.fuel.toLowerCase()) : "Nessuna barca registrata: mostro la benzina"} · ${ov ? "prezzo aggiornato da @" + esc(ov.by) + " il " + esc(new Date(ov.at).toLocaleDateString("it-IT")) : "prezzi comunicati al Ministero" + (s.dt ? " il " + esc(String(s.dt).slice(0, 10)) : "")}`}</p>
+    ${isTropss() ? `<button class="btn ghost" style="margin-top:4px" id="fuelFix">Sposta, prezzi, elimina</button>` : ""}
+    <div class="row" style="margin-top:12px"><button class="btn" id="fuelGo"><svg class="navIc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8L20.5 3.5l-7.3 17-2.1-7.6z"/></svg>Naviga</button><button class="btn ghost" onclick="closeSheet()">Chiudi</button></div>`);
   $("#fuelGo").onclick = () => { closeSheet(); PLAN = null; openPlan({ name: s.nome || "Distributore", lat: s.lat, lng: s.lng }); };
-  const ff = $("#fuelFix"); if (ff) ff.onclick = () => fuelFix(s);
+  const ff = $("#fuelFix"); if (ff) ff.onclick = () => fuelAdm1(s);
 }
 // tropss: prezzo visto alla pompa, vale per tutti finché il Ministero non ha un dato più nuovo
 function fuelFix(s){
@@ -11121,7 +11175,7 @@ function hideApply(){
     const conds = Object.entries(per[id] || {}).map(([p, vals]) => ["!", ["in", ["to-string", ["get", p]], ["literal", vals]]]);
     const base = ORIGF[id], f = conds.length ? (base ? ["all", base].concat(conds) : (conds.length === 1 ? conds[0] : ["all"].concat(conds))) : base;
     try{ map.setFilter(id, f); }catch(e){} });
-  try{ vfPaint(true); }catch(e){}
+  try{ vfPaint(true); }catch(e){} try{ drawFuel(); }catch(e){}
   try{ drawFriends(); }catch(e){} try{ gondDraw(); }catch(e){} try{ npcDraw(); }catch(e){}
 }
 function hideToggle(){
@@ -11164,7 +11218,7 @@ function editsOn(srcId, d){
     return f; }) });
 }
 function editsApply(){
-  if (!map) return;
+  if (!map) return; try{ drawFuel(); }catch(e){}
   EDIT_LAYERS.forEach(l => { const ly = map.getLayer(l); if (!ly) return; const src = map.getSource(ly.source); if (src && src._cvRaw) try{ src.setData(src._cvRaw); }catch(e){} });
   try{ vfPaint(true); }catch(e){}
   // anche le schede dei convenzionati usano nome e posizione nuovi
@@ -11213,6 +11267,7 @@ async function admEditList(){
   if ($("#admList")) $("#admList").onclick = () => { $("#setPanel").classList.add("hidden"); admEditList(); };
   if ($("#admTes")) $("#admTes").onclick = () => { haptic(); $("#setPanel").classList.add("hidden"); $("#fabSet").classList.remove("on"); tesAddPick(); };
   if ($("#admBle")) $("#admBle").onclick = () => { haptic(); if (!isTropss()) return; window.open("strumenti-ble.html", "_blank"); };
+  if ($("#admFuel")) $("#admFuel").onclick = () => { haptic(); $("#setPanel").classList.add("hidden"); $("#fabSet").classList.remove("on"); fuelAdm(); };
   if ($("#admLim")) $("#admLim").onclick = () => limEdOpen();
   if ($("#admAcqua")) $("#admAcqua").onclick = () => { haptic(); if (!isTropss()) return; $("#setPanel").classList.add("hidden"); $("#fabSet").classList.remove("on"); aqeOpen(); };
   if ($("#admHid")) $("#admHid").onclick = () => { $("#setPanel").classList.add("hidden"); hiddenSheet(); }; })();
@@ -13575,22 +13630,21 @@ function ibScand(){ if (!ibGps()) return ibNoGps(); const A = ibAcqua(); if (!A)
   return `<div class="ibS${dr != null && u < mg ? " al" : ""}"><div><div class="pvBig ibX">${m(u)}<small>m</small></div><p class="pvM"><b>${dr == null ? "acqua qui" : u < 0 ? "rischi di toccare" : "sotto la barca"}</b><br>${dr == null ? "metti il pescaggio della barca" : `acqua ${m(w)} m, peschi ${m(dr)}`}</p></div>
     <svg viewBox="0 0 140 76" preserveAspectRatio="none" aria-hidden="true"><path class="aq" d="M0 8H140V76H0z"/><path class="fo" d="M${P[0].split(" ")[0]} 76L${P.join("L")}L140 ${Y(w).toFixed(0)}V76z"/><path class="pe" d="M0 8H140"/>${dr != null ? `<path class="ch" d="M118 8h18l-4 ${Math.max(3, dr / lo * 62).toFixed(0)}h-10z"/>` : ""}</svg></div>`; }
 // bricole: conta solo quelle davanti (120°) quando ci si muove; da fermi la più vicina, senza avviso
-// q = quella che conta per l'avviso (davanti), n = la più vicina in qualunque direzione; R = raggio del radar, si allarga da solo finché si vede la più vicina
-const IB_RG = [100, 200, 500, 1000, 2000, 5000];
-function ibBric(){ const P = lastPos, v = speedMs, D = IB_BR.min + IB_BR.s * v, kx = 111320 * Math.cos(P.lat * Math.PI / 180), c = courseHeading != null && v > .8 ? courseHeading : null, L = [], rg = 5000; let q = null, n = null;
-  for (const b of BRIC){ const y = (b.lat - P.lat) * 111320; if (y > rg || y < -rg) continue; const x = (b.lng - P.lng) * kx; if (x > rg || x < -rg) continue; const d = Math.hypot(x, y); if (d > rg) continue;
-    const a = c == null ? null : ((Math.atan2(x, y) * 180 / Math.PI - c + 540) % 360) - 180, o = { d, a, x, y }; L.push(o); if (!n || d < n.d) n = o; if (d <= 400 && (a == null || Math.abs(a) <= 60) && (!q || d < q.d)) q = o; }
-  const m = Math.max(D * 1.2, n ? n.d * 1.15 : 0), R = IB_RG.find(r => r >= m) || rg;
-  return { q, n, D, R, c, L: L.filter(o => o.d <= R), al: !!(q && c != null && q.d <= D) }; }
+// radar (9.7, richiesta di Pietro): solo le bricole davanti (mezzo giro) entro 100 m. Davanti = rotta in moto, da fermi la bussola o l'ultima rotta; se la direzione non si sa, tutto attorno col nord in alto
+// q = quella dell'avviso (120° davanti, anche oltre i 100 m se si va forte), n = la più vicina sul radar
+const IB_RAD = 100;
+function ibBric(){ const P = lastPos, v = speedMs, D = IB_BR.min + IB_BR.s * v, kx = 111320 * Math.cos(P.lat * Math.PI / 180), mo = courseHeading != null && v > .8, c = mo ? courseHeading : targetHeading(), L = [], rg = Math.max(IB_RAD, D); let q = null, n = null;
+  for (const b of BRIC){ const y = (b.lat - P.lat) * 111320; if (y > rg || y < -rg) continue; const x = (b.lng - P.lng) * kx, d = Math.hypot(x, y); if (d > rg) continue;
+    const a = c == null ? null : ((Math.atan2(x, y) * 180 / Math.PI - c + 540) % 360) - 180, o = { d, a, x, y }; if (mo && Math.abs(a) <= 60 && (!q || d < q.d)) q = o; if (d > IB_RAD || (a != null && Math.abs(a) > 90)) continue; L.push(o); if (!n || d < n.d) n = o; }
+  return { q, n, D, c, mo, L, al: !!(q && q.d <= D) }; }
 function ibBricLv(){ if (!BRIC.length) return `<p class="pvM">${IB.brNo ? "Posizioni delle bricole non arrivate: riprovo." : "Carico le bricole…"}</p>`; if (!ibGps()) return ibNoGps();
-  const B = ibBric(), q = B.al ? B.q : B.n, r = (B.c || 0) * Math.PI / 180, K = 60 / B.R, xy = o => [70 + (o.x * Math.cos(r) - o.y * Math.sin(r)) * K, 70 - (o.x * Math.sin(r) + o.y * Math.cos(r)) * K];
-  // da lontano sono file di pali: un punto solo dove si sovrapporrebbero
-  const vis = new Set(), pt = [], z = B.R <= 200 ? 2.6 : 1.9; for (const o of B.L){ if (o === q) continue; const [x, y] = xy(o), k = Math.round(x / 2) + "," + Math.round(y / 2); if (vis.has(k)) continue; vis.add(k); pt.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${z}"/>`); }
-  let vic = ""; if (q){ const [x, y] = xy(q); vic = `<path class="li" d="M70 70L${x.toFixed(1)} ${y.toFixed(1)}"/><circle class="qa" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.5"/><circle class="q" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8"/>`; }
-  const a = q && q.a, lato = !q ? "" : a == null ? "verso " + ["nord", "nord-est", "est", "sud-est", "sud", "sud-ovest", "ovest", "nord-ovest"][Math.round((Math.atan2(q.x, q.y) * 180 / Math.PI + 360) / 45) % 8] : Math.abs(a) < 12 ? "dritto davanti" : Math.abs(a) <= 60 ? "davanti a " + (a < 0 ? "sinistra" : "destra") : Math.abs(a) <= 120 ? "a " + (a < 0 ? "sinistra" : "destra") : Math.abs(a) > 165 ? "dietro" : "dietro a " + (a < 0 ? "sinistra" : "destra");
-  const km = q && q.d >= 1000, zr = B.D * K, nx = 70 - Math.sin(r) * 60, ny = 70 - Math.cos(r) * 60, rl = B.R >= 1000 ? B.R / 1000 + " km" : B.R + " m";
-  return `<div class="ibS"><div><div class="pvBig ibX">${q ? km ? (q.d / 1000).toFixed(1).replace(".", ",") : Math.round(q.d) : "–"}<small>${km ? "km" : "m"}</small></div><p class="pvM"><b>${q ? lato : "nessuna qui vicino"}</b><br>${B.c == null ? "avvisa quando ti muovi" : `avvisa sotto ${Math.round(B.D)} m`}<br>radar ${rl}</p></div>
-    <svg class="ra" viewBox="0 0 140 140" role="img" aria-label="Radar delle bricole, raggio ${rl}"><circle class="gi" cx="70" cy="70" r="60"/><circle class="gi" cx="70" cy="70" r="30"/>${B.c != null ? `<path class="zo" d="M70 70L${(70 - zr * .866).toFixed(1)} ${(70 - zr * .5).toFixed(1)}A${zr.toFixed(1)} ${zr.toFixed(1)} 0 0 1 ${(70 + zr * .866).toFixed(1)} ${(70 - zr * .5).toFixed(1)}z"/>` : ""}${pt.join("")}${vic}${B.c != null ? '<path class="me" d="M70 62l5.500 14-5.500-3.500-5.500 3.500z"/>' : '<circle class="me" cx="70" cy="70" r="5"/>'}<circle class="nb" cx="${nx.toFixed(1)}" cy="${ny.toFixed(1)}" r="7.500"/><text class="nt" x="${nx.toFixed(1)}" y="${(ny + 3.6).toFixed(1)}">N</text></svg></div>`; }
+  const B = ibBric(), q = B.al ? B.q : B.n, me = B.c != null, r = (B.c || 0) * Math.PI / 180, Y0 = me ? 112 : 70, R = me ? 64 : 60, K = R / IB_RAD, xy = o => [70 + (o.x * Math.cos(r) - o.y * Math.sin(r)) * K, Y0 - (o.x * Math.sin(r) + o.y * Math.cos(r)) * K];
+  const pt = B.L.filter(o => o !== q).map(o => { const [x, y] = xy(o); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3"/>`; }).join("");
+  let vic = ""; if (q && q.d <= IB_RAD){ const [x, y] = xy(q); vic = `<path class="li" d="M70 ${Y0}L${x.toFixed(1)} ${y.toFixed(1)}"/><circle class="qa" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8.5"/><circle class="q" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.8"/>`; }
+  const a = q && q.a, lato = !q ? "" : a == null ? "verso " + ["nord", "nord-est", "est", "sud-est", "sud", "sud-ovest", "ovest", "nord-ovest"][Math.round((Math.atan2(q.x, q.y) * 180 / Math.PI + 360) / 45) % 8] : Math.abs(a) < 12 ? "dritto davanti" : Math.abs(a) <= 60 ? "davanti a " + (a < 0 ? "sinistra" : "destra") : "a " + (a < 0 ? "sinistra" : "destra");
+  const zr = Math.min(1, B.D / IB_RAD) * R, arco = (k, u) => me ? `<path class="gi" d="M${70 - k} ${Y0}A${k} ${k} 0 0 1 ${70 + k} ${Y0}${u ? "z" : ""}"/>` : `<circle class="gi" cx="70" cy="70" r="${k}"/>`;
+  return `<div class="ibS"><div><div class="pvBig ibX">${q ? Math.round(q.d) + "<small>m</small>" : "–"}</div><p class="pvM"><b>${q ? lato : me ? "nessuna davanti" : "nessuna vicino"}</b><br>${B.mo ? `avvisa sotto ${Math.round(B.D)} m` : "avvisa quando ti muovi"}<br>radar ${IB_RAD} m</p></div>
+    <svg class="ra" viewBox="${me ? "0 42 140 84" : "0 0 140 140"}" role="img" aria-label="Radar delle bricole davanti a te, raggio ${IB_RAD} metri">${arco(R, 1)}${arco(R / 2)}${B.mo ? `<path class="zo" d="M70 ${Y0}L${(70 - zr * .866).toFixed(1)} ${(Y0 - zr * .5).toFixed(1)}A${zr.toFixed(1)} ${zr.toFixed(1)} 0 0 1 ${(70 + zr * .866).toFixed(1)} ${(Y0 - zr * .5).toFixed(1)}z"/>` : ""}${pt}${vic}${me ? `<path class="me" d="M70 ${Y0 - 8}l5.500 14-5.500-3.500-5.500 3.500z"/>` : '<circle class="me" cx="70" cy="70" r="5"/><circle class="nb" cx="70" cy="10" r="7.500"/><text class="nt" x="70" y="13.6">N</text>'}</svg></div>`; }
 /* barca in 3D nel riquadro (8.95): gli stessi modelli del gioco (mbModel), si gira col dito. Un disegnatore solo, che fa anche le foto per l'elenco delle barche; si ridisegna solo quando serve */
 const IB3 = { ok: false, yaw: .55, foto: new Map(), q: Promise.resolve() };
 const ib3K = b => JSON.stringify(Object.assign({}, b, { id: 0, name: 0 }));
@@ -14296,7 +14350,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=235").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=236").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 

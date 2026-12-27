@@ -884,3 +884,11 @@
 - Niente pillole se uno dei due livelli è spento, in anteprima, scegliendo un punto, e coi comandi di tropss (modifica, nascondi, collegamenti). Tocco (`vfTap`): parte sinistra = fermata, cella a destra = quel velox.
 - Questi livelli stanno sopra `sal3d` (li sposta `vfPaint`), se no i pontili 3D li coprono. Con i 3D in movimento la mappa non arriva a `idle`: accendendo o spegnendo i livelli `vfPaint` parte da `fadeVis`.
 - Grandezze in `VF_ZV` (velox da soli) e `VF_ZF` (imbarcaderi e pillole).
+
+## Benzinai gestiti da tropss e radar bricole a 100 m (9.7, richieste di Pietro del 27/12/2026; il radar vale al posto di quanto scritto nella 9.3)
+- `fuelLista()` (app.js) = elenco unico dei distributori (Ministero + `EXTRA` + `SEG_PUB`) già con le modifiche di tropss (`map_edit`, livello `benzinai`, valore `hk=<chiave>`) e senza quelli eliminati (`map_hidden`, in `FUEL_VIA`): lo usano mappa e gioco (`pumpList`). Mai leggere `FUEL` direttamente per disegnare.
+- Impostazioni della mappa → Modifica mappa → «Benzinai» (`fuelAdm`, solo tropss), o dalla scheda di un distributore: aggiungi, sposta (tocco sulla mappa o su un proprio segnaposto `MYPL`), nome, prezzi, elimina, rimetti.
+- Senza prezzo l'icona è solo il quadratino verde con la pompa (`fuelImg` con testo vuoto).
+- Il Ministero dà il cantiere di San Pietro (id 55458) vicino a Rialto: spostato in `map_edit`; `fuelSP` lo mette una volta sola sul segnaposto di tropss. I segnaposto stanno solo sul telefono.
+- Funzione `carburanti` pubblicata anche sul server della beta (27/12/2026).
+- Radar bricole (`ibBric`, `IB_RAD` 100): solo quelle davanti (mezzo giro) entro 100 m, disegno a semicerchio; da fermi la direzione è bussola o ultima rotta, se manca cerchio intero col nord in alto. L'avviso (120°) può arrivare anche da oltre 100 m se si va forte.

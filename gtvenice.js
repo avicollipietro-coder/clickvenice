@@ -3731,12 +3731,8 @@ const PUMP = { L: null, T: 0, g: {}, near: null };
 const isDiesel = B => !!B && (/diesel|gasolio/i.test(((B.spec || {}).fuel || "") + " " + ((B.spec || {}).engType || "")) || /taxi|vizianello/i.test(B.name || ""));
 function pumpList(){
   if (PUMP.L && performance.now() - PUMP.T < 60000) return PUMP.L;
-  let F = []; try{ F = (typeof FUEL !== "undefined" && FUEL) || []; }catch(e){}
-  if (!F.length && !PUMP.asked){ PUMP.asked = 1; try{ if (typeof loadFuel === "function") loadFuel(); }catch(e){} }
-  let ex = [], sg = []; try{ ex = (typeof EXTRA !== "undefined" ? EXTRA : []).filter(x => x.t === "benzinaio").map(x => ({ nome: x.n, lat: x.lat, lng: x.lng, p: {}, extra: x.id })); }catch(e){}
-  try{ sg = (typeof SEG_PUB !== "undefined" ? SEG_PUB : []).filter(x => x.tipo === "benzinaio" && !/ · a terra/.test(x.nota || "")).map(x => ({ nome: (x.nota || "Benzinaio").split(" · ")[0], lat: x.lat, lng: x.lng, p: {}, seg: x.id })); }catch(e){}
-  const near60 = (a, L) => L.some(s => Math.hypot((s.lat - a.lat) * 111320, (s.lng - a.lng) * 78000) < 60);
-  const all = F.filter(s => !s.terra).concat(ex.filter(x => !near60(x, F)), sg.filter(x => !near60(x, F) && !near60(x, ex)));
+  try{ if (!FUEL.length && !PUMP.asked){ PUMP.asked = 1; loadFuel(); } }catch(e){}
+  let all = []; try{ all = fuelLista().filter(s => !s.terra); }catch(e){}   // la stessa lista della mappa di clickVenice, con spostamenti ed eliminazioni di tropss
   const old = PUMP.L || [];
   PUMP.L = all.filter(s => isFinite(+s.lat) && isFinite(+s.lng)).map(s => { const k = s.id ? "i" + s.id : s.extra ? "x" + s.extra : s.seg ? "s" + s.seg : (+s.lat).toFixed(5) + "," + (+s.lng).toFixed(5);
     const o = old.find(x => x.k === k); if (!s._hk) s._hk = k; return Object.assign(o || {}, { k, s, lat: +s.lat, lng: +s.lng, nome: s.nome || s.marca || "Distributore" }); });
