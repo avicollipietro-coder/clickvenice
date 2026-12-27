@@ -2521,6 +2521,7 @@ function initMap(){
   map.on("zoomend", e => { if (!view3d || !e.originalEvent) return; const z = map.getZoom();
     if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set("ln_fpzoom", fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
   map.on("click", e => {
+    if (window.ESP_ON) return;   // tropss sta correggendo la mappa (esplora.js)
     if (typeof DRAW !== "undefined" && DRAW) return;
     if (LIMED){ if (!($("#sheet") && !$("#sheet").classList.contains("hidden"))) (LIMCUT ? limCutTap(e) : limTap(e)); return; }   // tropss sta correggendo i limiti   // mentre tropss ridisegna un tratto i tocchi servono solo alla matita
     if (addMode === "pick2"){ if (window._pk2Click) window._pk2Click(e.lngLat); return; }   // scelta di ritiro e consegna di un servizio
@@ -3173,7 +3174,7 @@ function hookLongPress(){
   const cancel = () => { clearTimeout(t); t = null; };
   cv.addEventListener("pointerdown", e => { if (e.isPrimary === false || (typeof DRAW !== "undefined" && DRAW) || addMode || GM) return cancel();
     fired = false; p0 = [e.clientX, e.clientY]; cancel();
-    t = setTimeout(() => { t = null; fired = true; const r = map.getCanvas().getBoundingClientRect(); placeCard(map.unproject([p0[0] - r.left, p0[1] - r.top])); }, 500); });   // mezzo secondo: scheda e vibrazione insieme
+    t = setTimeout(() => { t = null; if (window.ESP_ON) return; fired = true; const r = map.getCanvas().getBoundingClientRect(); placeCard(map.unproject([p0[0] - r.left, p0[1] - r.top])); }, 500); });   // mezzo secondo: scheda e vibrazione insieme
   cv.addEventListener("pointermove", e => { if (t && p0 && Math.hypot(e.clientX - p0[0], e.clientY - p0[1]) > 10) cancel(); });
   ["pointerup", "pointercancel", "pointerleave"].forEach(ev => cv.addEventListener(ev, cancel));
   cv.addEventListener("touchstart", e => { if (e.touches.length > 1) cancel(); }, { passive: true });
@@ -13999,7 +14000,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=228").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
+    import("./gtvenice.js?v=229").catch(() => toast("Non riesco a caricare GTVenice: controlla la connessione"));
   }, 250);
 }
 
@@ -17552,7 +17553,7 @@ const SAL_SITES = [
  .concat(Object.keys(ZONE_DEFS).map(k => ({ id: k, box: zoneBox(k), landuse: !!ZONE_DEFS[k].stadium, build: (T, P, Ls) => zoneBuild(k, T, P, Ls) })))   // altre zone
  .concat([{ id: "stazione", box: SLU_BOX, min: 1, build: (T, P) => stzBuild(T, P) }])   // stazione di Santa Lucia
  .concat([{ id: "casino", box: CVC_BOX, min: 1, build: (T, P) => cvcBuild(T, P) }])   // Ca' Vendramin Calergi, Casinò;   // aeroporto Nicelli: si aggiunge da nicLoad quando dati/nicelli.json è arrivato
-const salAll = () => SAL_SITES.concat(SAL_DYN);
+const salAll = () => { const L = SAL_SITES.concat(SAL_DYN); return COR.L.some(q => q.t === "zona") ? L.filter(z => !COR.zona(z.id)) : L; };
 /* ---------- Imbarcaderi ACTV in 3D (come quelli della Ferrovia alla stazione) ----------
    Una zona per ogni fermata ACTV di fermate.json (non Alilaguna; «Ferrovia A/B» li fa già la stazione): pontone grigio, cabina bianca
    con la fascia gialla e il nome della fermata sui due lati, vetrate, tetto in lamiera. Posizione e direzione dalla pianta OSM
@@ -17561,7 +17562,7 @@ const salAll = () => SAL_SITES.concat(SAL_DYN);
 let ACTV_ZONES = false;
 /* rotazione degli imbarcaderi scelta da tropss (tabella actv_rot: id fermata → rotta in gradi; RPC actv_rot_list / actv_rot_set) */
 let ACTV_ROT = store.get("ln_actv_rot", {}) || {}; const ACTV_P = {};
-function actvRotApply(id){ const o = ACTV_P[id]; if (!o) return; const b = ACTV_ROT[id] != null ? ACTV_ROT[id] : o.auto; o.P.rotation.y = (90 - b) * Math.PI / 180; try{ map.triggerRepaint(); }catch(e){} }
+function actvRotApply(id){ const o = ACTV_P[id]; if (!o) return; const c = COR.imb(id), b = c && c.d.b != null ? c.d.b : ACTV_ROT[id] != null ? ACTV_ROT[id] : o.auto; o.P.rotation.y = (90 - b) * Math.PI / 180; try{ map.triggerRepaint(); }catch(e){} }
 async function actvRotLoad(){ try{ const j = await api("rpc/actv_rot_list", { method: "POST", ret: true, body: {} }); if (j && typeof j === "object" && !Array.isArray(j)){ ACTV_ROT = j; store.set("ln_actv_rot", j); Object.keys(ACTV_P).forEach(actvRotApply); } }catch(e){} }
 // tocco di tropss vicino a un imbarcadero 3D: foglio con la barra per girarlo
 function actvTap(e){
@@ -17589,9 +17590,19 @@ function actvCab(r){ if (!ACTV_F || !r || r.length < 4 || (ACTV_F.O !== SAL_O &&
     if (!ok && A < 160 && d < 12) for (let k = 1; k < r.length && !ok; k++){ const a = r[k - 1], b = r[k], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((s[0] - a[0]) * dx + (s[1] - a[1]) * dy) / (dx * dx + dy * dy || 1))); ok = Math.hypot(s[0] - a[0] - t * dx, s[1] - a[1] - t * dy) < 5; }
     if (ok){ bd = d; best = i; } });
   return best; }
+/* pontone di un imbarcadero segnato su OSM come edificio (tettoia o piattaforma attorno alla cabina: a San Marco e San Zaccaria fino a 870 m²): senza altezza, piccolo, quasi tutto
+   sull'acqua e a pochi metri da una fermata. Senza questo controllo diventava una casa di 3-4 piani sopra l'imbarcadero */
+const AQN = { t: 0, W: [] };
+function acquaQui(lng, lat){ if (typeof window.GTV_WET === "function"){ const w = window.GTV_WET(lat, lng); if (w !== null) return w; }
+  if (Date.now() - AQN.t > 4000){ AQN.t = Date.now(); AQN.W = []; try{ map.querySourceFeatures("openmaptiles", { sourceLayer: "water" }).forEach(f => { const g = f.geometry; (g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : []).forEach(P => { let b = [1e9, 1e9, -1e9, -1e9]; P[0].forEach(q => { b = [Math.min(b[0], q[0]), Math.min(b[1], q[1]), Math.max(b[2], q[0]), Math.max(b[3], q[1])]; }); AQN.W.push([b, P]); }); }); }catch(e){} }
+  return AQN.W.some(([b, P]) => lng >= b[0] && lng <= b[2] && lat >= b[1] && lat <= b[3] && COR.pip(P[0], lng, lat) && !P.slice(1).some(h => COR.pip(h, lng, lat))); }
+function actvPont(r, rh){ if (!ACTV_F || !r || r.length < 4 || rh > 5.1) return false; if (!ACTV_F.E || ACTV_F.O !== SAL_O){ ACTV_F.O = SAL_O; ACTV_F.E = ACTV_F.map(f => salEN(SAL_O, f[3], f[2])); }
+  const c = salCtrR(r), V = ACTV_F.E.filter(s => Math.abs(s[0] - c[0]) < 120 && Math.abs(s[1] - c[1]) < 120); if (!V.length) return false; const A = salAreaR(r); if (A > 1000 || A < 8) return false;
+  let d = 1e9; V.forEach(s => { if (salInPoly([r], s[0], s[1])) d = 0; for (let k = 1; k < r.length && d > 0; k++){ const a = r[k - 1], x = r[k][0] - a[0], y = r[k][1] - a[1], t = Math.max(0, Math.min(1, ((s[0] - a[0]) * x + (s[1] - a[1]) * y) / (x * x + y * y || 1))); d = Math.min(d, Math.hypot(s[0] - a[0] - t * x, s[1] - a[1] - t * y)); } }); if (d > 90) return false;
+  let n = 0, w = 0; const P = r.slice(1).map(q => [q[0] + (c[0] - q[0]) * .08, q[1] + (c[1] - q[1]) * .08]).concat([c]); P.forEach(q => { const l = salLL(SAL_O, q[0], q[1]); n++; if (acquaQui(l[0], l[1])) w++; }); return w / n > (d > 18 ? .95 : .7); }   // lontano dalla fermata solo se sta tutta sull'acqua (pontili coperti di Alilaguna e motonavi)
 // edifici da dare a una zona 3D: senza le cabine degli imbarcaderi (le fa la loro zona) e senza gli edifici già rifatti a mano da un'altra zona (`casa`)
-function salPieces(z, P){ if (/^actv_|^stazione$/.test(z.id)) return P; const alt = []; SAL_SITES.forEach(q => { if (q !== z && q.casa) q.casa.forEach(c => alt.push(salEN(SAL_O, c[0], c[1]))); });
-  return P.filter(p => actvCab(p.rings[0]) < 0 && !alt.some(c => salInPoly(p.rings, c[0], c[1]))); }
+function salPieces(z, P){ if (COR.L.length) P = P.filter(p => !COR.ed(p.rings[0].map(q => salLL(SAL_O, q[0], q[1])))); if (/^actv_|^stazione$/.test(z.id)) return P; const alt = []; SAL_SITES.forEach(q => { if (q !== z && q.casa) q.casa.forEach(c => alt.push(salEN(SAL_O, c[0], c[1]))); });
+  return P.filter(p => actvCab(p.rings[0]) < 0 && !actvPont(p.rings[0], p.rh) && !alt.some(c => salInPoly(p.rings, c[0], c[1]))); }
 async function actvSites(){
   if (ACTV_ZONES) return; ACTV_ZONES = true; actvRotLoad();
   let L = []; try{ const r = await fetch("fermate.json"); L = (await r.json()).p || []; }catch(e){ ACTV_ZONES = false; ACTV_F = ACTV_F || []; return; }
@@ -17616,6 +17627,8 @@ function actvBuild(f, T, pieces, lines){
   // solo se il punto della fermata ci sta dentro (o quasi): una casetta sulla riva non va scambiata per l'imbarcadero
   const cab = pieces.map(p => p.rings[0]).filter(r => r && r.length > 3 && area(r) < 300 && (pip(r) || d2(cen(r)) < 6 || ((ACTV_F || [])[actvCab(r)] || [])[0] === f.id)).sort((x, y) => d2(cen(x)) - d2(cen(y)))[0];
   if (cab){ ax = actvAxis(cab); hide.push(salPole([cab])); }
+  pieces.forEach(p => { if (p.rings[0] !== cab && actvPont(p.rings[0], p.rh)) hide.push(salPole(p.rings)); });   // la piattaforma attorno alla cabina
+  const cor = COR.imb(f.id); if (cor && cor.d.via) return { group: new T.Group(), hide };   // tolto da tropss
   // 2) il pontile (linea o area «pier»)
   if (!ax && lines && lines.length){ const pl = lines.filter(l => l.length > 1 && l.some(p => d2(p) < 20)).sort((x, y) => Math.min(...x.map(d2)) - Math.min(...y.map(d2)))[0]; if (pl) ax = actvAxis(pl); }
   // 3) sempre parallelo alla riva più vicina (il bordo di casa più vicino al punto dell'imbarcadero, esclusa la cabina): richiesta di Pietro, prima erano storti
@@ -17625,10 +17638,10 @@ function actvBuild(f, T, pieces, lines){
   if (!ax){ let best = null, bd = 60; pieces.forEach(p => { const r = p.rings[0] || []; for (let i = 0; i < r.length - 1; i++){ const u = r[i], v = r[i + 1], dx = v[0] - u[0], dy = v[1] - u[1], LL = dx * dx + dy * dy || 1;
       const t = Math.max(0, Math.min(1, ((s[0] - u[0]) * dx + (s[1] - u[1]) * dy) / LL)), dd = Math.hypot(s[0] - u[0] - t * dx, s[1] - u[1] - t * dy); if (dd < bd && LL > 9){ bd = dd; best = [dx, dy]; } } });
     ax = { c: s, b: best ? (Math.atan2(best[0], best[1]) * 180 / Math.PI + 360) % 360 : 0, L: 13 }; }
-  const auto = ax.b; if (ACTV_ROT[f.id] != null) ax.b = ACTV_ROT[f.id];   // rotta scelta da tropss
+  const auto = ax.b; if (ACTV_ROT[f.id] != null) ax.b = ACTV_ROT[f.id]; if (cor){ if (cor.d.b != null) ax.b = cor.d.b; ax.c = [ax.c[0] + (cor.d.de || 0), ax.c[1] + (cor.d.dn || 0)]; }   // rotta scelta da tropss
   const lw = Math.max(10, Math.min(18, ax.L || 13)), lab = f.n.replace(/\s*"([A-Z])"\s*$/, "  $1");
   const G = new T.Group(), P = new T.Group(); G.add(P); P.position.set(ax.c[0], 0, -ax.c[1]); P.rotation.y = (90 - ax.b) * Math.PI / 180;
-  ACTV_P[f.id] = { P, c: ax.c, auto, f, lw, cab: !!cab };
+  ACTV_P[f.id] = { P, c: ax.c, auto, f, lw, cab: !!cab || !!(cor && cor.d.b != null) };
   const MC = {}, cm = c => MC[c] || (MC[c] = new T.MeshLambertMaterial({ color: c }));
   const box = (x0, x1, y0, y1, z0, z1, c) => { const m = new T.Mesh(new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), cm(c)); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); P.add(m); };
   box(-lw / 2, lw / 2, -.6, .35, -2.7, 2.7, 0x55595c);                                                     // pontone
@@ -17738,9 +17751,23 @@ function salSiteDone(z, res, O){
   SAL.site[z.id] = { group: res.group, hide: res.hide.map(p => salLL(O, p[0], p[1])),
     shapes: (res.shapes || []).map(r => ({ type: "Polygon", coordinates: [r.map(p => salLL(O, p[0], p[1]))] })) };
 }
+/* una correzione è cambiata: si rifà solo quello che tocca. `R` = righe cambiate (vecchie e nuove) */
+function zonaRifai(id){ const st = SAL.site && SAL.site[id], a = /^actv_(.+)/.exec(id); if (st){ if (st.group) SAL.scene.remove(st.group); delete SAL.site[id]; }
+  if (a){ const o = ACTV_P[a[1]]; if (o && o.pas && o.pas.m && PAS.g) PAS.g.remove(o.pas.m); delete ACTV_P[a[1]]; PAS.at = null; } SAL.built = false; SAL.gtvT = 0; if (SAL.retry) delete SAL.retry[id]; }
+function corStrato(){ if (!map || !map.getSource || CV_PAGE !== "naviga" && !CV_GTV) return; try{
+  const F = COR.L.filter(q => q.t === "ed" && !q.d.via && q.d.r).map(q => ({ type: "Feature", properties: { h: q.d.pi ? q.d.pi * 3.2 : q.d.h || 9 }, geometry: { type: "Polygon", coordinates: q.d.r } })), D = { type: "FeatureCollection", features: F };
+  if (map.getSource("cor-ed")) return map.getSource("cor-ed").setData(D); const b = salBuildingLayers()[0]; if (!F.length || !b) return; const col = map.getPaintProperty(b.id, "fill-extrusion-color");
+  map.addSource("cor-ed", { type: "geojson", data: D }); map.addLayer({ id: "cor-ed", type: "fill-extrusion", source: "cor-ed", minzoom: 14, paint: { "fill-extrusion-color": typeof col === "string" ? col : "#d9cdb8", "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": map.getPaintProperty(b.id, "fill-extrusion-opacity") ?? 1 } }, b.id); }catch(e){ console.warn("correzioni", e); } }
+function corApplica(R){ if (!map) return; const Z = new Set(), PZ = R.some(q => q.t === "ponte"); try{
+  R.forEach(q => { if (q.t === "ed") SAL_SITES.concat(SAL_DYN).forEach(z => { if (z.pronta || !z.box || !SAL.site || !SAL.site[z.id]) return; const m = .0004; if (q.lng > z.box[0] - m && q.lng < z.box[2] + m && q.lat > z.box[1] - m && q.lat < z.box[3] + m) Z.add(z.id); });
+    if (q.t === "imb") Z.add("actv_" + q.d.f);
+    if (q.t === "zona"){ Z.add(q.d.z); const z = SAL_SITES.concat(SAL_DYN).find(x => x.id === q.d.z); if (z && COR.zona(z.id)){ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.pas || s.pt || s.br === "p" || !(s.lng > z.box[0] && s.lng < z.box[2] && s.lat > z.box[1] && s.lat < z.box[3])); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; } } });
+  Z.forEach(zonaRifai); corStrato(); salHideBase(); if (SAL.T && SAL.scene){ if (PZ) ptRifai(); if (Z.size) salTryBuild(); } if (window.GTV_COR) window.GTV_COR(R); map.triggerRepaint(); }catch(e){ console.warn("correzioni", e); } }
+async function corLeggi(){ try{ const j = await api("rpc/correzioni_list", { method: "POST", ret: true, body: {} }); if (!Array.isArray(j) || window.ESP_ON) return; const old = COR.L, L = COR.da(j), a = JSON.stringify(old), b = JSON.stringify(L); if (a === b) return; COR.metti(L); store.set("ln_correzioni", L); const O = new Map(old.map(q => [q.id, JSON.stringify(q)])), N = new Map(L.map(q => [q.id, JSON.stringify(q)])); corApplica(old.filter(q => N.get(q.id) !== O.get(q.id)).concat(L.filter(q => O.get(q.id) !== N.get(q.id)))); }catch(e){} }
 function salTryBuild(){
   if (!map || !SAL.T || !map.getLayer("sal3d") || map.getZoom() < 13.8) return;
   if (!SAL.site) SAL.site = {};
+  if (!SAL.cor && map.isStyleLoaded()){ SAL.cor = true; corStrato(); salHideBase(); corLeggi(); }
   if (!SAL.dynInit){ SAL.dynInit = true; try{ salDynSync(); }catch(e){} }
   if (!ACTV_ZONES) actvSites();   // imbarcaderi ACTV in 3D
   if (!ACTV_F) return;   // prima l'elenco delle fermate: le altre zone non devono rifare le cabine
@@ -17814,7 +17841,7 @@ function salTryBuild(){
 function salHideBase(){
   const S = Object.values(SAL.site || {}).filter(x => x && x.hide), pts = [].concat(...S.map(x => x.hide)), shp = [].concat(...S.map(x => x.shapes || []), window.GTV_HIDE || []);   // GTV_HIDE: sagome dei 3D del gioco (Cantiere Selva)
   const occ = window.GTV_OCC || null;   // GTVenice: edifici tra la telecamera e il personaggio, nascosti (il gioco li ridisegna trasparenti)
-  if (!pts.length && !shp.length && !occ && !SAL.occWas) return; SAL.occWas = !!occ;
+  COR.L.forEach(q => { if (q.t === "ed") pts.push([q.lng, q.lat]); }); if (SAL.pont) pts.push(...SAL.pont.values()); if (!pts.length && !shp.length && !occ && !SAL.occWas) return; SAL.occWas = !!occ || COR.L.length > 0;
   const cond = ["all"].concat(pts.length ? [["!", ["<", ["distance", { type: "MultiPoint", coordinates: pts }], 0.5]]] : []).concat(shp.map(g => ["!", ["<", ["distance", g], 0.5]])).concat(occ ? [occ] : []);
   // i filtri vecchio stile (es. ["==", "$type", "Polygon"]) non si possono unire alle espressioni: in quel caso basta il nostro
   const legacy = f => Array.isArray(f) && (JSON.stringify(f).includes("$type") || (typeof f[1] === "string" && /^(==|!=|<|>|<=|>=|in|!in|has|!has)$/.test(f[0])) || (/^(all|any|none)$/.test(f[0]) && f.slice(1).some(legacy)));
@@ -17823,11 +17850,14 @@ function salHideBase(){
     if (!(l.id in SAL.f0)) SAL.f0[l.id] = map.getFilter(l.id) || null;
     const f0 = SAL.f0[l.id]; map.setFilter(l.id, f0 && !legacy(f0) ? ["all", f0, cond] : cond);
   }catch(e){} });
+  // la pianta piatta (senza altezza) sparisce solo per gli edifici tolti da tropss e per le piattaforme degli imbarcaderi
+  const pt = COR.L.filter(q => q.t === "ed" && q.d.via).map(q => [q.lng, q.lat]).concat(SAL.pont ? [...SAL.pont.values()] : []), c2 = pt.length ? ["!", ["<", ["distance", { type: "MultiPoint", coordinates: pt }], 0.5]] : null;
+  if (c2 || SAL.pianW) (BASE_LAYERS || []).filter(l => (l.type === "fill" || l.type === "line") && /building/i.test(l.id) && map.getLayer(l.id)).forEach(l => { try{ if (!(l.id in SAL.f0)) SAL.f0[l.id] = map.getFilter(l.id) || null; const f0 = SAL.f0[l.id]; map.setFilter(l.id, !c2 ? f0 : f0 && !legacy(f0) ? ["all", f0, c2] : c2); }catch(e){} }); SAL.pianW = !!c2;
 }
 function salLayer(){
   const T = SAL.T;
   return { id: "sal3d", type: "custom", renderingMode: "3d",
-    onAdd(m, gl){ SAL.cam = new T.Camera(); SAL.scene = new T.Scene(); SAL.site = {}; SAL.any = false; SAL.built = false; SAL.f0 = null;
+    onAdd(m, gl){ SAL.cam = new T.Camera(); SAL.scene = new T.Scene(); SAL.site = {}; SAL.any = false; SAL.built = false; SAL.f0 = null; SAL.cor = false;
       SAL.hemi = new T.HemisphereLight(0xffffff, 0x8a8070, 2.0); SAL.scene.add(SAL.hemi);
       SAL.sun = new T.DirectionalLight(0xfff4e0, 2.4); SAL.sun.position.set(-40, 80, 60); SAL.scene.add(SAL.sun);
       const s2 = new T.DirectionalLight(0xdfe8ff, 0.8); s2.position.set(50, 50, -40); SAL.scene.add(s2);
@@ -18047,7 +18077,7 @@ function ptTipo(p){ const x = Math.round((p.A[0] + p.B[0]) / 2), y = Math.round(
 let PT_TIPI = store.get("ln_ponti_tipo", []) || [], ptTipiOk = false; const PT_NOMI = ["Ringhiera di ferro", "Mattoni", "Legno"];
 async function ptTipiLoad(){ try{ const j = await api("rpc/ponti_tipo_list", { method: "POST", ret: true, body: {} }); if (Array.isArray(j)){ const v = JSON.stringify(j) !== JSON.stringify(PT_TIPI); PT_TIPI = j; store.set("ln_ponti_tipo", j); if (v) ptRifai(); } }catch(e){} }
 function ptRifai(){ PONTI.keys = null; PONTI.at = null; try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }
-function ptScelti(list){ list.forEach(p => { p.k = p.e ? 9 : ptTipo(p); p.ov = null; if (p.e) p.sm = p.e.id % 997 / 997; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { if (p.e) return; const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); }
+function ptScelti(list){ list.forEach(p => { p.k = p.e ? 9 : ptTipo(p); p.ov = null; if (p.e) p.sm = p.e.id % 997 / 997; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { if (p.e) return; const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); list.forEach(p => { if (p.cor && p.cor.d.k != null && !p.e) p.k = p.cor.d.k; }); }
 // tocco di tropss su un ponticello 3D: foglio coi tre tipi, la scelta si vede subito e si salva da sola
 function ptTap(e){
   if (!isTropss() || !map || map.getZoom() < 16 || !PONTI.g || !PONTI.g.visible || !PONTI.lista || LY.d3 === false || mapMode === "sat") return false;
@@ -18210,8 +18240,13 @@ function ptFind(c, R){
   const gr = []; PTG.L.forEach(e => { const m = [vdE(e.lng), vdN(e.lat)]; if (Math.hypot(m[0] - ce, m[1] - cn) > R + e.L / 2) return; const u = [Math.sin(e.b * Math.PI / 180), Math.cos(e.b * Math.PI / 180)]; let w = null;
     if (WET){ let a = null, b = null; for (let t = -e.L / 2; t <= e.L / 2; t += .4){ const q = WET(e.lat + u[1] * t / VD_KY, e.lng + u[0] * t / VD_KX); if (q === null) return; if (q){ if (a === null) a = t; b = t; } } if (a === null) return; w = [Math.round(a * 5) / 5, Math.round(b * 5) / 5]; }
     gr.push({ e, w, m, L: e.L, W: e.W, b: e.b, len: e.L, A: [m[0] - u[0] * e.L / 2, m[1] - u[1] * e.L / 2], B: [m[0] + u[0] * e.L / 2, m[1] + u[1] * e.L / 2] }); });
-  return ok.filter(p => !gr.some(g => { const a = g.b * Math.PI / 180, x = p.m[0] - g.m[0], y = p.m[1] - g.m[1]; return Math.abs(x * Math.sin(a) + y * Math.cos(a)) < g.L / 2 + 2 && Math.abs(x * Math.cos(a) - y * Math.sin(a)) < g.W / 2 + 2.6; })).concat(gr);
+  return corPonti(ok.filter(p => !gr.some(g => { const a = g.b * Math.PI / 180, x = p.m[0] - g.m[0], y = p.m[1] - g.m[1]; return Math.abs(x * Math.sin(a) + y * Math.cos(a)) < g.L / 2 + 2 && Math.abs(x * Math.cos(a) - y * Math.sin(a)) < g.W / 2 + 2.6; })).concat(gr));
 }
+/* correzioni di tropss ai ponti (`COR`, tipo "ponte"): il punto salvato vale per il ponte la cui linea passa più vicina (entro 3 m), come per il tipo */
+function corPonti(L){ const R = COR.L.filter(q => q.t === "ponte"); if (!R.length) return L; const via = new Set();
+  R.forEach(q => { const x = vdE(q.lng), y = vdN(q.lat); let b = null, bd = 3; L.forEach(p => { const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], t = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * t - x, p.A[1] + dy * t - y); if (d < bd){ bd = d; b = p; } }); if (!b) return; if (q.d.via) return via.add(b);
+    b.cor = q; if (b.e) return; const d = q.d; b.m0 = b.m; b.m = [b.m[0] + (d.de || 0), b.m[1] + (d.dn || 0)]; b.b = (b.b + (d.db || 0) + 360) % 360; b.L = Math.max(3, b.L + (d.dl || 0)); b.cw = d.W || null; b.hk = d.hk || 1; });
+  return L.filter(p => !via.has(p)); }
 function pontiTick(){
   if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
   if (!gtv && map.getZoom() < 15.5){ if (PONTI.g) PONTI.g.visible = false; return; }
@@ -18232,14 +18267,14 @@ function pontiJob(){
   const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
   const AT = { brick: [["position", 3], ["normal", 3], ["uv", 2]], stone: [["position", 3], ["normal", 3], ["color", 3]], rail: [["position", 3], ["normal", 3], ["uv", 2]] }; AT.muro = AT.legno = AT.pietra = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
   try{ if (!J.k){ J.k = 1; ptScelti(list); }
-   for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || ""].join(); use.add(k); if (C.has(k)) continue;
+   for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || "", p.cw || "", p.hk || ""].join(); use.add(k); if (C.has(k)) continue;
     if (gtv && performance.now() - t0 > 5){ setTimeout(pontiJob, 30); return; }
-    const parts = p.e ? PTG.costruisci(T, p.e, p.w, lite, p.sm) : p.k === 1 ? ptMattoni(T, L, PT_W, lite, p.sm) : p.k === 2 ? ptLegno(T, L, PT_W, lite, p.sm) : ptGeos(T, L, PT_W, lite); Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, 1, 1)); const r = {};
+    const parts = p.e ? PTG.costruisci(T, p.e, p.w, lite, p.sm) : p.k === 1 ? ptMattoni(T, L, p.cw || PT_W, lite, p.sm) : p.k === 2 ? ptLegno(T, L, p.cw || PT_W, lite, p.sm) : ptGeos(T, L, p.cw || PT_W, lite); Q.setFromAxisAngle(up, (90 - p.b) * Math.PI / 180); Mx.compose(new T.Vector3(p.m[0], 0, -p.m[1]), Q, new T.Vector3(1, p.hk || 1, 1)); const r = {};
     ORD.forEach(q => { if (!parts[q] || !parts[q].length) return; const L1 = parts[q].map(g => g.index ? g.toNonIndexed() : g); r[q] = ptMerge(T, L1, AT[q]); r[q].applyMatrix4(Mx); }); C.set(k, r); }
-  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || ""].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
+  list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || "", p.cw || "", p.hk || ""].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
     // lastre per camminarci sopra nel gioco (stessa curva del piano)
     if (p.e){ if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200 + p.L / 2){ const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)]; for (const [x, z, hl, hw, bot, top, hard] of PTG.lastre(p.e, p.w)) slabs.push(Object.assign({ lat: SAL_O.lat + (p.m[1] + u[1] * x - u[0] * z) / VD_KY, lng: SAL_O.lng + (p.m[0] + u[0] * x + u[1] * z) / VD_KX, out: p.b, hl, hw, bot, top }, hard ? { hard: 1, pt: 1 } : hw > .2 ? { br: "p" } : { pt: 1 })); } return; }
-    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const S = ptForma(L, p.k), u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / (p.k ? .5 : .6)), dx = L / n;
+    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const PT_W = p.cw || 3, S0 = ptForma(L, p.k), S = p.hk && p.hk !== 1 ? Object.assign({}, S0, { top: x => S0.top(x) * p.hk }) : S0, u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / (p.k ? .5 : .6)), dx = L / n;
       for (let i = 0; i < n; i++){ const x = -L / 2 + (i + .5) * dx, e = p.m[0] + u[0] * x, nn = p.m[1] + u[1] * x;
         slabs.push({ lat: SAL_O.lat + nn / VD_KY, lng: SAL_O.lng + e / VD_KX, out: p.b, hl: dx / 2 + .03, hw: PT_W / 2 - (p.k === 2 ? 0 : .35), bot: S.top(x) - .6, top: S.top(x), br: "p" }); }
       // parapetti e ringhiere dei due tipi nuovi: non ci si passa attraverso sopra l'acqua (sulla riva sì, così si sale sempre anche se una casa è attaccata al capo); il basamento del cavalletto ferma le barche
@@ -21116,3 +21151,5 @@ function ofcSavedPaint(){
   el.innerHTML = L.length ? `<h4 class="offH">Il mio impianto</h4><div class="offList">${L.map((x, i) => `<div><i>${(OFC_DEV[x.dev] || {}).e || "⚙️"}</i><span><b>${esc(x.n)}</b><small>${x.V} V · ${ofcN(x.I)} A · ${ofcN(x.len)} m</small></span><em>${ofcN(x.mm, 1)} mm²<br><small>fus. ${String(x.fuse).replace(".", ",")} A</small></em><button data-offx="${i}" aria-label="Togli">✕</button></div>`).join("")}</div>` : "";
   el.querySelectorAll("[data-offx]").forEach(x => x.onclick = () => { const L2 = store.get("ln_officina") || []; L2.splice(+x.dataset.offx, 1); store.set("ln_officina", L2); ofcSavedPaint(); });
 }
+/* «Correggi mappa» in Naviga, solo per tropss (esplora.js; nel gioco lo avvia gtvenice.js): linguetta sul bordo sinistro */
+if (!CV_GTV && CV_PAGE === "naviga") setTimeout(function esp(){ if (!isTropss() || !map) return void setTimeout(esp, 5000); import("./esplora.js?v=1").then(m => m.espInit({ map, rpc, avviso: t => toast(t), cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.body, entra(){ try{ setFollow(false); closeSheet(); }catch(e){} }, esci(){} })).catch(() => {}); }, 4000);
