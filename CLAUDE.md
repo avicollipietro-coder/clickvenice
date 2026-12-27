@@ -892,3 +892,9 @@
 - Il Ministero dà il cantiere di San Pietro (id 55458) vicino a Rialto: spostato in `map_edit`; `fuelSP` lo mette una volta sola sul segnaposto di tropss. I segnaposto stanno solo sul telefono.
 - Funzione `carburanti` pubblicata anche sul server della beta (27/12/2026).
 - Radar bricole (`ibBric`, `IB_RAD` 100): solo quelle davanti (mezzo giro) entro 100 m, disegno a semicerchio; da fermi la direzione è bussola o ultima rotta, se manca cerchio intero col nord in alto. L'avviso (120°) può arrivare anche da oltre 100 m se si va forte.
+
+## Polizia «incollata» allo schermo (9.72, segnalazione di Pietro del 27/12/2026)
+- Le posizioni nel gioco sono relative al personaggio: un oggetto visibile che nessuno aggiorna più lo segue ovunque. L'agente che risaliva in barca (`polRisale`) veniva nascosto e poi riacceso più sotto nello stesso giro di `npcTick`. Chi toglie una persona dentro quel giro deve uscire subito (`continue`).
+- `ricTick`: ogni pattuglia di `RIC.pool` che non è in `RIC.cops` si nasconde da sola.
+- Prova: `t180` (l'agente scende, risale, ci si sposta di 30 m: non deve più vedersi).
+- `roundRect` manca su iPadOS 15: app.js lo aggiunge (senza, `fuelImg` si fermava e i benzinai non comparivano).

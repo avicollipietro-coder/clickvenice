@@ -4726,14 +4726,14 @@ function npcTick(dt, now){
   const k = gmM(S.lat), VW = (NPC.src.A.Walk_Loop ? NPC.src.A.Walk_Loop.s * MAN_K / NPC.src.A.Walk_Loop.d : 1.2);
   if (PER.on) persTick(dt, now, k);
   for (const n of NPC.peds){ if (n.p) continue;
-    if (n.agente && !n.placed) continue; if (Q.l && !n.agente && (n.kind === "cop" ? n.i >= Math.ceil(Q.ped / 3) : n.i >= Q.ped - Math.ceil(Q.ped / 3))){ if (n.placed){ n.placed = false; n.root.visible = false; } continue; }
+    if (n.agente && !n.placed){ n.root.visible = false; continue; } if (Q.l && !n.agente && (n.kind === "cop" ? n.i >= Math.ceil(Q.ped / 3) : n.i >= Q.ped - Math.ceil(Q.ped / 3))){ if (n.placed){ n.placed = false; n.root.visible = false; } continue; }
     if (!n.placed){ if (now - (n.tryT || 0) > 1500){ n.tryT = now; npcSpawnPed(n); } continue; }
     let e = (n.lng - S.lng) * k.x, nn = (n.lat - S.lat) * k.y, d = Math.hypot(e, nn);
     if (d > 200 || (!n.alive && n.t > 40)){ n.placed = false; n.root.visible = false; continue; }
     n.t += dt; const want = {};
     if (!n.alive){ want.death = 1; }
     else if (n.st === "hit"){ want.hit = 1; if (n.t > .45){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
-    else if (n.pat) polAgente(n, want, d, dt, now);
+    else if (n.pat){ polAgente(n, want, d, dt, now); if (!n.placed){ n.root.visible = false; continue; } }   // risalito in barca: prima più sotto tornava visibile e restava fermo sullo schermo
     else if (n.fuoco) copFuoco(n, want, d, dt, now);
     else if (n.st === "aim"){ want.aim = 1; n.hdg = (Math.atan2(-e, -nn) * 180 / Math.PI + 360) % 360; if (n.t > 10){ n.st = "walk"; n.t = 0; } }
     else {
@@ -5683,6 +5683,7 @@ function ricTick(dt, now){ const E = $("#limP"), W = $("#ricP"), B = S.boat, no 
     const v = B ? Math.abs(B.v) * 3.6 : 0, L = RIC.lim == null ? null : Math.max(5, Math.round(RIC.lim / 5) * 5), over = L != null && v > L + regV("pol_toll");
     RIC.su = over && now > (RIC.pace || 0) ? RIC.su + q : 0; if (!RIC.on && RIC.su > .8) ricStart();
     if (L !== RIC.vL){ RIC.vL = L; E.style.display = L == null ? "none" : "grid"; if (L != null) E.textContent = L; } E.classList.toggle("su", over); W.style.display = RIC.on ? "flex" : "none"; W.classList.toggle("perso", RIC.perso > .5); }
+  for (const C of RIC.pool) if (C.g.visible && !(C.placed && RIC.cops.includes(C))) C.placed = C.g.visible = false;   // una pattuglia che nessuno muove più non deve restare sullo schermo
   if (!RIC.cops.length) return;
   if (!RIC.on && now - RIC.via > 9000) for (const C of RIC.cops) if (!C.dead && !C.sink) C.g.visible = C.placed = false;
   if (RIC.cops.some(C => !C.placed)){ RIC.cops = RIC.cops.filter(C => C.placed); }
