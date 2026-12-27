@@ -911,3 +911,10 @@
 - Cielo = scena a parte disegnata PRIMA del gioco (solo sopra l'orizzonte); foschia = sei cilindri trasparenti disegnati DOPO: velano anche ciò che disegna la mappa, senza toccare i materiali (la nebbia di three.js qui non funziona: la telecamera sta tutta nella matrice di proiezione).
 - Notte: finestre accese ~1 su 3 sempre le stesse (attributo `acc` dei muri; il vetro si riconosce dal colore scuro e bluastro dell'atlante) e lanterne a braccio sui muri delle calli (`LN` in `caseGen`, vetro = colore oltre 1,5 nei vertici). La loro luce sta in una tela dall'alto letta da muri, pavimento e acqua. Palazzi rifatti in 3D da app.js, persone e barche NON ricevono la luce delle lanterne; Piazza San Marco non ha lampioni.
 - Prove: `?alt=<gradi del sole>` (con `&notte=0|1`), `?cielo=0`; `lavoro/ci.py`. Peso nel simulatore: ~10-15% di fotogrammi in meno; mai misurato su telefoni veri.
+
+## Materiali: vernici, metalli, vetri, pietra umida (9.95; `RIFL`, `riflU`, `lucidoMat`, `lucOn`, `LUC.L` in gtvenice.js; richiesta di Pietro del 28/12/2026, terzo passo della grafica)
+- `RIFL` = cosa si vede riflesso in una direzione (cielo dell'ora, profilo di case inventato, acqua): NON è la scena vera, nessun disegno in più. `LUC.cam` si calcola una volta per fotogramma nel livello `gtv-man`.
+- Barche: `boatModel` legge lucido e metallo dai materiali veri di app.js (`roughness`, `clearcoat`, `metalness`) e `bake` li scrive nei vertici (`glo`); vetri trasparenti, gondole vicine, moto d'acqua e macchine usano `lucidoMat` con un valore solo. Sulle vernici il riflesso è meno del vero e prende la tinta del colore: altrimenti il mogano diventava viola.
+- Finestre delle case: il vetro (riconosciuto dal colore dell'atlante) riflette il cielo; quelle accese la sera no. Pavimento: chiazze umide, poche di giorno, di più la sera, con la luce delle lanterne.
+- Senza riflessi: copie lontane, imbarcaderi e palazzi rifatti da app.js, vetrine dei negozi, persone.
+- Impostazioni gioco → «Riflessi su barche e vetri» (`IMP.lucidi`), `?lucidi=0`; spento da solo al livello Android 3. Un materiale nuovo con `lucidoMat` finisce in `LUC.L`, così l'interruttore lo ricompila.

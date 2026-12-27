@@ -16,7 +16,7 @@ import { negozio } from "./negozio.js?v=11";
 import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
-import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=6";
+import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=7";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -696,7 +696,7 @@ const layer = {
     const mm = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
     const mc = maplibregl.MercatorCoordinate.fromLngLat([S.lng, S.lat], 0), k = mc.meterInMercatorCoordinateUnits();   // origine = il personaggio
     const l = new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new THREE.Vector3(k, -k, k)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
-    cam.projectionMatrix = new THREE.Matrix4().fromArray(mm).multiply(l); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+    cam.projectionMatrix = new THREE.Matrix4().fromArray(mm).multiply(l); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); { const v = LUC.v.set(0, 0, 1, 0).applyMatrix4(cam.projectionMatrixInverse); LUC.cam.value.set(v.x / v.w, v.y / v.w, v.z / v.w); }
     const t0 = performance.now(); if (window.GTV_MAT){ scene.matrixWorldAutoUpdate = false; window.GTV_MAT(scene, false); } renderer.resetState();
     const ciel = CIEL.on && CIEL.sky.children.length && !CHI.in && !TAB.in && !(CAS.in && CAS.in.gen) && !SKY.on; if (ciel){ CIEL.U.uIv.value.copy(cam.projectionMatrixInverse); renderer.render(CIEL.sky, CIEL.cam); }
     if (CHI.in && CHI.g){ renderer.clearDepth(); const h = [CASE.walls, CASE.roofs, CASE.dets].filter(o => o && o.visible); for (const o of h) o.visible = false; renderer.render(scene, cam); for (const o of h) o.visible = true; }   // in chiesa: le case attaccate ai muri non spuntano nelle cappelle
@@ -1087,7 +1087,7 @@ function carMake(o){ const G = new THREE.Group(), inner = new THREE.Group(), wh 
     m.traverse(o => { if (o.isMesh){ o.castShadow = false; if (o.material && o.material.isMeshStandardMaterial){ o.material = o.material.clone(); o.material.metalness = .35; o.material.roughness = .35; } } });
     ["front-left", "front-right", "back-left", "back-right"].forEach(n => { const w = m.getObjectByName("wheel-" + n); if (w){ w.rotation.order = "YXZ"; wh[n] = w; } });
     C = { name: "Supercar", L: 2.66 * CAR_K, Bw: 1.2 * CAR_K, wb: 1.52 * CAR_K, wr: .3 * CAR_K, acc0: 10, vmax: 330 / 3.6, dv: { snd: CAR_SND, hp: 620 } }; }
-  else { const D = GAR.TIPI[o.t], geo = CARS.geo = CARS.geo || {}, V = GAR.VERN[o.t], kg = V ? o.t + "_" + (o.c || 0) : o.t, g = geo[kg] = geo[kg] || { c: GAR.macchina(THREE, o.t, false, V ? (V[o.c] || V[0])[0] : undefined), r: GAR.ruota(THREE, o.t) }, m = new THREE.Mesh(g.c, V ? (CARS.mv = CARS.mv || new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x4a4a4a, shininess: 60 })) : new THREE.MeshLambertMaterial({ vertexColors: true, color: GAR.COL[o.c] ?? 0xffffff })); CARS.mr = CARS.mr || new THREE.MeshLambertMaterial({ vertexColors: true });
+  else { const D = GAR.TIPI[o.t], geo = CARS.geo = CARS.geo || {}, V = GAR.VERN[o.t], kg = V ? o.t + "_" + (o.c || 0) : o.t, g = geo[kg] = geo[kg] || { c: GAR.macchina(THREE, o.t, false, V ? (V[o.c] || V[0])[0] : undefined), r: GAR.ruota(THREE, o.t) }, m = new THREE.Mesh(g.c, V ? (CARS.mv = CARS.mv || lucidoMat(new THREE.MeshLambertMaterial({ vertexColors: true }), .5)) : lucidoMat(new THREE.MeshLambertMaterial({ vertexColors: true, color: GAR.COL[o.c] ?? 0xffffff }), .4)); CARS.mr = CARS.mr || new THREE.MeshLambertMaterial({ vertexColors: true });
     inner.add(m); inner.scale.setScalar(AUTO_K); [["front-left", D.a, -1], ["front-right", D.a, 1], ["back-left", -D.a, -1], ["back-right", -D.a, 1]].forEach(([n, x, s]) => { const w = new THREE.Mesh(g.r, CARS.mr); w.rotation.order = "YXZ"; w.position.set(x, D.g / 2, s * (D.W / 2 - (D.sc ? .13 : .07))); inner.add(w); wh[n] = w; });
     C = { name: D.n, L: D.L * AUTO_K, Bw: D.W * AUTO_K, wb: 2 * D.a * AUTO_K, wr: D.g / 2 * AUTO_K, acc0: D.acc || 2.2 + D.cv / 32, vmax: D.v / 3.6, dv: { snd: D.snd || { t: 4, cyl: 4, idle: 850, max: 5800, rough: .1, dark: .5 }, hp: D.cv } }; }
   Object.assign(C, { car: true, t: o.t, c: o.c || 0, id: o.id || null, lat: o.lat, lng: o.lng, h: o.h, z: o.z || 0, v: 0, thr: 0, steer: 0, vent: 0, g: G, inner, wh }); CARS.list.push(C); return C; }
@@ -5310,13 +5310,15 @@ function* caseGen(){
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; };
   // muri: l'intonaco (maschera CASE.mtex) prende il colore della casa dai vertici, il resto del disegno resta com'è
   if (!CASE.wmat){ const m = new THREE.MeshLambertMaterial({ map: CASE.tex, vertexColors: true });
-    m.onBeforeCompile = sh => { sh.uniforms.plMask = { value: CASE.mtex }; Object.assign(sh.uniforms, CIEL.L);
+    m.onBeforeCompile = sh => { sh.uniforms.plMask = { value: CASE.mtex }; riflU(sh); const lucidi = lucOn();
       sh.vertexShader = "attribute float acc;\nvarying float vAcc; varying vec3 vPw, vNw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvAcc = acc; vPw = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = objectNormal;");
-      sh.fragmentShader = LUM_GLSL + "varying float vAcc; varying vec3 vPw, vNw;\nuniform sampler2D plMask;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `if (uNo > .01){ vec3 tx = texture2D(map, vMapUv).rgb; float vt = smoothstep(1.02, 1.3, tx.b / max(tx.r, .002)) * (1. - smoothstep(.10, .22, tx.g));   // il vetro è l'unica parte scura e bluastra del disegno
+      sh.fragmentShader = RIFL + LUM_GLSL.replace("uniform float uNo;", "").replace("uniform vec3 uLq; uniform float uNo;", "uniform vec3 uLq;") + "varying float vAcc; varying vec3 vPw, vNw;\nuniform sampler2D plMask;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `{ vec3 tx = texture2D(map, vMapUv).rgb; float vt = smoothstep(1.02, 1.3, tx.b / max(tx.r, .002)) * (1. - smoothstep(.10, .22, tx.g));
+          ${lucidi ? `if (vt > .02){ vec3 V = normalize(vPw - uLc), n = normalize(vNw), R = reflect(V, normalize(n + vec3(sin(vPw.y * 1.9 + vPw.x) * .012, sin(vPw.x * 2.3 + vPw.z * 2.1) * .014, 0.))); float f = .16 + .84 * pow(1. - max(0., dot(-V, n)), 4.); outgoingLight = mix(outgoingLight, rifl(R), vt * f * .85 * (1. - uNo * step(.01, vAcc))) + uSo * solR(R, 500.) * vt * 6.; }   // il vetro riflette cielo e case di fronte` : ""}
+          if (uNo > .01){   // il vetro è l'unica parte scura e bluastra del disegno
           outgoingLight += uNo * vt * (vAcc > 0. ? mix(vec3(1., .52, .17), vec3(1., .72, .42), fract(vAcc * 7.)) * vAcc * .95 : vec3(.004, .008, .016));
-          float dy = (vPw.y - 2.5) / 2.3; outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPw.xz + vNw.xz * .7) * exp(-dy * dy) * 1.35; }
+          float dy = (vPw.y - 2.5) / 2.3; outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPw.xz + vNw.xz * .7) * exp(-dy * dy) * 1.35; } }
         #include <opaque_fragment>`).replace("#include <color_fragment>", "#ifdef USE_COLOR\n  diffuseColor.rgb *= mix(vec3(1.0), vColor, texture2D(plMask, vMapUv).r);\n#endif"); };
-    m.customProgramCacheKey = () => "casePlaster2"; CASE.wmat = m; }
+    m.customProgramCacheKey = () => "casePlaster3" + lucOn(); CASE.wmat = m; LUC.L.push(m); }
   CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
   if (!CASE.dmat){ const m = CASE.dmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => "caseDet2";   // colore oltre 1,5 = vetro di una lanterna
     m.onBeforeCompile = sh => { sh.uniforms.uNo = CIEL.L.uNo; sh.fragmentShader = "uniform float uNo;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "if (vColor.r > 1.5) outgoingLight = mix(vec3(.55, .55, .5), vec3(1.6, 1.15, .62), uNo);\n#include <opaque_fragment>"); }; }
@@ -5775,8 +5777,8 @@ function gondUomo(){ if (GONV.vic || GONV.no) return GONV.vic; if (!PS.ok){ GONV
     const W = new THREE.Group(); W.add(new THREE.Mesh(g, GONV.mat)); GONV.lon = lodGeo(W, .16); GONV.vic = g; }catch(e){ console.warn("gondoliere", e); GONV.no = true; } return GONV.vic; }
 function gondModel(men, tipo){
   if (typeof GON === "undefined" || !GON.N) return gondModelVecchia(men);
-  const out = new THREE.Group(), M = (n, g, m) => { const o = new THREE.Mesh(g, m); o.name = n; return o; }; tipo = tipo || "rosso"; gondForma(THREE, tipo);
-  const lon = M("lontana", gondForma(THREE, tipo, true), GON.mat); lon.visible = false; out.add(M("vicina", gondForma(THREE, tipo), GON.mat), lon);
+  const out = new THREE.Group(), M = (n, g, m) => { const o = new THREE.Mesh(g, m); o.name = n; return o; }; tipo = tipo || "rosso"; gondForma(THREE, tipo); const lac = GONV.lac || (GONV.lac = lucidoMat(GON.mat.clone(), .5));   // prima gondForma: crea lei il materiale
+  const lon = M("lontana", gondForma(THREE, tipo, true), GON.mat); lon.visible = false; out.add(M("vicina", gondForma(THREE, tipo), lac), lon);
   const R = M("remo", GON.N.remo, GON.mat); R.position.copy(GON.N.punto_forcola); remoPosa(R, 0, 0); R.visible = !!men; out.add(R);
   if (men){ const g = gondUomo(); let pil; if (g){ pil = new THREE.Group(); pil.add(M("uomo", g, GONV.mat)); pil.position.copy(GONV.pos); pil.userData.box = new THREE.Box3().setFromObject(pil); }
     else { const o = gondModelVecchia(1); pil = o && o.getObjectByName("pilot"); if (pil){ pil.position.y = .24; pil.userData.box.translate(new THREE.Vector3(0, .24, 0)); } }
@@ -7819,7 +7821,7 @@ function boatModel(b){
     if (typeof MB !== "undefined") MB.selva = gen;
     const m = mbModel(THREE, Object.assign({ id: "gtv" + Math.random(), bb: 1 }, bb)); if (gen) selvaCowl(m);
     // sulla mappa niente riflessi né vernice lucida (venivano neri), come in Naviga
-    m.traverse(o => { const mt = o.material; if (!mt || o.isSprite) return; (Array.isArray(mt) ? mt : [mt]).forEach(x => { x.envMap = null; if ("clearcoat" in x) x.clearcoat = 0;
+    m.traverse(o => { const mt = o.material; if (!mt || o.isSprite) return; (Array.isArray(mt) ? mt : [mt]).forEach(x => { x.envMap = null; if (x.userData.glo === undefined) x.userData.glo = [Math.max((x.clearcoat || 0) * .75, Math.pow(1 - Math.min(1, x.roughness ?? 1), 1.5)) * (x.map ? .6 : 1), x.metalness || 0]; if ("clearcoat" in x) x.clearcoat = 0;
       if (x.metalness > .5){ x.metalness = .5; x.roughness = Math.max(x.roughness, .3); } x.needsUpdate = true; }); });
     const box = new THREE.Box3().setFromObject(m), helm = m.userData.helm || null;
     // il fuoribordo si stacca e si fonde a parte, appeso al suo perno sullo specchio di poppa: così si inclina col trim e gira con lo sterzo
@@ -7842,25 +7844,35 @@ function boatModel(b){
 }
 // vernice lucida (`userData.lucido` 0-1 sui materiali di app.js, per ora il motore Yamaha): riflesso di cielo, case, acqua e sole calcolato nello shader, col colore dell'ora (`SC.U`);
 // la posizione della telecamera si ricava dalla matrice della mappa, una volta per fotogramma
-const LUC = { cam: { value: new THREE.Vector3(0, 3, 5) }, col: { value: new THREE.Vector3(.96, .985, 1) }, I: new THREE.Matrix4(), v: new THREE.Vector4() };
-function lucidoMat(m, k){
-  m.onBeforeRender = (R, s, c) => { const v = LUC.v.set(0, 0, 1, 0).applyMatrix4(LUC.I.copy(c.projectionMatrix).invert()); LUC.cam.value.set(v.x / v.w, v.y / v.w, v.z / v.w); };
-  m.customProgramCacheKey = () => "lucido";
-  m.onBeforeCompile = h => { Object.assign(h.uniforms, { uLc: LUC.cam, uLk: { value: k }, uCol: LUC.col, uSole: SC.U.uSole });
-    h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp, vLn;").replace("#include <project_vertex>", "#include <project_vertex>\nvLp = (modelMatrix * vec4(transformed, 1.)).xyz; vLn = mat3(modelMatrix) * objectNormal;");
-    h.fragmentShader = h.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp, vLn; uniform vec3 uLc, uCol; uniform vec4 uSole; uniform float uLk;").replace("#include <opaque_fragment>", `#include <opaque_fragment>
-      { vec3 V = normalize(vLp - uLc), N = normalize(vLn); if (dot(V, N) > 0.) N = -N; vec3 R = reflect(V, N); float a = atan(R.z, R.x), f = .05 + .95 * pow(1. - max(0., dot(-V, N)), 5.);
-        float ca = .16 + .05 * sin(a * 7.) + .035 * sin(a * 17. + 1.3);   // profilo delle case all'orizzonte
-        vec3 cielo = mix(vec3(.92, .95, .98), vec3(.34, .50, .74), smoothstep(.05, .85, R.y)), casa = vec3(.34, .25, .19) * (.8 + .3 * sin(a * 23.)), acqua = mix(vec3(.13, .18, .19), vec3(.03, .05, .06), smoothstep(0., -.6, R.y));
-        vec3 E = mix(acqua, mix(casa, cielo, smoothstep(ca - .03, ca + .03, R.y)), smoothstep(-.02, .02, R.y));
-        gl_FragColor.rgb += (E * (f + .02) + vec3(1., .95, .86) * uSole.w * 5. * pow(max(0., dot(R, uSole.xyz)), 260.)) * uCol * uLk; }`); };
+const LUC = { cam: { value: new THREE.Vector3(0, 3, 5) }, col: { value: new THREE.Vector3(.96, .985, 1) }, I: new THREE.Matrix4(), v: new THREE.Vector4(), L: [] };
+/* Materiali (richiesta di Pietro, terzo passo della grafica): `RIFL` = cosa si vede riflesso in una direzione: cielo e orizzonte dell'ora (`CIEL`), profilo delle case, di notte qualche finestra,
+   acqua sotto. Lo usano vernici e metalli (`lucidoMat`), vetri delle case e pietra umida (caseGen, waterBuild). `LUC.cam` = telecamera in metri dal personaggio, calcolata una volta per
+   fotogramma prima di disegnare. Con `glo` (attributo nei vertici: x = lucido, y = metallo, da `bake`) ogni pezzo della barca riflette secondo il suo materiale vero.
+   Impostazioni gioco → «Riflessi su barche e vetri»; spento da solo sul livello più basso degli Android; `?lucidi=0` per le prove. */
+const lucOn = () => MPV.lucidi !== false && !/[?&]lucidi=0/.test(location.search) && Q.l < 3;
+const RIFL = `uniform vec3 uLc, uHo, uZe, uSo, uSd; uniform float uLu, uNo; float rfF = 1.;
+  vec3 rifl(vec3 R){ float a = atan(R.z, R.x), ca = .15 + .05 * sin(a * 7.) + .035 * sin(a * 17. + 1.3);
+    vec3 cielo = mix(uHo, uZe, pow(smoothstep(0., .62, R.y), .62)), casa = vec3(.34, .23, .16) * (.8 + .3 * sin(a * 23.)) * (.1 + .9 * uLu) + vec3(.55, .3, .11) * uNo * rfF * step(.86, fract(sin(floor(a * 26.) * 12.9 + floor(R.y * 38.) * 78.2) * 437.5)) * step(.02, R.y);
+    vec3 acqua = mix(uHo * vec3(.35, .5, .45), vec3(.03, .11, .09) * uLu, smoothstep(0., -.6, R.y));
+    return mix(acqua, mix(casa, cielo, smoothstep(ca - .03, ca + .03, R.y)), smoothstep(-.02, .02, R.y)); }
+  float solR(vec3 R, float e){ return pow(max(0., dot(R, uSd)), e) * mix(1., .25, uNo); }\n`;
+const riflU = h => Object.assign(h.uniforms, { uLc: LUC.cam, uHo: CIEL.U.uHo, uZe: CIEL.U.uZe, uSo: CIEL.U.uSo, uSd: { value: CIEL.sd } }, CIEL.L);
+function lucidoMat(m, k, glo){
+  m.customProgramCacheKey = () => (glo ? "lucidoG" : "lucido") + lucOn(); LUC.L.push(m);
+  m.onBeforeCompile = h => { if (!lucOn()) return; riflU(h); h.uniforms.uLk = { value: k };
+    h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp, vLn;" + (glo ? " attribute vec2 glo; varying vec2 vGl;" : "")).replace("#include <project_vertex>", "#include <project_vertex>\nvLp = (modelMatrix * vec4(transformed, 1.)).xyz; vLn = mat3(modelMatrix) * objectNormal;" + (glo ? " vGl = glo;" : ""));
+    h.fragmentShader = h.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec3 vLp, vLn; uniform float uLk;" + (glo ? " varying vec2 vGl;" : "") + RIFL).replace("#include <opaque_fragment>", `
+      { vec2 g = ${glo ? "vGl" : "vec2(uLk * 1.6, 0.)"}; if (g.x + g.y > .03){ vec3 V = normalize(vLp - uLc), N = normalize(vLn); if (dot(V, N) > 0.) N = -N; vec3 R = reflect(V, N); float c = max(0., dot(-V, N)), f = pow(1. - c, 5.);
+        vec3 E = rifl(R); { float mx = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)); E *= mix(vec3(1.), diffuseColor.rgb / max(mx, .001), .8 * (1. - g.y) * smoothstep(.02, .08, mx)); } vec3 F0 = mix(vec3(.05), diffuseColor.rgb * .9 + .05, g.y), F = (F0 + (1. - F0) * min(f, .5) * mix(.42, 1., g.y)) * g.x;   // sulle vernici meno del vero: il mogano perdeva il colore
+        outgoingLight = outgoingLight * (1. - g.y * .75 * g.x) * (1. - .3 * f * g.x) + E * F + uSo * solR(R, mix(40., 420., g.x)) * g.x * mix(1.4, 3., g.x) * mix(vec3(1.), diffuseColor.rgb, g.y); } }
+      #include <opaque_fragment>`); };
   return m; }
 // una barca ferma è fatta di centinaia di pezzi: si fondono in un pezzo per materiale (da centinaia di disegni a pochi per fotogramma)
 function bake(root){
   // tutti i pezzi a tinta unita diventano una sola geometria con il colore nei vertici e un solo materiale leggero (Lambert);
   // i pezzi con immagine o trasparenti si fondono per immagine/opacità
   root.updateMatrixWorld(true);
-  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), keep = [], cc = new THREE.Color();
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), keep = [], cc = new THREE.Color(); let lucidi = false;
   root.traverse(o => {
     if (o.isSprite || o.isPoints || o.isLine){ keep.push(o); return; }
     if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.visible) return;
@@ -7875,13 +7887,14 @@ function bake(root){
     if (key.startsWith("vc") || lu){ if (tex) cc.set(0x0b0c0f); else cc.copy(mt.color || cc.set(0xffffff)); if (mt.emissive && mt.emissiveIntensity) cc.add(mt.emissive.clone().multiplyScalar(Math.min(1, mt.emissiveIntensity) * .6));
       const n = geo.attributes.position.count, a = new Float32Array(n * 3); for (let k = 0; k < n; k++){ a[k * 3] = cc.r; a[k * 3 + 1] = cc.g; a[k * 3 + 2] = cc.b; }
       geo.setAttribute("color", new THREE.BufferAttribute(a, 3)); }
+    if (key === "vc"){ const q = mt.userData.glo || [0, 0], n = geo.attributes.position.count, a = new Float32Array(n * 2); for (let k = 0; k < n; k++){ a[k * 2] = q[0]; a[k * 2 + 1] = q[1]; } geo.setAttribute("glo", new THREE.BufferAttribute(a, 2)); if (q[0] + q[1] > .06) lucidi = true; }   // lucido e metallo di ogni pezzo
     if (!groups.has(key)) groups.set(key, { mt, tex, tr, lu, geos: [] }); groups.get(key).geos.push(geo);
   });
   const G = new THREE.Group();
   groups.forEach(({ mt, tex, tr, lu, geos }, key) => {
     const mat = key.startsWith("vc") ? new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })
       : new THREE.MeshLambertMaterial({ map: tex, color: mt.color ? mt.color.clone() : 0xffffff, transparent: tr, opacity: tr ? mt.opacity : 1, side: THREE.DoubleSide, depthWrite: !tr });
-    if (lu) lucidoMat(mat, lu);
+    if (lu) lucidoMat(mat, lu); else if (key === "vc" && lucidi) lucidoMat(mat, 1, true); else if (tr && !tex) lucidoMat(mat, .55); else if (tex && !tr && mt.userData && mt.userData.glo && mt.userData.glo[0] > .15) lucidoMat(mat, mt.userData.glo[0] * .6);
     const merged = mergeGeometries(geos, false);
     if (merged) G.add(new THREE.Mesh(merged, mat)); else geos.forEach(x => G.add(new THREE.Mesh(x, mat)));
   });
@@ -8043,14 +8056,13 @@ function acqCase(){ const N = ACQ.N, H = ACQ.H, B = BLD, C = ACQ.cv || (ACQ.cv =
     for (const c of C){ c.beginPath(); for (const R of q.R) R.forEach((p, i) => { const X = (p[0] + ox + H) * s, Y = (H - p[1] - oy) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.fillStyle = c.strokeStyle = c === a ? q.rgb || "#d3c6ae" : `rgb(${v},${v},${v})`; if (c === a) c.stroke(); c.fill("evenodd"); } }
   const A = a.getImageData(0, 0, N, N).data, h = b.getImageData(0, 0, N, N).data, D = new Uint8Array(A.length); for (let i = 0; i < D.length; i += 4){ D[i] = A[i]; D[i + 1] = A[i + 1]; D[i + 2] = A[i + 2]; D[i + 3] = h[i]; }
   let T = ACQ.U.uCa.value; if (T && T.image.data.length === D.length) T.image.data.set(D); else { T = new THREE.DataTexture(D, N, N); T.magFilter = THREE.LinearFilter; T.minFilter = THREE.LinearMipmapLinearFilter; T.generateMipmaps = true; ACQ.U.uCa.value = T; } T.needsUpdate = true; ACQ.U.uCs.value = nq ? 1 : 0; }
-function acqTick(now){ const p = acqPassi(), U = ACQ.U, key = "acqua" + p; if (ACQ.pk !== key){ ACQ.pk = key; WATER.mat.needsUpdate = true; }
+function acqTick(now){ const p = acqPassi(), U = ACQ.U, key = "acqua" + p; if (LUC.on !== lucOn()){ LUC.on = lucOn(); LUC.L.forEach(m => { m.needsUpdate = true; }); } if (ACQ.pk !== key){ ACQ.pk = key; WATER.mat.needsUpdate = true; }
   if (ACQ.hex !== acqHex()){ ACQ.hex = acqHex(); U.uFar.value.set(ACQ.hex); lite(); } if (p < 0) return;
   if (!U.uOn.value) U.uOn.value = acqOnde(); const k = gmM(S.lat); U.uAn.value += ((BRI.night ? 1 : 0) - U.uAn.value) * .05;
   const f = v => ((v % 48) + 48) % 48; U.uWo.value.set(f((S.lng - 12.33) * k.x), f(-(S.lat - 45.43) * k.y));   // punto fermo sull'acqua: le onde non scorrono con la barca
   U.uCo.value.set((WATER.lng - S.lng) * k.x, -(WATER.lat - S.lat) * k.y, ACQ.H);
   if (p && BLD.O && now - ACQ.t > 700){ const q = [WATER.lat, WATER.lng, BLD.t, CASE.bldT].join(); if (q !== ACQ.key){ ACQ.key = q; ACQ.t = now; acqCase(); } } }
 WATER.mat.customProgramCacheKey = () => "acqua" + acqPassi();
-WATER.mat.onBeforeRender = (R, s, c) => { const v = LUC.v.set(0, 0, 1, 0).applyMatrix4(LUC.I.copy(c.projectionMatrix).invert()); LUC.cam.value.set(v.x / v.w, v.y / v.w, v.z / v.w); };
 WATER.mat.onBeforeCompile = h => { const p = acqPassi(); Object.assign(h.uniforms, { uBa: BUCO.a, uBb: BUCO.b }, ACQ.U, { uLc: LUC.cam, uSole: SC.U.uSole, uCol: LUC.col, uT: SC.U.uT, uHo: CIEL.U.uHo, uZe: CIEL.U.uZe, uSo: CIEL.U.uSo, uSd: { value: CIEL.sd } }, CIEL.L);
   h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vBu; varying float vBy;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 q = modelMatrix * vec4(transformed, 1.); vBu = q.xz; vBy = q.y; }");
   h.fragmentShader = h.fragmentShader.replace("#include <common>", `#include <common>
@@ -8230,10 +8242,15 @@ function waterBuild_(){
   { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t });
       // ombra di contatto da una piccola tela (un valore ogni 2 m, filtrata): vale anche sui triangoli grandi dei poligoni veri
       WATER.aoU = { aoTex: { value: null }, aoH: { value: 100 }, aoC: { value: 2 }, aoV: { value: 101 } };
-      WATER.pav.onBeforeCompile = sh => { Object.assign(sh.uniforms, WATER.aoU, CIEL.L);
+      WATER.pav.onBeforeCompile = sh => { riflU(sh); Object.assign(sh.uniforms, WATER.aoU, { uTex: SC.U.uTex, uWo: ACQ.U.uWo }); const lucidi = lucOn();
         sh.vertexShader = "uniform float aoH, aoC, aoV;\nvarying vec2 vAoUv, vPz;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvPz = (modelMatrix * vec4(transformed, 1.)).xz;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAoUv = (vec2(position.x, position.z) + aoH) / aoC / aoV + .5 / aoV;");
-        sh.fragmentShader = LUM_GLSL + "uniform sampler2D aoTex;\nvarying vec2 vAoUv, vPz;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPz) * 1.1;\n#include <opaque_fragment>`).replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= texture2D(aoTex, vAoUv).r;"); };
-      WATER.pav.customProgramCacheKey = () => "pavAO2"; }
+        sh.fragmentShader = RIFL + LUM_GLSL.replace("uniform float uNo;", "") + "uniform sampler2D aoTex, uTex; uniform vec2 uWo;\nvarying vec2 vAoUv, vPz;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPz) * 1.1;
+          ${lucidi ? `{ vec3 V = vec3(vPz.x, 0., vPz.y) - uLc; float D = length(V); V /= D; if (D < 60.){ vec2 w = vPz + uWo; float um = smoothstep(.45, .8, texture2D(uTex, w / 11.).b * .6 + texture2D(uTex, w / 3.7).b * .4);   // chiazze di pietra umida, di più la sera e la notte
+            rfF = 0.; um *= mix(.22, 1., 1. - smoothstep(-2., 12., (uLu - .13) * 24. - 8.)) * (1. - smoothstep(35., 60., D)); vec3 N = normalize(vec3((diffuseColor.r - .55) * .10, 1., (diffuseColor.g - .5) * .10)), R = reflect(V, N); R.y = max(R.y, .02); float f = .05 + .95 * pow(1. - max(0., dot(-V, N)), 4.);
+            outgoingLight = outgoingLight * (1. - .3 * um) + (rifl(R) * f * .8 + uSo * solR(R, 90.) * .5) * um; float h = min(2.7 / R.y, 14.); outgoingLight += ${LUM_C} * (lume(vPz + R.xz * h) * .5 + lume(vPz + R.xz * h * .6) * .25) * um * (.12 + f); } }` : ""}
+#include <opaque_fragment>`).replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= texture2D(aoTex, vAoUv).r;"); };
+      WATER.pav.customProgramCacheKey = () => "pavAO3" + lucOn(); }
+    if (!LUC.L.includes(WATER.pav)) LUC.L.push(WATER.pav);
     // ombra di contatto: ai vertici della griglia la quota di celle-edificio attorno, poi interpolata (sfuma su ~2 m dal muro)
     const AO = new Float32Array(V * V);
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ let a = 0, n = 0; for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; n++; a += BL[jj * N + ii]; } AO[j * V + i] = n ? a / n : 0; }
