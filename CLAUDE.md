@@ -815,3 +815,8 @@
 - MeteoVenice: ogni widget è una voce di `PVW` (nome, colonne `w` 1-2, righe `h` 4-8, colore `c`, disegno `f(D)`; `D` da `pvDati`). Griglia `.pvGr` a incastro (`dense`, 2 colonne, 4 su tablet). «Modifica» (o tenendo premuto): − toglie, maniglia ≡ trascina (anche con le frecce), «Aggiungi» in fondo. Ordine in `ln_pvw`, assente = `PV0`. Trascinando non si toglie mai dalla pagina il widget sotto il dito: si spostano gli altri. Un widget nuovo non deve traboccare a 320 px.
 - MeteoVenice e ClickMove (`.pvP`, `MOVE`, `movePaint`): palette dei loghi, chiari di giorno e blu notte quando la mappa è di notte (`NIGHT`), non seguono il tema di ClickApps.
 - Impostazioni della mappa → «Stile della mappa»: Illustrata (predefinita) o Classica. Colori in `STILI_MAPPA` (al posto di `DAY_C`/`NIGHT_C`), scelta `MSTILE` in `ln_mapstile`, `mapStile(k)`. Nel gioco sempre classica. Nuovo stile = nuova voce lì + tasto `data-stile` in index.html.
+
+## MeteoVenice e ClickMove: stile Minimal e Illustrato (8.93, richiesta di Pietro del 27/12/2026: «più minimal e futuristica, col font e i colori dei loghi»)
+- `pvMin()` / `pvStile(k)`, scelta in `ln_pvstile` (assente = minimal), classe `mn` su ogni `.pvP`. Si sceglie da MeteoVenice → «Modifica» → «Aspetto» e vale anche per ClickMove. Illustrato = la 8.92.
+- Minimal: carattere Exo 2 (`exo2.woff2`, OFL, famiglia `Exo2V`: il più simile a quello dei loghi), riquadri uguali senza colore, colore solo sui dati (turchese acqua, giallo sole, corallo allarmi), disegni a tratto (`wxM`, `MV_I`), ClickMove a elenco. Niente disegni illustrati, tranne il logo in alto.
+- Un widget nuovo va guardato nei due stili, di giorno e di notte.

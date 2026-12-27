@@ -90,7 +90,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
-<link rel="stylesheet" href="app.css?v=8.92">
+<link rel="stylesheet" href="app.css?v=8.93">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -620,9 +620,9 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   </section>
 
   <!-- METEOVENICE: marea, tempo, vento, corrente -->
-  <section class="view hidden pvP" id="v-meteo" data-theme="light"><div class="scroll" id="pvS"><header class="pvHd"><img src="app-meteo.webp" alt=""><h2>MeteoVenice</h2><button id="pvE">Modifica</button></header><div id="pvB" class="pvGr"></div><div id="pvA" class="hidden"></div><p id="pvF"></p></div></section>
+  <section class="view hidden pvP mn" id="v-meteo" data-theme="light"><div class="scroll" id="pvS"><header class="pvHd"><img src="app-meteo.webp" alt=""><h2>MeteoVenice</h2><button id="pvE">Modifica</button></header><div id="pvSt" class="hidden"></div><div id="pvB" class="pvGr"></div><div id="pvA" class="hidden"></div><p id="pvF"></p></div></section>
   <!-- CLICKMOVE: come ti sposti -->
-  <section class="view hidden pvP" id="v-move" data-theme="light"><div class="scroll"><header class="pvHd"><img src="app-move.webp" alt=""><h2>ClickMove</h2></header><div id="mvB" class="pvGr"></div></div></section>
+  <section class="view hidden pvP mn" id="v-move" data-theme="light"><div class="scroll"><header class="pvHd"><img src="app-move.webp" alt=""><h2>ClickMove</h2></header><div id="mvB" class="pvGr"></div></div></section>
 
   <section class="view hidden" id="v-ship" data-theme="dark">
     <div class="scroll lightv sv5" id="shipScroll">
@@ -843,6 +843,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=1"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=8.92"></script>
+<script src="app.js?v=8.93"></script>
 </body>
 </html>

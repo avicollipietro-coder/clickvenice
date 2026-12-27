@@ -87,7 +87,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <title>clickVenice · Food</title>
 <script>/* Beta: solo sull'indirizzo di prova l'app si chiama «ClickVenice Beta» (su clickvenice.com non cambia niente) */
 (function(){if(location.hostname!=="avicollipietro-coder.github.io")return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="ClickVenice Beta",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=8.92">
+<link rel="stylesheet" href="app.css?v=8.93">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -617,9 +617,9 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   </section>
 
   <!-- METEOVENICE: marea, tempo, vento, corrente -->
-  <section class="view hidden pvP" id="v-meteo" data-theme="light"><div class="scroll" id="pvS"><header class="pvHd"><img src="app-meteo.webp" alt=""><h2>MeteoVenice</h2><button id="pvE">Modifica</button></header><div id="pvB" class="pvGr"></div><div id="pvA" class="hidden"></div><p id="pvF"></p></div></section>
+  <section class="view hidden pvP mn" id="v-meteo" data-theme="light"><div class="scroll" id="pvS"><header class="pvHd"><img src="app-meteo.webp" alt=""><h2>MeteoVenice</h2><button id="pvE">Modifica</button></header><div id="pvSt" class="hidden"></div><div id="pvB" class="pvGr"></div><div id="pvA" class="hidden"></div><p id="pvF"></p></div></section>
   <!-- CLICKMOVE: come ti sposti -->
-  <section class="view hidden pvP" id="v-move" data-theme="light"><div class="scroll"><header class="pvHd"><img src="app-move.webp" alt=""><h2>ClickMove</h2></header><div id="mvB" class="pvGr"></div></div></section>
+  <section class="view hidden pvP mn" id="v-move" data-theme="light"><div class="scroll"><header class="pvHd"><img src="app-move.webp" alt=""><h2>ClickMove</h2></header><div id="mvB" class="pvGr"></div></div></section>
 
   <section class="view hidden" id="v-ship" data-theme="dark">
     <div class="scroll lightv sv5" id="shipScroll">
@@ -841,6 +841,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=1"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "food";</script>
-<script src="app.js?v=8.92"></script>
+<script src="app.js?v=8.93"></script>
 </body>
 </html>
