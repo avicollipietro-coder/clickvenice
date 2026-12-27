@@ -820,3 +820,12 @@
 - `pvMin()` / `pvStile(k)`, scelta in `ln_pvstile` (assente = minimal), classe `mn` su ogni `.pvP`. Si sceglie da MeteoVenice → «Modifica» → «Aspetto» e vale anche per ClickMove. Illustrato = la 8.92.
 - Minimal: carattere Exo 2 (`exo2.woff2`, OFL, famiglia `Exo2V`: il più simile a quello dei loghi), riquadri uguali senza colore, colore solo sui dati (turchese acqua, giallo sole, corallo allarmi), disegni a tratto (`wxM`, `MV_I`), ClickMove a elenco. Niente disegni illustrati, tranne il logo in alto.
 - Un widget nuovo va guardato nei due stili, di giorno e di notte.
+
+## inBarca e colori della mappa (8.94, richieste di Pietro del 27/12/2026; vale al posto di quanto scritto su myBarca/meBarca nella barra e sullo stile predefinito della mappa)
+- Mappa: predefinita «Classica», cioè i colori di sempre più saturi e contrastati verso il logo VeniceMaps (`STILI_MAPPA.classica`); «Illustrata» resta a scelta (`ln_stilemappa`). Il gioco ha la sua voce `gioco` coi colori vecchi: non toccarla cambiando gli altri.
+- Il motore dei widget è in comune: `PV_PG` (pagine `meteo` e `barca`: prefisso degli id `pv`/`ib`, widget, ordine iniziale, chiave), `PGC` = pagina aperta, `pq("B")` = suo elemento. Nuova pagina a widget = nuova voce lì, la sua `section` e gli ascoltatori nell'elenco `["pv", "ib"]`.
+- inBarca (`#v-inbarca`, modalità `mybarca`, `IBW`, ordine in `ln_ibw`): Barca, Velocità (adesso e massima di oggi, `ln_vmax`), Scandaglio, Marea adesso, Temperatura, Vento, Umidità, Bricole. `lv` = parte rifatta ogni 0,5 s da `ibTick`: niente tasti lì dentro, il tocco si perderebbe. Con la pagina aperta lo schermo resta acceso.
+- Barca → foglio `ibBarca`: scelta della barca, dati di barca e motore, 3D (`#v-mybarca`, la pagina di prima, con «‹ inBarca»), Officina, tutti gli altri dati (`#v-boat`). Salvando una barca di partenza diventa una barca propria.
+- Bricole (`ibBric`): avviso entro 25 m + 10 secondi di strada (`IB_BR`, scelto da Claude), solo per quelle davanti (120°) e solo in movimento; da fermi niente avviso. Lampeggia e suona sempre più fitto (`ibBeep`), suono spegnibile (`ln_ib_suono`). Funziona solo con inBarca aperta.
+- Scandaglio = calcolo (fondale + marea − pescaggio), mai scriverlo come misura vera.
+- `dati/server-bricole.json`: 7.533 punti da OpenStreetMap (© contributors, ODbL) del 27/12/2026, copia fissa quando il server non risponde. Rifatto con la stessa domanda di `BRIC_Q` via `net.http_get` sul server della beta.

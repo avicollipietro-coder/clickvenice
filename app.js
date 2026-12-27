@@ -338,7 +338,7 @@ document.addEventListener("click", async e => {
 });
 
 /* ---------- un solo tasto centrale a scorrimento per cambiare modalità ---------- */
-const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca", "meteo", "move"];
+const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca", "inbarca", "meteo", "move"];
 function showView(v){
   VIEWS.forEach(x => $("#v-" + x).classList.toggle("hidden", x !== v));
   if (v === "map" && map) setTimeout(() => map.resize(), 50);
@@ -351,13 +351,15 @@ function showView(v){
   if (v === "shop") renderShop();
   if (v === "mybarca") renderMyBarca(); else mbStop();
   if (v === "ship") renderShip();
-  if (v === "meteo") pvOpen(); else { clearInterval(PV.t); PV.ed = false; }
+  if (v !== "meteo" && v !== "inbarca") clearInterval(PV.t); PV.ed = false; ibClose();
+  if (v === "meteo") pvOpen(); if (v === "inbarca") ibOpen();
   if (v === "move") movePaint();
+  if (v === "boat"){ const k = $("#v-boat .backbar"); if (k) k.textContent = MODES[modeIdx].k === "mybarca" ? "‹ inBarca" : "‹ meClick"; }
   if (v === "boat") setTimeout(() => { renderBoat(); paintEngChips(); }, 0);
 }
 const MODES = [
   { k: "shop", ic: "🛥️", n: "Barketplace", v: "shop" },   // pagina a sé: clickvenice.com/barketplace
-  { k: "mybarca", ic: "🛥️", n: "myBarca", v: "mybarca" },
+  { k: "mybarca", ic: "🛥️", n: "inBarca", v: "inbarca" },
   { k: "meteo", ic: "🌤️", n: "MeteoVenice", v: "meteo" },
   { k: "move", ic: "🧭", n: "ClickMove", v: "move" },
   { k: "market", ic: "🍟", n: "Food", v: "map", am: "market" },
@@ -479,7 +481,7 @@ buildDial(); paintDial();
 // dal profilo si entra in Barca, Rider e Info; "‹ Profilo" torna indietro
 document.addEventListener("click", e => {
   const g = e.target.closest("[data-go]"); if (g){ showView(g.dataset.go); return; }
-  const bk = e.target.closest("[data-back]"); if (bk){ if (bk.dataset.back === "market"){ setMode("market"); return; } showView("profile"); }
+  const bk = e.target.closest("[data-back]"); if (bk){ if (bk.dataset.back === "market"){ setMode("market"); return; } showView(MODES[modeIdx].k === "mybarca" ? "inbarca" : "profile"); }
 });
 /* =========================================================
    SERVIZI · catalogo (barra in basso e meClick) + prenotazione rapida: prezzo del professionista + costo del servizio (commissione, in anticipo).
@@ -658,8 +660,8 @@ function sxSuMisura(){
 }
 // tema della pagina Servizi: scuro di partenza; la barra in basso diventa nera solo mentre sei qui
 let SV5T = store.get("ln_srv_theme", "dark");
-function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; }); ["#v-meteo", "#v-move"].forEach(id => $(id).dataset.theme = NIGHT ? "dark" : "light");   // MeteoVenice e ClickMove: chiari di giorno, blu notte la sera, come la mappa
-  document.body.classList.toggle("srvDark", (NIGHT && (k === "meteo" || k === "move")) || SV5T === "dark" && (k === "ship" || k === "my" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo" || k === "move"); }
+function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; }); ["#v-meteo", "#v-move", "#v-inbarca"].forEach(id => $(id).dataset.theme = NIGHT ? "dark" : "light");   // MeteoVenice e ClickMove: chiari di giorno, blu notte la sera, come la mappa
+  document.body.classList.toggle("srvDark", (NIGHT && (k === "meteo" || k === "move" || k === "mybarca")) || SV5T === "dark" && (k === "ship" || k === "my" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo" || k === "move" || k === "mybarca"); }
 // meClick: card del profilo con i numeri veri (amici, lettere da leggere, eventi in arrivo, schei)
 function mcHero(){
   const h = $("#mcHero"); if (!h) return;
@@ -4078,7 +4080,7 @@ function fetchT(u, opt = {}, ms = 25000){ const c = new AbortController(); const
 async function fromServer(tipo){
   try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (r.ok){ const j = await r.json(); if (j && !j.error) return j; } }catch(e){}
   // server fermo: copia fissa su GitHub Pages (la data nuova evita di riprovare a ogni apertura)
-  if (tipo === "canali" || tipo === "fondali" || tipo === "fondogrid") try{ const r = await fetchT("dati/server-" + tipo + ".json?v=1", {}, 25000); if (r.ok) return Object.assign(await r.json(), { t: Date.now() }); }catch(e){}
+  if (["canali", "fondali", "fondogrid", "bricole"].includes(tipo)) try{ const r = await fetchT("dati/server-" + tipo + ".json?v=1", {}, 25000); if (r.ok) return Object.assign(await r.json(), { t: Date.now() }); }catch(e){}
   return null;
 }
 async function loadCanals(){
@@ -7119,21 +7121,26 @@ function keepSimple(l){
   return false;
 }
 // colore dell'acqua della mappa (scelto da tropss, uguale per tutti)
-let WATER_DEFAULT = CV_GTV ? "#8ec5e5" : "#5fbfc0";   // canali principali e laguna (i rii interni più chiari: WATER_RII); tropss può cambiarla per tutti
-let WATER_RII = CV_GTV ? "#a3d2ec" : "#7fcfcd";
+let WATER_DEFAULT = CV_GTV ? "#8ec5e5" : "#45b2c4";   // canali principali e laguna (i rii interni più chiari: WATER_RII); tropss può cambiarla per tutti
+let WATER_RII = CV_GTV ? "#a3d2ec" : "#62c0cd";
 let WATER_COL = store.get("ln_water_col", null), WATER_ORIG = null;
 // terra bianca (fondamenta, campi, pavimenti) e case color mattone
 // colori dei loghi di Pietro (8.91): acqua turchese, calli crema, case corallo con qualche giallo e arancio, bordi blu notte. Nel gioco restano i colori di prima
 // Stile scelto da ognuno in Impostazioni della mappa (MSTILE): illustrata o classica
 const STILI_MAPPA = {
-  classica: { day: { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" },
+  // 8.94: i colori di sempre (case mattone, acqua azzurra) più saturi e contrastati, verso il logo VeniceMaps: corallo, turchese, blu notte
+  classica: { day: { land: "#fcf7ec", far: "#e0745e", brick: "#df6e58", brickLine: "#9a3a31", canal: "#0c2a42", water: "#45b2c4", rii: "#62c0cd", barena: "#d3a644" },
+    night: { land: "#142232", far: "#6d3535", brick: "#84403c", brickLine: "#371a1f", canal: "#cdeef0", water: "#0b4454", rii: "#125766", barena: "#66522b" },
+    prato: ["#7cba5c", "#5fa045", "#9bd077", 260], bosco: ["#4c9150", "#377a3f", "#66a95f", 320], campo: ["#c3c763", "#a7ac4e", "#dadd86", 200] },
+  // colori del gioco: quelli di prima, non si scelgono
+  gioco: { day: { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" },
     night: { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" },
     prato: ["#78a955", "#5f8f40", "#93c26b", 260], bosco: ["#4f8540", "#3c6e31", "#649a50", 320], campo: ["#a9b86d", "#909f58", "#c2cf86", 200] },
   illustrata: { day: { land: "#fff3d6", far: "#fb877c", brick: "#fb877c", brick2: "#ffc94a", brick3: "#f79a5b", brickLine: "#12304a", canal: "#12304a", water: "#5fbfc0", rii: "#7fcfcd", barena: "#d9b45f" },
     night: { land: "#1d2f45", far: "#7a4350", brick: "#8a4552", brick2: "#957138", brick3: "#8a5641", brickLine: "#0a1b2b", canal: "#d6f0ee", water: "#0f4a55", rii: "#175c66", barena: "#5c5132" },
     prato: ["#8ccf9b", "#6dbb88", "#a9dfae", 170], bosco: ["#4fae8d", "#37937a", "#6cc3a0", 210], campo: ["#dcd57f", "#c4bd62", "#ebe6a0", 130] } };
-let MSTILE = CV_GTV || store.get("ln_mapstile", "") === "classica" ? "classica" : "illustrata";
-function mapStile(k){ if (CV_GTV || !STILI_MAPPA[k]) return; MSTILE = k; store.set("ln_mapstile", k); paintStile(); applyNight(true);
+let MSTILE = CV_GTV ? "gioco" : store.get("ln_stilemappa", "") === "illustrata" ? "illustrata" : "classica";
+function mapStile(k){ if (CV_GTV || !STILI_MAPPA[k]) return; MSTILE = k; store.set("ln_stilemappa", k); paintStile(); applyNight(true);
   ["prato", "bosco", "campo"].forEach(n => { try{ if (map && map.hasImage("vd-" + n)) map.updateImage("vd-" + n, verdeImg(...STILI_MAPPA[k][n])); }catch(e){} });
   try{ if (map.getLayer("cor-ed")) map.setPaintProperty("cor-ed", "fill-extrusion-color", BRICK); }catch(e){} }
 function paintStile(){ document.querySelectorAll("#setPanel [data-stile]").forEach(b => { const on = b.dataset.stile === MSTILE; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
@@ -13486,8 +13493,10 @@ const PVW = {
   luna: { n: "Luna", w: 1, h: 4, c: "nt", f: () => { const f = (((Date.now() - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588853) % 1 + 1) % 1, i = Math.round(f * 8) % 8, r = 20, k = Math.cos(2 * Math.PI * f), ce = f < .5; return `<h3>Luna</h3><svg class="pvLu" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="${r}" fill="#24506f" stroke="#fff3d6" stroke-width="2.4"/><path d="M24 4A${r} ${r} 0 0 ${ce ? 1 : 0} 24 44A${(Math.abs(k) * r).toFixed(1)} ${r} 0 0 ${(k > 0) === ce ? 0 : 1} 24 4Z" fill="#ffc42e"/></svg><p class="pvM"><b>${["Luna nuova", "Crescente", "Primo quarto", "Gibbosa crescente", "Luna piena", "Gibbosa calante", "Ultimo quarto", "Calante"][i]}</b></p>`; } }
 };
 const PV0 = ["marea", "tempo", "vento", "pioggia", "ore", "corrente", "sole", "giorni", "umidita", "pressione"];
-const pvLista = () => { const L = store.get("ln_pvw", "ln_pvstile", null); return Array.isArray(L) ? L.filter((k, i) => PVW[k] && L.indexOf(k) === i) : PV0.slice(); };
-function pvOpen(){ pvPaint(); const via = () => { if (!$("#v-meteo").classList.contains("hidden")) pvPaint(); };
+const pvLista = () => { const L = store.get(PGC.k, null); return Array.isArray(L) ? L.filter((k, i) => PGC.W[k] && L.indexOf(k) === i) : PGC.L.slice(); };
+let PGC = null;   // pagina a widget aperta: MeteoVenice o inBarca (PV_PG)
+const pq = x => $("#" + PGC.p + x);
+function pvOpen(k){ PGC = PV_PG[k || "meteo"]; const io = PGC; pvPaint(); const via = () => { if (PGC === io && !pq("S").parentNode.classList.contains("hidden")) pvPaint(); };
   Promise.resolve(loadForecast()).then(via).catch(() => {}); loadTide().then(via).catch(() => {}); loadWxf().then(J => { if (J) store.set("ln_wxf", { t: wxfAt, J }); via(); }).catch(() => { PV.err = 1; via(); });
   clearInterval(PV.t); PV.t = setInterval(() => { if (!document.hidden) via(); }, 60000); }
 function pvDati(){
@@ -13503,15 +13512,15 @@ function pvDati(){
   return D;
 }
 function pvPaint(){
-  const B = $("#pvB"); if (!B || PV.dito || PV.tr) return; const L = pvLista(), D = pvDati(), y = {}; B.querySelectorAll(".pvW").forEach(w => { const h = w.querySelector(".pvH"); if (h) y[w.dataset.w] = h.scrollLeft; });
-  B.classList.toggle("ed", !!PV.ed); $("#pvE").textContent = PV.ed ? "Fatto" : "Modifica"; $("#pvE").classList.toggle("on", !!PV.ed);
-  B.innerHTML = L.map(k => { const W = PVW[k]; let h; try{ h = W.f(D); }catch(e){ console.warn("widget", k, e); h = `<h3>${W.n}</h3>${pvNo}`; }
+  const B = pq("B"); if (!B || PV.dito || PV.tr) return; const PVW = PGC.W, L = pvLista(), D = pvDati(), y = {}; B.querySelectorAll(".pvW").forEach(w => { const h = w.querySelector(".pvH"); if (h) y[w.dataset.w] = h.scrollLeft; });
+  B.classList.toggle("ed", !!PV.ed); pq("E").textContent = PV.ed ? "Fatto" : "Modifica"; pq("E").classList.toggle("on", !!PV.ed);
+  B.innerHTML = L.map(k => { const W = PVW[k]; let h; try{ h = W.f(D) + (W.lv ? `<div class="lv">${W.lv()}</div>` : ""); }catch(e){ console.warn("widget", k, e); h = `<h3>${W.n}</h3>${pvNo}`; }
     return `<section class="pvW c-${W.c} w${W.w} h${W.h}" data-w="${k}" aria-label="${W.n}"><div class="pvI"${PV.ed ? " inert" : ""}>${h}</div>${PV.ed ? `<button class="pvX" data-via="${k}" aria-label="Togli ${W.n}"><svg viewBox="0 0 20 20"><path d="M4 10h12"/></svg></button><button class="pvM2" data-mv="${k}" aria-label="Sposta ${W.n}: trascina, oppure usa le frecce"><svg viewBox="0 0 20 20"><path d="M4 6.500h12M4 10h12M4 13.500h12"/></svg></button>` : ""}</section>`; }).join("") || `<p class="pvVu">Nessun widget: aggiungine uno qui sotto.</p>`;
   B.querySelectorAll(".pvW").forEach(w => { const h = w.querySelector(".pvH"); if (h && y[w.dataset.w]) h.scrollLeft = y[w.dataset.w]; });
-  const F = Object.keys(PVW).filter(k => !L.includes(k)), A = $("#pvA"); A.classList.toggle("hidden", !PV.ed);
+  const F = Object.keys(PVW).filter(k => !L.includes(k)), A = pq("A"); A.classList.toggle("hidden", !PV.ed);
   A.innerHTML = PV.ed ? `<h3>Aggiungi</h3>${F.length ? `<div class="pvAg">${F.map(k => `<button class="c-${PVW[k].c}" data-ag="${k}"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 4v12M4 10h12"/></svg>${PVW[k].n}</button>`).join("")}</div>` : `<p>Li hai già messi tutti.</p>`}<button class="pvRi" id="pvRi">Rimetti come all'inizio</button>` : "";
-  const St = $("#pvSt"); St.classList.toggle("hidden", !PV.ed); St.innerHTML = PV.ed ? `<span>Aspetto</span>${Object.keys(PV_STILI).map(k => `<button data-pvst="${k}" aria-pressed="${(k === "minimal") === pvMin()}">${PV_STILI[k]}</button>`).join("")}` : "";
-  $("#pvF").innerHTML = `${TFC && TFC.stima ? "La marea qui è una stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : TFC ? "Marea: previsione del Comune di Venezia, Punta della Salute." : ""} Tempo: Open-Meteo${D.J && !D.vivo ? `, salvato alle ${pvHm(D.K.t)}: ora manca la rete` : ""}.`;
+  const St = pq("St"); St.classList.toggle("hidden", !PV.ed); St.innerHTML = PV.ed ? `<span>Aspetto</span>${Object.keys(PV_STILI).map(k => `<button data-pvst="${k}" aria-pressed="${(k === "minimal") === pvMin()}">${PV_STILI[k]}</button>`).join("")}` : "";
+  pq("F").innerHTML = PGC.p === "ib" ? "Lo scandaglio è un calcolo (carta dei fondali più marea), non una misura. Le bricole vengono da OpenStreetMap e possono mancarne. Il GPS sbaglia di qualche metro: guarda sempre fuori." : `${TFC && TFC.stima ? "La marea qui è una stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : TFC ? "Marea: previsione del Comune di Venezia, Punta della Salute." : ""} Tempo: Open-Meteo${D.J && !D.vivo ? `, salvato alle ${pvHm(D.K.t)}: ora manca la rete` : ""}.`;
   B.querySelectorAll("[data-pvco]").forEach(c => c.onclick = () => { haptic(); if (CV_PAGE !== "naviga") return setMode("nautica"); if (!CORR.f && !CORR.busy) corrBuild(); setMode("nautica"); corrShow(); });
   const S = $("#pvCv"); if (!S || PV.ed) return;   // dito sulla curva
   const muovi = e => { const r = S.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), t = Date.now() - 3600e3 + f * 36 * 3600e3, v = tideAt(t); if (v == null) return;
@@ -13519,22 +13528,23 @@ function pvPaint(){
   S.onpointerdown = e => { PV.dito = true; try{ S.setPointerCapture(e.pointerId); }catch(x){} muovi(e); }; S.onpointermove = e => { if (PV.dito) muovi(e); }; S.onpointerup = S.onpointercancel = () => { PV.dito = false; };
 }
 // gli altri widget scivolano al posto nuovo
-function pvFlip(fa, tranne){ const W = [...document.querySelectorAll("#pvB .pvW")].filter(w => w !== tranne), R = W.map(w => w.getBoundingClientRect()); fa(); if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+function pvFlip(fa, tranne){ const W = [...pq("B").querySelectorAll(".pvW")].filter(w => w !== tranne), R = W.map(w => w.getBoundingClientRect()); fa(); if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   W.forEach((w, i) => { if (!w.isConnected || !w.animate) return; const r = w.getBoundingClientRect(), x = R[i].left - r.left, y = R[i].top - r.top; if (Math.abs(x) + Math.abs(y) > 1) w.animate([{ transform: `translate(${x}px,${y}px)` }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.2,.8,.3,1)" }); }); }
-const pvSalva = () => store.set("ln_pvw", [...document.querySelectorAll("#pvB .pvW")].map(w => w.dataset.w));
+const pvSalva = () => store.set(PGC.k, [...pq("B").querySelectorAll(".pvW")].map(w => w.dataset.w));
 function pvModo(on){ PV.ed = on; haptic(); pvPaint(); }
-$("#pvE").onclick = () => pvModo(!PV.ed);
-$("#pvSt").onclick = e => { const b = e.target.closest("[data-pvst]"); if (b){ haptic(); pvStile(b.dataset.pvst); pvPaint(); } };
 pvStile();
-$("#pvA").onclick = e => { const b = e.target.closest("[data-ag]"); if (b){ haptic(); store.set("ln_pvw", pvLista().concat(b.dataset.ag)); pvPaint(); const w = document.querySelector(`#pvB [data-w="${b.dataset.ag}"]`); if (w) w.scrollIntoView({ block: "center", behavior: "smooth" }); }
-  if (e.target.closest("#pvRi")){ haptic(); store.set("ln_pvw", null); pvPaint(); } };
-$("#pvB").addEventListener("click", e => { const b = e.target.closest("[data-via]"); if (!b) return; haptic(); const w = b.closest(".pvW"); pvFlip(() => w.remove(), w); pvSalva(); pvPaint(); });
-$("#pvB").addEventListener("keydown", e => { const b = e.target.closest("[data-mv]"), d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!b || !d) return; e.preventDefault(); const w = b.closest(".pvW"), o = d < 0 ? w.previousElementSibling : w.nextElementSibling; if (!o) return; pvFlip(() => d < 0 ? o.before(w) : o.after(w)); pvSalva(); b.focus(); });
-$("#pvB").addEventListener("pointerdown", e => {
+["pv", "ib"].forEach(p => {
+$("#" + p + "E").onclick = () => pvModo(!PV.ed);
+$("#" + p + "St").onclick = e => { const b = e.target.closest("[data-pvst]"); if (b){ haptic(); pvStile(b.dataset.pvst); pvPaint(); } };
+$("#" + p + "A").onclick = e => { const b = e.target.closest("[data-ag]"); if (b){ haptic(); store.set(PGC.k, pvLista().concat(b.dataset.ag)); pvPaint(); const w = pq("B").querySelector(`[data-w="${b.dataset.ag}"]`); if (w) w.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  if (e.target.closest("#pvRi")){ haptic(); store.set(PGC.k, null); pvPaint(); } };
+$("#" + p + "B").addEventListener("click", e => { const b = e.target.closest("[data-via]"); if (!b) return; haptic(); const w = b.closest(".pvW"); pvFlip(() => w.remove(), w); pvSalva(); pvPaint(); });
+$("#" + p + "B").addEventListener("keydown", e => { const b = e.target.closest("[data-mv]"), d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (!b || !d) return; e.preventDefault(); const w = b.closest(".pvW"), o = d < 0 ? w.previousElementSibling : w.nextElementSibling; if (!o) return; pvFlip(() => d < 0 ? o.before(w) : o.after(w)); pvSalva(); b.focus(); });
+$("#" + p + "B").addEventListener("pointerdown", e => {
   const b = e.target.closest("[data-mv]");
-  if (!b){ if (PV.ed || e.target.closest(".pvCv,.pvH,button")) return; const x = e.clientX, y = e.clientY, B = $("#pvB");   // tenendo premuto un widget si entra in Modifica
+  if (!b){ if (PV.ed || e.target.closest(".pvCv,.pvH,button")) return; const x = e.clientX, y = e.clientY, B = pq("B");   // tenendo premuto un widget si entra in Modifica
     const t = setTimeout(() => { fine(); pvModo(true); }, 600), mv = v => { if (Math.hypot(v.clientX - x, v.clientY - y) > 9) fine(); }, fine = () => { clearTimeout(t); B.removeEventListener("pointermove", mv); ["pointerup", "pointercancel"].forEach(k => removeEventListener(k, fine)); }; B.addEventListener("pointermove", mv); ["pointerup", "pointercancel"].forEach(k => addEventListener(k, fine)); return; }
-  e.preventDefault(); haptic(); const w = b.closest(".pvW"), G = $("#pvB"), S = $("#pvS"), r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; let x = e.clientX, y = e.clientY, last = 0, raf = 0; PV.tr = true; w.classList.add("tr"); try{ G.setPointerCapture(e.pointerId); }catch(q){}
+  e.preventDefault(); haptic(); const w = b.closest(".pvW"), G = pq("B"), S = pq("S"), r = w.getBoundingClientRect(), ox = e.clientX - r.left, oy = e.clientY - r.top; let x = e.clientX, y = e.clientY, last = 0, raf = 0; PV.tr = true; w.classList.add("tr"); try{ G.setPointerCapture(e.pointerId); }catch(q){}
   const posa = () => { const g = G.getBoundingClientRect(); w.style.transform = `translate(${x - ox - g.left - w.offsetLeft}px,${y - oy - g.top - w.offsetTop}px) scale(1.03)`; };
   const passo = () => { raf = requestAnimationFrame(passo); const s = S.getBoundingClientRect(), k = y < s.top + 70 ? -9 : y > s.bottom - 70 ? 9 : 0; if (k) S.scrollTop += k; posa();
     if (performance.now() - last < 240) return; const cx = x - ox + r.width / 2, cy = y - oy + r.height / 2, T = [...G.querySelectorAll(".pvW:not(.tr)")].find(o => { const q = o.getBoundingClientRect(); return cx > q.left && cx < q.right && cy > q.top && cy < q.bottom; }) || [...G.querySelectorAll(".pvW:not(.tr)")].find(o => { const q = o.getBoundingClientRect(); return x > q.left && x < q.right && y > q.top && y < q.bottom; });
@@ -13542,6 +13552,85 @@ $("#pvB").addEventListener("pointerdown", e => {
       posa(); } };
   const muovi = v => { x = v.clientX; y = v.clientY; }, giu = () => { cancelAnimationFrame(raf); ["pointermove", "pointerup", "pointercancel"].forEach(k => G.removeEventListener(k, k === "pointermove" ? muovi : giu)); PV.tr = false; w.classList.remove("tr"); w.style.transform = ""; pvSalva(); haptic(); };
   G.addEventListener("pointermove", muovi); G.addEventListener("pointerup", giu); G.addEventListener("pointercancel", giu); passo(); });
+});
+/* ---------- inBarca (8.94): stessa pagina a widget di MeteoVenice, con la barca e gli strumenti ----------
+   IBW = widget; `lv` = parte che cambia da sola due volte al secondo (ibTick), il resto si ridisegna con pvPaint. Ordine in ln_ibw. */
+const IB = { t: 0, beep: 0, al: null }, IB_BR = { min: 25, s: 10 };   // bricole: si avvisa a 25 m + 10 secondi di strada
+const ibGps = () => !!(lastPos && Date.now() - (lastPos.t || 0) < 15000), ibKmh = () => ibGps() ? speedMs * 3.6 : 0, ibN = (v, d = 1) => v.toFixed(d).replace(".", ",");
+const ibNoGps = () => `<p class="pvM ibNo">${watchId === null ? "Il GPS è spento: consenti la posizione." : "Cerco il segnale GPS…"}</p>`;
+// velocità massima del giorno (il GPS a volte dà valori impossibili: si scartano oltre 150 km/h e con posizione imprecisa)
+function ibMax(){ const g = romeYmd(), M = store.get("ln_vmax", null), v = Math.max(M && M.d === g ? M.v : 0, TRIP.max || 0), k = ibKmh(), n = k < 150 && lastPos && (lastPos.acc || 0) < 40 ? Math.max(v, k) : v; if (!M || M.d !== g || n > M.v + .1) store.set("ln_vmax", { d: g, v: n }); return n; }
+function ibVel(){ const k = ibKmh(), m = ibMax(), f = v => v < .5 ? "0" : v < 10 ? ibN(v) : String(Math.round(v));
+  return `<div class="ibV"><div><small>adesso</small><div class="pvBig ibX">${ibGps() ? f(k) : "–"}<small>km/h</small></div><p>${ibGps() ? ibN(k / 1.852) + " nodi" : watchId === null ? "GPS spento" : "cerco il GPS"}</p></div><div><small>massima di oggi</small><div class="pvBig">${m >= .5 ? f(m) : "–"}<small>km/h</small></div><p>${m >= .5 ? ibN(m / 1.852) + " nodi" : "&nbsp;"}</p></div></div>`; }
+// acqua sotto la barca = fondale della carta (o misure) + marea − pescaggio
+function ibScand(){ if (!ibGps()) return ibNoGps(); const f = fondaleAt(lastPos.lat, lastPos.lng); if (!f) return `<p class="pvM">Qui la carta dei fondali non ha dati.</p>`;
+  const td = tideNow(), b = activeBoat(), dr = boatDraftCm(b), w = f.z * 100 + (td == null ? 30 : td), u = dr == null ? w : w - dr, mg = Number(b && b.margin) || 30, m = v => (v < 0 ? "−" : "") + ibN(Math.abs(v) / 100);
+  const S = SONAR.filter(s => s.w != null && Date.now() - s.t < 180000), lo = Math.max(150, ...S.map(s => s.w)) * 1.15, X = t => 140 - (Date.now() - t) / 180000 * 140, Y = v => 8 + Math.max(0, v) / lo * 62, P = (S.length ? S : [{ t: Date.now(), w }]).map(s => X(s.t).toFixed(0) + " " + Y(s.w).toFixed(0));
+  return `<div class="ibS${dr != null && u < mg ? " al" : ""}"><div><div class="pvBig ibX">${m(u)}<small>m</small></div><p class="pvM"><b>${dr == null ? "acqua qui" : u < 0 ? "rischi di toccare" : "sotto la barca"}</b><br>${dr == null ? "metti il pescaggio in Barca" : `acqua ${m(w)} m, peschi ${m(dr)}`}</p></div>
+    <svg viewBox="0 0 140 76" preserveAspectRatio="none" aria-hidden="true"><path class="aq" d="M0 8H140V76H0z"/><path class="fo" d="M${P[0].split(" ")[0]} 76L${P.join("L")}L140 ${Y(w).toFixed(0)}V76z"/><path class="pe" d="M0 8H140"/>${dr != null ? `<path class="ch" d="M118 8h18l-4 ${Math.max(3, dr / lo * 62).toFixed(0)}h-10z"/>` : ""}</svg></div>`; }
+// bricole: conta solo quelle davanti (120°) quando ci si muove; da fermi la più vicina, senza avviso
+function ibBric(){ const P = lastPos, v = speedMs, D = IB_BR.min + IB_BR.s * v, R = Math.max(60, D * 1.5), kx = 111320 * Math.cos(P.lat * Math.PI / 180), c = courseHeading != null && v > .8 ? courseHeading : null, L = [], rg = Math.max(R, 400); let q = null;
+  for (const b of BRIC){ const y = (b.lat - P.lat) * 111320; if (y > rg || y < -rg) continue; const x = (b.lng - P.lng) * kx; if (x > rg || x < -rg) continue; const d = Math.hypot(x, y); if (d > rg) continue;
+    const a = c == null ? null : ((Math.atan2(x, y) * 180 / Math.PI - c + 540) % 360) - 180, o = { d, a, x, y }; if (d < R) L.push(o); if ((a == null || Math.abs(a) <= 60) && (!q || d < q.d)) q = o; }
+  return { q, D, R, c, L, al: !!(q && c != null && q.d <= D) }; }
+function ibBricLv(){ if (!BRIC.length) return `<p class="pvM">${IB.brNo ? "Posizioni delle bricole non arrivate: riprovo." : "Carico le bricole…"}</p>`; if (!ibGps()) return ibNoGps();
+  const B = ibBric(), q = B.q, r = (B.c || 0) * Math.PI / 180, pt = o => { const x = o.x * Math.cos(r) - o.y * Math.sin(r), y = o.x * Math.sin(r) + o.y * Math.cos(r); return `<circle cx="${(70 + x / B.R * 62).toFixed(1)}" cy="${(66 - y / B.R * 62).toFixed(1)}" r="${o === q ? 4.5 : 2.6}"${o === q ? ' class="q"' : ""}/>`; };
+  const lato = !q || q.a == null ? "la più vicina" : Math.abs(q.a) < 12 ? "dritto davanti" : q.a < 0 ? "davanti a sinistra" : "davanti a destra";
+  return `<div class="ibS"><div><div class="pvBig ibX">${q ? Math.round(q.d) : "–"}<small>m</small></div><p class="pvM"><b>${q ? lato : B.c == null ? "nessuna qui vicino" : "nessuna davanti"}</b><br>${B.c == null ? "avvisa quando ti muovi" : `avvisa sotto ${Math.round(B.D)} m`}</p></div>
+    <svg class="ra" viewBox="0 0 140 76" aria-hidden="true"><path class="gi" d="M8 66A62 62 0 0 1 132 66M39 66a31 31 0 0 1 62 0"/><path class="zo" d="M70 66L${(70 - B.D / B.R * 53.7).toFixed(1)} ${(66 - B.D / B.R * 31).toFixed(1)}A${(B.D / B.R * 62).toFixed(1)} ${(B.D / B.R * 62).toFixed(1)} 0 0 1 ${(70 + B.D / B.R * 53.7).toFixed(1)} ${(66 - B.D / B.R * 31).toFixed(1)}z"/>${B.L.slice(0, 90).map(pt).join("")}<path class="me" d="M70 59l5 13-5-3-5 3z"/></svg></div>`; }
+const ibSuona = () => store.get("ln_ib_suono", true), ibFinto = b => !b || b.starter;
+const IBW = {
+  barca: { n: "Barca", w: 2, h: 4, c: "bi", f: () => { const b = mbBoatNow(); return `<button class="ibBa" data-ibba aria-label="Barca: cambia barca o dati"><span class="ibIm">${bbSvg(b)}</span><span class="ibTx"><h3>Barca</h3><b>${esc(b.name || b.model || "La mia barca")}</b><small>${esc([/Nessuno/.test(b.engType || "") ? "a remi" : [b.engBrand, b.engModel && b.engModel !== String(b.hp) ? b.engModel : "", b.hp ? String(b.hp).replace(".", ",") + " CV" : ""].filter(Boolean).join(" "), b.loa ? String(b.loa).replace(".", ",") + " m" : ""].filter(Boolean).join(", "))}</small><em>Cambia barca o dati</em></span></button>`; } },
+  velocita: { n: "Velocità", w: 2, h: 4, c: "tu", lv: ibVel, f: () => `<h3>Velocità</h3>` },
+  scandaglio: { n: "Scandaglio", w: 2, h: 4, c: "az", lv: ibScand, f: () => `<h3>Scandaglio <em>stima</em></h3>` },
+  marea: { n: "Marea adesso", w: 1, h: 4, c: "tu", f: () => { const td = tideNow(), n = Date.now(), a = tideAt(n), b = tideAt(n + 1800e3), nx = TFC && TFC.pts.find(p => p.ts > n), t = a == null || b == null ? "" : b - a >= 1 ? "Sta salendo" : b - a <= -1 ? "Sta calando" : "Ferma"; return `<h3>Marea adesso</h3>${td == null ? pvNo : `${pvN(taTideCm(td), "cm")}<p class="pvM"><b>${t}</b>${TFC && TFC.stima ? " (stima)" : ""}${nx ? `<br>${taTideCm(nx.cm)} alle ${pvHm(nx.ts)}` : ""}</p>`}`; } },
+  temperatura: { n: "Temperatura", w: 1, h: 4, c: "gc", f: D => `<h3>Temperatura</h3>${D.J ? `<div class="pvRiga"><div class="pvBig">${Math.round(D.t)}°</div>${wxI(D.cc, D.nt(D.i0))}</div><p class="pvM"><b>${esc(WMO(D.cc)[1][0].toUpperCase() + WMO(D.cc)[1].slice(1))}</b>${D.vivo && D.cu.apparent_temperature != null ? `<br>percepita ${Math.round(D.cu.apparent_temperature)}°` : ""}</p>` : pvNo}` },
+  vento: { n: "Vento", w: 1, h: 4, c: "co", f: D => PVW.vento.f(D) },
+  umidita: { n: "Umidità e nebbia", w: 1, h: 4, c: "bi", f: D => PVW.umidita.f(D) },
+  bricole: { n: "Bricole", w: 2, h: 4, c: "gi", lv: ibBricLv, f: () => `<h3>Bricole</h3><button class="ibSu" data-ibsu aria-pressed="${ibSuona()}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500z"/>${ibSuona() ? '<path d="M15.500 9a4 4 0 0 1 0 6M18 6.500a7.500 7.500 0 0 1 0 11"/>' : '<path d="M16 9.500l5 5M21 9.500l-5 5"/>'}</svg>${ibSuona() ? "Suono acceso" : "Suono spento"}</button>` }
+};
+const IB0 = ["barca", "velocita", "scandaglio", "marea", "temperatura", "vento", "umidita", "bricole"];
+const PV_PG = { meteo: { p: "pv", W: PVW, L: PV0, k: "ln_pvw" }, barca: { p: "ib", W: IBW, L: IB0, k: "ln_ibw" } };
+function ibTick(){ if ($("#v-inbarca").classList.contains("hidden") || PV.ed || PV.tr) { IB.al = null; return; }
+  document.querySelectorAll("#ibB .pvW").forEach(w => { const W = IBW[w.dataset.w], e = W && W.lv && w.querySelector(".lv"); if (!e) return; let h; try{ h = W.lv(); }catch(x){ h = pvNo; } if (e._h !== h){ e._h = h; e.innerHTML = h; } });
+  const w = document.querySelector('#ibB [data-w="bricole"]'); let a = null; if (w && ibGps() && BRIC.length) try{ const B = ibBric(); if (B.al) a = { r: Math.min(1, B.q.d / B.D) }; }catch(x){}
+  if (w){ w.classList.toggle("ibAl", !!a); if (a) w.style.setProperty("--ibT", (.45 + a.r * .55).toFixed(2) + "s"); }
+  IB.al = a; if (a && !IB.beep) ibBeep(); }
+// un bip, poi il prossimo: più la bricola è vicina più sono fitti
+function ibBeep(){ IB.beep = 0; if (!IB.al || document.hidden || $("#v-inbarca").classList.contains("hidden")) return;
+  if (ibSuona()){ const ac = bsAudio(); if (ac) try{ const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.type = "square"; o.frequency.value = 1250; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.22, t + .008); g.gain.setValueAtTime(.22, t + .07); g.gain.exponentialRampToValueAtTime(.0001, t + .1); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + .12); }catch(e){} buzz([60]); }
+  IB.beep = setTimeout(ibBeep, 220 + IB.al.r * 1000); }
+async function ibSveglio(on){ try{ if (on && !IB.wl && !document.hidden){ IB.wl = await navigator.wakeLock.request("screen"); IB.wl.addEventListener("release", () => { IB.wl = null; }); if ($("#v-inbarca").classList.contains("hidden")) IB.wl.release(); } else if (!on && IB.wl) IB.wl.release(); }catch(e){} }   // strumenti aperti: lo schermo non si spegne
+document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("#v-inbarca").classList.contains("hidden")) ibSveglio(true); });
+function ibOpen(){ bsAudio(); if (watchId === null) try{ startGps(); }catch(e){} pvOpen("barca"); clearInterval(IB.t); IB.t = setInterval(ibTick, 500); ibTick(); ibSveglio(true);
+  if (!CHART.length) try{ loadChart(); }catch(e){} if (!BRIC.length) loadBricole().then(() => { IB.brNo = !BRIC.length; }).catch(() => { IB.brNo = 1; }); }
+function ibClose(){ clearInterval(IB.t); clearTimeout(IB.beep); IB.beep = 0; IB.al = null; ibSveglio(false); }
+$("#ibB").addEventListener("click", e => { if (PV.ed) return; if (e.target.closest("[data-ibba]")){ haptic(); ibBarca(); } if (e.target.closest("[data-ibsu]")){ haptic(); store.set("ln_ib_suono", !ibSuona()); bsAudio(); pvPaint(); } });
+// foglio «Barca»: scegli quale usi, dati della barca e del motore
+function ibBarca(){
+  const L = (BOATS || []).filter(b => b.bb), b = mbBoatNow(), st = ibFinto(b), d = (BB_CATS[bbCatOf(b)] || {}).d || {}, M = st ? bbMisure(b) : b, v = k => { const x = b[k] ?? M[k] ?? (st ? d[k] : ""); return x === undefined || x === null ? "" : String(x).replace(".", ","); };
+  const fi = (k, n, u, x) => `<label><span>${n}</span><i><input data-ibk="${k}" value="${esc(v(k))}" ${x || 'inputmode="decimal"'}>${u ? `<em>${u}</em>` : ""}</i></label>`;
+  const car = (k, on, x, t, s) => `<button data-ibs="${k}" class="${on ? "on" : ""}" aria-pressed="${on}"><span>${bbSvg(x)}</span><b>${esc(t)}</b><small>${esc(s)}</small></button>`, mt = x => [x.engBrand, x.hp ? x.hp + " CV" : ""].filter(Boolean).join(" ");
+  openSheet(`<h3>Barca</h3><div class="ibL">${L.map(x => car(x.id, !st && x.id === b.id, x, x.name || x.model || "La mia barca", mt(x))).join("")}${L.length ? "" : Object.entries(STARTERS).map(([k, x]) => car("st:" + k, b.starter === k, x, x.name, mt(x))).join("")}<button data-ibs="new"><span class="pi">+</span><b>Aggiungi una barca</b><small>&nbsp;</small></button></div>
+    <h4>Barca in uso</h4><div class="ibF">${fi("name", "Nome", "", 'maxlength="40"')}${fi("loa", "Lunghezza", "m")}${fi("beam", "Larghezza", "m")}${fi("hullDraft", "Pescaggio scafo", "cm")}${fi("airDraft", "Altezza sull'acqua", "cm")}</div>
+    <h4>Motore</h4><div class="ibF">${fi("engBrand", "Marca", "", 'list="dlEngBrands"')}${fi("engModel", "Modello", "", 'list="dlEngModels"')}${fi("hp", "Potenza", "CV")}${fi("dDown", "Pescaggio motore giù", "cm")}${fi("tank", "Serbatoio", "litri")}${fi("cons", "Consumo in crociera", "l/ora")}</div>
+    <button class="ibGo" id="ibSv">Salva</button><div class="ibAl2"><button id="ib3d">Vedi in 3D e personalizza</button><button id="ibOf">Officina: cavi e fusibili</button>${st ? "" : `<button id="ibTu">Tutti gli altri dati</button>`}</div>`, "ibSh" + (NIGHT ? " nt" : ""));
+  fillDatalists(b); const S = $("#sheetIn"), F = k => S.querySelector(`[data-ibk="${k}"]`);
+  F("engBrand").onchange = () => fillDatalists(Object.assign({}, b, { engBrand: F("engBrand").value.trim() }));
+  F("engModel").onchange = () => { const e = ENG_CAT.find(x => x[0].toLowerCase() === F("engBrand").value.trim().toLowerCase() && x[1].toLowerCase() === F("engModel").value.trim().toLowerCase()); if (e) F("hp").value = String(e[2]).replace(".", ","); };
+  const dopo = () => { try{ paintArrow(); manKey = ""; drawMan(true); }catch(e){} try{ if (lastPos) updateDepth(lastPos); }catch(e){} pvPaint(); };
+  S.querySelectorAll("[data-ibs]").forEach(x => x.onclick = () => { const k = x.dataset.ibs; haptic(); if (k === "new"){ closeSheet(); return bbOpen({ nuova: true }); } if (k.startsWith("st:")) store.set("ln_starter", { k: k.slice(3) }); else { store.set("ln_boat_std", false); boatId = k; saveBoats(); } dopo(); ibBarca(); });
+  $("#ibSv").onclick = () => { const N = ["loa", "beam", "hullDraft", "airDraft", "hp", "dDown", "tank", "cons"], R = {}; let er = "";
+    S.querySelectorAll("[data-ibk]").forEach(i => { const k = i.dataset.ibk, t = i.value.trim(); if (!N.includes(k)){ R[k] = t; return; } if (!t){ R[k] = ""; return; } const n = Number(t.replace(",", ".")); if (!(n >= 0) || (k === "loa" && (n < 1 || n > 60)) || (k === "beam" && (n < .3 || n > 15)) || (/raft|dDown/.test(k) && n > 2500)){ er = er || i.closest("label").querySelector("span").textContent; i.focus(); } R[k] = n; });
+    if (er) return toast("Controlla: " + er.toLowerCase()); haptic(); let q = b;
+    if (st){ const s = Object.assign({}, b); ["id", "starter"].forEach(k => delete s[k]); q = Object.assign(newBoat(), s, { bb: 1, type: d.type || (BB_CATS[bbCatOf(b)] || {}).type || "Altro", fuel: "Benzina" }); store.set("ln_boat_std", false); store.set("ln_boat_day", romeYmd()); }
+    if (Number(R.hullDraft) !== Number(M.hullDraft) || Number(R.airDraft) !== Number(M.airDraft)) q.misManuali = true;   // corretto a mano: non si ricalcola più da solo
+    Object.assign(q, R); if (!q.name) q.name = q.model || "La mia barca"; saveBoats(); closeSheet(); dopo(); toast("Barca salvata ✓"); };
+  $("#ib3d").onclick = () => { haptic(); closeSheet(); showView("mybarca"); }; $("#ibOf").onclick = () => { haptic(); openOfficina(); };
+  if ($("#ibTu")) $("#ibTu").onclick = () => { haptic(); closeSheet(); showView("boat"); };
+}
+$("#mbBack").onclick = () => { haptic(); showView("inbarca"); };
+
 /* ---------- ClickMove: pagina sua nella barra (8.92), stesso stile di MeteoVenice ---------- */
 const MOVE = [["battello", "Battelli", "Vaporetti ACTV e Alilaguna", "tu", () => trSel("battelli")], ["bus", "Bus e tram", "Terraferma e Lido", "gi", () => trSel("bus")], ["treno", "Treni", "Partenze e arrivi", "co", () => trSel("treni")],
   ["taxi-acqueo", "Taxi", "In barca o in auto", "az", () => taxiStart()], ["aereo", "Aerei", "Marco Polo", "ar", () => trSel("aerei")], ["camion", "Trasporti", "Merci e traslochi", "bi", () => merciPick()], ["auto", "Noleggio auto", "P.le Roma e aeroporto", "gc", () => carRent()]];
@@ -14555,6 +14644,7 @@ function bbSave(src){
   const P = bbParts(BB); [BB.model, BB.bbBrand].filter(Boolean).forEach(k => rpc("barca_impara", { p_chiave: norm(k), p_parti: P }).catch(() => {}));   // il costruttore impara
   try{ paintArrow(); manKey = ""; drawMan(true); }catch(e){} try{ if (lastPos) updateDepth(lastPos); }catch(e){} try{ if (!$("#v-boat").classList.contains("hidden")) renderBoat(); }catch(e){}
   try{ if (!$("#v-mybarca").classList.contains("hidden")) renderMyBarca(); }catch(e){}
+  try{ if (!$("#v-inbarca").classList.contains("hidden")) pvPaint(); }catch(e){}
 }
 // alla prima apertura (tutti, anche chi usa già l'app): una volta sola, si può saltare
 function bbFirstRun(){
@@ -14590,6 +14680,7 @@ function bbChooser(opts){
   const oggi = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   if (store.get("ln_boat_day", "") === oggi) return;
   const t = setInterval(() => {
+    if (store.get("ln_boat_day", "") === oggi) return clearInterval(t);   // barca appena costruita o salvata: non si richiede
     if (!(BOATS || []).some(b => b.bb)) return;   // prima si costruisce la barca
     if ($("#app").classList.contains("hidden")) return; const pop = $("#regPop"); if (pop && !pop.classList.contains("hidden")) return;
     if (document.querySelector("#wz:not(.hidden), #sheet:not(.hidden), #bb")) return;
@@ -20651,7 +20742,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_pvw", "ln_mapstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_pvw", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_stilemappa", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
