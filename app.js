@@ -4083,7 +4083,8 @@ function gNear(la, lo, maxM, skip){
 function fetchT(u, opt = {}, ms = 25000){ const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   return fetch(u, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); }
 async function fromServer(tipo){
-  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (r.ok){ const j = await r.json(); if (j && !j.error) return j; } }catch(e){}
+  if (!CV_GTV) try{   // nel gioco canali, fondali e bricole sono sempre quelli fissi (richiesta di Pietro)
+    const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (r.ok){ const j = await r.json(); if (j && !j.error) return j; } }catch(e){}
   // server fermo: copia fissa su GitHub Pages (la data nuova evita di riprovare a ogni apertura)
   if (["canali", "fondali", "fondogrid", "bricole"].includes(tipo)) try{ const r = await fetchT("dati/server-" + tipo + ".json?v=1", {}, 25000); if (r.ok) return Object.assign(await r.json(), { t: Date.now() }); }catch(e){}
   return null;
@@ -14260,7 +14261,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/carta.json?v=1", "gtvenice/secca.png?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -14291,12 +14292,12 @@ function gtvBoot(){
   if (du) duelloVia(m => m.daLink(du, gtvStart)); else if (sq || /[?&]br=1(&|$)/.test(location.search)) onlineVia(gtvStart, sq || ""); else gtvStart();   // br=1 = /battle e scorciatoie «Battle Royale»: la sala della squadra
 }
 // Online (online.js + partita.js): sala della squadra e partita a squadre dentro la Storia; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
-function onlineVia(f, cod){ import("./online.js?v=6").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire la Battle Royale: controlla la connessione"); }); }
+function onlineVia(f, cod){ import("./online.js?v=7").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire la Battle Royale: controlla la connessione"); }); }
 // La tua posizione (posizione.js): la Storia col GPS; la posizione vera non va nel registro né nei passi della scatola nera (i nomi delle zone direbbero dove sei)
 function posizioneVia(f){ const M = $("#gtvMenu"), W = M.querySelector(".gmW"), w0 = W.textContent, stato = t => { W.textContent = t || w0; M.classList.toggle("wait", !!t); }, no = t => { stato(t); setTimeout(() => stato(null), 4200); };
   stato("Cerco la tua posizione…"); import("./posizione.js?v=1").then(m => m.entra(() => { window.CV_POS = m.POS; W.textContent = w0; if (window.SCAT){ const p0 = SCAT.passo; SCAT.passo = x => { if (!/^(zona|libera)/.test(x)) p0(x); }; } f(); }, no, stato)).catch(e => { console.warn("posizione", e); no("Non riesco ad aprire questa modalità: controlla la connessione"); }); }
 // Duello 1 contro 1 (duello.js): si carica solo se serve; gtvenice.js lo trova in window.CV_DU
-function duelloVia(f){ import("./duello.js?v=1").then(m => { window.CV_DU = m.DU; f(m); }).catch(e => { console.warn("duello", e); toast("Non riesco ad aprire il duello: controlla la connessione"); }); }
+function duelloVia(f){ import("./duello.js?v=2").then(m => { window.CV_DU = m.DU; f(m); }).catch(e => { console.warn("duello", e); toast("Non riesco ad aprire il duello: controlla la connessione"); }); }
 /* GTVenice sempre in orizzontale: schermo intero + blocco dell'orientamento (Android; serve un tocco, quindi si riprova al primo tocco se il telefono è in verticale).
    iPhone/iPad non permettono di bloccare l'orientamento da una pagina web. */
 function gtvLand(){ try{ const lock = () => { try{ const o = screen.orientation; if (o && o.lock) o.lock("landscape").catch(() => {}); }catch(e){} };
@@ -14312,7 +14313,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=234").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=235").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 

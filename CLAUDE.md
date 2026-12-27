@@ -855,3 +855,8 @@
 - Colori da `STILI_MAPPA` con lo stile scelto in Mappe e di notte quelli della notte (`mapPal()` in gtvenice.js). Solo mappa e imbarcaderi ACTV (`fermate()`, stesso simbolo di Mappe `pontileIcon`); toccarne uno lo mette come destinazione. Niente scritte.
 - Radar piccolo: `radBase()` disegna un riquadro di 620 m (512 × 512, nord in alto) dalle tessere delle collisioni, col contorno delle case e i prati, e poi lo gira soltanto; si rifà dopo 45 m, a tessere nuove (`RLAST = null`) o quando cambia la palette.
 - `#rbar` ha `opacity: .995` apposta: del tutto opaca, Chrome lasciava una striscia vuota in fondo alla mappa.
+
+## Carta fissa del gioco e stile minimal di negozi, missione e sale (9.1, richieste di Pietro del 27/12/2026; vale al posto di quanto scritto in «Aspetto dei negozi» su vetro scuro e sfondo sfocato)
+- `gtvenice/carta.json` (imbarcaderi, canali, bricole) e `gtvenice/secca.png` (secca con la marea SEMPRE a 20 cm): dati fissi, mai dal server né aggiornati. Li fa `strumenti/carta/carta.py` dai file in dati/; se si rifanno alzare `?v=` in gtvenice.js (`CARTA`) e in `GTV_ASSETS`. Con `CV_GTV` anche `fromServer` usa solo le copie in dati/.
+- Mappa grande: livelli `mp-secca` (immagine ritagliata con l'acqua vera della mappa da `mappaSecca`, quando la mappa si ferma), `mp-can`, `mp-cann` (nomi dei canali da zoom 14,6), `mp-bri` (bricole da 12,5). Radar: gli stessi dati in `radBase`.
+- Negozi, magazzino, zaino, scheda missione, sala della Battle Royale e del duello: colori `--g*` di index.html (giorno chiaro, sera blu, `html.gmN` aggiornato da `drawRadar_`), carattere `--fo`. Un pannello nuovo del gioco deve usare queste variabili.
