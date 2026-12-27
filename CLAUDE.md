@@ -830,7 +830,7 @@
 - Scandaglio = calcolo (fondale + marea − pescaggio), mai scriverlo come misura vera.
 - `dati/server-bricole.json`: 7.533 punti da OpenStreetMap (© contributors, ODbL) del 27/12/2026, copia fissa quando il server non risponde. Rifatto con la stessa domanda di `BRIC_Q` via `net.http_get` sul server della beta.
 
-## Barra, barca 3D, stile Colorato e mappa in Barca (8.95, richieste di Pietro del 27/12/2026; vale al posto dei nomi scritti nelle sezioni 8.89-8.94)
+## Barra, barca 3D, stile Colorato e mappa in Barca (8.96, richieste di Pietro del 27/12/2026; vale al posto dei nomi scritti nelle sezioni 8.89-8.94)
 - Nomi dei tasti e delle pagine: Barca, Meteo, Mappe, Trasporti, clickVenice (le app). I riquadri dentro clickVenice tengono i nomi dei loghi.
 - `pvStile`: Minimal, Colorato (`co` insieme a `mn`), Illustrato. Colorato prende il colore dal numero: scale in `PV_SC`, valore in `PV_K`, scritte chiare o scure da `pvInk`. Nuovo strumento da colorare = voce in `PV_K`. Temperatura azzurro → rosso, umidità azzurra se alta, scandaglio verde → rosso secondo l'acqua SOTTO la barca (sotto 20 cm rosso, da 3 m verde), marea = riquadro che si riempie da −50 a +200 cm (`pvAcqua`). Le altre soglie sono di Claude.
 - La tua barca (`IB3`): modelli `mbModel` nel riquadro, si girano col dito, toccando si apre `ibBarca`; un solo disegnatore, che fa anche le foto dell'elenco. Senza WebGL o senza rete resta `bbSvg`.

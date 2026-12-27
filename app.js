@@ -188,7 +188,7 @@ function introThenOpen(){
   c.style.transition = "none"; c.style.transform = `translate(${innerWidth * 0.82}px, ${innerHeight + 20}px)`;   // parte da sotto, fuori schermo
   document.body.appendChild(c); void c.offsetWidth; c.style.transition = "";
   // la mappa intanto si prepara sotto
-  $("#app").classList.remove("hidden"); if (!window._mapReady) initMap();
+  $("#app").classList.remove("hidden"); if (!window._mapReady) try{ initMap(); }catch(e){ console.warn("mappa", e); }
   requestAnimationFrame(() => { c.style.opacity = 1; requestAnimationFrame(() => { c.style.transform = `translate(${tx}px, ${ty}px)`; }); });
   setTimeout(() => {                       // clic
     c.classList.add("press"); logo.classList.add("pressed"); try{ haptic(); }catch(e){}
@@ -202,7 +202,7 @@ function openApp(){
   if (CV_PAGE === "naviga" && !CV_GTV) try{ askCompass(); if (watchId === null) startGps(); }catch(e){}   // appena aperta: la visuale è già sulla tua posizione
   $("#splash").classList.add("hidden");
   $("#app").classList.remove("hidden");
-  if (!window._mapReady) initMap();
+  if (!window._mapReady) try{ initMap(); }catch(e){ console.warn("mappa", e); }
   renderProfile();
   enablePush();
 }
@@ -13633,13 +13633,14 @@ const PV_PG = { meteo: { p: "pv", W: PVW, L: PV0, k: "ln_pvw" }, barca: { p: "ib
 const IBM = { d: null, m: null, L: [], at: null };
 if (store.get("ln_ibw", null) && !store.get("ln_ibw_m", 0)){ const L = store.get("ln_ibw", []); if (Array.isArray(L) && !L.includes("mappa")){ L.splice(1, 0, "mappa"); store.set("ln_ibw", L); } } store.set("ln_ibw_m", 1);
 function ibMapStile(){ const C = MC(), S = "openmaptiles", co = pvCol(); let src = { type: "vector", url: "https://tiles.openfreemap.org/planet" }, gl = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf"; try{ const s = map.getStyle(); if (s.sources[S]) src = s.sources[S]; if (s.glyphs) gl = s.glyphs; }catch(e){}
+  let ft = ["Noto Sans Bold"]; try{ const l = map.getStyle().layers.find(l => l.layout && l.layout["text-font"] && /water/i.test(l.id)); if (l && Array.isArray(l.layout["text-font"]) && l.layout["text-font"].every(x => typeof x === "string" && x !== "literal")) ft = l.layout["text-font"]; }catch(e){}   // il carattere che la mappa grande ha già
   const F = { type: "geojson", data: { type: "FeatureCollection", features: [] } }, V = (id, type, l, paint, x) => Object.assign({ id, type, source: S, "source-layer": l, paint }, x || {});
   return { version: 8, glyphs: gl, sources: { [S]: src, can: F, nomi: F, bri: F }, layers: [{ id: "f", type: "background", paint: { "background-color": C.land } },
     V("prati", "fill", "landcover", { "fill-color": STILI_MAPPA[MSTILE].prato[0], "fill-opacity": NIGHT ? .25 : .6 }, { filter: ["match", ["get", "class"], ["grass", "wood"], true, false] }), V("barene", "fill", "landcover", { "fill-color": C.barena }, { filter: ["==", ["get", "class"], "wetland"] }),
     V("acqua", "fill", "water", { "fill-color": C.water }), V("rii", "line", "waterway", { "line-color": C.rii, "line-width": 2.5 }), V("case", "fill", "building", { "fill-color": C.brick, "fill-outline-color": C.brickLine }, { minzoom: 13 }),
     { id: "can", type: "line", source: "can", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": co ? ["get", "c"] : C.canal, "line-width": co ? 4 : 1.6, "line-opacity": co ? .85 : .4 } },
     { id: "bri", type: "circle", source: "bri", paint: { "circle-radius": 2.6, "circle-color": "#ffc42e", "circle-stroke-color": "#12304a", "circle-stroke-width": 1 } },
-    { id: "nomi", type: "symbol", source: "nomi", layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["concat", ["get", "n"], "  ", ["get", "k"]], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-max-angle": 35, "text-padding": 6 }, paint: { "text-color": C.canal, "text-halo-color": C.land, "text-halo-width": 1.8 } }] }; }
+    { id: "nomi", type: "symbol", source: "nomi", layout: { "symbol-placement": "line", "symbol-spacing": 260, "text-field": ["concat", ["get", "n"], "  ", ["get", "k"]], "text-font": ft, "text-size": 12, "text-max-angle": 35, "text-padding": 6 }, paint: { "text-color": C.canal, "text-halo-color": C.land, "text-halo-width": 1.8 } }] }; }
 const ibMapZ = () => [15.6, 15, 14.3, 13.6][ibGps() ? [12, 30, 55].filter(x => ibKmh() > x).length : 1];   // più vai forte più si vede lontano
 function ibMapMetti(){ const s = $("#ibMp"); if (!s) return; clearTimeout(IBM.t); const k = MSTILE + NIGHT + pvCol();
   if (!IBM.d){ IBM.d = document.createElement("div"); IBM.d.className = "ibMpC"; IBM.d.innerHTML = '<div></div><i class="ibMpF"><svg viewBox="-16 -16 32 32"><path d="M0-13 9 11 0 6-9 11z"/><circle r="7.5"/></svg></i><small>© OpenStreetMap</small>'; }
