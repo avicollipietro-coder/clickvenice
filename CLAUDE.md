@@ -863,3 +863,6 @@
 
 ## Tinte dei widget sature come Mappe (9.2, richiesta di Pietro del 27/12/2026)
 - `PV_SC` (stile Colorato) usa turchese, corallo, giallo e verde di `STILI_MAPPA.classica`; tra due colori lontani ci vuole sempre una tappa in mezzo, altrimenti la sfumatura diventa grigia. Acqua di marea e scandaglio `#45b2c4` come in Mappe; nel Minimal più vivi solo accenti e curva.
+
+## Radar delle bricole a giro intero (9.3, richiesta di Pietro del 27/12/2026)
+- Widget Bricole: `ibBric` dà `q` (davanti, per l'avviso) e `n` (la più vicina in ogni direzione, entro 5 km); il radar mostra tutte le bricole attorno, la più vicina è rossa col bordo bianco e la linea tratteggiata, N sul bordo. Il raggio (`IB_RG`) si allarga da solo finché la più vicina si vede. In moto la prua è in alto, da fermi il nord.

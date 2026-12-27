@@ -3079,9 +3079,10 @@ img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag
 .ibS{display:flex;gap:12px;align-items:stretch} .ibS>div{flex:0 0 47%;min-width:0;display:flex;flex-direction:column} .ibS>svg{flex:1;min-width:0;width:0;height:100%;border-radius:10px} .ibS .pvBig.ibX{font-size:clamp(42px,14vw,58px)}
 .ibS .aq{fill:color-mix(in srgb,#22959c 34%,transparent)} .ibS .fo{fill:#b98a3e} .ibS .pe{stroke:#12304a;stroke-width:1.5;opacity:.5} .ibS .ch{fill:var(--pt)} .mn .ibS .fo{fill:var(--so);opacity:.75} .mn .ibS .aq{fill:color-mix(in srgb,#45b2c4 45%,transparent)} .mn .ibS .pe{stroke:var(--ac);opacity:1}
 .ibS.al .pvBig,.ibS.al .pvM b{color:#b3141d} .mn .ibS.al .pvBig,.mn .ibS.al .pvM b{color:var(--co)}
-.ra .gi{fill:none;stroke:currentColor;opacity:.3;stroke-width:1.2} .ra .zo{fill:currentColor;opacity:.13} .ra circle{fill:currentColor;opacity:.6} .ra circle.q{fill:#e5383f;opacity:1} .ra .me{fill:currentColor} .mn .ra .zo{fill:var(--ac);opacity:.16} .mn .ra circle.q{fill:var(--co)}
+.ra .gi{fill:none;stroke:currentColor;opacity:.3;stroke-width:1.2} .ra .zo{fill:currentColor;opacity:.13} .ra circle{fill:currentColor;opacity:.6} .ra circle.q{fill:#e5383f;opacity:1} .ra .me{fill:currentColor} .mn .ra .zo{fill:var(--ac);opacity:.16} .mn .ra circle.q,.mn.co .ck .ra circle.q{fill:#e5383f}
 .ibSu{position:absolute;top:0;right:0;min-height:44px;display:flex;align-items:center;gap:6px;padding:0 14px;border:0;background:none;color:inherit;font-family:inherit;font-size:13px;font-weight:700;cursor:pointer} .ibSu svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round} .mn .ibSu{color:var(--ac);font-weight:600} .mn .ibSu[aria-pressed="false"]{color:var(--mu)} .ed .ibSu{right:26px}
-#ibB .pvW.ibAl{--pt:#fff;--mu:#fff;--ac:#fff;color:#fff;background:#cf2f37;animation:ibAl var(--ibT,.9s) steps(1) infinite} #ibB .ibAl circle.q{fill:#ffc42e} #ibB .ibAl .ibSu,#ibB .ibAl .pvBig,#ibB .ibAl .pvBig small,#ibB .ibAl b{color:#fff}
+.ra circle.qa{fill:#fff;opacity:1;stroke:#12304a;stroke-width:1} .ra .li{stroke:currentColor;stroke-width:1.6;stroke-dasharray:3 3;fill:none;opacity:.75} .ra circle.me{opacity:1} .ra circle.nb{fill:#12304a;opacity:1} .ra .nt{fill:#fff;font:700 10px Exo2V,sans-serif;text-anchor:middle} .mn .ra circle:not([class]){fill:var(--tx,currentColor);opacity:.7}
+#ibB .pvW.ibAl{--pt:#fff;--mu:#fff;--ac:#fff;color:#fff;background:#cf2f37;animation:ibAl var(--ibT,.9s) steps(1) infinite} #ibB .ibAl circle.q{fill:#cf2f37} #ibB .ibAl .ibSu,#ibB .ibAl .pvBig,#ibB .ibAl .pvBig small,#ibB .ibAl b{color:#fff}
 @keyframes ibAl{0%,54%{background:#cf2f37}55%,100%{background:#8d1b22}} @media (prefers-reduced-motion:reduce){#ibB .pvW.ibAl{animation:none}}
 @media (min-width:700px){.pvBig.ibX,.mn .pvBig.ibX{font-size:60px} .ibS .pvBig.ibX{font-size:52px}}
 .mbHead{flex-wrap:wrap} #mbBack{flex:0 0 100%;min-height:44px;margin:-6px 0 -8px;padding:0;border:0;background:none;color:#5bc0eb;font-family:inherit;font-weight:700;font-size:16px;text-align:left;cursor:pointer}
@@ -3095,7 +3096,7 @@ img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag
 
 /* 8.95: barca in 3D nel riquadro */
 #tabs button[data-pm="ship"] .apTab img{object-fit:contain;width:32px;height:34px;margin:-18px 0 0 -16px}
-.pvW.h6{grid-row:span 6}
+.pvW.h5{grid-row:span 5} .pvW.h6{grid-row:span 6}
 .ibBa{flex-direction:column;align-items:stretch;gap:9px;cursor:default} .ibBa .ibIm{flex:1;min-height:0;height:auto;position:relative} .ibIm.ib3{background:linear-gradient(#e6f1f6,#cfe5ea);touch-action:pan-y} [data-theme="dark"] .ibIm.ib3{background:linear-gradient(#16304a,#0f4350)} .ib3C{position:absolute;inset:0;width:100%!important;height:100%!important;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none} .ibIm.ib3 svg{max-height:100%}
 button.ibTx{flex:none;display:flex;align-items:flex-end;gap:12px;padding:0;border:0;background:none;color:inherit;font-family:inherit;text-align:left;cursor:pointer} .ibTx>span{flex:1;min-width:0} .ibTx h3{margin-bottom:2px!important} .ibTx b{-webkit-line-clamp:1} .ibTx small{margin-top:2px} .ibTx em{flex:none;margin:0 0 1px;font-size:13.5px}
 .ibL span img{display:block;width:100%;height:100%;object-fit:cover}
