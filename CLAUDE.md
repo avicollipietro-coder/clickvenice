@@ -860,3 +860,6 @@
 - `gtvenice/carta.json` (imbarcaderi, canali, bricole) e `gtvenice/secca.png` (secca con la marea SEMPRE a 20 cm): dati fissi, mai dal server né aggiornati. Li fa `strumenti/carta/carta.py` dai file in dati/; se si rifanno alzare `?v=` in gtvenice.js (`CARTA`) e in `GTV_ASSETS`. Con `CV_GTV` anche `fromServer` usa solo le copie in dati/.
 - Mappa grande: livelli `mp-secca` (immagine ritagliata con l'acqua vera della mappa da `mappaSecca`, quando la mappa si ferma), `mp-can`, `mp-cann` (nomi dei canali da zoom 14,6), `mp-bri` (bricole da 12,5). Radar: gli stessi dati in `radBase`.
 - Negozi, magazzino, zaino, scheda missione, sala della Battle Royale e del duello: colori `--g*` di index.html (giorno chiaro, sera blu, `html.gmN` aggiornato da `drawRadar_`), carattere `--fo`. Un pannello nuovo del gioco deve usare queste variabili.
+
+## Tinte dei widget sature come Mappe (9.2, richiesta di Pietro del 27/12/2026)
+- `PV_SC` (stile Colorato) usa turchese, corallo, giallo e verde di `STILI_MAPPA.classica`; tra due colori lontani ci vuole sempre una tappa in mezzo, altrimenti la sfumatura diventa grigia. Acqua di marea e scandaglio `#45b2c4` come in Mappe; nel Minimal più vivi solo accenti e curva.
