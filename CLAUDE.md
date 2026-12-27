@@ -780,8 +780,12 @@
 - `window.GTV_GIOCA`: mentre si gioca una versione nuova non ricarica più la pagina; entra quando l'app va in sottofondo o si esce.
 - Trim e lift (8.88, richiesta di Pietro): è alto l'indicatore centrale che si riempie (`clamp(56px,18vh,130px)`), i tasti + e − restano da 40 px.
 
-## Genera Video (`generavideo/`, richiesta di Pietro del 27/12/2026)
-- App a sé (avicollipietro-coder.github.io/clickvenice/generavideo/) che crea video promozionali sul telefono, anche senza rete; non è collegata da nessun menu. Tutto in `generavideo/index.html` (scene, testi delle 128 funzioni, mappa, logo, carattere, mp4-muxer MIT); ha il suo `sw.js` (cache `genera-video-…`: se cambia index.html cambiare il nome) e il suo manifest.
+## Genera Video (`generavideo/`, richieste di Pietro del 27/12/2026; versione 2)
+- App a sé (avicollipietro-coder.github.io/clickvenice/generavideo/) che crea video promozionali sul telefono, anche senza rete, con la voce registrata di Pietro (ha scartato le voci sintetiche). Non è collegata da nessun menu.
+- `generavideo/` è GENERATA: mai modificarla a mano. Sorgenti in `strumenti/generavideo/`: `src/` (scene, racconti, suono, montaggio, interfaccia), `build.py` (vuole mp4-muxer, MIT; i percorsi sono quelli del contenitore di Claude), poi copiare l'uscita qui. Il nome della cache in `generavideo/sw.js` cambia da solo.
+- Racconti in `src/dati.js`: n | titolo | mondo (b barca, c città, l lavoro, g gioco) | frase d'inizio | scena | spiegazione | scena | parole chiave; `*` = funzione visibile solo a tropss. Regola di Pietro: ogni scena mostra solo la cosa di cui si parla. Mai promettere funzioni che non esistono. Nuova funzione = nuova riga.
+- Schermate vere dell'app in `generavideo/schermi/`: l'app gira in locale con Playwright (`real/cap.py`, `a3.py`, `a4.py`, `a5.py`), con dati d'esempio per marea, meteo, prezzi e posizione delle bricole, e mappa disegnata da `dati/acqua.json` (senza case: le tessere non si scaricano da qui). `schermi.py` = quale immagine, dove ci si avvicina, cosa si evidenzia (misure 430 × 860). Se cambia l'aspetto di uno strumento rifare la sua foto.
+- La voce resta sul telefono (IndexedDB `generavideo`, chiave `voce:<testo>`): cambiando un testo quella frase va registrata di nuovo.
 - `sw.js` principale: non deve mai rispondere per `/generavideo/` né cancellare le cache `genera-video-`.
-- Dati della mappa e percorsi ricavati da `dati/acqua.json` e `dati/server-canali.json` (© OpenStreetMap, scritto nei video).
+- Dati della mappa © OpenStreetMap, scritto nei video.
 - Nome nuovo del gioco (Pietro, 27/12/2026): **The Venice Game**, col logo ad ala; già usato in Genera Video, nell'app ci sono ancora GTVenice e Venice Gran Turismo.
