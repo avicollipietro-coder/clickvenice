@@ -792,3 +792,11 @@
 - Da fare quando esistono davvero: collegamento al motore (oggi solo tropss, pannello MG-, Chrome su Android) e GPS antifurto (nell'app non c'è).
 - Monumenti in 3D nei video: `real/m3.py real/m3.json` fotografa i glb di gtvenice/ (senza le case attorno).
 - Nome nuovo del gioco (Pietro, 27/12/2026): **The Venice Game**, col logo ad ala; già usato in Genera Video, nell'app ci sono ancora GTVenice e Venice Gran Turismo.
+
+## Barra in basso, ClickApps e Previsioni (8.89; richiesta di Pietro del 27/12/2026; vale al posto di quanto scritto in cima su barra, Servizi e meBarca)
+- Barra uguale su tutte le pagine: Previsioni (`meteo`), Mappe (`nautica`, prima Naviga), ClickApps (`ship`, prima Servizi). `tabModes()` le elenca. Barketplace e Food accendono ClickApps.
+- ClickApps (`APPS`, `paintSrv` in app.js): otto tasti quadrati, solo logo e nome sotto: VeniceMaps, VeniceGame, VeniceMarketplace (Barketplace), ClickMeteo (Previsioni), ClickBusiness, ClickFish (`fsOpen`), ClickMove, ClickParty (`openDiscos`). Nuova app = voce in `APPS` + azione in `GO`. Loghi SVG nel codice; `app-game.webp` = simbolo del logo «The Venice Game» di Pietro.
+- ClickMove (`apMove`: mezzi pubblici, taxi, merci, noleggio auto) e ClickBusiness (`apBusiness`: aziende, professionisti) aprono un foglio con `apHub`. «Le tue richieste» si vede solo se ce ne sono. Tolti dalla pagina i «coming soon».
+- meBarca e Venice Card: tasti in cima a meClick (`.pfQ`), anche senza account.
+- Previsioni (`#v-meteo`, `PV`, `pvOpen`, `pvPaint`, `pvMarea`, `wxI` = disegni del tempo): marea con curva di 36 ore da scorrere col dito, tempo ora per ora e 7 giorni, vento, corrente (`corrPeaks`). Copia in `ln_wxf` per quando manca la rete.
+- Marea senza server (sulla beta la funzione `dati` non c'è): `tfcModello` prende massime e minime dal modello Open-Meteo con lo scarto iniziale di `dati` (86 cm, 50 min) e scrive «stima».

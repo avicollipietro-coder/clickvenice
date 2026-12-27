@@ -338,7 +338,7 @@ document.addEventListener("click", async e => {
 });
 
 /* ---------- un solo tasto centrale a scorrimento per cambiare modalità ---------- */
-const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca"];
+const VIEWS = ["map", "boat", "order", "rider", "info", "meet", "profile", "shop", "ship", "food", "mybarca", "meteo"];
 function showView(v){
   VIEWS.forEach(x => $("#v-" + x).classList.toggle("hidden", x !== v));
   if (v === "map" && map) setTimeout(() => map.resize(), 50);
@@ -351,14 +351,16 @@ function showView(v){
   if (v === "shop") renderShop();
   if (v === "mybarca") renderMyBarca(); else mbStop();
   if (v === "ship") renderShip();
+  if (v === "meteo") pvOpen(); else clearInterval(PV.t);
   if (v === "boat") setTimeout(() => { renderBoat(); paintEngChips(); }, 0);
 }
 const MODES = [
   { k: "shop", ic: "🛥️", n: "Barketplace", v: "shop" },   // pagina a sé: clickvenice.com/barketplace
-  { k: "mybarca", ic: "🛥️", n: "meBarca", v: "mybarca" },
+  { k: "mybarca", ic: "🛥️", n: "meBarca", v: "mybarca", hidden: true },   // si apre da meClick
+  { k: "meteo", ic: "🌤️", n: "Previsioni", v: "meteo" },
   { k: "market", ic: "🍟", n: "Food", v: "map", am: "market" },
-  { k: "nautica", ic: "⚓", n: "Naviga", v: "map", am: "nautica" },
-  { k: "ship", ic: "🧰", n: "Servizi", v: "ship" },
+  { k: "nautica", ic: "⚓", n: "Mappe", v: "map", am: "nautica" },
+  { k: "ship", ic: "🧰", n: "ClickApps", v: "ship" },
   { k: "sport", ic: "🎲", n: "Gioca", v: "map", am: "sport", hidden: true },   // Gioca ora si apre da meClick
   { k: "my", ic: "👤", n: "meClick", v: "profile" }
 ];
@@ -371,7 +373,8 @@ function haptic(){
   try{ let l = document.getElementById("hapL"); if (!l){ l = document.createElement("label"); l.id = "hapL"; l.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden";
     l.innerHTML = '<input type="checkbox" switch>'; document.body.appendChild(l); } l.click(); }catch(e){}
 }
-const TAB_IC = {   // linea sottile · .s si riempie quando la scheda è selezionata, .c resta come dettaglio
+const TAB_IC = {
+  meteo: '<circle cx="8.2" cy="8.2" r="3.4" fill="#ffb020" stroke="none"/><path d="M8.2 1.8v1.4M1.8 8.2h1.4M3.7 3.7l1 1M12.7 3.7l-1 1M3.7 12.7l1-1" fill="none" stroke="#ffb020" stroke-width="1.7" stroke-linecap="round"/><path d="M10 15.6h8.2a3.3 3.3 0 0 0 .3-6.6 4.7 4.7 0 0 0-8.9 1.2 2.8 2.8 0 0 0 .4 5.4z" fill="#dff1fb" stroke="#1d4e89" stroke-width="1.3" stroke-linejoin="round"/><path d="M3 19.2c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0" fill="none" stroke="#2b9cc9" stroke-width="1.9" stroke-linecap="round"/>',   // linea sottile · .s si riempie quando la scheda è selezionata, .c resta come dettaglio
   nautica: '<path class="s" d="M3 14.5h18l-2.6 5H5.6z"/><path d="M12 3.5v11"/><path class="s" d="M12 4.5l6 8h-6z"/>',
   market: '<path class="s" d="M2.5 13.5h16l-2 5H5.3z"/><path d="M8.5 13.5l1.7-3.6h4.2l1.3 3.6"/><path class="s" d="M18.8 9.6h2.6v4.6h-2.6z"/><path d="M20.1 14.2v3.6"/>',   // barchino a motore
   shop: `<g class="bkBoat"><path d="M7.2 15.6l1.6-3.2 9.5-1.2 4.6 1.5-.8 1.6-3.6 2.4H8.4z" fill="#1d4e89" stroke="#0b2545" stroke-width=".9" stroke-linejoin="round"/><path d="M8.6 13.4l9.3-1.2 4.3 1.3" fill="none" stroke="#5bc0eb" stroke-width="1.1"/>
@@ -385,8 +388,7 @@ const TAB_IC = {   // linea sottile · .s si riempie quando la scheda è selezio
 // in Naviga la barra ha solo Barketplace, Naviga e meClick; nelle altre app tutte le voci
 // barra in basso: Barketplace, Naviga, meClick su tutte le pagine; Food e Servizi compaiono solo sulla loro pagina
 // Barketplace ha la sua pagina: lì il tasto è Barketplace, nelle altre app al suo posto c'è meBarca
-function tabModes(){ const home = { servizi: "ship", food: "market", barketplace: "shop" }[window.CV_PAGE || "naviga"];
-  return MODES.filter(x => !x.hidden && x.k !== "my" && !((x.k === "market" || x.k === "shop") && x.k !== home) && !(x.k === "mybarca" && home === "shop")); }   // meClick ora è il tasto tondo in alto a destra
+function tabModes(){ return ["meteo", "nautica", "ship"].map(k => MODES.find(x => x.k === k)); }   // Previsioni, Mappe, ClickApps su tutte le pagine (richiesta di Pietro, 8.89)
 function buildDial(){
   $("#tabs").innerHTML = tabModes().map(x => x.k === "nautica"
     ? `<button role="tab" data-pm="${x.k}" class="mid"><i class="ring"><img class="logoTab" src="logo-tab.png" alt="" draggable="false"></i><span>${x.n}</span></button>`
@@ -428,7 +430,7 @@ addEventListener("resize", () => { tabPillX = null; tabFx(); });
 const APP_VER = (() => { try{ const s = [...document.scripts].map(x => x.src).find(u => /app\.js\?v=/.test(u)); return s ? s.split("v=")[1] : ""; }catch(e){ return ""; } })();   // versione = quella di app.js?v= in index.html
 function paintDial(){
   const vm = $("#verMark"); if (vm){ const me = PROFILE && /^tropss$/i.test(PROFILE.clickname || ""); vm.classList.toggle("hidden", !me); vm.textContent = "v" + APP_VER; }
-  const tabK = MODES[modeIdx].hidden ? "my" : MODES[modeIdx].k;   // in Gioca resta acceso meClick
+  const tabK = { shop: "ship", market: "ship" }[MODES[modeIdx].k] || (MODES[modeIdx].hidden ? "my" : MODES[modeIdx].k);   // in Gioca resta acceso meClick
   document.querySelectorAll("#tabs [data-pm]").forEach(b => { const on = b.dataset.pm === tabK; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
   requestAnimationFrame(tabFx);
   MODES.forEach((x, i) => document.body.classList.toggle("m-" + x.k, i === modeIdx));
@@ -653,8 +655,8 @@ function sxSuMisura(){
 }
 // tema della pagina Servizi: scuro di partenza; la barra in basso diventa nera solo mentre sei qui
 let SV5T = store.get("ln_srv_theme", "dark");
-function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; });
-  document.body.classList.toggle("srvDark", SV5T === "dark" && (k === "ship" || k === "my" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship"); }
+function sv5Theme(){ const k = MODES[modeIdx] && MODES[modeIdx].k; ["#v-ship", "#v-profile", "#v-food", "#v-meteo"].forEach(id => { const v = $(id); if (v) v.dataset.theme = SV5T; });
+  document.body.classList.toggle("srvDark", SV5T === "dark" && (k === "ship" || k === "my" || k === "meteo" || (k === "market" && CV_PAGE === "food"))); document.body.classList.toggle("mcOn", k === "my"); document.body.classList.toggle("pgNew", CV_PAGE !== "naviga" || k === "my" || k === "ship" || k === "meteo"); }
 // meClick: card del profilo con i numeri veri (amici, lettere da leggere, eventi in arrivo, schei)
 function mcHero(){
   const h = $("#mcHero"); if (!h) return;
@@ -669,52 +671,47 @@ function mcHero(){
 }
 const sv5 = (id, st) => `<svg class="ic"${st ? ` style="${st}"` : ""}><use href="#sv5-${id}"/></svg>`;
 let SV5_F = "all";
-function paintSrv(){
-  const MERCI = ["barca", "facchino", "fattorino"], A = srvAtt(), nPro = Object.keys(SRV).filter(k => !MERCI.includes(k) && A[k]).length;
-  const GO = {
-    taxi: () => taxiStart(),
-    mezzi: () => trSel(),
-    auto: carRent,
-    merci: () => merciPick(),
-    delivery: () => toast("Delivery Express arriva presto"),
-    card: sxConv,
-    feste: () => openDiscos(),
-    pesca: () => fsOpen(),
-    gtv: () => { location.href = "./?modo=gtv"; },
-    pro: () => sxScegli("Professionisti a Venezia", Object.keys(SRV).filter(k => !MERCI.includes(k))),
-    restauri: () => toast("L'assistente restauri arriva presto"),
-    aziende: aziendeOpen };
-  const go = `<span class="go">${sv5("arrow")}</span>`, soon = `<span class="tag soon">COMING SOON</span>`;
-  const tall = (cat, k, ic, t, d, extra) => `<button class="card tall rise c-${k}" data-cat="${cat}" data-s="${k}"><div class="ico">${sv5(ic)}</div>${go}<div><div class="c-t">${t}</div><div class="c-d">${d}</div></div>${extra || ""}</button>`;
-  const band = (cat, k, ic, t, d, tags, cls) => `<button class="card band span2 rise c-${k}${cls ? " " + cls : ""}" data-cat="${cat}" data-s="${k}"><div class="ico${cls === "brandc" ? " brand" : ""}">${sv5(ic)}</div>
-      <div class="body">${tags ? `<div class="row">${tags}</div>` : ""}<div class="c-t">${t}</div><div class="c-d">${d}</div></div><span class="arrow-pill">${sv5("right")}</span></button>`;
-  const sec = (cat, t) => `<h3 class="svSec span2" data-cat="${cat}">${t}</h3>`;
-  $("#shipTypes").innerHTML = `
-    <header class="top rise"><div class="brand">click<span>Venice</span></div>
-      <div class="top-r"><button class="icon-btn" id="sv5Bell" aria-label="Le tue richieste">${sv5("bell")}</button>
-        <button class="icon-btn theme" id="sv5Theme" aria-label="${SV5T === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro"}">${sv5("moon").replace('class="ic"', 'class="ic moon"')}${sv5("sun").replace('class="ic"', 'class="ic sun"')}</button>
-        <button class="mcRoundS" id="sv5Me" aria-label="MyClick"><small>My</small>Click</button></div></header>
-    <div class="title-row rise" style="animation-delay:.04s"><div><h1>Servizi</h1><p class="sub">Venezia, laguna e terraferma</p></div></div>
-    <section id="sv5Bento" class="svWrap" aria-label="Servizi disponibili">
-      ${[["Mobilità &amp; Logistica", [["mezzi", "bus", "Mezzi pubblici", "Orari live &amp; fermate"], ["auto", "key", "Noleggio auto", "P.le Roma &amp; Aeroporto"], ["merci", "box", "Trasporto merci / Traslochi", "Logistica in laguna"], ["delivery", "bolt", "Delivery Express", "Consegne rapide in laguna", 1]]],
-         ["Vivi la Città", [["card", "card", "Venice Card", "Sconti &amp; vantaggi"], ["feste", "party", "Feste e discoteche", "Nightlife &amp; eventi"], ["pesca", "fish", "Assistente pesca", "Maree &amp; regolamenti"], ["gtv", "game", "GTVenice", "Il gioco di Venezia"]]],
-         ["Casa &amp; Esperti", [["restauri", "brush", "Assistente restauri", "Supporto lavori e pratiche", 1]]],
-         ["Business", [["aziende", "brief", "ClickVenice per aziende", "Soluzioni B2B &amp; flotte"]]]].map(([t, L]) =>
-        `<h3 class="svSec">${t}</h3><div class="svGrid">${L.map(([k, ic, n, d, so]) => `<button class="svT c-${k}${so ? " isSoon" : ""}" data-s="${k}"><i class="svI">${sv5(ic)}</i><b>${n}</b><small>${d}</small>${so ? `<em class="svSoon">COMING SOON</em>` : ""}</button>`).join("")}</div>`).join("")}
-      ${proSecHtml(MERCI)}
-    </section>
-    <div class="section-h rise" style="animation-delay:.34s"><h3>Le tue richieste</h3></div>`;
-  $("#sv5Me").onclick = () => { haptic(); setMode("my"); };
-  B_delay();
-  const B = $("#sv5Bento");
-  B.onclick = e => {
-    const pm = e.target.closest("[data-pmac]"); if (pm){ haptic(); return proMacro(pm.dataset.pmac); }
-    const pr = e.target.closest("[data-pro]"); if (pr){ haptic(); return srvPros(pr.dataset.pro); }   // professionisti della categoria, con i loro profili e i lavori
-    const c = e.target.closest("[data-s]"); if (c && GO[c.dataset.s]){ haptic(); GO[c.dataset.s](); } };
-  $("#sv5Theme").onclick = () => { haptic(); SV5T = SV5T === "dark" ? "light" : "dark"; store.set("ln_srv_theme", SV5T); sv5Theme(); $("#sv5Theme").setAttribute("aria-label", SV5T === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro"); };
-  $("#sv5Bell").onclick = () => { const r = $("#shipAdmin .req") || $("#shipMine"); if (r) r.scrollIntoView({ behavior: "smooth", block: "start" }); const q = $("#shipAdmin .req"); if (q && q.dataset.open !== "true") $("#sv5ReqBtn").click(); };
-  sv5Theme();
+/* ---------- ClickApps (8.89, richiesta di Pietro): otto tasti quadrati, solo logo e nome sotto ----------
+   Nuova app = voce in APPS (logo SVG 64×64 o immagine) + azione in GO. ClickMove e ClickBusiness aprono un foglio con le loro voci (`apHub`). */
+const APPS = [
+  ["maps", "VeniceMaps", "#fff,#eef3f6", `<img src="logo-tab.png" alt="" style="width:52%">`],
+  ["game", "VeniceGame", "#fff,#fff", `<img src="app-game.webp" alt="" style="width:100%;max-width:none">`],
+  ["market", "VeniceMarketplace", "#fff,#dcebf6", `<img src="barketplace.webp" alt="" style="width:88%">`],
+  ["meteo", "ClickMeteo", "#4db4ee,#1c67b8", `<svg viewBox="0 0 64 64"><g stroke="#ffd34d" stroke-width="3.6" stroke-linecap="round"><path d="M23 6v5M7 22h5M11.7 10.7l3.5 3.5M34.3 10.7l-3.5 3.5M11.7 33.3l3.5-3.5"/></g><circle cx="23" cy="22" r="8.5" fill="#ffd34d"/><path d="M25 42h22a9 9 0 0 0 .6-18 13 13 0 0 0-24.8 3.5A7.4 7.4 0 0 0 25 42z" fill="#fff"/><path d="M8 52c5.3-4.5 10.7-4.5 16 0s10.7 4.5 16 0 10.7-4.5 16 0" fill="none" stroke="#7df0e4" stroke-width="4.4" stroke-linecap="round"/></svg>`],
+  ["business", "ClickBusiness", "#3a4a63,#141c2a", `<svg viewBox="0 0 64 64"><path d="M23 20v-5a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4v5" fill="none" stroke="#fff" stroke-width="4"/><rect x="8" y="19" width="48" height="33" rx="6" fill="#ff8a3d"/><path d="M8 31c8 5 16 7 24 7s16-2 24-7v-6a6 6 0 0 0-6-6H14a6 6 0 0 0-6 6z" fill="#fff"/><rect x="28" y="33" width="8" height="10" rx="2.5" fill="#141c2a"/></svg>`],
+  ["fish", "ClickFish", "#25c0ae,#0a6470", `<svg viewBox="0 0 64 64"><path d="M46 5v17a7 7 0 0 1-13 3.6" fill="none" stroke="#ffd34d" stroke-width="3.8" stroke-linecap="round"/><path d="M33 25.6l-1.5 6 5.8-2.3z" fill="#ffd34d"/><path d="M6 41c7-11 18-14 28-10 5 2 8.5 5 11.5 8l12-8c-3 7-3 13 0 20l-12-8c-3 3-6.5 6-11.5 8-10 4-21 1-28-10z" fill="#fff"/><circle cx="17" cy="38.5" r="2.8" fill="#0a6470"/><path d="M25 33c3 5 3 11 0 16" fill="none" stroke="#0a6470" stroke-width="2.6" stroke-linecap="round"/></svg>`],
+  ["move", "ClickMove", "#ff9440,#d94c14", `<svg viewBox="0 0 64 64"><path d="M14 17h31a4 4 0 0 1 4 4v14H12V19a2 2 0 0 1 2-2z" fill="#fff"/><path d="M24 17v-6h12v6" fill="#fff"/><g fill="#1d4e89"><rect x="17" y="22.5" width="7.5" height="7.5" rx="1.5"/><rect x="27.5" y="22.5" width="7.5" height="7.5" rx="1.5"/><rect x="38" y="22.5" width="7.5" height="7.5" rx="1.5"/></g><path d="M5 35h54l-6 12H12z" fill="#1d4e89"/><path d="M6.5 38h51" stroke="#ffd34d" stroke-width="2.6"/><path d="M6 54c5.200-4 10.4-4 15.6 0s10.4 4 15.6 0 10.4-4 15.6 0" fill="none" stroke="#fff" stroke-width="3.8" stroke-linecap="round"/></svg>`],
+  ["party", "ClickParty", "#a94df0,#4a1691", `<svg viewBox="0 0 64 64"><path d="M32 4v9" stroke="#fff" stroke-width="3"/><circle cx="32" cy="33" r="20" fill="#fff"/><g fill="none" stroke="#7a2fc8" stroke-width="2.4"><path d="M32 13v40M12 33h40M15 23h34M15 43h34"/><ellipse cx="32" cy="33" rx="10" ry="20"/></g><path d="M22 23h10v10H22z" fill="#ff5fa8"/><path d="M32 33h10v10H32z" fill="#ffd34d"/><path d="M9 8l1.8 4.200L15 14l-4.200 1.8L9 20l-1.8-4.200L3 14l4.200-1.8zM55 46l1.6 3.900 3.900 1.6-3.900 1.6L55 57l-1.6-3.900-3.900-1.6 3.900-1.6z" fill="#ffd34d"/></svg>`]];
+function apHub(titolo, L){
+  openSheet(`<h3>${titolo}</h3>${L.map(([k, ic, n, d]) => `<button class="sxRow" data-ah="${k}" style="border-radius:0"><i class="ic apIc">${sv5(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join("")}
+    <button class="btn ghost" style="margin-top:12px" onclick="closeSheet()">Chiudi</button>`, "light");
+  document.querySelectorAll("[data-ah]").forEach(b => b.onclick = () => { const f = L.find(x => x[0] === b.dataset.ah)[4]; haptic(); closeSheet(); setTimeout(f, 120); });
 }
+function apMove(){ apHub("ClickMove", [
+  ["mezzi", "bus", "Mezzi pubblici", "Battelli, bus, treni e aerei", () => trSel()],
+  ["taxi", "boat", "Taxi", "In barca o in auto", () => taxiStart()],
+  ["merci", "box", "Trasporto merci e traslochi", "In laguna e in terraferma", () => merciPick()],
+  ["auto", "key", "Noleggio auto", "Piazzale Roma e aeroporto", carRent]]); }
+function apBusiness(){ const NO = ["barca", "facchino", "fattorino"]; apHub("ClickBusiness", [
+  ["az", "brief", "ClickVenice per aziende", "Flotte, consegne e personale", aziendeOpen],
+  ["pro", "tools", "Professionisti di Venezia", "Chiedi un preventivo", () => sxScegli("Professionisti di Venezia", Object.keys(SRV).filter(k => !NO.includes(k)))]]); }
+function paintSrv(){
+  const GO = { maps: () => setMode("nautica"), game: () => { location.href = "./?modo=gtv"; }, market: () => setMode("shop"), meteo: () => setMode("meteo"),
+    business: apBusiness, fish: () => fsOpen(), move: apMove, party: () => openDiscos() };
+  const box = $("#shipTypes"); if (box.dataset.t === SV5T && box.firstElementChild) return apRich(); box.dataset.t = SV5T;
+  box.innerHTML = `
+    <header class="top rise"><div class="brand">Click<span>Apps</span></div>
+      <div class="top-r"><button class="icon-btn theme" id="sv5Theme" aria-label="${SV5T === "dark" ? "Passa al tema chiaro" : "Passa al tema scuro"}">${sv5("moon").replace('class="ic"', 'class="ic moon"')}${sv5("sun").replace('class="ic"', 'class="ic sun"')}</button>
+        <button class="mcRoundS" id="sv5Me" aria-label="MyClick"><small>My</small>Click</button></div></header>
+    <section id="sv5Bento" class="apGrid" aria-label="ClickApps">${APPS.map(([k, n, c, l]) => `<button class="apT rise" data-ap="${k}"><i style="background:linear-gradient(160deg,${c})">${l}</i><b>${n}</b></button>`).join("")}</section>`;
+  $("#sv5Me").onclick = () => { haptic(); setMode("my"); }; try{ mcRoundPaint(); }catch(e){}
+  B_delay();
+  $("#sv5Bento").onclick = e => { const b = e.target.closest("[data-ap]"); if (b){ haptic(); GO[b.dataset.ap](); } };
+  $("#sv5Theme").onclick = () => { haptic(); SV5T = SV5T === "dark" ? "light" : "dark"; store.set("ln_srv_theme", SV5T); sv5Theme(); box.dataset.t = SV5T; };
+  sv5Theme(); apRich();
+}
+// «Le tue richieste» si vede solo quando ce n'è almeno una
+function apRich(){ const on = !!(shipMineCache && shipMineCache.length); $("#shipMine").classList.toggle("hidden", !on); const h = $("#v-ship .svH2"); if (h) h.classList.toggle("hidden", !on); }
 // VeniceCard: la carta oro personale (codice e QR), poi le attività convenzionate
 let VCARD = null;
 function vcCardHtml(c){
@@ -1076,6 +1073,7 @@ function renderShipMine(){
       <small>${esc(r.codice)} · ${esc(shDay(r.giorno, { day: "numeric", month: "short" }))} · ${esc(SH_FASCE[r.fascia] || "")}${r.pro && r.stato !== "nuova" ? " · " + esc(r.pro) : ""}</small></span><em class="st-${esc(r.stato)}">${esc(SH_STATI[r.stato] || r.stato)}</em></button>`).join("")
     : `<p class="muted">Nessuna richiesta per ora.</p>`;
   box.querySelectorAll("[data-shc]").forEach(b => b.onclick = () => { const r = L.find(x => x.codice === b.dataset.shc); if (r) shipDone(r, true); });
+  apRich();
 }
 
 // pannello operativo delle prenotazioni: solo tropss
@@ -6848,8 +6846,16 @@ let TFC = store.get("ln_tfc", null);
 async function loadForecast(){
   if (TFC && Date.now() - TFC.t < 25 * 60000) return;
   try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=previsione", {}, 12000); const j = await r.json();
-    if (Array.isArray(j.pts) && j.pts.length){ TFC = { t: Date.now(), stima: !!j.stimata, pts: j.pts.map(p => ({ ts: Date.parse(p.when.replace(" ", "T")), cm: p.cm, tipo: p.tipo })) }; store.set("ln_tfc", TFC); } }catch(e){}
+    if (Array.isArray(j.pts) && j.pts.length){ TFC = { t: Date.now(), stima: !!j.stimata, pts: j.pts.map(p => ({ ts: Date.parse(p.when.replace(" ", "T")), cm: p.cm, tipo: p.tipo })) }; store.set("ln_tfc", TFC); } else throw 0; }catch(e){ if (!TFC || !TFC.pts.some(p => p.ts > Date.now() + 6 * 3600e3)) await tfcModello(); }
   drawTideCurve();
+}
+// server fermo: massime e minime dal modello del mare (Open-Meteo), con lo stesso scarto e ritardo iniziali della funzione «dati» (86 cm, 50 minuti)
+async function tfcModello(){
+  try{ const j = await fetchT("https://marine-api.open-meteo.com/v1/marine?latitude=45.42&longitude=12.43&hourly=sea_level_height_msl&past_days=1&forecast_days=4&timezone=UTC", {}, 12000).then(r => r.json());
+    const T = j.hourly.time, V = j.hourly.sea_level_height_msl, P = [];
+    for (let i = 1; i < T.length - 1; i++){ const a = V[i - 1], b = V[i], c = V[i + 1]; if (a == null || b == null || c == null) continue; const mx = b >= a && b > c, mn = b <= a && b < c; if (!mx && !mn) continue;
+      const d = a - 2 * b + c, x = d ? .5 * (a - c) / d : 0; P.push({ ts: Date.parse(T[i] + "Z") + x * 3600e3 + 50 * 60000, cm: Math.round((b - .25 * (a - c) * x) * 100 + 86), tipo: mx ? "max" : "min" }); }
+    if (P.length > 2){ TFC = { t: Date.now(), stima: true, pts: P }; store.set("ln_tfc", TFC); } }catch(e){}
 }
 // curva tra i picchi (andamento a coseno tra un massimo e un minimo)
 function tideAt(ts){
@@ -13414,6 +13420,59 @@ async function taMeteoOpen(){
     <div class="tpBox"><div class="tpScr"><div class="tpLab">PROSSIMI 7 GIORNI</div><div class="tpPk wxD">${dd}</div></div></div>
     <p class="tpSrc">Previsioni Open-Meteo per il punto in cui sei</p>`;
   wxChart("wxC", H.temperature_2m.slice(i0, i0 + 25), getComputedStyle($("#swp")).getPropertyValue("--tc").trim() || "#ff2a1f", v => Math.round(v) + "°");
+}
+/* ---------- pagina Previsioni (8.89, nella barra al posto di meBarca): marea, tempo, vento, corrente e nebbia in una schermata ----------
+   Marea = TFC/tideNow, tempo = loadWxf (copia in ln_wxf per quando manca la rete), corrente = corr*. */
+const PV = { t: 0 };
+function wxI(c, notte){   // disegni al posto delle emoji
+  const nub = (x, y, k, f) => `<path transform="translate(${x} ${y}) scale(${k})" d="M8 22h17a7 7 0 0 0 .5-14 10 10 0 0 0-19.2 2.7A5.7 5.7 0 0 0 8 22z" fill="${f}"/>`, G = "var(--pvNub)", g2 = "var(--pvNub2)";
+  const sole = (x, y, r) => notte ? `<path d="M${x + r * .9} ${y + r * .35}A${r} ${r} 0 1 1 ${x - r * .25} ${y - r}a${r * .8} ${r * .8} 0 0 0 ${r * 1.15} ${r * 1.35}z" fill="#ffd977"/>` : `<circle cx="${x}" cy="${y}" r="${r}" fill="#ffb020"/><g stroke="#ffb020" stroke-width="2.2" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => { const q = a * Math.PI / 180, s = Math.sin(q), o = Math.cos(q); return `<path d="M${(x + s * (r + 2.5)).toFixed(1)} ${(y + o * (r + 2.5)).toFixed(1)}L${(x + s * (r + 5)).toFixed(1)} ${(y + o * (r + 5)).toFixed(1)}"/>`; }).join("")}</g>`;
+  const gocce = n => `<g stroke="#3d9be9" stroke-width="2.4" stroke-linecap="round">${[11, 18, 25].slice(0, n).map(x => `<path d="M${x} 28l-1.6 4.5"/>`).join("")}</g>`;
+  const b = c === 0 ? sole(18, 18, 8) : c <= 2 ? sole(13, 13, 5.5) + nub(5, 8, .92, G) : c === 3 ? nub(9, 0, .75, g2) + nub(2, 7, .95, G) : c <= 48 ? nub(3, 0, .95, G) + `<g stroke="${g2}" stroke-width="2.4" stroke-linecap="round"><path d="M7 26h22M11 31h16"/></g>`
+    : c <= 57 ? nub(3, 1, .98, G) + gocce(2) : c <= 67 || (c >= 80 && c <= 82) ? nub(3, 1, .98, G) + gocce(3) : c <= 77 || c <= 86 ? nub(3, 1, .98, G) + `<g fill="#8fd0ff"><circle cx="11" cy="29" r="2"/><circle cx="18" cy="32" r="2"/><circle cx="25" cy="29" r="2"/></g>` : nub(3, 1, .98, G) + `<path d="M19 22l-5 7h4l-2 6 7-9h-4l2-4z" fill="#ffb020"/>`;
+  return `<svg class="wi" viewBox="0 0 36 36" aria-hidden="true">${b}</svg>`; }
+const pvHm = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }), pvFr = d => `<svg class="pvFr" viewBox="0 0 20 20" style="transform:rotate(${Math.round((d || 0) + 180)}deg)" aria-hidden="true"><path d="M10 2l5.5 15L10 13.5 4.5 17z" fill="currentColor"/></svg>`;
+function pvOpen(){ pvPaint(); const via = () => { if (!$("#v-meteo").classList.contains("hidden")) pvPaint(); };
+  Promise.resolve(loadForecast()).then(via).catch(() => {}); loadTide().then(via).catch(() => {}); loadWxf().then(J => { if (J) store.set("ln_wxf", { t: wxfAt, J }); via(); }).catch(() => { PV.err = 1; via(); });
+  clearInterval(PV.t); PV.t = setInterval(() => { if (!document.hidden) via(); }, 60000); }
+function pvMarea(){
+  const now = Date.now(), t0 = now - 3600e3, t1 = now + 35 * 3600e3, W = 360, H = 150, V = []; for (let t = t0; t <= t1; t += 1200e3){ const v = tideAt(t); if (v != null) V.push([t, v]); }
+  const td = tideNow(), pk = TFC ? TFC.pts.filter(p => p.ts > now && p.ts < t1) : [], a = tideAt(now), b = tideAt(now + 1800e3), tr = a == null || b == null ? 0 : b - a >= 1 ? 1 : b - a <= -1 ? -1 : 0, nx = pk[0], alta = pk.find(p => p.cm >= 80);
+  if (V.length < 2) return `<section class="pvC"><h3>Marea</h3><p class="pvM">${td != null ? `Adesso <b>${taTideCm(td)} cm</b>. ` : ""}La previsione non è arrivata: riprovo da solo.</p></section>`;
+  const lo = Math.min(-20, ...V.map(v => v[1])) - 12, hi = Math.max(95, ...V.map(v => v[1])) + 26, X = t => (t - t0) / (t1 - t0) * W, Y = v => 128 - (v - lo) / (hi - lo) * 122, L = V.map((v, i) => (i ? "L" : "M") + X(v[0]).toFixed(1) + " " + Y(v[1]).toFixed(1)).join("");
+  let ore = ""; const h = new Date(t0); h.setMinutes(0, 0, 0); for (let t = h.getTime() + 3600e3; t < t1; t += 3600e3){ const o = new Date(t).getHours(); if (o % 6) continue; ore += `<path d="M${X(t).toFixed(1)} 4V128" class="gr"/><text x="${Math.min(W - 14, Math.max(14, X(t))).toFixed(1)}" y="143">${o ? String(o).padStart(2, "0") + ":00" : new Date(t).toLocaleDateString("it-IT", { weekday: "short", day: "numeric" })}</text>`; }
+  return `<section class="pvC"><h3>Marea${TFC.stima ? " <em>stima</em>" : ""}</h3>
+    <div class="pvTop"><div class="pvBig">${td == null ? "–" : taTideCm(td)}<small>cm</small></div><p><b>${tr > 0 ? "Sta salendo" : tr < 0 ? "Sta calando" : "Ferma"}</b>${nx ? `<br>${nx.tipo === "max" ? "massima" : "minima"} ${taTideCm(nx.cm)} cm alle ${pvHm(nx.ts)}` : ""}</p></div>
+    ${alta ? `<p class="pvAl${alta.cm >= 110 ? " r" : ""}">${alta.cm >= 110 ? "Acqua alta" : "Marea sostenuta"}: ${taTideCm(alta.cm)} cm ${new Date(alta.ts).toLocaleDateString("it-IT", { weekday: "long" })} alle ${pvHm(alta.ts)}</p>` : ""}
+    <svg class="pvCv" id="pvCv" viewBox="0 0 ${W} ${H}" role="img" aria-label="Andamento della marea">${ore}<path d="${L}L${X(V[V.length - 1][0]).toFixed(1)} 128L${X(V[0][0]).toFixed(1)} 128Z" class="ar"/>${hi > 112 ? `<path d="M0 ${Y(110).toFixed(1)}H${W}" class="al"/>` : ""}<path d="${L}" class="li"/>
+      ${pk.map(p => `<circle cx="${X(p.ts).toFixed(1)}" cy="${Y(p.cm).toFixed(1)}" r="3" class="pt"/><text class="vl" x="${Math.min(W - 16, Math.max(16, X(p.ts))).toFixed(1)}" y="${(p.tipo === "max" ? Y(p.cm) - 8 : Math.min(125, Y(p.cm) + 15)).toFixed(1)}">${taTideCm(p.cm)}</text>`).join("")}
+      <g id="pvCu"><path d="M${X(now).toFixed(1)} 4V128" class="cu"/><circle cx="${X(now).toFixed(1)}" cy="${Y(td ?? a ?? 0).toFixed(1)}" r="4.5" class="ad"/></g></svg>
+    <div class="pvDt" id="pvDt">Scorri il dito sulla curva per vedere le altre ore</div>
+    <div class="pvPk">${pk.slice(0, 4).map(p => `<div><small>${p.tipo === "max" ? "massima" : "minima"}</small><b>${taTideCm(p.cm)}</b><small>${pvHm(p.ts)}</small></div>`).join("")}</div>
+    <p class="pvS">${TFC.stima ? "Stima dal modello del mare Open-Meteo: per decidere guarda il bollettino del Comune." : "Previsione ufficiale del Comune di Venezia, Punta della Salute."}</p></section>`; }
+function pvPaint(){
+  const B = $("#pvB"); if (!B || PV.dito) return; const K = store.get("ln_wxf", null), J = WXF || (K && Date.now() - K.t < 2 * 864e5 ? K.J : null); let wx = "", ve = "";
+  if (J){ const cu = J.current || {}, H = J.hourly, D = J.daily, i0 = wxIdx(J), P = lastPos || { lat: 45.4371, lng: 12.3326 }, vec = !WXF, cc = vec ? H.weather_code[i0] : cu.weather_code ?? H.weather_code[i0], t = vec ? H.temperature_2m[i0] : cu.temperature_2m, w = vec ? H.wind_speed_10m[i0] : cu.wind_speed_10m, wd = vec ? H.wind_direction_10m[i0] : cu.wind_direction_10m;
+    const nt = k => { const d = new Date(Date.parse(H.time[k])); try{ const s = sunTimes(d, P.lat, P.lng); return d < s.alba || d > s.tramonto; }catch(e){ return false; } }, fine = Math.min(i0 + 25, H.time.length);
+    let pio = -1, neb = -1, vmx = i0; for (let k = i0; k < fine; k++){ if (pio < 0 && H.precipitation_probability[k] >= 50) pio = k; if (neb < 0 && H.temperature_2m[k] - H.dew_point_2m[k] < 1.5 && H.relative_humidity_2m[k] >= 94) neb = k; if (H.wind_speed_10m[k] > H.wind_speed_10m[vmx]) vmx = k; }
+    const oh = k => k === i0 ? "adesso" : "verso le " + H.time[k].slice(11, 13), av = [pio >= 0 ? "pioggia probabile " + oh(pio) : "niente pioggia nelle prossime 24 ore", neb >= 0 ? "possibile nebbia " + oh(neb) : ""].filter(Boolean).join(", ");
+    let hh = ""; for (let k = i0; k < fine; k++) hh += `<div><small>${k === i0 ? "ora" : H.time[k].slice(11, 13)}</small>${wxI(H.weather_code[k], nt(k))}<b>${Math.round(H.temperature_2m[k])}°</b><small class="pg">${H.precipitation_probability[k] >= 10 ? H.precipitation_probability[k] + "%" : "&nbsp;"}</small></div>`;
+    const mn = Math.min(...D.temperature_2m_min), mx = Math.max(...D.temperature_2m_max), q = v => (v - mn) / Math.max(1, mx - mn) * 100, oggi = romeYmd();
+    wx = `<section class="pvC"><h3>Tempo</h3><div class="pvTop">${wxI(cc, nt(i0))}<div class="pvBig">${Math.round(t)}<small>°</small></div><p><b>${esc(WMO(cc)[1][0].toUpperCase() + WMO(cc)[1].slice(1))}</b>${!vec && cu.apparent_temperature != null ? `<br>percepita ${Math.round(cu.apparent_temperature)}°, umidità ${Math.round(cu.relative_humidity_2m)}%` : ""}</p></div>
+      <p class="pvM">${esc(av[0].toUpperCase() + av.slice(1))}.</p><div class="pvH">${hh}</div>
+      <div class="pvG">${D.time.map((x, k) => x < oggi ? "" : `<div><b>${esc(wxDay(x))}</b>${wxI(D.weather_code[k])}<small class="pg">${D.precipitation_probability_max[k] >= 10 ? D.precipitation_probability_max[k] + "%" : ""}</small><span>${Math.round(D.temperature_2m_min[k])}°</span><i><u style="left:${q(D.temperature_2m_min[k]).toFixed(0)}%;right:${(100 - q(D.temperature_2m_max[k])).toFixed(0)}%"></u></i><span>${Math.round(D.temperature_2m_max[k])}°</span></div>`).join("")}</div>
+      <p class="pvS">Open-Meteo${vec ? `, salvate alle ${pvHm(K.t)}: ora manca la rete` : ""}</p></section>`;
+    ve = `<section class="pvC"><h3>Vento</h3><div class="pvTop"><span class="pvRo">${pvFr(wd)}</span><div class="pvBig">${Math.round(w)}<small>km/h</small></div><p><b>${esc(ventoNome(wd))}</b>${!vec && cu.wind_gusts_10m ? `<br>raffiche ${Math.round(cu.wind_gusts_10m)} km/h` : ""}</p></div>
+      <p class="pvM">${vmx === i0 ? "Nelle prossime 24 ore non aumenta." : `Più forte ${oh(vmx)}: ${Math.round(H.wind_speed_10m[vmx])} km/h da ${esc(ventoNome(H.wind_direction_10m[vmx]))}.`}</p>
+      <div class="pvH">${Array.from({ length: 9 }, (_, n) => i0 + n * 3).filter(k => k < H.time.length).map(k => `<div><small>${k === i0 ? "ora" : H.time[k].slice(11, 13)}</small>${pvFr(H.wind_direction_10m[k])}<b>${Math.round(H.wind_speed_10m[k])}</b></div>`).join("")}</div></section>`;
+  } else wx = `<section class="pvC"><h3>Tempo</h3><p class="pvM">${PV.err ? "Previsioni non disponibili: controlla la connessione." : "Carico le previsioni…"}</p></section>`;
+  let cr = ""; try{ const P = corrPeaks().slice(0, 4); if (P.length) cr = `<section class="pvC"><h3>Corrente</h3><div class="pvPk">${P.map(p => `<div><small>${p.tipo === "stanca" ? "ferma" : p.tipo === "entra" ? "entra forte" : "esce forte"}</small><b>${pvHm(p.t)}</b></div>`).join("")}</div><button class="pvBt" id="pvCo">Vedi le correnti sulla mappa</button></section>`; }catch(e){}
+  const y = B.querySelector(".pvH") ? [...B.querySelectorAll(".pvH")].map(x => x.scrollLeft) : []; B.innerHTML = pvMarea() + wx + ve + cr; B.querySelectorAll(".pvH").forEach((x, i) => x.scrollLeft = y[i] || 0);
+  const c = $("#pvCo"); if (c) c.onclick = () => { haptic(); if (CV_PAGE !== "naviga") return setMode("nautica"); if (!CORR.f && !CORR.busy) corrBuild(); setMode("nautica"); corrShow(); };
+  const S = $("#pvCv"); if (!S) return;   // dito sulla curva
+  const muovi = e => { const r = S.getBoundingClientRect(), f = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), t = Date.now() - 3600e3 + f * 36 * 3600e3, v = tideAt(t); if (v == null) return;
+    $("#pvCu").querySelector("path").setAttribute("d", `M${f * 360} 4V128`); $("#pvCu").querySelector("circle").style.display = "none"; $("#pvDt").innerHTML = `<b>${new Date(t).toLocaleDateString("it-IT", { weekday: "short" })} ${pvHm(t)}</b> ${taTideCm(v)} cm`; };
+  S.onpointerdown = e => { PV.dito = true; try{ S.setPointerCapture(e.pointerId); }catch(x){} muovi(e); }; S.onpointermove = e => { if (PV.dito) muovi(e); }; S.onpointerup = S.onpointercancel = () => { PV.dito = false; };
 }
 async function taUmidOpen(){
   taPanel("UMIDITÀ", `<p class="tpSrc">Carico le previsioni…</p>`);
@@ -20882,6 +20941,8 @@ function aziendeOpen(){
     $("#sheetIn").innerHTML = `<h3>Richieste aziende</h3>` + (Array.isArray(L) && L.length ? L.map(x => `<div class="card" style="margin:8px 0;padding:12px"><b>${esc(x.azienda)}</b><br><small>${esc(x.contatto)} · ${new Date(x.at).toLocaleDateString("it-IT")}</small>${x.msg ? `<p style="margin:6px 0 0;line-height:1.4">${esc(x.msg)}</p>` : ""}</div>`).join("") : `<p class="muted">Nessuna richiesta per ora.</p>`)
       + `<button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Chiudi</button>`; };
 }
+// meBarca e Venice Card stanno in MyClick (8.89: la barra in basso ha Previsioni, Mappe, ClickApps)
+if ($("#pfQb")){ $("#pfQb svg").innerHTML = TAB_IC.shop; $("#pfQb").onclick = () => { haptic(); setMode("mybarca"); }; $("#pfQc").onclick = () => { haptic(); sxConv(); }; }
 // tasto tondo meClick accanto alla barra di ricerca (al posto del tasto nella barra in basso)
 if ($("#mcRound")) $("#mcRound").onclick = () => { haptic(); setMode("my"); };
 
