@@ -872,3 +872,9 @@
 - `VP_NOMI`: nomi per esteso; nomi dell'orario con lo stesso nome per esteso sono una fermata sola (ACTV + Alilaguna + «a richiesta»). `vpNome(n)` va usato ovunque si scriva una fermata o una direzione.
 - `orari.js` v2: `partenze` con `ore` (fino a 24) e `n` fino a 1500; `viaggio` con `ore` e `fra` fino a 1440; dopo mezzanotte contano anche le corse di domani; `fermate` dà anche le linee. In questo non è più uguale alla funzione Supabase `actv`.
 - `#corsaBox` (fermata e corsa sopra la mappa): stessi colori e carattere, con «Dove vuoi arrivare?». Fusina e Sant'Erasmo Forte Massimiliano sono in elenco ma senza orari.
+
+## Tabelloni, ClickFish, VeniceMarketplace e ClickParty minimal (9.5, richiesta di Pietro del 27/12/2026; vale al posto di quanto scritto prima sul loro aspetto)
+- Colori in comune in fondo ad app.css: variabili `--f --b --k --t --m --l --a --ro` su `#board, #fish, #fsRul, #fsCal, #v-shop, #sheetIn.mnS`, giorno e `body.night`. Un foglio nuovo di queste sezioni si apre con `openSheet(html, "light mnS")`. Niente emoji nelle scritte.
+- Tabelloni: un componente solo (`TB`, `openStation`, `tbLoad`, `tbPaint`, `trainStops`) per treni, voli, navi e bus; `openProma` è solo un rimando. `tbNm` scrive i nomi in minuscolo.
+- Bus e tram di Piazzale Roma e Mestre: calcolati sul telefono da `dati/actv-bus.json` (`tabelloneBus` in orari.js, azione `bus`), server solo di riserva. I bus del Lido non hanno corse in quel file.
+- Treni, voli e navi vengono dalle funzioni `stazioni`, `treno`, `voli`, che stanno solo su LAGUNA NAV: sulla beta compare l'avviso col link al sito ufficiale.

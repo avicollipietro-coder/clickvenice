@@ -4,7 +4,7 @@
    Un foglio nuovo non deve fare niente. Per escludere un pezzo: attributo data-nonotte. */
 (() => {
   if (window.CV_GTV || document.documentElement.classList.contains("gtv")) return;
-  const ROOT = ["#searchBox", "#setPanel", "#sheetIn", "#depthLegend", "#fabSet", "#fabGps", "#v-shop", "#v-boat", "#v-order", "#v-meet", "#v-rider", "#v-info"], VIA = "img,video,canvas,iframe,.avL,.lz,.mzI,.apT i,[data-nonotte]";
+  const ROOT = ["#searchBox", "#setPanel", "#sheetIn", "#depthLegend", "#fabSet", "#fabGps", "#v-shop", "#v-boat", "#v-order", "#v-meet", "#v-rider", "#v-info"], VIA = ".mnS,#v-shop,img,video,canvas,iframe,.avL,.lz,.mzI,.apT i,[data-nonotte]";
   const OLD = new Map(), rgb = s => { const w = /color\(srgb ([^)]+)\)/.exec(s || ""); if (w){ const q = w[1].split(/[ /]+/).filter(Boolean).map(Number); return [q[0] * 255, q[1] * 255, q[2] * 255, q[3] == null ? 1 : q[3]].map((v, i) => i < 3 ? Math.round(v) : v); } const m = /rgba?\(([^)]+)\)/.exec(s || ""); if (!m) return null; const p = m[1].split(/[ ,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] == null ? 1 : p[3]]; };
   const lum = c => { const f = v => (v /= 255) <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; return f(c[0]) * .2126 + f(c[1]) * .7152 + f(c[2]) * .0722; }, cr = c => Math.max(c[0], c[1], c[2]) - Math.min(c[0], c[1], c[2]);
   const con = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); }, mix = (a, b, k) => [0, 1, 2].map(i => Math.round(a[i] + (b[i] - a[i]) * k)), css = (c, a) => a != null && a < 1 ? `rgba(${c[0]},${c[1]},${c[2]},${a})` : `rgb(${c[0]},${c[1]},${c[2]})`;

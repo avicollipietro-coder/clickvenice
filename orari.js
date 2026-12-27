@@ -367,8 +367,33 @@ function csa(g, conns, from, to, t0, maxCorse) {
     })
   };
 }
+// tabellone dei bus e dei tram a Piazzale Roma, Mestre Centro o Lido (prossime 3 ore), stessa forma della funzione Supabase «stazioni»
+async function tabelloneBus(q) {
+  const pk = await file(FILE.bus), lu = q.get("luogo") || "proma", arr = q.get("verso") === "arrivi", g = { p: pk };
+  const d = serviceDay(g, 0), qui = pk.stops.map((s) => lu === "mestre" ? /^mestre centro/i.test(s[1]) : lu === "lido" ? /elisabetta/i.test(s[1]) && hav(+s[2], +s[3], 45.4176, 12.3689) < 350 : /^(venezia|piazzale roma)/i.test(s[1]) && hav(+s[2], +s[3], 45.438, 12.3188) < 250);
+  if (!qui.some(Boolean)) throw new Error("fermata senza orari");
+  const y0 = prevDay(d.ymd, d.wd), x0 = nextDay(d.ymd, d.wd), y = equivDay(g, y0.ymd, y0.wd, 0), x = equivDay(g, x0.ymd, x0.wd, 0), out = [], visti = /* @__PURE__ */ new Set();
+  for (const t of pk.trips) {
+    const f = t[3], n = f.length / 3;
+    for (const [day, off] of [[d, 0], [y, -1440], [x, 1440]]) {
+      if (!active(pk.services[t[1]], day.ymd, day.wd)) continue;
+      for (let i = 0; i < n; i++) {
+        const k = arr ? n - 1 - i : i;
+        if (!qui[f[k * 3]] || (arr ? k === 0 : k === n - 1)) continue;
+        const m = f[k * 3 + (arr ? 1 : 2)] + off;
+        if (m < d.min || m > d.min + 180) break;
+        const linea = pk.routes[t[0]][1], luogo = arr ? pk.stops[f[0]][1] : pk.heads[t[2]], id = linea + luogo + m;
+        if (!visti.has(id)) out.push({ linea, luogo, m, ora: hhmm(m), tra_min: m - d.min, fermata: pk.stops[f[k * 3]][1], tram: /^T\d/i.test(linea) });
+        visti.add(id);
+        break;
+      }
+    }
+  }
+  return { corse: out.sort((a, b) => a.m - b.m), orario_del: d.equivalente };
+}
 export async function actv(testo) {
   const q = new URLSearchParams(testo), az = q.get("azione") || "partenze";
+  if (az === "bus") return tabelloneBus(q);
   try {
     const g = await load(az === "viaggio" && q.get("bus") !== "0");
     if (az === "fermate") return json({ pontili: g.glist.filter((x) => !x.bus).map((x) => [x.n, +x.lat.toFixed(6), +x.lng.toFixed(6), [...new Set(x.st.flatMap((i) => [...g.linesAt.get(i) || []]))]]), linee: g.p.routes.filter((r) => r[3] !== "Bus").map((r) => [r[1], r[2], r[3]]) });

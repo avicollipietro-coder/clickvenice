@@ -89,7 +89,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <title>clickVenice · Barketplace</title>
 <script>/* Beta: solo sull'indirizzo di prova l'app si chiama «ClickVenice Beta» (su clickvenice.com non cambia niente) */
 (function(){if(location.hostname!=="avicollipietro-coder.github.io")return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="ClickVenice Beta",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=9.4">
+<link rel="stylesheet" href="app.css?v=9.5">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -496,14 +496,8 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
     </div>
   </div>
 
-  <!-- tabellone stile stazione -->
-  <div id="board" class="hidden">
-    <div class="bdtop"><div><b id="bdTitle">PARTENZE</b><i id="bdTitleEn">DEPARTURES</i></div><div class="bdst" id="bdSt"></div><span style="flex:1"></span><div class="bdclk" id="bdClock">--:--</div></div>
-    <div class="bdtabs"><button data-bv="partenze" class="on">Partenze</button><button data-bv="arrivi">Arrivi</button><span class="bdst2" id="bdSt2"></span><button id="bdGo"><svg class="navIc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8L20.5 3.5l-7.3 17-2.1-7.6z"/></svg>Naviga</button><button id="bdX" onclick="closeBoard()">✕</button></div>
-    <div class="bdhead" id="bdHead"></div>
-    <div class="bdrows" id="bdRows"></div>
-    <div class="bdnote" id="bdNote"></div>
-  </div>
+  <!-- tabelloni di stazione, bus e aeroporto (si riempie da app.js) -->
+  <div id="board" class="hidden"></div>
 
   <!-- LA MIA BARCA -->
   <section class="view hidden" id="v-boat">
@@ -550,7 +544,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   <!-- MARKETPLACE: negozi, barche e usato (il cibo resta in Delivery) -->
   <section class="view hidden" id="v-shop">
     <div class="scroll lightv" id="shopScroll">
-      <div class="igh"><img src="barketplace.webp" alt="" class="bkLogo"><h2 class="bkBrand"><i>bark</i><i>etplace</i><i>.it</i></h2><button class="mpadd hidden" id="mpAdd" hidden>+ Vendi o segnala</button></div>
+      <header class="mnH"><i><img src="app-market.webp" alt=""></i><h2>VeniceMarketplace</h2></header><button id="mpAdd" hidden></button>
       <div id="bkBox"></div>
       <div id="mpUsato" class="hidden">
       <div class="mpbar"><button id="mpCatBtn" class="mpcat">☰ <span id="mpCatName">Tutte le categorie</span></button><button id="mpMine" class="mpcat">I miei</button></div>
@@ -845,7 +839,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=1"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "barketplace";</script>
-<script src="app.js?v=9.4"></script>
-<script src="notte.js?v=9.4"></script>
+<script src="app.js?v=9.5"></script>
+<script src="notte.js?v=9.5"></script>
 </body>
 </html>

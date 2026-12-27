@@ -2083,8 +2083,8 @@ function bkSvg(t){
 }
 function bkPh(x, big){
   return `<div class="bkph${big ? " big" : ""}">${x.foto ? `<img loading="lazy" src="${esc(x.foto)}" alt="">` : bkSvg(x.categoria === "elica" ? "elica" : x.categoria === "accessorio" ? "acc" : x.tipo)}
-    <span class="pin"><i>B</i>${esc(x.codice)}</span><span class="who${x.stato === "venduta" ? " sold" : ""}">${x.modo === "rii" ? "👀 " : ""}@${esc(x.autore || "")} · ${esc(agoShort(x.quando))}</span>
-    ${x.modo === "rii" ? `<span class="tg">🔒 Targa e ormeggio nascosti</span>` : ""}${x.posto ? `<span class="posto">⚓ POSTO BARCA</span>` : ""}</div>`;
+    <span class="pin"><i>B</i>${esc(x.codice)}</span><span class="who${x.stato === "venduta" ? " sold" : ""}">${x.modo === "rii" ? "" : ""}@${esc(x.autore || "")} · ${esc(agoShort(x.quando))}</span>
+    ${x.modo === "rii" ? `<span class="tg">Targa e ormeggio nascosti</span>` : ""}${x.posto ? `<span class="posto">POSTO BARCA</span>` : ""}</div>`;
 }
 function bkStato(x){
   if (x.stato === "venduta") return `<span class="bkst sold">Venduta</span>`;
@@ -2104,12 +2104,12 @@ function mpSeg(seg){
   if (seg === "barche") bkLoad(); else loadMp();
 }
 function bkSeg(){ const m = BK.modo, e = n => n != null ? ` <em>${n}</em>` : "";
-  return `<div class="bkseg three"><button data-bm="vendita" class="${m === "vendita" ? "on" : ""}">⚓ In vendita${e(BK.n.vendita)}</button><button data-bm="rii" class="${m === "rii" ? "on" : ""}">👀 Nei rii${e(BK.n.rii)}</button><button data-bm="aste" class="${m === "aste" ? "on" : ""}">🔨 Aste${e(BK.n.aste)}</button></div>`; }
+  return `<div class="bkseg three"><button data-bm="vendita" class="${m === "vendita" ? "on" : ""}">In vendita${e(BK.n.vendita)}</button><button data-bm="rii" class="${m === "rii" ? "on" : ""}">Nei rii${e(BK.n.rii)}</button><button data-bm="aste" class="${m === "aste" ? "on" : ""}">Aste${e(BK.n.aste)}</button></div>`; }
 async function bkLoad(){
   if (BK.modo === "aste") return asteLoad();
   const box = $("#bkBox"); if (!BK.list.length) box.innerHTML = `<p class="muted">Carico le barche…</p>`;
   let r; try{ r = await rpc("bk_lista", { p_modo: BK.modo }); }catch(e){ r = null; }
-  if (!r || !Array.isArray(r.lista)){ box.innerHTML = `<p class="muted">Barketplace non raggiungibile: controlla la connessione.</p>`; return; }
+  if (!r || !Array.isArray(r.lista)){ box.innerHTML = `<p class="muted">Annunci non raggiungibili: controlla la connessione.</p>`; return; }
   BK.list = r.lista; BK.admin = !!r.admin; BK.reclami = r.reclami || 0; BK.n[BK.modo] = r.lista.filter(x => x.stato !== "nascosta").length;
   const altro = BK.modo === "rii" ? "vendita" : "rii";
   if (BK.n[altro] == null) rpc("bk_lista", { p_modo: altro }).then(z => { if (z && z.lista){ BK.n[altro] = z.lista.filter(x => x.stato !== "nascosta").length; bkPaint(); } }).catch(() => {});
@@ -2127,14 +2127,14 @@ function bkPaint(){
   const kf = document.activeElement && document.activeElement.id === "bkQ";
   box.innerHTML = `${bkSeg()}
     <button class="bkSell" id="bkSell"><b>+ Vendi o segnala</b><small>${rii ? "Hai visto una barca ferma nei rii? Segnalala e fai un'offerta anonima" : "Barca, motore, elica o accessorio: pubblica in un minuto"}</small></button>
-    <button class="bkOpt" id="bkOpt"><i>✨</i><span><b>Rendi la tua barca full optional</b><small>Accessori, elettronica e comfort scelti per la laguna</small></span><em>›</em></button>
+    <button class="bkOpt" id="bkOpt"><i></i><span><b>Rendi la tua barca full optional</b><small>Accessori, elettronica e comfort scelti per la laguna</small></span><em>›</em></button>
     ${BK.admin && BK.reclami ? `<button class="btn small" id="bkRec" style="margin:0 0 10px">Reclami da verificare · ${BK.reclami}</button>` : ""}
-    <div class="bkpills">${(rii ? [["tutte", "Tutte"], ["posto", "Posto barca"], ["vendute", "Vendute"]] : [["tutte", "Tutto"], ["barca", "Barche"], ["motore", "Motori"], ["elica", "Eliche"], ["accessorio", "Accessori"], ["posto", "Posto barca"], ["vendute", "Vendute"]]).map(([k, n]) => `<button data-bf="${k}" class="${BK.f === k ? "on" : ""}">${n}</button>`).join("")}<button data-bf="__f" class="${Object.keys(BK.flt || {}).length ? "on" : ""}">⚙︎ Filtri${Object.keys(BK.flt || {}).length ? " · " + Object.keys(BK.flt).length : ""}</button></div>
+    <div class="bkpills">${(rii ? [["tutte", "Tutte"], ["posto", "Posto barca"], ["vendute", "Vendute"]] : [["tutte", "Tutto"], ["barca", "Barche"], ["motore", "Motori"], ["elica", "Eliche"], ["accessorio", "Accessori"], ["posto", "Posto barca"], ["vendute", "Vendute"]]).map(([k, n]) => `<button data-bf="${k}" class="${BK.f === k ? "on" : ""}">${n}</button>`).join("")}<button data-bf="__f" class="${Object.keys(BK.flt || {}).length ? "on" : ""}">Filtri${Object.keys(BK.flt || {}).length ? " · " + Object.keys(BK.flt).length : ""}</button></div>
     <div class="field" style="margin:0 0 10px"><input id="bkQ" type="search" placeholder="Cerca barca, motore, rio…" value="${esc(BK.q)}"></div>
     <div class="bkgrid">${F.length ? F.map(x => `<button class="bkc${x.stato === "venduta" ? " sold" : ""}" data-bk="${x.id}">${bkPh(x)}
-      <div class="bd"><div class="z"><span>📍 ${esc(x.zona || "Venezia")}</span>${bkStato(x)}</div><h4>${esc(x.titolo)}</h4><p class="sp">${esc(bkSpecs(x))}</p></div>
+      <div class="bd"><div class="z"><span>${esc(x.zona || "Venezia")}</span>${bkStato(x)}</div><h4>${esc(x.titolo)}</h4><p class="sp">${esc(bkSpecs(x))}</p></div>
       <div class="bkstrip"><div><small>${x.stato === "venduta" ? "Chiusa a" : x.modo === "vendita" && !x.top ? "Prezzo" : "Offerta top"}</small><b>${bkEur(x.stato === "venduta" ? x.finale : x.top || x.prezzo)}</b></div>
-        <span>${x.n} off.<em style="${x.stato === "venduta" ? "background:#1d4e89" : ""}">${x.stato === "venduta" ? "Vedi" : "Offri"}</em></span></div></button>`).join("")
+        <span>${x.n} off.<em style="${x.stato === "venduta" ? "background:none" : ""}">${x.stato === "venduta" ? "Vedi" : "Offri"}</em></span></div></button>`).join("")
       : `<div class="card soonbox" style="text-align:center"><h3 style="margin:4px 0">Nessuna barca qui</h3><p class="muted">${rii ? "Segnala tu la prima barca ferma in un rio: tocca «+ Vendi o segnala»." : "Vendi la tua barca o il tuo motore: tocca «+ Vendi o segnala»."}</p></div>`}</div>`;
   box.querySelectorAll("[data-bm]").forEach(b => b.onclick = () => { if (BK.modo === b.dataset.bm) return; BK.modo = b.dataset.bm; BK.list = []; BK.f = "tutte"; BK.flt = {}; bkLoad(); });
   box.querySelectorAll("[data-bf]").forEach(b => b.onclick = () => { if (b.dataset.bf === "__f") return bkFiltri(); if (BK.f !== b.dataset.bf) BK.flt = {}; BK.f = b.dataset.bf; bkPaint(); });
@@ -2152,12 +2152,12 @@ async function bkOptional(){
   const paint = () => { const adm = isTropss();
     openSheet(`<h3>Rendi la tua barca full optional</h3><p class="muted" style="margin-top:-4px;line-height:1.4">Accessori, elettronica e comfort scelti per chi va in laguna. Tocca un prodotto per comprarlo.</p>
       ${adm ? `<button class="btn" id="boAdd" style="margin-bottom:10px">＋ Aggiungi un prodotto</button>` : ""}
-      <div class="boGrid">${BKOPT.length ? BKOPT.slice().sort((a, b) => boNum(a.prezzo) - boNum(b.prezzo)).map(x => `<div class="boC"><button class="boGo" data-bo="${x.id}">${x.foto ? `<img loading="lazy" src="${esc(x.foto)}" alt="">` : `<i class="boNo">⚓</i>`}
+      <div class="boGrid">${BKOPT.length ? BKOPT.slice().sort((a, b) => boNum(a.prezzo) - boNum(b.prezzo)).map(x => `<div class="boC"><button class="boGo" data-bo="${x.id}">${x.foto ? `<img loading="lazy" src="${esc(x.foto)}" alt="">` : `<i class="boNo"></i>`}
           <b>${esc(x.titolo)}</b>${x.prezzo ? `<small>${esc(x.prezzo)}${x.auto ? ' <i class="boLive">live</i>' : ""}</small>` : ""}<em>Acquista ›</em></button>
-          ${adm ? `<div class="boAdm"><button data-boe="${x.id}" aria-label="Modifica">✏️</button><button data-bod="${x.id}" aria-label="Togli">🗑</button></div>` : ""}</div>`).join("")
+          ${adm ? `<div class="boAdm"><button data-boe="${x.id}">Modifica</button><button data-bod="${x.id}">Togli</button></div>` : ""}</div>`).join("")
         : `<p class="muted" style="grid-column:1/-1;text-align:center">${adm ? "Nessun prodotto: aggiungi il primo." : "I prodotti arrivano a breve."}</p>`}</div>
       <p class="muted" style="font-size:11.5px;margin:10px 0 0">Link di affiliazione: comprando da qui sostieni clickVenice, senza costi in più per te.</p>
-      <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light");
+      <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light mnS");
     document.querySelectorAll("[data-bo]").forEach(b => b.onclick = () => { const x = BKOPT.find(y => y.id === +b.dataset.bo); if (x) extOpen(x.link, x.titolo); });
     if ($("#boAdd")) $("#boAdd").onclick = () => bkOptForm({});
     document.querySelectorAll("[data-boe]").forEach(b => b.onclick = () => bkOptForm(BKOPT.find(y => y.id === +b.dataset.boe) || {}));
@@ -2174,21 +2174,21 @@ async function bkOptional(){
 function bkOptForm(x){
   let foto = x.foto || "";
   openSheet(`<h3>${x.id ? "Modifica prodotto" : "Nuovo prodotto"}</h3>
-    <label class="boPh" id="boPh" style="${foto ? `background-image:url('${esc(foto)}')` : ""}">${foto ? "" : "📷 Foto del prodotto"}<input type="file" accept="image/*" id="boF" hidden></label>
+    <label class="boPh" id="boPh" style="${foto ? `background-image:url('${esc(foto)}')` : ""}">${foto ? "" : "Foto del prodotto"}<input type="file" accept="image/*" id="boF" hidden></label>
     <div class="field"><label>Titolo</label><input id="boT" maxlength="120" value="${esc(x.titolo || "")}" placeholder="es. Ecoscandaglio Garmin Striker 4"></div>
     <div class="field"><label>Link referral per l'acquisto</label><input id="boL" inputmode="url" value="${esc(x.link || "")}" placeholder="Incolla il link: titolo, foto, prezzo e categoria si compilano da soli"></div>
-    <button class="btn small ghost" id="boAuto" style="margin:-2px 0 10px">⚡ Prendi i dati dal link</button>
+    <button class="btn small ghost" id="boAuto" style="margin:-2px 0 10px">Prendi i dati dal link</button>
     <label class="check" style="margin:0 0 10px"><input type="checkbox" id="boLive" ${x.id ? (x.auto ? "checked" : "") : "checked"}><span>Prezzo live: si aggiorna da solo dal sito</span></label>
     <div class="row" style="gap:8px"><div class="field" style="flex:1"><label>Prezzo (facoltativo)</label><input id="boP" maxlength="40" value="${esc(x.prezzo || "")}" placeholder="es. 129 €"></div>
       <div class="field" style="flex:1"><label>Categoria (facoltativa)</label><input id="boK" maxlength="40" value="${esc(x.categoria || "")}" placeholder="es. Elettronica"></div></div>
-    <button class="btn" id="boS">Salva</button><button class="btn ghost" style="margin-top:8px" id="boX">Annulla</button>`, "light");
+    <button class="btn" id="boS">Salva</button><button class="btn ghost" style="margin-top:8px" id="boX">Annulla</button>`, "light mnS");
   $("#boF").onchange = async e => { const f = e.target.files[0]; if (!f) return; try{ foto = await shrinkPhoto(f); const ph = $("#boPh"); ph.style.backgroundImage = `url('${foto}')`; ph.firstChild.nodeType === 3 && (ph.firstChild.textContent = ""); }catch(er){ toast("Questa foto non si apre."); } };
   $("#boX").onclick = () => bkOptional();
   // dal link: titolo, foto, prezzo e categoria letti dalla pagina del prodotto
   const auto = async () => { const l = $("#boL").value.trim(); if (!/^https?:\/\//i.test(l)) return toast("Incolla prima il link completo (https://…).");
     const b = $("#boAuto"); b.disabled = true; b.textContent = "Leggo la pagina…"; let o = null;
     try{ o = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/prodotto", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ p_token: TOKEN, url: l }) }, 25000).then(r => r.json()); }catch(e){}
-    b.disabled = false; b.textContent = "⚡ Prendi i dati dal link";
+    b.disabled = false; b.textContent = "Prendi i dati dal link";
     const buono = o && !o.errore && !o.bloccato && o.titolo && !/just a moment|error page|impossibile trovare|robot check|access denied/i.test(o.titolo);
     if (!buono) return toast("Questo sito non si lascia leggere in automatico: compila tu titolo, foto e prezzo.");
     $("#boT").value = o.titolo; if (o.prezzo) $("#boP").value = o.prezzo; if (o.categoria) $("#boK").value = o.categoria;
@@ -2210,9 +2210,9 @@ async function bkOpen(id, flash){
   const canBid = x.stato === "attiva" && !(x.mia || (x.modo === "vendita" && x.mio_autore));
   const link = location.origin + location.pathname + "#barca=" + x.id;
   openSheet(`${bkPh(x, true)}
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:12.5px;color:#1d4e89">📍 ${esc(x.zona || "Venezia")}</b>${bkStato(x)}</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><b style="font-size:14px;font-weight:500;color:var(--m)">${esc(x.zona || "Venezia")}</b>${bkStato(x)}</div>
     <h3 style="margin:4px 0 2px">${esc(x.titolo)}</h3><p class="muted" style="margin:0;font-size:13px">${esc(x.sottocat || (x.categoria && x.categoria !== "barca" ? BK_CATS[x.categoria] : BK_TIPI[x.tipo]) || "")}${x.dettagli ? " · " + esc(x.dettagli) : ""}</p>
-    ${(x.categoria || "barca") === "barca" ? `<div class="bkspec"><div><small>Lunghezza</small><b>${esc(x.lunghezza || "—")}</b></div><div><small>Motore</small><b style="color:#f2b738">${esc(x.motore || "—")}</b></div><div><small>Posto barca</small><b style="color:#18a0db">${x.posto ? "Incluso" : "No"}</b></div></div>` : ""}
+    ${(x.categoria || "barca") === "barca" ? `<div class="bkspec"><div><small>Lunghezza</small><b>${esc(x.lunghezza || "—")}</b></div><div><small>Motore</small><b>${esc(x.motore || "—")}</b></div><div><small>Posto barca</small><b>${x.posto ? "Incluso" : "No"}</b></div></div>` : ""}
     ${Object.keys(x.specs || {}).length ? `<div class="shsum" style="margin:10px 0">${Object.entries(x.specs).filter(([k]) => BK_SPEC_N[k]).map(([k, v]) => `<div class="shrow"><span>${BK_SPEC_N[k]}</span><b>${esc(k === "lung" ? String(v).replace(".", ",") + " m" : v)}</b></div>`).join("")}</div>` : ""}
     <div class="bkoff" id="bkOff"><div class="r"><small>${sold ? "Prezzo finale" : "Offerta top"}</small><em>${x.n} ${+x.n === 1 ? "offerta" : "offerte"}</em></div>
       <div class="big">${bkEur(sold ? x.finale : x.top)}</div><div class="sub">${x.modo === "vendita" ? "Prezzo richiesto " + bkEur(x.prezzo) : "Offerte anonime e non vincolanti"}${x.mia_offerta ? " · la tua: " + bkEur(x.mia_offerta) : ""}</div></div>
@@ -2220,18 +2220,18 @@ async function bkOpen(id, flash){
       <div class="q">${[100, 250, 500].map(n => `<button data-bq="${n}">+ € ${n}</button>`).join("")}</div>
       <div class="bkin"><input id="bkIn" inputmode="numeric" value="${base ? Math.ceil((base + 100) / 50) * 50 : ""}" placeholder="€"><button id="bkGo">Offri</button></div></div>` : ""}
     ${sold ? `<div class="card" style="text-align:center;padding:12px"><b>Questa barca è già stata venduta.</b></div>` : ""}
-    <h4 style="margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#6f7a74">Ultime offerte</h4>
+    <h4 style="margin:18px 0 6px">Ultime offerte</h4>
     <div>${(x.offerte || []).length ? x.offerte.map((o, i) => `<div class="bkrow${i === 0 ? " top" : ""}"><span>${o.mia ? "<b>Tu</b>" : esc(o.chi)} <small>· ${esc(agoShort(o.quando))} fa</small></span><b>${bkEur(o.importo)}</b></div>`).join("") : `<p class="muted">Ancora nessuna offerta: fai tu la prima.</p>`}</div>
-    ${x.modo === "rii" && !x.verificata && !sold ? `<div style="border-top:1px solid #eceeed;margin-top:12px;padding-top:12px"><b style="font-size:13px">È la tua barca?</b>
+    ${x.modo === "rii" && !x.verificata && !sold ? `<div style="border-top:1px solid var(--l);margin-top:12px;padding-top:12px"><b style="font-size:13px">È la tua barca?</b>
       <div class="row" style="gap:8px;margin-top:8px">${x.reclamo_mio ? `<button class="btn small ghost" disabled style="flex:1">Richiesta inviata</button>` : `<button class="btn small" id="bkClaim" style="flex:1">✓ Reclama barca</button>`}
-      <button class="btn small ghost" id="bkQr" style="flex:1">🏷️ Bigliettino QR</button></div></div>` : ""}
+      <button class="btn small ghost" id="bkQr" style="flex:1">Bigliettino QR</button></div></div>` : ""}
     ${x.admin && x.reclamo ? `<div class="card" style="margin-top:10px;padding:12px"><b>Reclamo di @${esc(x.reclamo)}</b><p class="muted" style="margin:4px 0 8px">${esc(x.reclamo_nota || "")}</p>
       <div class="row" style="gap:8px"><button class="btn small" data-ba="approva_reclamo" style="flex:1">Approva</button><button class="btn small ghost" data-ba="rifiuta_reclamo" style="flex:1">Rifiuta</button></div></div>` : ""}
     ${resp || x.mio_autore ? `<div class="row" style="gap:6px;flex-wrap:wrap;margin-top:12px">
       ${resp && x.stato === "attiva" ? `<button class="btn small" data-ba="venduta" style="flex:1">Segna venduta</button><button class="btn small ghost" data-ba="nascondi" style="flex:1">Nascondi</button>` : ""}
       ${resp && x.stato !== "attiva" ? `<button class="btn small ghost" data-ba="riattiva" style="flex:1">${sold ? "Rimetti attiva" : "Mostra di nuovo"}</button>` : ""}
-      ${x.admin || (x.mio_autore && !x.verificata) || (x.modo === "vendita" && x.mio_autore) ? `<button class="btn small ghost" data-ba="elimina" style="flex:1">🗑️ Elimina</button>` : ""}</div>` : ""}
-    <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost" id="bkShare" style="flex:1">Condividi</button><button class="btn ghost" onclick="closeSheet()" style="flex:1">Chiudi</button></div>`, "light");
+      ${x.admin || (x.mio_autore && !x.verificata) || (x.modo === "vendita" && x.mio_autore) ? `<button class="btn small ghost" data-ba="elimina" style="flex:1">Elimina</button>` : ""}</div>` : ""}
+    <div class="row" style="gap:8px;margin-top:10px"><button class="btn ghost" id="bkShare" style="flex:1">Condividi</button><button class="btn ghost" onclick="closeSheet()" style="flex:1">Chiudi</button></div>`, "light mnS");
   if (flash) $("#bkOff").classList.add("flash");
   document.querySelectorAll("[data-bq]").forEach(b => b.onclick = () => { $("#bkIn").value = base + +b.dataset.bq; });
   if ($("#bkGo")) $("#bkGo").onclick = async () => {
@@ -2256,7 +2256,7 @@ function bkClaim(x){
   if (!TOKEN) return toast("Per reclamare la barca serve l'account.");
   openSheet(`<h3>Reclama ${esc(x.codice)}</h3><p class="muted" style="line-height:1.45">Scrivi un dettaglio che solo il proprietario conosce: la targa, il colore del telo, dove è ormeggiata. tropss controlla e ti assegna la scheda: poi vedi chi offre e puoi segnarla venduta o nasconderla.</p>
     <div class="field"><textarea id="bkCl" rows="3" maxlength="300" placeholder="es. targa LV 12345, telo blu, palo davanti al civico 2100"></textarea></div>
-    <button class="btn" id="bkClGo">Invia richiesta</button><button class="btn ghost" id="bkClX" style="margin-top:8px">Annulla</button>`, "light");
+    <button class="btn" id="bkClGo">Invia richiesta</button><button class="btn ghost" id="bkClX" style="margin-top:8px">Annulla</button>`, "light mnS");
   $("#bkClX").onclick = () => bkOpen(x.id);
   $("#bkClGo").onclick = async () => { let r; try{ r = await rpc("bk_reclama", { p_id: x.id, p_nota: $("#bkCl").value }); }catch(e){ r = null; }
     if (!r || r.errore) return toast(r && r.errore === "nota" ? "Scrivi qualche dettaglio." : "Non inviata, riprova."); haptic(); toast("Richiesta inviata: tropss la controlla"); bkOpen(x.id); };
@@ -2267,7 +2267,7 @@ function bkFlyer(x, link){
   const card = `<div class="bkqr"><div style="flex:1"><em>Avviso per il proprietario</em><h4>${x.top ? `Qualcuno offre <span style="color:#18a0db">${bkEur(x.top)}</span> per questa barca!` : "Qualcuno è interessato a questa barca!"}</h4>
     <p>Inquadra il QR: vedi le offerte anonime, tratti o nascondi la scheda. clickVenice · Barketplace</p><p style="margin-top:6px;font-size:10px;color:#8a948f">SCHEDA #${esc(x.codice)} · TARGA OSCURATA</p></div><img src="${qr}" alt="QR"></div>`;
   openSheet(`<h3>Bigliettino QR</h3><p class="muted" style="margin-top:-4px;line-height:1.45">Stampalo e lascialo a bordo in una bustina trasparente, oppure manda il link al proprietario se lo conosci.</p>${card}
-    <button class="btn" id="bkPrint" style="margin-top:12px">Stampa</button><button class="btn ghost" id="bkFlS" style="margin-top:8px">Condividi il link</button><button class="btn ghost" id="bkFlX" style="margin-top:8px">Indietro</button>`, "light");
+    <button class="btn" id="bkPrint" style="margin-top:12px">Stampa</button><button class="btn ghost" id="bkFlS" style="margin-top:8px">Condividi il link</button><button class="btn ghost" id="bkFlX" style="margin-top:8px">Indietro</button>`, "light mnS");
   $("#bkFlX").onclick = () => bkOpen(x.id);
   $("#bkFlS").onclick = async () => { try{ if (navigator.share) await navigator.share({ title: "La tua barca su clickVenice", url: link }); else { await navigator.clipboard.writeText(link); toast("Link copiato ✓"); } }catch(e){} };
   $("#bkPrint").onclick = () => { const w = window.open("", "_blank"); if (!w) return toast("Consenti le finestre per stampare.");
@@ -2278,7 +2278,7 @@ async function bkReclami(){
   let r; try{ r = await rpc("bk_reclami", {}); }catch(e){ r = null; }
   const L = (r && r.lista) || [];
   openSheet(`<h3>Reclami da verificare</h3>${L.length ? L.map(x => `<button class="card shmine" data-rc="${x.id}" style="width:100%;text-align:left"><span><b>${esc(x.codice)} · ${esc(x.titolo)}</b><small>@${esc(x.reclamo || "")}: ${esc(x.reclamo_nota || "")}</small></span></button>`).join("") : `<p class="muted">Nessun reclamo in attesa.</p>`}
-    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light");
+    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light mnS");
   document.querySelectorAll("[data-rc]").forEach(b => b.onclick = () => bkOpen(+b.dataset.rc));
 }
 // catalogo di Barketplace: barche per categoria e cantiere, motori, eliche e accessori (catalogo-barche.json)
@@ -2300,15 +2300,15 @@ function bkNew(){
   if (!TOKEN) return toast("Per segnalare o vendere serve l'account.");
   const A = { foto: null };
   openSheet(`<h3>Vendi o segnala</h3><p class="muted">Cosa vuoi fare?</p>
-    <button class="card shmine" id="bkNv" style="width:100%;text-align:left"><span><b>⚓ Vendo</b><small>Barca, motore, elica o accessorio: ricevi le offerte</small></span></button>
-    <button class="card shmine" id="bkNr" style="width:100%;text-align:left;margin-top:8px"><span><b>👀 Ho visto una barca nei rii</b><small>Sembra ferma da tempo o in vendita: la segnali e fai un'offerta</small></span></button>
-    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`, "light");
+    <button class="card shmine" id="bkNv" style="width:100%;text-align:left"><span><b>Vendo</b><small>Barca, motore, elica o accessorio: ricevi le offerte</small></span></button>
+    <button class="card shmine" id="bkNr" style="width:100%;text-align:left;margin-top:8px"><span><b>Ho visto una barca nei rii</b><small>Sembra ferma da tempo o in vendita: la segnali e fai un'offerta</small></span></button>
+    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`, "light mnS");
   const foto = () => { openSheet(`<h3>${A.modo === "rii" ? "Barca nei rii" : "Vendo"} · foto</h3><p class="muted" style="line-height:1.45">${A.modo === "rii" ? "Fotografa la barca senza inquadrare la targa e senza persone." : "Una bella foto aiuta a vendere."}</p>
-      <label class="btn" style="display:block;text-align:center">Scatta o scegli una foto<input type="file" accept="image/*" id="bkF" hidden></label><button class="btn ghost" id="bkNoF" style="margin-top:10px">Senza foto</button>`, "light");
+      <label class="btn" style="display:block;text-align:center">Scatta o scegli una foto<input type="file" accept="image/*" id="bkF" hidden></label><button class="btn ghost" id="bkNoF" style="margin-top:10px">Senza foto</button>`, "light mnS");
     $("#bkF").onchange = async e => { const f = e.target.files[0]; if (!f) return; try{ A.foto = await shrinkPhoto(f); domande(); }catch(_){ toast("Foto non valida, provane un'altra."); } };
     $("#bkNoF").onclick = domande; };
   const cosa = () => { openSheet(`<h3>Cosa vendi?</h3>${Object.entries(BK_CATS).map(([k, n]) => `<button class="card shmine" data-bkc="${k}" style="width:100%;text-align:left;margin-top:8px"><span><b>${{ barca: "Barca", motore: "Motore", elica: "Elica", accessorio: "Accessorio" }[k]}</b><small>${{ barca: "Cofani, toppe, pilotine, open, gommoni, tipiche veneziane, da lavoro, kayak e vela", motore: "Fuoribordo, entrobordo ed elettrici", elica: "Di serie, inox o lavorate da elicaio", accessorio: "Lift, timoneria, elettronica, teli, ormeggio e sicurezza" }[k]}</small></span></button>`).join("")}
-      <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`, "light");
+      <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`, "light mnS");
     document.querySelectorAll("[data-bkc]").forEach(b => b.onclick = () => { A.categoria = b.dataset.bkc; foto(); }); };
   const domande = async () => { closeSheet(); const C = await bkCat(), S = C.spec || {}, rii = A.modo === "rii", cat = A.categoria;
     const zona = { k: "zona", q: rii ? "Dove l'hai vista?" : "Dove si trova?", hint: "Solo la zona: l'ormeggio esatto resta nascosto", type: "text", max: 80, chips: BK_ZONE, ph: "es. Cannaregio, rio della Sensa" };
@@ -2394,15 +2394,15 @@ function bkRiep(v){
     <div class="shsum">${row("Cosa", esc(BK_CATS[v.categoria]) + (P.sottocat ? " · " + esc(P.sottocat) : ""))}${row("Titolo", esc(P.titolo))}${row("Zona", esc(P.zona || "—"))}
       ${Object.entries(P.specs).map(([k, x]) => row(BK_SPEC_N[k], esc(k === "lung" ? String(x).replace(".", ",") + " m" : x))).join("")}
       ${P.posto ? row("Posto barca", "Incluso") : ""}${row(v.modo === "rii" ? "La tua offerta" : "Prezzo", P.prezzo ? bkEur(+P.prezzo) : "—")}</div>
-    <div class="bkhud" style="margin-top:8px"><p>🛡️ Targa e ormeggio esatto non vengono mai mostrati.${v.modo === "rii" ? " Le offerte sono anonime e non vincolanti." : ""}</p></div>
-    <button class="btn" id="bkPub" style="margin-top:6px">Pubblica su Barketplace</button><button class="btn ghost" id="bkEd" style="margin-top:8px">Annulla</button>`, "light");
+    <div class="bkhud" style="margin-top:8px"><p>Targa e ormeggio esatto non vengono mai mostrati.${v.modo === "rii" ? " Le offerte sono anonime e non vincolanti." : ""}</p></div>
+    <button class="btn" id="bkPub" style="margin-top:6px">Pubblica l'annuncio</button><button class="btn ghost" id="bkEd" style="margin-top:8px">Annulla</button>`, "light mnS");
   $("#bkEd").onclick = () => closeSheet();
   $("#bkPub").onclick = async () => { if (v.modo === "vendita" && !(+P.prezzo >= 1)) return toast("Manca il prezzo: tocca Annulla e rifai l'annuncio.");
     const b = $("#bkPub"); b.disabled = true; b.textContent = "Pubblico…";
     try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/barca", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ token: TOKEN }, P)) }, 30000), j = await r.json();
-      if (!j.ok){ b.disabled = false; b.textContent = "Pubblica su Barketplace"; return toast(j.errore === "troppi" ? "Hai pubblicato tanto nell'ultima ora: riprova più tardi." : j.errore === "prezzo" ? "Controlla il prezzo." : "Non pubblicata, riprova."); }
+      if (!j.ok){ b.disabled = false; b.textContent = "Pubblica l'annuncio"; return toast(j.errore === "troppi" ? "Hai pubblicato tanto nell'ultima ora: riprova più tardi." : j.errore === "prezzo" ? "Controlla il prezzo." : "Non pubblicata, riprova."); }
       haptic(); toast(v.modo === "rii" ? "Barca segnalata ✓" : "Annuncio pubblicato ✓"); BK.modo = v.modo; BK.list = []; BK.f = "tutte"; BK.flt = {}; BK.n = {}; bkLoad(); bkOpen(j.id);
-    }catch(e){ b.disabled = false; b.textContent = "Pubblica su Barketplace"; toast("Non pubblicata: controlla la connessione."); } };
+    }catch(e){ b.disabled = false; b.textContent = "Pubblica l'annuncio"; toast("Non pubblicata: controlla la connessione."); } };
 }
 // filtri del catalogo: categoria, fasce di lunghezza, passaggio sotto i ponti, materiale, guida, immatricolazione, marca motore, potenza, gambo, righe dell'elica…
 const BK_FLT = {
@@ -2419,7 +2419,7 @@ function bkFiltri(){
   const cat = ["barca", "motore", "elica", "accessorio"].includes(BK.f) ? BK.f : "barca", defs = BK_FLT[cat], L = BK.list.filter(x => (x.categoria || "barca") === cat);
   openSheet(`<h3>Filtri · ${BK_CATS[cat]}</h3>${defs.map(([k, n, g]) => { const vals = [...new Set(L.map(g).filter(Boolean))].sort();
       return `<div class="field"><label>${n}</label><select data-bkf="${k}"><option value="">Tutti</option>${vals.map(v => `<option${(BK.flt || {})[k] === v ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div>`; }).join("")}
-    <button class="btn" id="bkFOk">Mostra risultati</button><button class="btn ghost" id="bkFX" style="margin-top:8px">Togli i filtri</button>`, "light");
+    <button class="btn" id="bkFOk">Mostra risultati</button><button class="btn ghost" id="bkFX" style="margin-top:8px">Togli i filtri</button>`, "light mnS");
   $("#bkFOk").onclick = () => { BK.flt = {}; document.querySelectorAll("[data-bkf]").forEach(s => { if (s.value) BK.flt[s.dataset.bkf] = s.value; }); BK.f = cat; closeSheet(); bkPaint(); };
   $("#bkFX").onclick = () => { BK.flt = {}; closeSheet(); bkPaint(); };
 }
@@ -7072,7 +7072,7 @@ async function renderDocs(){
   const now = Date.now();
   box.innerHTML = all.length ? all.sort((x, y) => (x.exp || "9") < (y.exp || "9") ? -1 : 1).map(d => {
     const days = d.exp ? Math.ceil((Date.parse(d.exp) - now) / 864e5) : null;
-    const st = days === null ? "" : days < 0 ? `<b style="color:#d95f26"> · scaduto</b>` : days <= 30 ? `<b style="color:#f2b738"> · scade tra ${days} giorni</b>` : ` · scade il ${new Date(d.exp).toLocaleDateString("it-IT")}`;
+    const st = days === null ? "" : days < 0 ? `<b style="color:#d95f26"> · scaduto</b>` : days <= 30 ? `<b> · scade tra ${days} giorni</b>` : ` · scade il ${new Date(d.exp).toLocaleDateString("it-IT")}`;
     return `<div class="list-row"><div><b>${esc(d.type)}</b>${st}<div class="muted">${esc(d.name)}</div></div>
       <div style="text-align:right;white-space:nowrap"><a href="#" data-docopen="${d.id}" style="color:#5bc0eb">Apri</a> · <a href="#" class="x" data-docdel="${d.id}">elimina</a></div></div>`;
   }).join("") : "Nessun documento.";
@@ -7703,7 +7703,7 @@ let ORW = null, orN = 0; const ORQ = new Map();
 function orari(f, q){
   return new Promise((ok, ko) => {
     if (ORW === false) return ko("orari");
-    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=2", { type: "module" });
+    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=3", { type: "module" });
       ORW.onmessage = e => { const p = ORQ.get(e.data.id); if (!p) return; ORQ.delete(e.data.id); e.data.err ? p.ko(e.data.err) : p.ok(e.data.r); };
       ORW.onerror = () => { ORW = false; ORQ.forEach(p => p.ko("orari")); ORQ.clear(); };
     }catch(e){ ORW = false; return ko(e); }
@@ -9379,19 +9379,20 @@ async function addDiscos(){
 }
 function discoCard(d){
   const ev = discoEvents(d), g = DISCO_GEO[d.k];
-  return `<div class="dcard" id="dc-${d.k}"><h4>🪩 ${esc(d.n)}</h4><div class="dad">${esc(d.ad)}${d.note ? " · " + esc(d.note) : ""}</div>` +
+  return `<div class="dcard" id="dc-${d.k}"><h4>${esc(d.n)}</h4><div class="dad">${esc(d.ad)}${d.note ? " · " + esc(d.note) : ""}</div>` +
     (ev.length ? ev.map(evBanner).join("")
       : `<div class="dnone">Nessuna serata annunciata per i prossimi 7 giorni.</div>`) +
     `<div class="evb">${g ? `<button class="btn ghost" data-dgo="${d.k}"><svg class="navIc" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 10.8L20.5 3.5l-7.3 17-2.1-7.6z"/></svg>Naviga</button>` : ""}<a class="btn ghost" href="${esc(d.link)}" target="_blank" rel="noopener" style="text-decoration:none">Programma ↗</a></div></div>`;
 }
 async function openDiscos(focus){
-  openSheet(`<h3>🪩 Discoteche</h3><p class="muted">Carico le serate…</p>`, "party");
+  const PARTY_H = `<header class="mnH"><i>${APPS.find(x => x[0] === "party")[3]}</i><h2>ClickParty</h2><button onclick="closeSheet()" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>`;
+  openSheet(`${PARTY_H}<p class="mnM">Carico le serate…</p>`, "light mnS party2");
   await loadEvents();
   const nx = d => { const e = discoEvents(d)[0]; return e ? e.day_from + (e.hour || "") : "9999"; };
   const byProg = DISCO.slice().sort((a, b) => nx(a).localeCompare(nx(b)));   // prima chi ha il programma, dalla serata più vicina
   const list = focus ? byProg.filter(d => d.k === focus).concat(byProg.filter(d => d.k !== focus)) : byProg;
-  $("#sheetIn").innerHTML = `<div class="ptHead"><span class="ptBall">🪩</span><h3>Feste &amp; discoteche</h3><p>Dove si balla questa settimana a Venezia 🔥</p><div class="ptEq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>` +
-    (isTropss() ? `<button class="btn" id="evAddIg" style="margin:8px 0;background:linear-gradient(90deg,#ff2fb3,#7c4dff);color:#fff">📸 Aggiungi serata da Instagram</button>` : "") + list.map(discoCard).join("") +
+  $("#sheetIn").innerHTML = `${PARTY_H}<p class="mnM">Dove si balla questa settimana a Venezia e a Mestre</p>` +
+    (isTropss() ? `<button class="btn" id="evAddIg">Aggiungi serata da Instagram</button>` : "") + list.map(discoCard).join("") +
     `<p class="muted" style="font-size:12px;line-height:1.4;margin-top:10px">Le serate vengono dalle pagine dei locali e dai siti di eventi. Controlla sempre orari e ingresso sul programma del locale.</p>
     <button class="btn ghost" style="margin-top:6px" onclick="closeSheet()">Chiudi</button>`;
   const ea = $("#evAddIg"); if (ea) ea.onclick = () => evIgForm(focus);
@@ -9721,149 +9722,71 @@ function addStations(){
     el.onclick = ev => { ev.stopPropagation(); if (st.k === "marghera") return placeCard({ lat: st.lat, lng: st.lng }, st); if (st.k === "stadio") openStadium(st); else if (st.k === "bus" && (st.luogo === "proma" || st.luogo === "mestre")) openProma(st); else if (st.k === "treni" || st.k === "bus") openStation(st, "partenze"); else placeCard({ lat: st.lat, lng: st.lng }, st); };
     STZ_MK.push(new maplibregl.Marker({ element: el, anchor: "bottom" }).setLngLat([st.lng, st.lat]).addTo(map)); });
 }
-// tabellone come quello vero della stazione: fondo nero, scritte giallo ambra, colonne fisse
-async function openStation(st, verso){
-  const tren = st.k === "treni", B = $("#board");
-  B.classList.remove("hidden"); B.dataset.k = st.k + (st.luogo || "");
-  $("#bdClock").textContent = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-  $("#bdTitle").textContent = verso === "arrivi" ? "Arrivi" : "Partenze"; $("#bdTitleEn").textContent = verso === "arrivi" ? "Arrivals" : "Departures";
-  $("#bdSt").textContent = st.full; $("#bdSt2").textContent = st.full;
-  document.querySelectorAll("#board [data-bv]").forEach(b => { b.classList.toggle("on", b.dataset.bv === verso); b.onclick = () => openStation(st, b.dataset.bv); });
-  $("#bdHead").innerHTML = tren ? `<span class="c-tr">treno<i>train</i></span><span class="c-to">${verso === "arrivi" ? "provenienza<i>from</i>" : "destinazione<i>destination</i>"}</span><span class="c-h">orario<i>time</i></span><span class="c-d">ritardo<i>delay</i></span><span class="c-b">bin.<i>plat.</i></span><span class="c-i">informazioni<i>information</i></span>`
-    : `<span class="c-tr">linea<i>line</i></span><span class="c-to">${verso === "arrivi" ? "provenienza<i>from</i>" : "destinazione<i>destination</i>"}</span><span class="c-h">orario<i>time</i></span><span class="c-d">tra<i>in</i></span><span class="c-i">informazioni<i>information</i></span>`;
-  if (st.k === "porto") $("#bdHead").innerHTML = `<span class="c-tr">nave<i>ship</i></span><span class="c-to">${verso === "arrivi" ? "provenienza<i>from</i>" : "destinazione<i>destination</i>"}</span><span class="c-h">orario<i>time</i></span><span class="c-d">giorno<i>day</i></span><span class="c-i">agenzia<i>agency</i></span>`;
-  if (st.k === "aereo") $("#bdHead").innerHTML = `<span class="c-tr">volo<i>flight</i></span><span class="c-to">${verso === "arrivi" ? "provenienza<i>from</i>" : "destinazione<i>destination</i>"}</span><span class="c-h">orario<i>time</i></span><span class="c-d">stato<i>status</i></span><span class="c-i">compagnia<i>airline</i></span>`;
-  $("#bdHead").classList.toggle("bus", !tren && st.k !== "aereo"); $("#bdHead").classList.toggle("porto", st.k === "porto"); $("#bdHead").classList.toggle("aereo", st.k === "aereo");
-  $("#bdGo").onclick = () => { closeBoard(); PLAN = null; openPlan({ name: st.full, lat: st.lat, lng: st.lng }); };
-  if (B.dataset.v !== verso || !$("#bdRows").children.length) $("#bdRows").innerHTML = `<div class="bdmsg">CARICAMENTO…</div>`;
-  B.dataset.v = verso;
-  clearInterval(stzTimer); stzTimer = setInterval(() => { if (B.classList.contains("hidden")){ clearInterval(stzTimer); return; } openStation(st, verso); }, 30000);
-  if (st.k === "aereo"){   // voli del Marco Polo nello stesso tabellone delle stazioni
-    let v; try{ v = await VOLI(); }catch(e){ v = { error: 1 }; }
-    if (B.classList.contains("hidden") || B.dataset.k !== "aereo" || B.dataset.v !== verso) return;
-    const bx = $("#bdRows"), list = v && !v.error ? (verso === "arrivi" ? v.arr : v.dep) : null, U = t => esc(String(t || "").toUpperCase());
-    if (!list){ bx.innerHTML = `<div class="bdmsg">TABELLONE NON DISPONIBILE · CONTROLLA LA CONNESSIONE</div>`; return; }
-    if (!list.length){ bx.innerHTML = `<div class="bdmsg">NESSUN VOLO NELLE PROSSIME ORE</div>`; return; }
-    const altOf = c => list.filter(x => x !== c && x.time === c.time && x.place === c.place).map(x => x.flight).join(","), oraOf = c => ((String(c.status || "").match(/(\d{1,2}:\d\d)/) || [])[1]) || c.time;
-    bx.innerHTML = list.map(c => `<div class="bdr aereo${/cancel/i.test(c.status) ? " sop" : ""}" data-fl="${esc(c.flight)}" data-pl="${esc(c.place)}" data-vv="${verso}" data-alt="${esc(altOf(c))}" data-t="${esc(oraOf(c))}"><span class="c-tr">${U(c.flight)}</span><span class="c-to">${U(c.place)}</span><span class="c-h">${esc(c.time)}</span><span class="c-d">${U(statusIt(c.status))}</span><span class="c-i">${U(c.airline)}</span></div>`).join("");
-    bx.querySelectorAll("[data-fl]").forEach(el => el.onclick = () => planeTrack(el.dataset.fl, el.dataset.pl, el.dataset.vv, el.dataset.alt, el.dataset.t));
-    $("#bdNote").textContent = "Voli del Marco Polo · fonte non ufficiale · tocca un volo per vedere l'aereo in tempo reale"; return;
-  }
-  let j;
-  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + verso, {}, 25000); j = await r.json(); }
-  catch(e){ j = { errore: "rete" }; }
-  if (B.classList.contains("hidden") || B.dataset.k !== st.k + (st.luogo || "") || B.dataset.v !== verso) return;
-  const box = $("#bdRows");
-  if (!j || j.errore || !Array.isArray(j.corse)){ box.innerHTML = `<div class="bdmsg">TABELLONE NON DISPONIBILE · CONTROLLA LA CONNESSIONE</div>`; return; }
-  if (!j.corse.length){ box.innerHTML = `<div class="bdmsg">${st.k === "porto" ? "NESSUNA NAVE DA CROCIERA PREVISTA AL TERMINAL" : `NESSUN ${tren ? "TRENO" : "BUS"} NELLE PROSSIME ORE`}</div>`; return; }
-  const up = t => esc(String(t || "").toUpperCase());
-  // categoria e gestore come sui tabelloni (Frecciarossa = AV, Regionale = R, ...)
-  const CAT = { FR: ["Frecciarossa", "AV"], FA: ["Frecciargento", "AV"], FB: ["Frecciabianca", "AV"], ITA: ["italo", "AV"], REG: ["Trenitalia", "R"], RV: ["Trenitalia", "RV"], IC: ["Intercity", "IC"], ICN: ["Intercity", "ICN"], EC: ["Trenitalia", "EC"], EN: ["Trenitalia", "EN"], NJ: ["ÖBB", "NJ"] };
-  const trn = t => { const m = String(t || "").match(/^([A-Z]+)\s*(\d+)/); if (!m) return `<em></em><b>${up(t)}</b>`; const c = CAT[m[1]] || ["", m[1]]; return `<em>${esc(c[0])}</em><b>${esc(c[1])}</b><b class="n">${m[2]}</b>`; };
-  const info = c => c.soppresso ? "TRENO SOPPRESSO" : c.cambio_binario ? "ATTENZIONE: CAMBIO BINARIO, PARTE DAL BINARIO " + up(c.binario) : c.in_stazione ? "IN STAZIONE" : c.ritardo > 0 ? "RITARDO " + c.ritardo + " MINUTI" : "";
-  if (st.k === "porto"){
-    box.innerHTML = j.corse.map(c => `<div class="bdr bus porto"><span class="c-tr">${up(c.nave)}</span><span class="c-to">${up(c.luogo)}</span><span class="c-h">${esc(c.ora)}</span><span class="c-d">${c.giorno === "oggi" ? "OGGI" : esc(c.giorno)}</span><span class="c-i">${up(c.agenzia)}</span></div>`).join("");
-    $("#bdNote").textContent = "Autorità di Sistema Portuale · solo navi da crociera e passeggeri (niente merci di Marghera) · si aggiorna ogni 30 secondi"; return;
-  }
-  box.innerHTML = tren
-    ? j.corse.map(c => `<div class="bdr${c.soppresso ? " sop" : ""}" data-n="${esc((String(c.treno || "").match(/(\d+)\s*$/) || [])[1] || "")}" data-cat="${esc(String(c.treno || "").split(" ")[0])}" data-o="${verso === "arrivi" ? esc(c.luogo || "") : "VENEZIA"}" data-ita="${c.italo ? 1 : ""}"><span class="c-tr">${trn(c.treno)}</span><span class="c-to">${up(c.luogo)}</span><span class="c-h">${esc(c.ora || "")}</span>
-        <span class="c-d">${c.ritardo > 0 && !c.soppresso ? c.ritardo + "'" : ""}</span><span class="c-b${c.cambio_binario ? " chg" : ""}${c.in_stazione ? " blink" : ""}">${up(c.binario)}</span><span class="c-i">${info(c) ? `<b>${info(c)}</b>` : ""}</span></div>`).join("")
-    : j.corse.filter(c => !(st.luogo === "mestre" && verso !== "arrivi" && /^mestre\s*centro/i.test(c.luogo || ""))).map(c => { const lg = verso === "arrivi" ? ((c.luogo || "").split(/\s+-\s+/).filter(x => !/venezia|roma|elisabetta|s\.?m\.?e/i.test(x)).join(" - ") || c.luogo || "") : (c.luogo || "");
-        return `<div class="bdr bus"><span class="c-tr">${up(c.linea)}</span><span class="c-to">${up(lg)}</span><span class="c-h">${esc(c.ora)}</span><span class="c-d">${c.tra_min <= 0 ? "ORA" : c.tra_min + "'"}</span><span class="c-i">${c.tram ? "<b>TRAM</b> " : ""}${st.luogo === "mestre" && c.fermata ? "FERMATA " + up(/^mestre\s*centro\s+/i.test(c.fermata) ? c.fermata.replace(/^mestre\s*centro\s+/i, "") : c.fermata) : ""}</span></div>`; }).join("");
-  if (tren){
-    box.querySelectorAll(".bdr[data-n]").forEach(el => { if (el.dataset.n) el.onclick = () => trainStops(el.dataset); });
-    $("#bdNote").innerHTML = `Dati RFI · ViaggiaTreno e Italo · tocca un treno per le fermate · <a href="${TR_BUY.tn}" target="_blank" rel="noopener">🎟️ Trenitalia</a><a href="${TR_BUY.it}" target="_blank" rel="noopener">🎟️ Italo</a>`;
-  } else $("#bdNote").textContent = st.luogo === "mestre" ? "Bus e tram ACTV a Mestre Centro (via e piazzale Cialdini) · orari programmati · si aggiorna ogni 30 secondi" : "Orari programmati ACTV · si aggiorna ogni 30 secondi";
-}
-/* fermate di un treno, nello stile del tabellone, con il link per il biglietto */
+/* ---------- Tabelloni minimal (9.5, richiesta di Pietro): stazione, aeroporto, bus di Piazzale Roma / Mestre / Lido, navi. Un componente solo: TB = quello aperto ---------- */
+const TB = { st: null, v: "partenze", f: "tutti", j: null, seq: 0 };
 const TR_BUY = { tn: "https://www.trenitalia.com/", it: "https://www.italotreno.com/" };
+const PR_COL = ["#c8323a", "#b35c00", "#8a6a00", "#1c7f4c", "#0b7ea8", "#2f5bca", "#7a429c", "#b8326f", "#087f94", "#5a7d10"];
+const prCol = l => { if (/^T\d/i.test(l)) return "#c8323a"; if (/^N/i.test(l)) return "#25408d"; let h = 0; for (const c of String(l)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PR_COL[h % PR_COL.length]; };
+const prCat = c => /^PM/i.test(c.linea) ? "pm" : c.tram || /^T\d/i.test(c.linea) ? "tram" : /^N/i.test(c.linea) ? "notte" : /aeroporto|marco polo/i.test(c.luogo) ? "aereo" : "bus";
+const tbNm = n => String(n || "").trim().replace(/[\p{L}]+/gu, (w, i, t) => w === w.toUpperCase() && (w.length > 3 || t === t.toUpperCase()) && !/^(FS|ITA|ATVO|ACTV|II|III|IV|XXV)$/.test(w) ? (i && /^(DEL|DELLA|DI|DA|DE|E|IN)$/.test(w) ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase()) : w).replace(/^(\S+) \1\b/, "$1").replace(/'S\b/g, "'s");
+const TB_CAT = { FR: "Frecciarossa", FA: "Frecciargento", FB: "Frecciabianca", ITA: "Italo", REG: "Regionale", RV: "Regionale Veloce", IC: "Intercity", ICN: "Intercity Notte", EC: "Eurocity", EN: "Euronight", NJ: "Nightjet" };
+const TB_NO = { treni: ["Gli orari dei treni non sono raggiungibili adesso.", "Apri ViaggiaTreno", "https://www.viaggiatreno.it/"], aereo: ["Gli orari dei voli non sono raggiungibili adesso.", "Apri il sito dell'aeroporto", "https://www.veneziaairport.it/"], bus: ["Orari non disponibili adesso. Controlla la connessione.", "Apri il sito ACTV", "https://actv.avmspa.it/"], porto: ["Elenco delle navi non raggiungibile adesso.", "", ""] };
+const openProma = st => openStation(st, "partenze"), closeProma = () => closeBoard();
+function openStation(st, verso){
+  const B = $("#board"), nuovo = TB.st !== st || B.classList.contains("hidden"); TB.st = st; TB.v = verso || "partenze"; TB.j = null; if (nuovo) TB.f = "tutti";
+  const nm = st.luogo === "mestre" ? "Mestre Centro" : st.luogo === "lido" ? "Lido, bus" : st.full, sub = { treni: "Treni", aereo: "Voli", porto: "Navi da crociera", bus: st.luogo === "mestre" ? "Bus e tram, fermate Cialdini" : st.luogo === "lido" ? "Santa Maria Elisabetta" : "Bus e tram" }[st.k];
+  B.innerHTML = `<header class="tbH"><div><h2>${esc(nm)}</h2><small>${sub}</small></div><time id="bdClock"></time><button id="bdX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="mnSeg">${["partenze", "arrivi"].map(v => `<button data-bv="${v}" class="${v === TB.v ? "on" : ""}" aria-pressed="${v === TB.v}">${v === "arrivi" ? "Arrivi" : "Partenze"}</button>`).join("")}</div><div class="tbC" id="bdF"></div>
+    <div class="tbR" id="bdRows"><p class="tbM">Carico gli orari…</p></div><footer class="tbF"><button id="bdGo">Portami qui</button><p id="bdNote"></p></footer>`;
+  B.classList.remove("hidden"); tbOra(); $("#bdX").onclick = () => { haptic(); closeBoard(); }; $("#bdGo").onclick = () => { closeBoard(); PLAN = null; openPlan({ name: st.full, lat: st.lat, lng: st.lng }); };
+  B.querySelectorAll("[data-bv]").forEach(b => b.onclick = () => { haptic(); openStation(st, b.dataset.bv); });
+  clearInterval(stzTimer); stzTimer = setInterval(() => { if (B.classList.contains("hidden")) return clearInterval(stzTimer); if (!document.hidden && !$("#bdStops")) tbLoad(); }, 30000); tbLoad();
+}
+const tbOra = () => { const c = $("#bdClock"); if (c) c.textContent = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); };
+async function tbLoad(){
+  const s = ++TB.seq, st = TB.st, v = TB.v; let j = null;
+  try{ if (st.k === "aereo"){ const x = await VOLI(); j = x && !x.error ? { corse: (v === "arrivi" ? x.arr : x.dep) || [] } : null; }
+    else { const srv = () => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + v, {}, 25000).then(r => r.json()); j = st.k === "bus" ? await orari("actv", "azione=bus&luogo=" + st.luogo + "&verso=" + v).catch(srv) : await srv(); } }catch(e){ j = null; }
+  if (s !== TB.seq || $("#board").classList.contains("hidden")) return; if (!j || j.errore || !Array.isArray(j.corse)){ if (!TB.j) TB.j = 0; } else TB.j = j; tbPaint();
+}
+function tbPaint(){
+  const st = TB.st, k = st.k, arr = TB.v === "arrivi", box = $("#bdRows"), nota = $("#bdNote"); if (!box) return;
+  if (!TB.j){ const [t, l, u] = st.luogo === "lido" ? ["Gli orari dei bus del Lido non sono ancora nell'app.", TB_NO.bus[1], TB_NO.bus[2]] : TB_NO[k]; box.innerHTML = `<div class="tbM"><p>${t}</p>${u ? `<a href="${u}" target="_blank" rel="noopener">${l}</a>` : ""}</div>`; nota.textContent = ""; return; }
+  let L = TB.j.corse; const me = st.luogo === "mestre", here = me ? /mestre\s*centro|cialdini/i : /venezia|roma|elisabetta|s\.?m\.?e/i;
+  if (k === "bus"){ L = L.filter(c => !(me && !arr && /^mestre\s*centro/i.test(c.luogo || ""))).map(c => ({ ...c, cat: prCat(c), dove: arr ? ((c.luogo || "").split(/\s+-\s+/).filter(x => !here.test(x)).join(" - ") || c.luogo || "") : c.luogo || "" }));
+    const cc = [["bus", "Bus"], ["tram", "Tram"], ["aereo", "Aeroporto"], ["pm", "People Mover"], ["notte", "Notturni"]].filter(([c]) => L.some(x => x.cat === c)), F = $("#bdF"); if (TB.f !== "tutti" && !cc.some(c => c[0] === TB.f)) TB.f = "tutti";
+    F.innerHTML = cc.length > 1 ? [["tutti", "Tutti"], ...cc].map(([c, n]) => `<button data-pf="${c}" class="${TB.f === c ? "on" : ""}" aria-pressed="${TB.f === c}">${n}</button>`).join("") : ""; F.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { haptic(); TB.f = b.dataset.pf; tbPaint(); });
+    L = L.filter(c => TB.f === "tutti" || c.cat === TB.f); }
+  if (!L.length){ box.innerHTML = `<p class="tbM">${{ treni: "Nessun treno", aereo: "Nessun volo", bus: "Nessuna corsa", porto: "Nessuna nave da crociera" }[k]} nelle prossime ore.</p>`; }
+  else box.innerHTML = L.map((c, i) => {
+    if (k === "bus") return `<div class="tbW"><span class="tbL" style="background:${prCol(c.linea)}">${esc(c.linea)}</span><span class="tbD"><b>${esc(tbNm(c.dove))}</b><small>${esc([c.ora, c.fermata && (me ? "fermata " + tbNm(c.fermata).replace(/^mestre\s*centro\s+/i, "") : tbNm(c.fermata).replace(/^(venezia|piazzale roma)\s*/i, "")), c.cat === "aereo" && "per l'aeroporto"].filter(Boolean).join(" · "))}</small></span><span class="tbT"><b>${c.tra_min <= 0 ? "ora" : c.tra_min < 60 ? c.tra_min + " min" : esc(c.ora)}</b></span></div>`;
+    if (k === "aereo"){ const s = statusIt(c.status), no = /cancel/i.test(c.status), rit = /delay|ritard/i.test(c.status); return `<button class="tbW" data-i="${i}"><time>${esc(c.time)}</time><span class="tbD${no ? " no" : ""}"><b>${esc(tbNm(c.place))}</b><small>${esc(c.flight)}${c.airline ? " · " + esc(tbNm(c.airline)) : ""}</small></span><span class="tbS${no || rit ? " ri" : ""}">${esc(tbNm(s))}</span></button>`; }
+    if (k === "porto") return `<div class="tbW"><time>${esc(c.ora)}</time><span class="tbD"><b>${esc(tbNm(c.nave))}</b><small>${esc([c.luogo && (arr ? "da " : "per ") + tbNm(c.luogo), tbNm(c.agenzia)].filter(Boolean).join(" · "))}</small></span><span class="tbS">${esc(c.giorno || "")}</span></div>`;
+    const m = String(c.treno || "").match(/^([A-Z]+)\s*(\d+)/), inf = c.soppresso ? "soppresso" : c.cambio_binario ? "cambio binario" : c.in_stazione ? "in stazione" : c.ritardo > 0 ? "ritardo " + c.ritardo + " min" : "";
+    return `<button class="tbW" data-i="${i}"><time>${esc(c.ora || "")}</time><span class="tbD${c.soppresso ? " no" : ""}"><b>${esc(tbNm(c.luogo))}</b><small>${esc(m ? (TB_CAT[m[1]] || m[1]) + " " + m[2] : c.treno || "")}${inf ? ` · <em class="${c.soppresso || c.ritardo > 0 || c.cambio_binario ? "ri" : "ok"}">${inf}</em>` : ""}</small></span>${c.binario ? `<span class="tbB${c.cambio_binario ? " ri" : ""}"><small>bin.</small><b>${esc(c.binario)}</b></span>` : ""}</button>`; }).join("");
+  box.querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { const c = L[+b.dataset.i]; haptic();
+    if (k === "aereo") return planeTrack(c.flight, c.place, TB.v, L.filter(x => x !== c && x.time === c.time && x.place === c.place).map(x => x.flight).join(","), ((String(c.status || "").match(/(\d{1,2}:\d\d)/) || [])[1]) || c.time);
+    const t = String(c.treno || ""), n = (t.match(/(\d+)\s*$/) || [])[1]; if (n) trainStops({ n, cat: t.split(" ")[0], o: arr ? c.luogo || "" : "VENEZIA", ita: c.italo ? 1 : "" }); });
+  const od = TB.j.orario_del;
+  nota.innerHTML = k === "treni" ? `Tocca un treno per vedere le fermate. Dati RFI ViaggiaTreno e Italo. Biglietti: <a href="${TR_BUY.tn}" target="_blank" rel="noopener">Trenitalia</a>, <a href="${TR_BUY.it}" target="_blank" rel="noopener">Italo</a>` : k === "aereo" ? "Tocca un volo per vedere l'aereo in tempo reale. Fonte non ufficiale." : k === "porto" ? "Autorità di Sistema Portuale, solo navi da crociera e passeggeri." : `Orari programmati ACTV${od ? " di " + new Date(od.slice(0, 4) + "-" + od.slice(4, 6) + "-" + od.slice(6)).toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long" }) + ": quello di oggi non è ancora nell'app" : ""}. <a href="https://actv.avmspa.it/" target="_blank" rel="noopener">Biglietti ACTV</a>, <a href="https://www.atvo.it/" target="_blank" rel="noopener">ATVO aeroporto</a>`;
+}
+// fermate di un treno, col link per il biglietto
 async function trainStops(d){
   let P = $("#bdStops"); if (!P){ P = document.createElement("div"); P.id = "bdStops"; $("#board").appendChild(P); }
-  const ita = !!d.ita, buy = ita ? TR_BUY.it : TR_BUY.tn, cat = (d.cat || "").toUpperCase();
-  P.innerHTML = `<div class="bdsTop"><button id="bdsX">‹ Tabellone</button><div><b>${esc(cat)} ${esc(d.n)}</b><small id="bdsRoute">fermate del treno</small></div></div>
-    <div class="bdsInfo" id="bdsInfo">CARICAMENTO…</div><div class="bdsHead"><span></span><span>stazione<br>station</span><span>arrivo<br>arr.</span><span>partenza<br>dep.</span><span>bin.<br>pl.</span></div>
-    <div class="bdsList" id="bdsList"></div>
-    <div class="bdsFoot"><a class="bdsBuy" href="${buy}" target="_blank" rel="noopener">🎟️ Compra il biglietto ${ita ? "Italo" : "Trenitalia"}</a><span>${ita ? "Italo" : "Dati RFI · ViaggiaTreno"}</span></div>`;
-  P.classList.remove("hidden");
-  $("#bdsX").onclick = () => P.remove();
-  if (ita){ $("#bdsInfo").innerHTML = `LE FERMATE DEI TRENI ITALO NON SONO NEI DATI PUBBLICI RFI · <a class="bdsBuy" href="https://italoinviaggio.italotreno.com/" target="_blank" rel="noopener">Italo in viaggio</a>`; return; }
-  let j; try{ j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/treno?n=" + encodeURIComponent(d.n) + "&o=" + encodeURIComponent(d.o || ""), {}, 25000).then(r => r.json()); }catch(e){ j = { errore: "rete" }; }
-  if (!$("#bdsList") || P !== $("#bdStops")) return;
-  if (!j || j.errore || !Array.isArray(j.fermate)){ $("#bdsInfo").textContent = "FERMATE NON DISPONIBILI · RIPROVA TRA POCO"; return; }
-  const up = t => esc(String(t || "").toUpperCase());
-  $("#bdsRoute").textContent = (j.origine || "") + " → " + (j.destinazione || "");
-  $("#bdsInfo").innerHTML = (j.soppresso ? `<span class="late">TRENO SOPPRESSO</span>` : j.ritardo > 0 ? `<span class="late">RITARDO ${j.ritardo} MIN</span>` : j.ritardo < 0 ? `<span class="ok">IN ANTICIPO ${-j.ritardo} MIN</span>` : `<span class="ok">IN ORARIO</span>`)
-    + (j.ultimo ? `<span>ULTIMO RILEVAMENTO: ${up(j.ultimo.st)}${j.ultimo.ora ? " " + esc(j.ultimo.ora) : ""}</span>` : `<span>${j.fermate.length} FERMATE</span>`);
-  const L = j.fermate.length;
-  $("#bdsList").innerHTML = j.fermate.map((f, k) => `<div class="bdsRow${f.fatta ? " done" : ""}${f.venezia ? " ve" : ""}${f.soppressa ? " sop" : ""}"><i></i><span class="n">${up(f.nome)}</span>
-      <span>${k ? esc(f.arrEff || f.arr) : ""}</span><span>${k < L - 1 ? esc(f.parEff || f.par) : ""}</span><span>${up(f.bin)}</span></div>`).join("");
-  const here = $("#bdsList .ve"); if (here && here.offsetTop > 200) $("#bdsList").scrollTop = here.offsetTop - 120;
+  const ita = !!d.ita, cat = TB_CAT[(d.cat || "").toUpperCase()] || d.cat || "";
+  P.innerHTML = `<header class="tbH"><button id="bdsX" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2>${esc(cat)} ${esc(d.n)}</h2><small id="bdsRoute">Fermate del treno</small></div></header><p class="tbI" id="bdsInfo">Carico le fermate…</p><div class="tbR" id="bdsList"></div><footer class="tbF"><a class="tbBu" href="${ita ? TR_BUY.it : TR_BUY.tn}" target="_blank" rel="noopener">Compra il biglietto ${ita ? "Italo" : "Trenitalia"}</a></footer>`;
+  $("#bdsX").onclick = () => { haptic(); P.remove(); };
+  if (ita){ $("#bdsInfo").innerHTML = `Le fermate dei treni Italo non sono nei dati pubblici RFI. <a href="https://italoinviaggio.italotreno.com/" target="_blank" rel="noopener">Italo in viaggio</a>`; return; }
+  let j; try{ j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/treno?n=" + encodeURIComponent(d.n) + "&o=" + encodeURIComponent(d.o || ""), {}, 25000).then(r => r.json()); }catch(e){ j = null; }
+  if (P !== $("#bdStops")) return; if (!j || j.errore || !Array.isArray(j.fermate)){ $("#bdsInfo").textContent = "Fermate non disponibili. Riprova tra poco."; return; }
+  $("#bdsRoute").textContent = [j.origine, j.destinazione].filter(Boolean).map(tbNm).join(" → ");
+  $("#bdsInfo").innerHTML = (j.soppresso ? `<b class="ri">Treno soppresso</b>` : j.ritardo > 0 ? `<b class="ri">Ritardo ${j.ritardo} min</b>` : j.ritardo < 0 ? `<b class="ok">In anticipo di ${-j.ritardo} min</b>` : `<b class="ok">In orario</b>`) + (j.ultimo ? ` · visto a ${esc(tbNm(j.ultimo.st))}${j.ultimo.ora ? " alle " + esc(j.ultimo.ora) : ""}` : ` · ${j.fermate.length} fermate`);
+  const N = j.fermate.length;
+  $("#bdsList").innerHTML = `<ol class="vpT" style="--lc:var(--a)">${j.fermate.map((f, i) => `<li class="${f.fatta ? "no" : ""}${f.venezia ? " qui" : ""}"><time>${esc((i < N - 1 ? f.parEff || f.par : f.arrEff || f.arr) || f.arrEff || f.arr || "")}</time><span><b${f.soppressa ? ' class="so"' : ""}>${esc(tbNm(f.nome))}</b>${f.bin || f.soppressa ? `<small>${f.soppressa ? "fermata soppressa" : "binario " + esc(f.bin)}</small>` : ""}</span></li>`).join("")}</ol>`;
+  const h = $("#bdsList .qui"); if (h && h.offsetTop > 260) $("#bdsList").scrollTop = h.offsetTop - 120;
 }
-function closeBoard(){ $("#board").classList.add("hidden"); clearInterval(stzTimer); const p = $("#bdStops"); if (p) p.remove(); }
-setInterval(() => { const c = $("#bdClock"); if (c && !$("#board").classList.contains("hidden")) c.textContent = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); }, 1000);
-/* ---------- Piazzale Roma: autostazione vivace, bus e tram ACTV con il conto alla rovescia ---------- */
-const PR_COL = ["#e4002b", "#ff7a00", "#f5b800", "#00a650", "#00a3e0", "#2f5bea", "#8e44ad", "#e83e8c", "#00b3a4", "#7cb800"];
-const prCol = l => { if (/^PM/i.test(l)) return "#111"; if (/^T\d/i.test(l)) return "#e4002b"; if (/^N/i.test(l)) return "#1b2a6b"; if (/^5$/.test(l)) return "#2f5bea";
-  let h = 0; for (const c of String(l)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return PR_COL[h % PR_COL.length]; };
-const prCat = c => /^PM/i.test(c.linea) ? "pm" : c.tram || /^T\d/i.test(c.linea) ? "tram" : /^N/i.test(c.linea) ? "notte" : /aeroporto|marco polo/i.test(c.luogo) ? "aereo" : "bus";
-const PR_IC = {
-  bus: '<svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="15" rx="3"/><path d="M4 11h16M7 18v2.5M17 18v2.5M8 6.5h8"/><circle cx="8" cy="14.5" r="1"/><circle cx="16" cy="14.5" r="1"/></svg>',
-  tram: '<svg viewBox="0 0 24 24"><rect x="5" y="6" width="14" height="12" rx="3"/><path d="M8 3h8M12 3v3M5 12h14M8 18l-2 3M16 18l2 3"/><circle cx="9" cy="15" r=".9"/><circle cx="15" cy="15" r=".9"/></svg>',
-  pm: '<svg viewBox="0 0 24 24"><path d="M2 7h20"/><rect x="5" y="9" width="14" height="9" rx="2"/><path d="M12 7v2M8 12h3M13 12h3"/><path d="M3 21h18"/></svg>',
-  aereo: '<svg viewBox="0 0 24 24"><path d="M12 2.5c.8 0 1.4.7 1.4 1.5v5.6l7.6 4.6v2l-7.6-2.3v4.7l2.2 1.6v1.5L12 20.8l-3.6.9v-1.5l2.2-1.6v-4.7L3 16.2v-2l7.6-4.6V4c0-.8.6-1.5 1.4-1.5z"/></svg>',
-  notte: '<svg viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>' };
-const PR = { verso: "partenze", f: "tutti", timer: null, j: null };
-// la stessa pagina vivace vale per Piazzale Roma e per Mestre Centro · Cialdini (bus e tram)
-function openProma(st){
-  const me = st.luogo === "mestre"; if ((PR.luogo || "proma") !== (st.luogo || "proma")){ PR.j = null; PR.f = "tutti"; } PR.luogo = st.luogo || "proma";
-  let P = $("#prPg"); if (!P){ P = document.createElement("div"); P.id = "prPg"; document.body.appendChild(P); }
-  P.innerHTML = `<div class="prHero"><div class="prSky"><i></i><i></i><i></i></div><div class="prRoad"><span class="prBus">${PR_BUS}</span><span class="prBus b2">${PR_BUS}</span></div>
-      <button class="prX" id="prX" aria-label="Chiudi">✕</button><div class="prTit"><small>${me ? "Fermata bus e tram · ACTV" : "Autostazione · ACTV"}</small><b>${me ? "Mestre Centro" : "Piazzale Roma"}</b>${me ? `<em class="prSub">Cialdini</em>` : ""}<span id="prClk">--:--</span></div></div>
-    <div class="prTabs"><button data-pv="partenze">Partenze</button><button data-pv="arrivi">Arrivi</button></div>
-    <div class="prChips" id="prChips">${[["tutti", "Tutti"], ["bus", "Bus"], ["tram", "Tram"], ["aereo", "Aeroporto"], ["pm", "People Mover"], ["notte", "Notturni"]].filter(([k]) => !(me && k === "pm")).map(([k, n]) => `<button data-pf="${k}">${k !== "tutti" ? PR_IC[k] : ""}${n}</button>`).join("")}</div>
-    <div class="prList" id="prList"><div class="prMsg"><span class="prSpin">${PR_IC.bus}</span>Carico gli orari…</div></div>
-    <div class="prFoot"><a class="prBuy" href="https://actv.avmspa.it/" target="_blank" rel="noopener">🎟️ Biglietti ACTV</a><a class="prBuy alt" href="https://www.atvo.it/" target="_blank" rel="noopener">🛫 ATVO aeroporto</a><button class="prNav" id="prGo">Naviga</button>
-      <p>${me ? "Orari programmati ACTV (bus e tram) alle fermate Mestre Centro A e B, in via e piazzale Cialdini" : "Orari programmati ACTV (bus, tram e People Mover)"} · si aggiorna ogni 30 secondi</p></div>`;
-  P.classList.remove("hidden"); document.body.classList.add("prOpen");
-  $("#prX").onclick = closeProma;
-  $("#prGo").onclick = () => { closeProma(); PLAN = null; openPlan({ name: st.full, lat: st.lat, lng: st.lng }); };
-  P.querySelectorAll("[data-pv]").forEach(b => b.onclick = () => { PR.verso = b.dataset.pv; prLoad(); });
-  P.querySelectorAll("[data-pf]").forEach(b => b.onclick = () => { PR.f = b.dataset.pf; prPaint(); });
-  prLoad(); clearInterval(PR.timer); PR.timer = setInterval(() => { if (!$("#prPg") || $("#prPg").classList.contains("hidden")) return clearInterval(PR.timer); prLoad(); }, 30000);
-}
-const PR_BUS = '<svg viewBox="0 0 64 30"><rect x="2" y="3" width="58" height="20" rx="5" fill="#e4002b"/><rect x="2" y="15" width="58" height="3" fill="#fff" opacity=".9"/><g fill="#bfe6ff"><rect x="7" y="6" width="9" height="7" rx="1.5"/><rect x="19" y="6" width="9" height="7" rx="1.5"/><rect x="31" y="6" width="9" height="7" rx="1.5"/><rect x="43" y="6" width="7" height="7" rx="1.5"/><rect x="53" y="6" width="6" height="10" rx="1.5"/></g><circle cx="15" cy="24" r="4.5" fill="#222"/><circle cx="15" cy="24" r="1.8" fill="#aaa"/><circle cx="48" cy="24" r="4.5" fill="#222"/><circle cx="48" cy="24" r="1.8" fill="#aaa"/><rect x="58" y="18" width="3" height="3" rx="1" fill="#ffd54a"/></svg>';
-function closeProma(){ const P = $("#prPg"); if (P) P.classList.add("hidden"); document.body.classList.remove("prOpen"); clearInterval(PR.timer); }
-async function prLoad(){
-  const P = $("#prPg"); if (!P) return;
-  P.querySelectorAll("[data-pv]").forEach(b => b.classList.toggle("on", b.dataset.pv === PR.verso));
-  $("#prClk").textContent = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
-  const v = PR.verso; let j;
-  const lu = PR.luogo || "proma";
-  try{ j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/stazioni?tipo=bus&luogo=" + lu + "&verso=" + v, {}, 25000).then(r => r.json()); }catch(e){ j = { errore: "rete" }; }
-  if (PR.verso !== v || (PR.luogo || "proma") !== lu || !$("#prList")) return;
-  PR.j = j; prPaint();
-}
-function prPaint(){
-  const P = $("#prPg"), j = PR.j; if (!P || !$("#prList")) return;
-  P.querySelectorAll("[data-pf]").forEach(b => b.classList.toggle("on", b.dataset.pf === PR.f));
-  const box = $("#prList");
-  if (!j){ return; }
-  if (j.errore || !Array.isArray(j.corse)){ box.innerHTML = `<div class="prMsg">Orari non disponibili adesso: controlla la connessione.</div>`; return; }
-  const arr = PR.verso === "arrivi";
-  const me = PR.luogo === "mestre", here = me ? /mestre\s*centro|cialdini/i : /venezia|roma/i;
-  const L = j.corse.filter(c => !(me && !arr && /^mestre\s*centro/i.test(c.luogo || "")))   // le corse che finiscono qui non sono partenze
-    .map(c => ({ ...c, cat: prCat(c), dove: arr ? ((c.luogo || "").split(/\s+-\s+/).filter(x => !here.test(x)).join(" - ") || c.luogo || "") : (c.luogo || "") }))
-    .filter(c => PR.f === "tutti" || c.cat === PR.f);
-  const ferm = c => me && c.fermata ? " · fermata " + esc(c.fermata.replace(/^mestre\s*centro\s+/i, "")) : "";
-  if (!L.length){ box.innerHTML = `<div class="prMsg">Nessuna corsa ${PR.f === "tutti" ? "" : "di questo tipo "}nelle prossime 3 ore.</div>`; return; }
-  const tra = m => m <= 0 ? `<b class="now">${arr ? "arriva" : "parte"}</b>` : m < 60 ? `<b>${m}</b><small>min</small>` : `<b>${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}</b>`;
-  const card = (c, big) => `<div class="prRow${big ? " big" : ""}${c.tra_min <= 0 ? " go" : ""}" style="--lc:${prCol(c.linea)}">
-      <span class="prLine">${PR_IC[c.cat]}<b>${esc(c.linea)}</b></span>
-      <span class="prDest"><b>${esc(c.dove)}</b><small>${arr ? "arrivo" : "partenza"} ${esc(c.ora)}${ferm(c)}${c.cat === "aereo" ? " · per l'aeroporto" : c.cat === "pm" ? " · navetta per Tronchetto" : ""}</small></span>
-      <span class="prMin">${tra(c.tra_min)}</span></div>`;
-  box.innerHTML = `<div class="prSec">${arr ? "In arrivo" : "Prossime partenze"}</div>` + L.slice(0, 3).map(c => card(c, true)).join("")
-    + (L.length > 3 ? `<div class="prSec">Più tardi</div>` + L.slice(3).map(c => card(c)).join("") : "");
-}
+function closeBoard(){ TB.seq++; $("#board").classList.add("hidden"); clearInterval(stzTimer); const p = $("#bdStops"); if (p) p.remove(); }
+setInterval(() => { if (!$("#board").classList.contains("hidden")) tbOra(); }, 1000);
 /* ---------- stadio Penzo: prossime 5 partite del Venezia in casa, a tema arancioneroverde, con biglietti ---------- */
 let STADIO = null, STADIO_BIG = null;
 const SD_BALL = `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#fff" stroke="#12304a" stroke-width="2.5"/><path d="M32 20l11 8-4 13H25l-4-13z" fill="#12304a"/><path d="M32 20V6M43 28l13-5M39 41l8 12M25 41l-8 12M21 28L8 23" stroke="#12304a" stroke-width="2.5" fill="none"/><path d="M24 4.5l8 1.5 8-1.5M58 19l-2 4 3.5 8M52 52l-5 1-4.5 7M12 52l5 1 4.5 7M6 19l2 4-3.5 8" stroke="#12304a" stroke-width="2.5" fill="none" stroke-linejoin="round"/></svg>`;
@@ -14791,8 +14714,8 @@ function asteManca(d){ if (!d) return ""; const ms = new Date(d) - Date.now(); i
 function astePaint(){
   const box = $("#bkBox"); if (!box || BK.modo !== "aste") return;
   const aperte = ASTE.list.filter(x => !x.scadenza || new Date(x.scadenza) > Date.now()), chiuse = ASTE.list.filter(x => x.scadenza && new Date(x.scadenza) <= Date.now());
-  const card = x => `<button class="asC${x.scadenza && new Date(x.scadenza) <= Date.now() ? " sold" : ""}" data-as="${x.id}">${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy">` : `<i class="asPh">🔨</i>`}
-      <span class="asB"><small>${esc(x.fonte || "Asta pubblica")}${x.luogo ? " · 📍 " + esc(x.luogo) : ""}</small><b>${esc(x.titolo)}</b>
+  const card = x => `<button class="asC${x.scadenza && new Date(x.scadenza) <= Date.now() ? " sold" : ""}" data-as="${x.id}">${x.foto ? `<img src="${esc(x.foto)}" alt="" loading="lazy">` : `<i class="asPh">${bkSvg("open")}</i>`}
+      <span class="asB"><small>${esc(x.fonte || "Asta pubblica")}${x.luogo ? " · " + esc(x.luogo) : ""}</small><b>${esc(x.titolo)}</b>
       <small>${[x.lunghezza ? String(x.lunghezza).replace(".", ",") + " m" : "", x.larghezza ? "× " + String(x.larghezza).replace(".", ",") + " m" : "", x.tipo].filter(Boolean).join(" ")}</small></span>
       <span class="asP"><small>Base</small><b>${x.base != null ? bkEur(x.base) : "—"}</b>${x.scadenza ? `<em>${asteManca(x.scadenza)}</em>` : ""}</span></button>`;
   box.innerHTML = bkSeg() + `<div class="asInfo"><b>Barche all'asta in laguna</b><p>Barche abbandonate, rimosse o confiscate messe all'asta da Comune, AVM e Città metropolitana. Le gare si fanno online sul sito dell'Istituto Vendite Giudiziarie: qui le trovi tutte insieme, con scadenza e base d'asta. Le controllo ogni settimana.</p>
@@ -14807,14 +14730,14 @@ function astePaint(){
 function asteOpen(x){
   if (!x) return; haptic();
   openSheet(`${x.foto ? `<img src="${esc(x.foto)}" alt="" style="width:100%;border-radius:14px;margin-bottom:10px">` : ""}<h3>${esc(x.titolo)}</h3>
-    <p class="muted" style="margin-top:-4px">${esc(x.fonte || "Asta pubblica")}${x.luogo ? " · 📍 " + esc(x.luogo) : ""}</p>
+    <p class="muted" style="margin-top:-4px">${esc(x.fonte || "Asta pubblica")}${x.luogo ? " · " + esc(x.luogo) : ""}</p>
     <div class="wzsum">${[["Base d'asta", x.base != null ? bkEur(x.base) : ""], ["Scadenza", x.scadenza ? asteData(x.scadenza) + " (" + asteManca(x.scadenza) + ")" : ""], ["Tipo", x.tipo],
       ["Misure", [x.lunghezza, x.larghezza].filter(Boolean).map(v => String(v).replace(".", ",") + " m").join(" × ")]].filter(r => r[1]).map(r => `<div class="row1"><span>${r[0]}</span><b>${esc(r[1])}</b></div>`).join("")}</div>
     ${x.descr ? `<p style="line-height:1.45;white-space:pre-line">${esc(x.descr)}</p>` : ""}
     <p class="muted" style="font-size:12.5px;line-height:1.4">Per partecipare ti registri sul sito delle aste e versi la cauzione; alla vendita si aggiungono i diritti d'asta e le tasse. La barca si vede su appuntamento.</p>
     ${x.link ? `<a class="btn" href="${esc(x.link)}" target="_blank" rel="noopener" style="display:block;text-align:center;text-decoration:none">Vai al bando ›</a>` : ""}
     ${ASTE.admin ? `<button class="btn ghost" id="asEd" style="margin-top:10px">Modifica</button>` : ""}
-    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`);
+    <button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Chiudi</button>`, "light mnS");
   if ($("#asEd")) $("#asEd").onclick = () => asteForm(x);
 }
 function asteForm(x){
@@ -14823,7 +14746,7 @@ function asteForm(x){
     ${f("tipo", "Tipo", "", "cofano, mototopo, open…")}${f("lunghezza", "Lunghezza (m)", "number")}${f("larghezza", "Larghezza (m)", "number")}${f("base", "Base d'asta (€)", "number")}
     ${f("scadenza", "Scadenza", "datetime-local")}${f("luogo", "Dove si vede", "", "Tronchetto, Scomenzera…")}${f("link", "Link al bando", "url")}${f("foto", "Link della foto", "url")}${f("descr", "Descrizione", "area")}
     ${x.id ? `<label class="row" style="gap:8px;margin:6px 0"><input type="checkbox" id="as_off"> Togli dalla lista</label>` : ""}
-    <button class="btn" id="asSave">Salva</button><button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`);
+    <button class="btn" id="asSave">Salva</button><button class="btn ghost" style="margin-top:10px" onclick="closeSheet()">Annulla</button>`, "light mnS");
   $("#asSave").onclick = async () => {
     const v = k => ($("#as_" + k) || {}).value || "", L = { titolo: v("titolo").trim(), fonte: v("fonte"), tipo: v("tipo"), lunghezza: v("lunghezza"), larghezza: v("larghezza"), base: v("base"),
       scadenza: v("scadenza") ? new Date(v("scadenza")).toISOString() : "", luogo: v("luogo"), link: v("link"), foto: v("foto"), descr: v("descr") };
@@ -14911,7 +14834,7 @@ function lagNear(p){
 const FS = { D: null, by: {}, st: [], ven: store.get("ln_pesca_ven", {}) };
 const FS_ALB = () => store.get("ln_pesca_album", {});
 const FS_MESI = ["Gen", "Feb", "Mar", "Apr", "Mag", "Giu", "Lug", "Ago", "Set", "Ott", "Nov", "Dic"];
-const FS_LEG = { verde: ["Libero", "#22c55e"], giallo: ["Taglia minima", "#facc15"], arancio: ["Da rilasciare", "#fb923c"], rosso: ["Protetto", "#ef4444"] };
+const FS_LEG = { verde: ["Libero", "#2fa86c"], giallo: ["Taglia minima", "#e8a800"], arancio: ["Da rilasciare", "#f5782f"], rosso: ["Protetto", "#dc3a34"] };
 const FS_AMB = { bocche: "Bocche di porto", canali: "Canali", barene: "Barene e velme", briccole: "Briccole e rive", mare: "Mare", valli: "Valli e acque dolci" };
 const FS_FORMA = { fuso: "Affusolato", alto: "Alto e ovale", piatto: "Piatto sul fondo", tozzo: "Testa grossa, sul fondo", serpente: "A serpente", ago: "Ago o cavalluccio", razza: "Razza" };
 const FS_SEGNI = { argento: "Argento", fasce: "Fasce verticali", righe: "Righe lungo il corpo", macchia: "Macchia nera", maculato: "Maculato", rosso: "Rosso o rosa", oro: "Riflessi d'oro", verde: "Verde", scuro: "Scuro" };
@@ -14943,7 +14866,7 @@ function fsOpen(){
   let F = $("#fish"); if (!F){ F = document.createElement("div"); F.id = "fish"; F.setAttribute("role", "dialog"); F.setAttribute("aria-label", "Pesca in laguna"); F.setAttribute("data-noico", ""); document.body.appendChild(F);
     F.addEventListener("click", e => { const c = e.target.closest("[data-fs]"); if (c){ e.preventDefault(); fsScheda(c.dataset.fs, c.dataset.fsf ? +c.dataset.fsf : FS.focus || 1); } }); }
   FS.stack = []; F.classList.remove("hidden"); document.body.classList.add("fishOn");
-  F.innerHTML = `<div class="fsTop"><b>🎣 Pesca in laguna</b><button class="fsX" id="fsX" aria-label="Chiudi">✕</button></div><div class="fsBody" id="fsBody"><p class="fsLoad">Carico i pesci…</p></div>`;
+  F.innerHTML = `<div class="fsTop"><b><img src="app-fish.webp" alt="">ClickFish</b><button class="fsX" id="fsX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="fsBody" id="fsBody"><p class="fsLoad">Carico i pesci…</p></div>`;
   $("#fsX").onclick = fsClose;
   fsLoad().then(fsHub).catch(() => { $("#fsBody").innerHTML = `<p class="fsLoad">Non riesco a caricare i pesci: controlla la connessione.</p>`; });
 }
@@ -14954,7 +14877,7 @@ function fsClose(){ const F = $("#fish"); if (F) F.classList.add("hidden"); docu
 // ogni vista ha la sua funzione che collega i tasti: tornando indietro si rimette l'HTML e si ricollegano
 function fsView(title, html, wire){
   const B = $("#fsBody"); FS.stack.push({ html: B.innerHTML, top: $(".fsTop b").innerHTML, scroll: B.scrollTop, wire: FS.wire });
-  $(".fsTop b").innerHTML = `<button class="fsBack" id="fsBack" aria-label="Indietro">‹</button>` + esc(title);
+  $(".fsTop b").innerHTML = `<button class="fsBack" id="fsBack" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>` + esc(title);
   B.innerHTML = html; B.scrollTop = 0; $("#fsBack").onclick = fsPop; FS.wire = wire || null; if (wire) wire();
 }
 // cambia il contenuto della vista corrente (passi, filtri) senza aggiungerla alla pila
@@ -14964,31 +14887,15 @@ function fsPop(){ const p = FS.stack.pop(); if (!p) return; const B = $("#fsBody
 function fsHub(){
   const alb = FS_ALB(), n = FS.st.filter(s => alb[s.id]).length, m = fsMonth(), td = fsTide();
   const attivi = FS.st.filter(s => (s.best || []).includes(m) && s.leg.c !== "rosso").length;
-  $(".fsTop b").innerHTML = "🎣 Pesca in laguna"; FS.stack = []; FS.wire = fsHubWire;
-  const perc = FS.st.length ? Math.round(n / FS.st.length * 100) : 0;
+  $(".fsTop b").innerHTML = `<img src="app-fish.webp" alt="">ClickFish`; FS.stack = []; FS.wire = fsHubWire;
+  const riga = (k, ic, n, d) => `<button class="fsRi" data-fsgo="${k}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ic}"/></svg><span><b>${n}</b><small>${d}</small></span><svg class="va" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>`;
   $("#fsBody").innerHTML = `<div id="fsHubG">
-    <div class="fsHero" id="fsHero"><div class="fsWave w1"></div><div class="fsWave w2"></div>
-      <span class="fsSwim a">🐟</span><span class="fsSwim b">🐠</span><span class="fsSwim c">🦀</span>
-      <div class="fsHeroT"><b>Buona pesca! 🎣</b><span>${FS_MESI[m - 1]} · ${attivi} specie attive${td ? " · marea che " + td.replace("stanca", "è stanca") : ""}</span>
-        <div class="fsProg"><i style="width:${perc}%"></i></div><small>Album della laguna: ${n} di ${FS.st.length} (${perc}%)</small></div></div>
-    <button class="fsTile bz" data-fsgo="bz"><span class="fsTi">🐟</span><b>Branzin: il momento perfetto</b><small>Marea, ora e meteo giusti · dove andare adesso o quando andare in un posto</small></button>
-    <div class="fsBig">
-      <button class="fsTile hot" data-fsgo="scan"><span class="fsTi">🔍</span><b>Cosa ho preso?</b><small>Forma, colori, zona · semaforo e righello</small></button>
-      <button class="fsTile hot" data-fsgo="cons"><span class="fsTi">🧭</span><b>Consigliere</b><small>Esca → posto → acqua: dove e cosa pescare</small></button>
-    </div>
-    <button class="fsRulBtn" data-fsgo="rul">📏 Righello sullo schermo</button>
-    <div class="fsSmall">
-      <button class="fsTile" data-fsgo="clock"><span class="fsTi">🕰️</span><b>Orologio biologico</b><small>${FS_MESI[m - 1]} · ${attivi} attivi${td ? " · marea che " + td.replace("stanca", "è stanca") : ""}</small></button>
-      <button class="fsTile" data-fsgo="alb"><span class="fsTi">📒</span><b>Album della laguna</b><small>${n} di ${FS.st.length} presi</small></button>
-      <button class="fsTile" data-fsgo="cook"><span class="fsTi">🍳</span><b>Dal secchio alla padella</b><small>Cucina veneziana del pescato</small></button>
-    </div>
-    <p class="fsSrc">Specie, foto e chiave: guida <i>Click &amp; Fish</i> (E. Cenci, Università di Padova, EUT 2015) · licenza CC BY-SA 3.0. Regole controllate il 5/12/2026: ${esc(FS.D.regole.giorno)}</p></div>`;
+    <p class="fsOggi"><b>${attivi}</b><span>specie attive a ${["gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto", "settembre", "ottobre", "novembre", "dicembre"][m - 1]}${td ? `<br>marea che ${td.replace("stanca", "è stanca")}` : ""}</span></p>
+    <div class="fsLi">${riga("bz", "M3 12c4-6 11-7 15-1l3-3v8l-3-3c-4 6-11 5-15-1zM7.500 11.200h.01", "Branzin: il momento perfetto", "Dove andare adesso, o quando")}${riga("scan", "M10.500 17a6.500 6.500 0 1 0 0-13 6.500 6.500 0 0 0 0 13M15.300 15.300L20.500 20.500", "Cosa ho preso?", "Riconosci il pesce e controlla la taglia")}${riga("cons", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M15.500 8.500l-2 5-5 2 2-5z", "Consigliere", "Esca, posto e acqua: cosa pescare")}${riga("rul", "M3 8h18v8H3zM7 8v3M11 8v4M15 8v3M19 8v4", "Righello", "Misura il pesce sullo schermo")}${riga("clock", "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18M12 7v5l3.500 2", "Mese per mese", "Quali pesci ci sono in laguna")}${riga("alb", "M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11", "Il mio album", `${n} di ${FS.st.length} presi`)}${riga("cook", "M3 11h13v2a5 5 0 0 1-5 5H8a5 5 0 0 1-5-5zM16 12h5M7 4v3M11 4v3", "In cucina", "Ricette veneziane del pescato")}</div>
+    <p class="fsSrc">Specie, foto e chiave: guida <i>Click &amp; Fish</i> (E. Cenci, Università di Padova, EUT 2015), licenza CC BY-SA 3.0. Regole controllate il 5/12/2026: ${esc(FS.D.regole.giorno)}</p></div>`;
   fsHubWire();
 }
 function fsHubWire(){
-  const H = $("#fsHero"); if (H) H.onclick = e => { haptic(); const r = H.getBoundingClientRect();   // tocchi l'acqua: escono le bollicine
-    for (let i = 0; i < 7; i++){ const b = document.createElement("i"); b.className = "fsBub"; b.style.left = (e.clientX - r.left + (Math.random() - .5) * 40) + "px"; b.style.top = (e.clientY - r.top) + "px";
-      b.style.animationDelay = (i * 0.06) + "s"; b.style.width = b.style.height = (6 + Math.random() * 10) + "px"; H.appendChild(b); setTimeout(() => b.remove(), 1600); } };
   document.querySelectorAll("#fsHubG [data-fsgo]").forEach(b => b.onclick = () => { haptic(); ({ bz: fsBranzin, scan: fsScan, cons: fsCons, rul: () => fsRuler(null), clock: fsClock, alb: fsAlbum, cook: fsCook })[b.dataset.fsgo](); }); }
 
 /* ---------- 1. Cosa ho preso? ---------- */
@@ -14999,7 +14906,7 @@ function fsScan(){
     <h4>Forma</h4><div class="fsChips forma">${Object.entries(FS_FORMA).map(([k, v]) => chip("forma", k, v, FS_SVG[k])).join("")}</div>
     <h4>Colori e segni <small>(anche più di uno)</small></h4><div class="fsChips">${Object.entries(FS_SEGNI).map(([k, v]) => chip("segni", k, v)).join("")}</div>
     <h4>Dove l'hai preso</h4><div class="fsChips">${Object.entries(FS_AMB).map(([k, v]) => chip("amb", k, v)).join("")}</div>
-    <div class="fsRow"><button class="fsBtn" id="fsKey">❓ Non lo trovo: rispondi a domande</button><button class="fsBtn ghost" id="fsClr">Azzera</button></div>
+    <div class="fsRow"><button class="fsBtn" id="fsKey">Non lo trovo: rispondi a domande</button><button class="fsBtn ghost" id="fsClr">Azzera</button></div>
     <div id="fsRes"></div></div>`, fsScanWire);
 }
 function fsScanWire(){
@@ -15039,19 +14946,19 @@ const fsPpmm = () => store.get("ln_ppmm", 0) || 6.3;
 function fsRuler(s){
   let R = $("#fsRul"); if (R) R.remove(); R = document.createElement("div"); R.id = "fsRul"; document.body.appendChild(R);
   let base = 0, mark = null; const ppmm = fsPpmm(), H = innerHeight, cal = !!store.get("ln_ppmm", 0);
-  R.innerHTML = `<canvas id="fsRc"></canvas><div class="frTop"><b>${s ? esc(fsName(s)) : "Righello"}</b><button class="fsX" id="frX" aria-label="Chiudi">✕</button></div>
+  R.innerHTML = `<canvas id="fsRc"></canvas><div class="frTop"><b>${s ? esc(fsName(s)) : "Righello"}</b><button class="fsX" id="frX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="frOut" id="frOut"></div>
     <div class="frBot"><p>Appoggia il pesce con la bocca sul bordo in basso dello schermo e tocca dove finisce la coda.</p>
-      <div class="fsRow"><button class="fsBtn" id="frMore">➕ Il pesce è più lungo</button><button class="fsBtn ghost" id="frZero">Azzera</button></div>
-      <button class="fsBtn ghost${cal ? "" : " warn"}" id="frCal">${cal ? "Ricalibra con una carta" : "⚠︎ Calibra con una carta: senza, la misura è indicativa"}</button></div>`;
+      <div class="fsRow"><button class="fsBtn" id="frMore">Il pesce è più lungo</button><button class="fsBtn ghost" id="frZero">Azzera</button></div>
+      <button class="fsBtn ghost${cal ? "" : " warn"}" id="frCal">${cal ? "Ricalibra con una carta" : "Calibra con una carta: senza, la misura è indicativa"}</button></div>`;
   const cv = $("#fsRc"), dpr = devicePixelRatio || 1;
   const draw = () => {
     cv.width = innerWidth * dpr; cv.height = H * dpr; const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, innerWidth, H);
-    g.strokeStyle = "#f4f6f8"; g.fillStyle = "#f4f6f8"; g.font = "800 15px system-ui"; g.textBaseline = "middle";
+    g.strokeStyle = g.fillStyle = NIGHT ? "#eaf2f7" : "#12304a"; g.font = "600 15px Exo2V,system-ui"; g.textBaseline = "middle";
     for (let mm = 0; mm * ppmm < H; mm++){ const y = H - mm * ppmm, cm = mm % 10 === 0, half = mm % 5 === 0;
       g.lineWidth = cm ? 2.4 : 1.2; g.beginPath(); g.moveTo(0, y); g.lineTo(cm ? 46 : half ? 32 : 20, y); g.stroke();
       if (cm && mm) g.fillText(String(base / 10 + mm / 10), 52, y); }
-    if (mark != null){ g.strokeStyle = "#facc15"; g.lineWidth = 4; g.beginPath(); g.moveTo(0, mark); g.lineTo(innerWidth, mark); g.stroke(); }
+    if (mark != null){ g.strokeStyle = NIGHT ? "#38cbdc" : "#087f94"; g.lineWidth = 3; g.beginPath(); g.moveTo(0, mark); g.lineTo(innerWidth, mark); g.stroke(); }
     const len = mark == null ? null : (base + (H - mark) / ppmm) / 10;
     const o = $("#frOut"); if (!o) return;
     if (len == null){ o.innerHTML = base ? `<b>${(base / 10).toFixed(1).replace(".", ",")} cm</b><small>finora · tocca dove finisce la coda</small>` : ""; o.className = "frOut"; return; }
@@ -15082,16 +14989,16 @@ function fsCalib(done){
 }
 
 /* ---------- 2. Consigliere di uscita ---------- */
-const FS_CE = { verme: ["🪱", "Vermi e bibi"], crostaceo: ["🦐", "Gamberi e granchi"], cozza: ["🦪", "Cozza"], pane: ["🍞", "Pane e pastella"], artificiale: ["🎣", "Artificiali (spinning)"], sabiki: ["🪶", "Sabiki e piume"], pesce: ["🐟", "Pesce vivo o striscia"] };
-const FS_CP = { bocche: ["🌊", "Bocche e dighe"], canali: ["🚤", "Canali"], barene: ["🌾", "Barene e velme"], briccole: ["🪵", "Briccole, pali e rive"], spiaggia: ["🏖️", "Spiaggia (Lido, Pellestrina)"] };
-const FS_CA = { sale: ["⬆️", "Marea che sale"], cala: ["⬇️", "Marea che cala"], stanca: ["⏸️", "Marea stanca"], torbida: ["🌧️", "Acqua torbida o mossa"] };
+const FS_CE = { verme: ["", "Vermi e bibi"], crostaceo: ["", "Gamberi e granchi"], cozza: ["", "Cozza"], pane: ["", "Pane e pastella"], artificiale: ["", "Artificiali (spinning)"], sabiki: ["", "Sabiki e piume"], pesce: ["", "Pesce vivo o striscia"] };
+const FS_CP = { bocche: ["", "Bocche e dighe"], canali: ["", "Canali"], barene: ["", "Barene e velme"], briccole: ["", "Briccole, pali e rive"], spiaggia: ["", "Spiaggia (Lido, Pellestrina)"] };
+const FS_CA = { sale: ["", "Marea che sale"], cala: ["", "Marea che cala"], stanca: ["", "Marea stanca"], torbida: ["", "Acqua torbida o mossa"] };
 function fsCons(step, sel, inner){
   FS.focus = 3; sel = sel || {}; step = step || 0;
   const groups = [["e", "Che esca hai?", FS_CE], ["p", "Dove peschi?", FS_CP], ["a", "Com'è l'acqua?", FS_CA]];
   if (step < 3){
     const [k, q, opts] = groups[step], td = step === 2 ? fsTide() : null;
     const html = `<div class="fsSteps">${groups.map((g, i) => `<i class="${i < step ? "done" : i === step ? "on" : ""}"></i>`).join("")}</div><h3 class="fsQ">${q}</h3>
-      <div class="fsOpts">${Object.entries(opts).map(([o, [ic, lbl]]) => `<button class="fsOpt${td === o ? " sug" : ""}" data-o="${o}"><span>${ic}</span><b>${esc(lbl)}</b>${td === o ? "<small>adesso</small>" : ""}</button>`).join("")}</div>
+      <div class="fsOpts">${Object.entries(opts).map(([o, [ic, lbl]]) => `<button class="fsOpt${td === o ? " sug" : ""}" data-o="${o}"><b>${esc(lbl)}</b>${td === o ? "<small>adesso</small>" : ""}</button>`).join("")}</div>
       ${step ? `<button class="fsBtn ghost" id="fsCB">‹ Indietro</button>` : ""}`;
     const wire = () => { document.querySelectorAll(".fsOpt").forEach(b => b.onclick = () => { haptic(); fsCons(step + 1, Object.assign({}, sel, { [k]: b.dataset.o }), true); });
       const cb = $("#fsCB"); if (cb) cb.onclick = () => fsCons(step - 1, sel, true); };
@@ -15123,12 +15030,12 @@ function fsClock(mSel, inner){
   const marea = m === now && td ? P.filter(s => inM(s, m) && (s.ca || []).includes(td)) : [];
   const sec = (t, L, c) => L.length ? `<h4 class="fsH ${c}">${t} <small>${L.length}</small></h4>` + L.map(s => fsCard(s, (s.best || []).length ? "migliore: " + fsMesiTxt(s.best) : "")).join("") : "";
   const html = `<div class="fsMonths">${FS_MESI.map((n, i) => `<button class="${i + 1 === m ? "on" : ""}${i + 1 === now ? " now" : ""}" data-m="${i + 1}">${n}</button>`).join("")}</div>
-    ${m === now && td ? `<div class="fsTideB">🌊 Adesso la marea ${td === "stanca" ? "è stanca" : td === "sale" ? "sale" : "cala"}${marea.length ? ": mangiano di più " + marea.slice(0, 5).map(s => esc(fsName(s))).join(", ") : ""}</div>` : ""}
-    ${sec("🔥 Attivi, periodo migliore", attivi, "hot")}${sec("✅ Ci sono", ci, "")}${sec("⬆️ In arrivo il mese prossimo", arr, "in")}${sec("⬇️ In uscita", usc, "out")}`;
+    ${m === now && td ? `<div class="fsTideB">Adesso la marea ${td === "stanca" ? "è stanca" : td === "sale" ? "sale" : "cala"}${marea.length ? ": mangiano di più " + marea.slice(0, 5).map(s => esc(fsName(s))).join(", ") : ""}</div>` : ""}
+    ${sec("Attivi, periodo migliore", attivi, "hot")}${sec("Ci sono", ci, "")}${sec("In arrivo il mese prossimo", arr, "in")}${sec("In uscita", usc, "out")}`;
   const wire = () => { document.querySelectorAll(".fsMonths button").forEach(b => b.onclick = () => { haptic(); fsClock(+b.dataset.m, true); });
     // centra il mese scorrendo solo la sua fila (scrollIntoView spostava tutta la pagina e, chiudendo Pesca, la mappa restava fuori schermo)
     const on = document.querySelector(".fsMonths .on"), row = on && on.parentElement; if (row) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2; };
-  if (inner) fsSwap(html, wire); else fsView("Orologio biologico", html, wire);
+  if (inner) fsSwap(html, wire); else fsView("Mese per mese", html, wire);
 }
 function fsMesiTxt(L){ if (!L || !L.length) return ""; if (L.length === 12) return "tutto l'anno";
   const s = L.slice().sort((a, b) => a - b); let st = s.findIndex((v, i) => s[(i - 1 + s.length) % s.length] !== (v + 10) % 12 + 1); if (st < 0) st = 0;
@@ -15144,7 +15051,7 @@ function fsAlbum(filt, inner){
     <div class="fsSeg">${[["tutti", "Tutti"], ["presi", "Presi"], ["mancano", "Mancano"]].map(([k, v]) => `<button class="${k === filt ? "on" : ""}" data-f="${k}">${v}</button>`).join("")}</div>
     <div class="fsGrid">${L.map(s => `<button class="fsPoke${A[s.id] ? " got" : ""}" data-fs="${s.id}" data-fsf="${A[s.id] ? 5 : 1}"><img src="${s.foto}" alt="" loading="lazy"><b>${A[s.id] ? esc(fsName(s)) : "???"}</b>${A[s.id] ? `<small>${esc(new Date(A[s.id].d).toLocaleDateString("it-IT", { day: "numeric", month: "short" }))}${A[s.id].cm ? " · " + A[s.id].cm + " cm" : ""}</small>` : `<small>${esc(FS_FORMA[s.forma])}</small>`}</button>`).join("")}</div>`;
   const wire = () => document.querySelectorAll(".fsSeg [data-f]").forEach(b => b.onclick = () => { haptic(); fsAlbum(b.dataset.f, true); });
-  if (inner) fsSwap(html, wire); else fsView("Album della laguna", html, wire);
+  if (inner) fsSwap(html, wire); else fsView("Il mio album", html, wire);
 }
 
 /* ---------- 5. Dal secchio alla padella ---------- */
@@ -15154,10 +15061,10 @@ function fsCook(f, inner){
   FS.focus = 5; f = f || "tutti";
   const L = FS.st.filter(s => s.cu > 0 && s.leg.c !== "rosso" && (f === "tutti" || FS_COOK_RX[f].test(s.piatto))).sort((a, b) => b.cu - a.cu || fsName(a).localeCompare(fsName(b)));
   const html = `<div class="fsSeg wrap">${FS_COOK.map(([k, v]) => `<button class="${k === f ? "on" : ""}" data-c="${k}">${v}</button>`).join("")}</div>
-    ${L.map(s => `<div class="fsDish">${fsCard(s, `<span class="fsForks">${"🍴".repeat(s.cu)}<em>${"🍴".repeat(5 - s.cu)}</em></span>`)}<p>${esc(s.piatto)}</p></div>`).join("")}
+    ${L.map(s => `<div class="fsDish">${fsCard(s, `<span class="fsForks">${"●".repeat(s.cu)}<em>${"●".repeat(5 - s.cu)}</em></span>`)}<p>${esc(s.piatto)}</p></div>`).join("")}
     <p class="fsSrc">Indice gastronomico da 1 a 5. Il pesce pescato in laguna si mangia solo da acque pulite: lontano da scarichi e porti industriali.</p>`;
   const wire = () => document.querySelectorAll(".fsSeg [data-c]").forEach(b => b.onclick = () => { haptic(); fsCook(b.dataset.c, true); });
-  if (inner) fsSwap(html, wire); else fsView("Dal secchio alla padella", html, wire);
+  if (inner) fsSwap(html, wire); else fsView("In cucina", html, wire);
 }
 
 /* ---------- scheda unica a 5 blocchi: il blocco della sezione di provenienza va in alto ---------- */
@@ -15172,17 +15079,17 @@ function fsScheda(id, focus, redo){
         <b class="fsVen">${esc(ven || s.it)}${isTropss() ? ` <button class="fsEd" id="fsEdV" aria-label="Cambia nome veneziano">✎</button>` : ""}</b>
         <span class="fsIt">${ven ? esc(s.it) : `<em>nome veneziano da aggiungere</em>`}${s.alt && s.alt.length ? " · " + esc(s.alt.join(", ")) : ""}</span><i class="fsSci">${esc(s.sci)}</i></div></div>
       <div class="fsLeg" style="--lc:${leg[1]}"><span>${s.leg.c === "giallo" ? `${s.leg.min} cm` : leg[0]}</span><p>${esc(s.leg.t)}</p></div>
-      <div class="fsRow">${s.leg.c !== "rosso" ? `<button class="fsBtn" id="fsMis">📏 Misuralo</button>` : ""}<button class="fsBtn${got ? " ghost" : " gold"}" id="fsGot">${got ? "✓ Nell'album · " + new Date(got.d).toLocaleDateString("it-IT") : "⭐ L'ho preso!"}</button></div></section>`,
+      <div class="fsRow">${s.leg.c !== "rosso" ? `<button class="fsBtn" id="fsMis">Misuralo</button>` : ""}<button class="fsBtn${got ? " ghost" : " gold"}" id="fsGot">${got ? "✓ Nell'album · " + new Date(got.d).toLocaleDateString("it-IT") : "L'ho preso!"}</button></div></section>`,
     2: `<section class="fsB b2"><h5>Dove e quando</h5><div class="fsMbar">${months}</div><p class="fsLgd"><i class="best"></i> periodo migliore <i class="in"></i> presente in laguna</p>
       <div class="fsTags">${s.amb.map(a => `<span>${esc(FS_AMB[a] || a)}</span>`).join("")}<span class="lag">${esc(s.lag)} in laguna</span></div>
       ${s.marea ? `<p><b>Con la marea:</b> ${esc(s.marea)}</p>` : ""}${more("Habitat (guida)", "habitat")}${more("Distribuzione (guida)", "distribuzione")}</section>`,
     3: `<section class="fsB b3"><h5>Come pescarlo</h5>${s.esche && s.esche.length ? `<ol class="fsEsche">${s.esche.map(e => `<li>${esc(e)}</li>`).join("")}</ol>` : ""}
       <p><b>Tecnica:</b> ${esc(s.tec || "")}</p>${s.dove ? `<p><b>Dove e a che quota:</b> ${esc(s.dove)} <i>(${esc(s.q || "")})</i></p>` : ""}${s.inn ? `<p><b>Innesco:</b> ${esc(s.inn)}</p>` : ""}${more("Cosa mangia (guida)", "alimentazione")}</section>`,
     4: `<section class="fsB b4"><h5>Riconoscimento rapido</h5>${s.tratti ? `<ul class="fsTr">${s.tratti.map(t => `<li>${esc(t)}</li>`).join("")}</ul>` : ""}
-      ${s.sosia && s.sosia.length ? `<p class="fsSos"><b>⚠︎ Non confonderlo con:</b></p>${s.sosia.map(o => FS.by[o.id] ? `<button class="fsSosB" data-fs="${o.id}" data-fsf="4"><img src="${FS.by[o.id].foto}" alt=""><span><b>${esc(fsName(FS.by[o.id]))}</b><small>${esc(o.t)}</small></span></button>` : "").join("")}`
-        : s.sosiaG ? `<p class="fsSos"><b>⚠︎ Simili:</b> ${esc(s.sosiaG)}</p>` : ""}${more("Descrizione completa (guida)", "dimensioni")}</section>`,
-    5: `<section class="fsB b5"><h5>Laguna, dialetto e tavola</h5>${s.cur ? `<p class="fsCur">💬 ${esc(s.cur)}</p>` : ""}
-      <p><b>In cucina:</b> <span class="fsForks">${"🍴".repeat(s.cu)}<em>${"🍴".repeat(5 - s.cu)}</em></span></p><p>${esc(s.piatto)}</p>${more("Riproduzione (guida)", "riproduzione")}${more("Tutela (guida)", "tutela")}
+      ${s.sosia && s.sosia.length ? `<p class="fsSos"><b>Non confonderlo con:</b></p>${s.sosia.map(o => FS.by[o.id] ? `<button class="fsSosB" data-fs="${o.id}" data-fsf="4"><img src="${FS.by[o.id].foto}" alt=""><span><b>${esc(fsName(FS.by[o.id]))}</b><small>${esc(o.t)}</small></span></button>` : "").join("")}`
+        : s.sosiaG ? `<p class="fsSos"><b>Simili:</b> ${esc(s.sosiaG)}</p>` : ""}${more("Descrizione completa (guida)", "dimensioni")}</section>`,
+    5: `<section class="fsB b5"><h5>Laguna, dialetto e tavola</h5>${s.cur ? `<p class="fsCur">${esc(s.cur)}</p>` : ""}
+      <p><b>In cucina:</b> <span class="fsForks">${"●".repeat(s.cu)}<em>${"●".repeat(5 - s.cu)}</em></span></p><p>${esc(s.piatto)}</p>${more("Riproduzione (guida)", "riproduzione")}${more("Tutela (guida)", "tutela")}
       <p class="fsSrc">Testi della guida <i>Click &amp; Fish</i> (E. Cenci, Univ. Padova, EUT 2015), CC BY-SA 3.0.</p></section>` };
   const order = [focus].concat([1, 2, 3, 4, 5].filter(k => k !== focus));
   const html = `<div class="fsSch">${order.map((k, i) => B[k].replace('class="fsB', `class="fsB${i === 0 && focus !== 1 ? " focus" : ""}`)).join("")}</div>`;
@@ -15194,7 +15101,7 @@ function fsSchWire(id, focus){
   $("#fsGot").onclick = () => { const a = FS_ALB();
     if (a[id]){ if (!confirm("Togliere " + fsName(s) + " dall'album?")) return; delete a[id]; }
     else { const cm = prompt("Quanto era lungo (cm)? Lascia vuoto se non lo sai", ""); a[id] = { d: Date.now(), cm: cm && +cm.replace(",", ".") > 0 ? +(+cm.replace(",", ".")).toFixed(1) : null };
-      haptic(); toast("⭐ " + fsName(s) + " sbloccato nell'album"); }
+      haptic(); toast("" + fsName(s) + " sbloccato nell'album"); }
     store.set("ln_pesca_album", a); fsScheda(id, focus, true); };
   const ev = $("#fsEdV"); if (ev) ev.onclick = async () => { const v = prompt("Nome veneziano di " + s.it, fsVen(s)); if (v === null) return;
     FS.ven[id] = v.trim(); if (!FS.ven[id]) delete FS.ven[id]; store.set("ln_pesca_ven", FS.ven);
@@ -15296,7 +15203,7 @@ function bzScore(ts, posto){
   const sc = Math.round(100 * Math.pow(mt, .36) * Math.pow(lt, .26) * Math.pow(wx, .24) * Math.pow(sf, .14));
   return { sc, ts, T, why, torb, notte, luce: dl <= 1, wind: h ? h.w : null, h };
 }
-const bzLbl = s => s >= 80 ? ["Perfetto", "#22c55e"] : s >= 65 ? ["Buono", "#a3e635"] : s >= 48 ? ["Così così", "#facc15"] : ["Lascia stare", "#ef4444"];
+const bzLbl = s => s >= 80 ? ["Perfetto", "#2fa86c"] : s >= 65 ? ["Buono", "#7fb23a"] : s >= 48 ? ["Così così", "#e8a800"] : ["Lascia stare", "#dc3a34"];
 // che esca usare in quelle condizioni (consigli di spinning in laguna)
 function bzEsca(r, pl){
   const L = [];
@@ -15320,7 +15227,7 @@ function bzFinestre(S, n){   // le migliori finestre (picchi separati da almeno 
 }
 async function fsBranzin(){
   FS.focus = 3;
-  fsView("Branzin: il momento perfetto", `<p class="fsLoad">Leggo marea, meteo e luce…</p>`, null);
+  fsView("Branzin", `<p class="fsLoad">Leggo marea, meteo e luce…</p>`, null);
   try{ await Promise.all([loadForecast(), bzWx()]); }catch(e){}
   if (!TFC){ fsSwap(`<p class="fsLoad">Mi manca la previsione della marea: riprova quando c'è connessione.</p>`); return; }
   bzPaint("dove", 0);
@@ -15331,7 +15238,7 @@ function bzPaint(mode, slot, pid){
   const st0 = sunTimes(new Date(), 45.43, 12.36), st1 = sunTimes(new Date(Date.now() + 864e5), 45.43, 12.36);
   const tram = st0.tramonto > Date.now() ? st0.tramonto : st1.tramonto, alba = st0.alba > Date.now() ? st0.alba : st1.alba;
   const best = bzFinestre(bzSerie(null), 1)[0];
-  const SLOT = [["Adesso", Date.now()], ["Tra 3 ore", Date.now() + 3 * 3600e3], ["Al tramonto", tram], ["All'alba", alba]].concat(best ? [["⭐ Il migliore", best.ts]] : []);
+  const SLOT = [["Adesso", Date.now()], ["Tra 3 ore", Date.now() + 3 * 3600e3], ["Al tramonto", tram], ["All'alba", alba]].concat(best ? [["Il migliore", best.ts]] : []);
   let body = "";
   if (mode === "dove"){
     const ts = SLOT[slot] ? SLOT[slot][1] : Date.now();
@@ -15355,9 +15262,9 @@ function bzPaint(mode, slot, pid){
       <div class="fsRow"><button class="fsBtn" data-fsgo="${pl.id}">Portami qui</button></div>`;
   }
   const html = `<div class="bzNow">${now ? bzRing(now.sc, 116) : ""}<div><b>Adesso in laguna</b>${now ? bzWhy({ why: now.why.slice(0, 4) }) : "<p class='fsHint'>Marea non disponibile</p>"}</div></div>
-    <div class="fsSeg"><button class="${mode === "dove" ? "on" : ""}" data-m="dove">📍 Dove vado?</button><button class="${mode === "quando" ? "on" : ""}" data-m="quando">🕰️ Quando vado?</button></div>
+    <div class="fsSeg"><button class="${mode === "dove" ? "on" : ""}" data-m="dove">Dove vado?</button><button class="${mode === "quando" ? "on" : ""}" data-m="quando">Quando vado?</button></div>
     ${body}
-    <details class="bzGear"><summary>🎣 Attrezzatura da spinning in laguna</summary><ul>
+    <details class="bzGear"><summary>Attrezzatura da spinning in laguna</summary><ul>
       <li>Canna 7'–7'6", 5–21 g, azione veloce</li><li>Mulinello 2500–3000 con frizione fluida</li><li>Trecciato sottile (PE 0,6–0,8) e finale in fluorocarbon 0,22–0,25 lungo almeno 1,5 m</li>
       <li>Niente cavetto d'acciaio e niente fili grossi: si vedono e fanno rumore</li><li>Recupero a jerk: conta l'inganno, non la forza</li></ul></details>
     <p class="fsSrc">Taglia minima del branzino: 25 cm · massimo 5 kg di pesce al giorno. Punteggio indicativo da marea del Comune, meteo Open-Meteo, alba e tramonto. Consigli di spinning da mareecielo.it. I punti sono indicativi: rispetta i divieti (zone del MOSE, canali navigabili) e non uscire con vento forte.</p>`;
@@ -21387,18 +21294,14 @@ function proMacro(mk){
 }
 
 /* banner a tema per ogni serata: la foto della locandina se c'è, altrimenti colori generati dal titolo */
-const EV_EMO = ["🪩", "🎧", "🔥", "💃", "🎶", "🍾", "⚡", "🌙"];
 function evBanner(e){
-  let h = 0; for (const c of e.title || "") h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const h1 = h % 360, h2 = (h1 + 70 + (h >> 9) % 90) % 360, emo = EV_EMO[(h >> 5) % EV_EMO.length];
   const day = dayLbl(e.day_from < isoDay(new Date()) ? isoDay(new Date()) : e.day_from);
   const own = isTropss() || (PROFILE && e.created_by === PROFILE.id);
-  const bg = e.img ? `background-image:linear-gradient(180deg,rgba(0,0,0,0) 35%,rgba(0,0,0,.85)),url('${String(e.img).replace(/'/g, "%27")}')` : `background:linear-gradient(130deg,hsl(${h1} 90% 55%),hsl(${h2} 85% 45%))`;
+  const bg = e.img ? `background-image:linear-gradient(180deg,rgba(8,20,32,0) 35%,rgba(8,20,32,.88)),url('${String(e.img).replace(/'/g, "%27")}')` : "";
   const tag = e.link ? "a" : "div";
-  return `<${tag} class="devB${e.img ? " ph" : ""}" style="${bg}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ""}>${e.img ? "" : `<span class="devE">${emo}</span>`}
-    <span class="devD">${esc(day.split(" ").slice(0, 2).join(" "))}${e.hour ? " · " + esc(e.hour) : ""}</span>
+  return `<${tag} class="devB${e.img ? " ph" : ""}" style="${bg}"${e.link ? ` href="${esc(e.link)}" target="_blank" rel="noopener"` : ""}><span class="devD">${esc(day.split(" ").slice(0, 2).join(" "))}${e.hour ? " · " + esc(e.hour) : ""}</span>
     <span class="devT"><b>${esc(e.title)}</b>${e.info ? `<small>${esc(e.info)}</small>` : ""}</span>
-    ${own ? `<span class="devAd"><button data-evfoto="${e.id}" title="Foto">📷</button><button data-evx="${e.id}" title="Elimina">🗑</button></span>` : ""}</${tag}>`;
+    ${own ? `<span class="devAd"><button data-evfoto="${e.id}" title="Foto">Foto</button><button data-evx="${e.id}" title="Elimina">Elimina</button></span>` : ""}</${tag}>`;
 }
 function confirmDel(b){ if (b.dataset.ok) return true; b.dataset.ok = 1; b.textContent = "Sicuro?"; toast("Tocca di nuovo per eliminare la serata"); return false; }
 // foto dal telefono (anche lo screenshot del post Instagram) → jpeg leggero salvato con l'evento
@@ -21415,14 +21318,14 @@ function evFotoPick(id, done){
 // tropss: dal post Instagram del locale alla serata in app (titolo, giorno, ora, foto della locandina, link al post)
 function evIgForm(focus){
   const tm = isoDay(new Date(Date.now() + 864e5));
-  openSheet(`<h3>📸 Serata da Instagram</h3><p class="muted" style="margin-top:-4px">Fai lo screenshot del post del locale e copia il link del post: la locandina diventa il banner della serata.</p>
+  openSheet(`<h3>Serata da Instagram</h3><p class="muted" style="margin-top:-4px">Fai lo screenshot del post del locale e copia il link del post: la locandina diventa il banner della serata.</p>
     <div class="field"><label>Locale</label><select id="eiP">${DISCO.map(d => `<option value="${esc(d.n)}"${d.k === focus ? " selected" : ""}>${esc(d.n)}</option>`).join("")}</select></div>
     <div class="field"><label>Serata (artista o nome)</label><input id="eiT" placeholder="es. G.Mineiro"></div>
     <div class="field" style="display:flex;gap:8px"><div style="flex:1"><label>Giorno</label><input id="eiD" type="date" value="${tm}"></div><div style="flex:1"><label>Ora</label><input id="eiH" placeholder="23:00"></div></div>
     <div class="field"><label>Info (ingresso, prezzi…)</label><input id="eiI" placeholder="facoltativo"></div>
     <div class="field"><label>Link del post</label><input id="eiL" type="url" placeholder="https://www.instagram.com/p/…"></div>
     <div class="field"><label>Locandina</label><input id="eiF" type="file" accept="image/*"><div id="eiPv" style="margin-top:8px"></div></div>
-    <button class="btn" id="eiOk">Pubblica la serata</button><button class="btn ghost" style="margin-top:8px" id="eiNo">Annulla</button>`, "light");
+    <button class="btn" id="eiOk">Pubblica la serata</button><button class="btn ghost" style="margin-top:8px" id="eiNo">Annulla</button>`, "light mnS");
   let img = null;
   $("#eiF").onchange = async () => { const f = $("#eiF").files[0]; if (!f) return; img = await evPhoto(f); $("#eiPv").innerHTML = `<img src="${img}" style="width:100%;max-height:220px;object-fit:cover;border-radius:14px">`; };
   $("#eiNo").onclick = () => openDiscos(focus);
