@@ -617,6 +617,8 @@ function lite(){
     if (!off){ const sl = l.sourceLayer || l["source-layer"];
       try{ if (sl === "water" && l.type === "fill" && map.getPaintProperty(id, "fill-color") !== acqHex()){ map.setPaintProperty(id, "fill-color", acqHex()); map.setPaintProperty(id, "fill-opacity", 1); } }catch(e){}
       try{ if (sl === "waterway" && l.type === "line" && map.getPaintProperty(id, "line-color") !== acqHex()) map.setPaintProperty(id, "line-color", acqHex()); }catch(e){}
+      if (CIEL.casa) try{ const w = (v, c) => { if (map.getPaintProperty(id, v) !== c) map.setPaintProperty(id, v, c); };   // case e terreno disegnati dalla mappa: stessa luce del resto (`cielTick`)
+        if (sl === "building") w(l.type + "-color", CIEL.casa); else if (l.type === "background") w("background-color", CIEL.terra); else if (l.type === "fill" && !/water/.test(sl) && !map.getPaintProperty(id, "fill-pattern")) w("fill-color", CIEL.terra); }catch(e){}
       try{ if (sl === "building" && l.type === "fill-extrusion" && !CASE_HX.has(id)){ CASE_HX.add(id); map.setPaintProperty(id, "fill-extrusion-height", CASE_HEXPR); } }catch(e){} }
   });
 }
@@ -640,7 +642,7 @@ if (SNELLA){ const L0 = GLTFLoader.prototype.load; GLTFLoader.prototype.load = f
 const scene = new THREE.Scene(), man = new THREE.Group(); man.scale.setScalar(MAN_K); scene.add(man);
 // livello dell'acqua 50 cm sotto la fondamenta (richiesta di Pietro): barche, scie, onde e chi nuota stanno nel gruppo abbassato `WGRP`
 const WL = -.5, WGRP = new THREE.Group(); WGRP.position.y = WL; scene.add(WGRP);
-scene.add(new THREE.HemisphereLight(0xfff4e6, 0x5a4a40, 1.6));
+const hemi = new THREE.HemisphereLight(0xfff4e6, 0x5a4a40, 1.6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(-3, 6, 4); scene.add(sun);
 const blob = new THREE.Mesh(new THREE.CircleGeometry(.42, 32), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: .32, depthWrite: false }));
 blob.rotation.x = -Math.PI / 2; blob.position.y = .03; blob.scale.setScalar(MAN_K); scene.add(blob);
@@ -696,12 +698,13 @@ const layer = {
     const l = new THREE.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new THREE.Vector3(k, -k, k)).multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2));
     cam.projectionMatrix = new THREE.Matrix4().fromArray(mm).multiply(l); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
     const t0 = performance.now(); if (window.GTV_MAT){ scene.matrixWorldAutoUpdate = false; window.GTV_MAT(scene, false); } renderer.resetState();
+    const ciel = CIEL.on && CIEL.sky.children.length && !CHI.in && !TAB.in && !(CAS.in && CAS.in.gen) && !SKY.on; if (ciel){ CIEL.U.uIv.value.copy(cam.projectionMatrixInverse); renderer.render(CIEL.sky, CIEL.cam); }
     if (CHI.in && CHI.g){ renderer.clearDepth(); const h = [CASE.walls, CASE.roofs, CASE.dets].filter(o => o && o.visible); for (const o of h) o.visible = false; renderer.render(scene, cam); for (const o of h) o.visible = true; }   // in chiesa: le case attaccate ai muri non spuntano nelle cappelle
     else if (TAB.in || (CAS.in && CAS.in.gen)){ const G0 = TAB.in ? TAB.g : CAS.g; renderer.clearDepth(); const h = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== man && o !== blob && o !== G0 && !(TAB.in && TAB.N && o === TAB.N.root) && !(TAB.sup && SUP.st.some(N => N && N.root === o)) && !(TAB.neg && NEG[TAB.neg].N && NEG[TAB.neg].N.root === o) && !(TAB.in && (o === gunWFlash || o === TRACER || o === PARTS || RAP.P.some(n => n.root === o) || RISP.tr.some(t => t.m === o)))){ o.visible = false; h.push(o); } renderer.render(scene, cam); for (const o of h) o.visible = true; }   // stanza chiusa: si disegna solo lei, sopra la città
     else if (PON.in && !PON.trip && PON.g && PON.g.visible){ PON.g.visible = false; renderer.render(scene, cam); PON.g.visible = true;   // prima tutto il fuori (si vede dai vetri), poi la stanza sopra: niente pezzi del pontone vero che la attraversano
       renderer.clearDepth(); const h = []; for (const o of scene.children) if (o.visible && !o.isLight && o !== PON.g){ o.visible = false; h.push(o); }
       const L = PON.lu || (PON.lu = scene.children.find(o => o.isHemisphereLight)), c0 = L.groundColor.getHex(); L.groundColor.setHex(0xc4c2bc); renderer.render(scene, cam); L.groundColor.setHex(c0); for (const o of h) o.visible = true; }   // plafoniere: niente pareti nere in ombra
-    else { renderer.render(scene, cam); if (BEL.gru) try{ belBuco(); }catch(e){ if (!BEL.er){ BEL.er = 1; console.warn("portone", e); } } }
+    else { renderer.render(scene, cam); if (ciel && !cielDentro()) renderer.render(CIEL.neb, cam); if (BEL.gru) try{ belBuco(); }catch(e){ if (!BEL.er){ BEL.er = 1; console.warn("portone", e); } } }
     if (FP.on && S.gun && !BEL.can){ renderer.clearDepth(); renderer.render(VM.scene, VM.cam); }
     if (SKY.on && SKY.scene){ renderer.clearDepth(); renderer.render(SKY.scene, SKY.cam); }
     PERF.me += performance.now() - t0;
@@ -5183,13 +5186,14 @@ function* caseGen(){
     const mt = new THREE.CanvasTexture(A.mask); mt.anisotropy = t.anisotropy; CASE.mtex = mt;
     const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r; }
   const A = CASE.A, AW = A.cols * A.cw, AH = A.rows * A.ch, PAD = 2;
-  const P = [], N = [], U = [], C = [], RP = [], RU = [], RC = [], DP = [], DC = [], rng = [];
+  const P = [], N = [], U = [], C = [], RP = [], RU = [], RC = [], DP = [], DC = [], rng = [], LU = [], LN = [];
   const uvOf = i => { const c = i % A.cols, r = Math.floor(i / A.cols); return [(c * A.cw + PAD) / AW, ((c + 1) * A.cw - PAD) / AW, 1 - ((r + 1) * A.ch - PAD) / AH, 1 - (r * A.ch + PAD) / AH]; };
   let tint = [1, 1, 1], rtint = [1, 1, 1];
   // muro: da (ax,ay) a (bx,by) in metri (x est, y nord), scena z = −nord; f0..f1 = parte del riquadro in larghezza
   const quad = (ax, ay, bx, by, y0, y1, nx, ny, ci, f0 = 0, f1 = 1) => { const [u0, u1, v0, v1] = uvOf(ci), ua = u0 + (u1 - u0) * f0, ub = u0 + (u1 - u0) * f1;
     P.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y0, -ay, bx, y1, -by, ax, y1, -ay); for (let i = 0; i < 6; i++){ N.push(nx, 0, -ny); C.push(tint[0], tint[1], tint[2]); }
-    U.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1); };
+    U.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1);
+    { const h = Math.abs(Math.sin((BLD.O.lng * BLD.k.x + ax) * 7.13 + (BLD.O.lat * BLD.k.y + ay) * 3.71 + y0 * 5.3) * 43758.5453) % 1, l = h < .34 ? .55 + h * 1.3 : 0; for (let i = 0; i < 6; i++) LU.push(l); } };   // finestra accesa di notte: circa una su tre, sempre le stesse
   const rtri = (a, b, c, ua, ub, uc) => { RP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); RU.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); const t = rtint; RC.push(t[0], t[1], t[2], t[0], t[1], t[2], t[0], t[1], t[2]); };
   const dtri = (a, b, c, col) => { DP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); DC.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]); };
   const W3 = (x, y, h) => [x, h, -y];
@@ -5265,6 +5269,9 @@ function* caseGen(){
             fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc - bw / 2, sc + bw / 2, dep - .16, dep - .02, yb + .58, yb + .66, STONE);
             for (const sd of [-1, 1]) fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, sc + sd * bw / 2 - .07, sc + sd * bw / 2 + .07, 0, dep - .02, yb, yb + .66, STONE);
             for (let s = sc - bw / 2 + .2; s < sc + bw / 2 - .1; s += .19) fbox(ox, oy, e.tx, e.ty, e.nx, e.ny, s - .035, s + .035, dep - .12, dep - .05, yb, yb + .58, STONE); } } }
+      if (!e.inner && e.L > 5 && !far && (!e.wet || e.L > 9)) for (let s = e.L / 2 - Math.floor((e.L - 5) / 17) * 8.5; s < e.L - 1; s += 17){ const h = Math.abs(Math.sin((e.Ax + BLD.O.lng * BLD.k.x) * 1.7 + (e.Ay + BLD.O.lat * BLD.k.y) * 2.9 + s) * 9631.7) % 1; if (h > (e.wet ? .3 : .62)) continue;   // lanterna a braccio sul muro
+        const c = [.09, .1, .1], q = (Math.floor(s / CASA_BAY) + .02) * CASA_BAY + m; if (q < .4 || q > e.L - .4) continue; const F = (a, b2, d0, d1, y0, y1, k) => fbox(e.Ax, e.Ay, e.tx, e.ty, e.nx, e.ny, q + a, q + b2, d0, d1, y0, y1, k);
+        F(-.02, .02, 0, .62, 3.18, 3.22, c); F(-.02, .02, 0, .04, 2.85, 3.22, c); F(-.1, .1, .42, .62, 2.72, 3.02, [3.2, 2.6, 1.7]); F(-.14, .14, .38, .66, 3.02, 3.08, c); F(-.07, .07, .45, .59, 2.67, 2.72, c); LN.push([e.Ax + e.tx * q + e.nx * .75, e.Ay + e.ty * q + e.ny * .75]); }
       if (!e.inner && e.L > 1 && !far) fbox(e.Ax, e.Ay, e.tx, e.ty, e.nx, e.ny, -.05, e.L + .05, -.02, .2, H - .24, H, STONE);   // cornicione
     }
     // tetto: a due falde sulle piante quasi rettangolari (colmo sul lato lungo), piano altrove
@@ -5303,16 +5310,21 @@ function* caseGen(){
     const m = new THREE.Mesh(g, mat); m.frustumCulled = false; return m; };
   // muri: l'intonaco (maschera CASE.mtex) prende il colore della casa dai vertici, il resto del disegno resta com'è
   if (!CASE.wmat){ const m = new THREE.MeshLambertMaterial({ map: CASE.tex, vertexColors: true });
-    m.onBeforeCompile = sh => { sh.uniforms.plMask = { value: CASE.mtex };
-      sh.fragmentShader = "uniform sampler2D plMask;\n" + sh.fragmentShader.replace("#include <color_fragment>", "#ifdef USE_COLOR\n  diffuseColor.rgb *= mix(vec3(1.0), vColor, texture2D(plMask, vMapUv).r);\n#endif"); };
-    m.customProgramCacheKey = () => "casePlaster"; CASE.wmat = m; }
+    m.onBeforeCompile = sh => { sh.uniforms.plMask = { value: CASE.mtex }; Object.assign(sh.uniforms, CIEL.L);
+      sh.vertexShader = "attribute float acc;\nvarying float vAcc; varying vec3 vPw, vNw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvAcc = acc; vPw = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = objectNormal;");
+      sh.fragmentShader = LUM_GLSL + "varying float vAcc; varying vec3 vPw, vNw;\nuniform sampler2D plMask;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `if (uNo > .01){ vec3 tx = texture2D(map, vMapUv).rgb; float vt = smoothstep(1.02, 1.3, tx.b / max(tx.r, .002)) * (1. - smoothstep(.10, .22, tx.g));   // il vetro è l'unica parte scura e bluastra del disegno
+          outgoingLight += uNo * vt * (vAcc > 0. ? mix(vec3(1., .52, .17), vec3(1., .72, .42), fract(vAcc * 7.)) * vAcc * .95 : vec3(.004, .008, .016));
+          float dy = (vPw.y - 2.5) / 2.3; outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPw.xz + vNw.xz * .7) * exp(-dy * dy) * 1.35; }
+        #include <opaque_fragment>`).replace("#include <color_fragment>", "#ifdef USE_COLOR\n  diffuseColor.rgb *= mix(vec3(1.0), vColor, texture2D(plMask, vMapUv).r);\n#endif"); };
+    m.customProgramCacheKey = () => "casePlaster2"; CASE.wmat = m; }
   CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
-  CASE.dmat = CASE.dmat || new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
-  const nw = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); }, CASE.wmat); yield;
+  if (!CASE.dmat){ const m = CASE.dmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => "caseDet2";   // colore oltre 1,5 = vetro di una lanterna
+    m.onBeforeCompile = sh => { sh.uniforms.uNo = CIEL.L.uNo; sh.fragmentShader = "uniform float uNo;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "if (vColor.r > 1.5) outgoingLight = mix(vec3(.55, .55, .5), vec3(1.6, 1.15, .62), uNo);\n#include <opaque_fragment>"); }; }
+  const nw = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("acc", new THREE.Float32BufferAttribute(LU, 1)); }, CASE.wmat); yield;
   const nr = mk(RP, g => { g.setAttribute("uv", new THREE.Float32BufferAttribute(RU, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(RC, 3)); g.computeVertexNormals(); }, CASE.rmat); yield;
   const nd = mk(DP, g => { g.setAttribute("color", new THREE.Float32BufferAttribute(DC, 3)); g.computeVertexNormals(); }, CASE.dmat); yield;
   olds.forEach(o => { if (o){ scene.remove(o); o.geometry.dispose(); } }); CASE.walls = nw; CASE.roofs = nr; CASE.dets = nd; scene.add(nw, nr, nd);
-  CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
+  CASE.lum = LN; CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
 }
 // edifici nascosti dalla visuale (OCC) o dentro casa: si tolgono i loro triangoli dagli indici
 function caseHide(set){
@@ -6600,7 +6612,7 @@ const ARM = () => ARMI[curW()];
 const dmgAt = (A, t) => { const F = A.fall; if (!F || t <= F[0][0]) return A.dmg; for (let i = 1; i < F.length; i++) if (t < F[i][0]) return A.dmg * (F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (t - F[i - 1][0]) / (F[i][0] - F[i - 1][0])); return A.dmg * F[F.length - 1][1]; };
 const GUN = { glb: null, get cap(){ return ARM().cap; }, get RL(){ return ARM().RL; }, get mag(){ return ARM().mag; }, set mag(v){ ARM().mag = v; }, get res(){ return ARM().res; }, set res(v){ ARM().res = v; }, rl: 0, bloom: 0, kick: 0, slide: 0, ads: 0, adsOn: false, shotT: 0, last: 0, fx: [], hand: null, vm: null };
 const VM = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(54, 1, .01, 20) };
-VM.scene.add(new THREE.HemisphereLight(0xfff6ea, 0x40362e, 1.5)); { const l = new THREE.DirectionalLight(0xffffff, 1.6); l.position.set(-.6, 1, .5); VM.scene.add(l); }
+VM.L = [new THREE.HemisphereLight(0xfff6ea, 0x40362e, 1.5), new THREE.DirectionalLight(0xffffff, 1.6)]; VM.L[1].position.set(-.6, 1, .5); VM.L.forEach(l => { l.i0 = l.intensity; VM.scene.add(l); });
 VM.flashL = new THREE.PointLight(0xffb84a, 0, 2, 2); VM.scene.add(VM.flashL);
 const gunFlashTex = (() => { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d");
   const g = x.createRadialGradient(64, 64, 2, 64, 64, 60); g.addColorStop(0, "rgba(255,255,230,1)"); g.addColorStop(.25, "rgba(255,200,90,.9)"); g.addColorStop(1, "rgba(255,120,20,0)");
@@ -7289,6 +7301,7 @@ function espEsci(){ if (!ESP.on) return; map.stop(); for (const h of ["dragPan",
 function espTick(dt, now){ if (VITA.ko && window.ESP_FINE) return void window.ESP_FINE();
   if (ON){ const c = { lat: S.lat, lng: S.lng }; S.lat = ESP.q.lat; S.lng = ESP.q.lng; try{ onlFrame(dt, now); }catch(e){ console.warn("online", e); } S.lat = c.lat; S.lng = c.lng; }
   const c = map.getCenter(); S.lat = c.lat; S.lng = c.lng; S.yaw = S.hdg = (map.getBearing() + 360) % 360; S.fl = S.y = S.vy = S.v = 0; const si = new Set([CASE.walls, CASE.roofs, CASE.dets]);
+  try{ cielTick(); }catch(e){}
   const nave = CRO.on; CRO.on = false;   // aperto dallo yacht: i muri dello yacht qui non contano
   try{ caseTick(); waterTick(); rmpTick(now); solTick(0, now); locFuori(0, now); tabTick(0, now); supTick(0, now); craneTick(); }catch(e){ if (!ESP.err){ ESP.err = 1; console.warn("esplora", e); } }
   CRO.on = nave;
@@ -7445,7 +7458,7 @@ function step(now){
   { const T0 = performance.now(); wlTick(now); try{ rmpTick(now); }catch(e){ if (!RMP.err){ RMP.err = 1; console.warn('rampe', e); } } try{ monTick(now); }catch(e){ if (!MON.err){ MON.err = 1; console.warn('monete', e); } } npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); rispTick(dt, now); try{ if (!POS) ricTick(dt, now); }catch(e){ console.warn('limite', e); } sirTick(now); try{ navLightsTick(now); targaTick(now); }catch(e){} txTick(dt, now); bloodTick(dt); gunTick(dt, now); caseTick(); misTick(dt, now); rescTick(dt, now); aliTick(dt, now); }
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
-  bFpTesta();
+  bFpTesta(); try{ cielTick(); }catch(e){ if (!CIEL.err){ CIEL.err = 1; console.warn('cielo', e); } }
   // telecamera
   // telecamera a molla: segue con un filo di ritardo e si allarga quando corri
   if (!S.cam) S.cam = { lat: S.lat, lng: S.lng, z: 0 };
@@ -8017,7 +8030,7 @@ const BUCO = { a: { value: [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector4(0, 0, 
 const ACQ = { H: 112, N: 256, key: "", t: 0, hex: "", U: { uOn: { value: null }, uCa: { value: null }, uCo: { value: new THREE.Vector3(0, 0, 112) }, uWo: { value: new THREE.Vector2() }, uFar: { value: new THREE.Color() }, uAn: { value: 0 }, uCs: { value: 0 } } };
 const acqOn = () => MPV.acqua !== false && !/[?&]acqua=0/.test(location.search);
 const acqPassi = () => !acqOn() ? -1 : ANDR || QT ? [13, 8, 5, 0][Q.l] : LEGG ? 9 : 13;
-const acqHex = () => !acqOn() ? WATER_HEX : BRI.night ? "#2b4f58" : "#8fb7b1";
+const acqHex = () => !acqOn() ? WATER_HEX : CIEL.on ? CIEL.far : BRI.night ? "#2b4f58" : "#8fb7b1";
 function acqOnde(){ const N = 256, D = new Uint8Array(N * N * 4), W = []; let s = 911; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let i = 0; i < 34; i++){ const f = 2 + r() * 15, a = r() * 6.283, kx = Math.round(Math.cos(a) * f), ky = Math.round(Math.sin(a) * f), l = Math.hypot(kx, ky) || 1; W.push([kx, ky, r() * 6.283, 1 / Math.pow(l, .75) / l]); }   // onde intere nella tela: si ripete senza cuciture
   const P = new Float32Array(N * N * 2); let m = 0;
@@ -8038,11 +8051,11 @@ function acqTick(now){ const p = acqPassi(), U = ACQ.U, key = "acqua" + p; if (A
   if (p && BLD.O && now - ACQ.t > 700){ const q = [WATER.lat, WATER.lng, BLD.t, CASE.bldT].join(); if (q !== ACQ.key){ ACQ.key = q; ACQ.t = now; acqCase(); } } }
 WATER.mat.customProgramCacheKey = () => "acqua" + acqPassi();
 WATER.mat.onBeforeRender = (R, s, c) => { const v = LUC.v.set(0, 0, 1, 0).applyMatrix4(LUC.I.copy(c.projectionMatrix).invert()); LUC.cam.value.set(v.x / v.w, v.y / v.w, v.z / v.w); };
-WATER.mat.onBeforeCompile = h => { const p = acqPassi(); Object.assign(h.uniforms, { uBa: BUCO.a, uBb: BUCO.b }, ACQ.U, { uLc: LUC.cam, uSole: SC.U.uSole, uCol: LUC.col, uT: SC.U.uT });
+WATER.mat.onBeforeCompile = h => { const p = acqPassi(); Object.assign(h.uniforms, { uBa: BUCO.a, uBb: BUCO.b }, ACQ.U, { uLc: LUC.cam, uSole: SC.U.uSole, uCol: LUC.col, uT: SC.U.uT, uHo: CIEL.U.uHo, uZe: CIEL.U.uZe, uSo: CIEL.U.uSo, uSd: { value: CIEL.sd } }, CIEL.L);
   h.vertexShader = h.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vBu; varying float vBy;").replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 q = modelMatrix * vec4(transformed, 1.); vBu = q.xz; vBy = q.y; }");
   h.fragmentShader = h.fragmentShader.replace("#include <common>", `#include <common>
     varying vec2 vBu; varying float vBy; uniform vec4 uBa[6]; uniform vec2 uBb[6]; float scafo = 0.;
-    uniform sampler2D uOn, uCa; uniform vec3 uCo, uLc, uCol, uFar; uniform vec4 uSole; uniform vec2 uWo; uniform float uT, uAn, uCs;
+    uniform sampler2D uOn, uCa; uniform vec3 uCo, uLc, uCol, uFar; uniform vec4 uSole; uniform vec2 uWo; uniform float uT, uAn, uCs; uniform vec3 uHo, uZe, uSo, uSd; uniform float uLu; ${LUM_GLSL}
     vec2 pend(vec2 p){ return texture2D(uOn, p).xy * 2. - 1.; }
     vec2 caUv(vec2 p){ return vec2(p.x - uCo.x, p.y - uCo.y) / (2. * uCo.z) + .5; }`).replace("void main() {", `void main() {
     for (int i = 0; i < 6; i++){ if (uBa[i].w < .5) continue; vec2 d = vBu - uBa[i].xy, f = vec2(sin(uBa[i].z), -cos(uBa[i].z)); float u = dot(d, f) / uBb[i].x, w = dot(d, vec2(-f.y, f.x)) / uBb[i].y;
@@ -8055,17 +8068,20 @@ WATER.mat.onBeforeCompile = h => { const p = acqPassi(); Object.assign(h.uniform
     vec2 s = pend(w / 16. + uT * vec2(.011, .006)) * .055 + pend(w.yx / 6. + uT * vec2(-.021, .027)) * .06 + pend(w / 2. + uT * vec2(.05, -.062)) * .05 * (1. - smoothstep(8., 45., D));
     s *= mix(1., .45, smoothstep(15., 90., D)); vec3 N = normalize(vec3(-s.x, 1., -s.y)), R = reflect(V, N); R.y = max(abs(R.y), .015); R = normalize(R);
     float cs = max(0., dot(-V, N)), F = min(.86, .035 + .965 * pow(1. - cs, 4.2));
-    vec3 cielo = mix(mix(vec3(.66, .80, .90), vec3(.20, .43, .74), smoothstep(.02, .7, R.y)) * uCol, vec3(.012, .022, .045), uAn), E = cielo; float muro = 0.;
+    ${CIEL.on ? "vec3 cielo = mix(uHo, uZe, pow(smoothstep(0., .62, R.y), .62)) + uSo * (1. - uNo) * .16 * pow(max(0., dot(R, uSole.xyz)), 6.);" : "vec3 cielo = mix(mix(vec3(.66, .80, .90), vec3(.20, .43, .74), smoothstep(.02, .7, R.y)) * uCol, vec3(.012, .022, .045), uAn);"} vec3 E = cielo; float muro = 0.;
     ${p ? `float t = .5, t0 = 0.; vec4 c = vec4(0.); bool hit = false;
     for (int i = 0; i < ${p}; i++){ if (uCs < .5 || R.y * t > 34.) break; vec2 q = caUv(vBu + R.xz * t); if (q.x < 0. || q.y < 0. || q.x > 1. || q.y > 1.) break; c = textureLod(uCa, q, 0.); if (c.a * 63.75 > 1. && c.a * 63.75 > R.y * t){ hit = true; break; } t0 = t; t *= ${(110 ** (1 / p)).toFixed(3)}; }
     if (hit){ for (int i = 0; i < 4; i++){ float m = (t0 + t) * .5; vec4 z = textureLod(uCa, caUv(vBu + R.xz * m), 0.); if (z.a * 63.75 > 1. && z.a * 63.75 > R.y * m){ t = m; c = z; } else t0 = m; }
       float y = R.y * t, l = fract((abs(R.x) > abs(R.z) ? vBu.y + uWo.y + R.z * t : vBu.x + uWo.x + R.x * t) / 2.6);   // file di finestre, ogni 2,6 m e 3,2 m di piano come nelle facciate
       float fi = smoothstep(.27, .33, l) * (1. - smoothstep(.67, .73, l)), py = fract(max(0., y - .5) / 3.2); fi *= smoothstep(.24, .3, py) * (1. - smoothstep(.72, .78, py));
-      muro = 1. - smoothstep(70., 105., t); vec3 cm = pow(c.rgb, vec3(2.2)) * mix(.72, .5, uAn) * mix(.4, 1., smoothstep(.1, 1.2, y)); cm = mix(cm, vec3(.03, .045, .05), fi * .8 * (1. - smoothstep(25., 60., t))); E = mix(cielo, cm, muro); }` : ""}
+      muro = 1. - smoothstep(70., 105., t); vec3 cm = pow(c.rgb, vec3(2.2)) * mix(.72, .16, uNo) * mix(vec3(1.), uSo, .35) * mix(.4, 1., smoothstep(.1, 1.2, y)); vec2 id = floor(vec2((abs(R.x) > abs(R.z) ? vBu.y + uWo.y + R.z * t : vBu.x + uWo.x + R.x * t) / 2.6, max(0., y - .5) / 3.2)); float ac = step(.66, fract(sin(dot(id, vec2(12.9, 78.2))) * 43758.5));
+      cm = mix(cm, mix(vec3(.03, .045, .05), vec3(1.1, .62, .24) * ac, uNo), fi * mix(.8, 1., uNo) * (1. - smoothstep(25., 60., t)));
+      cm += pow(c.rgb, vec3(2.2)) * ${LUM_C} * lume(vBu + R.xz * max(0., t - 1.2)) * exp(-pow((y - 3.) / 2.4, 2.)) * 1.3; E = mix(cielo, cm, muro); }` : ""}
     float chiuso = ${p ? "smoothstep(.02, .16, textureLod(uCa, caUv(vBu), 4.5).a)" : "0."};   // tra le case arriva meno cielo: acqua più scura
-    vec3 fondo = mix(vec3(.040, .165, .135), vec3(.022, .095, .078), chiuso) * mix(1., .42, uAn) * (1. + 2.2 * (s.x + s.y));
+    vec3 fondo = mix(vec3(.040, .165, .135), vec3(.022, .095, .078), chiuso) * uLu * mix(vec3(1.), uSo * 1.1, .4 * (1. - uNo)) * (1. + 2.2 * (s.x + s.y));
     vec3 col = mix(fondo, E * mix(vec3(.74, .93, .84), vec3(.95, .95, .88), muro), F);
-    col += vec3(1., .93, .80) * uCol * uSole.w * (1. - muro) * (1. - uAn) * (9. * pow(max(0., dot(R, uSole.xyz)), 420.) + .5 * pow(max(0., dot(R, uSole.xyz)), 40.));
+    col += vec3(1., .93, .80) * uSo * uCol * uSole.w * (1. - muro) * (1. - uAn) * (7. * pow(max(0., dot(R, uSole.xyz)), 700.) + .35 * pow(max(0., dot(R, uSole.xyz)), 60.) * (1. - .6 * uSole.y));
+    col += vec3(.75, .8, .9) * uNo * (1. - muro) * (1.6 * pow(max(0., dot(R, uSd)), 500.) + .12 * pow(max(0., dot(R, uSd)), 40.));   // luna
     col *= 1. - .5 * scafo;
     vec2 e = abs(vBu - uCo.xy); float k = max(smoothstep(68., 100., max(e.x, e.y)), smoothstep(12., 60., uLc.y));
     outgoingLight = mix(col, uFar, k); diffuseColor.a = mix(.97, 1., k); }
@@ -8214,10 +8230,10 @@ function waterBuild_(){
   { if (!WATER.pav){ const t = fnTex("mas"); WATER.pav = new THREE.MeshLambertMaterial({ map: t });
       // ombra di contatto da una piccola tela (un valore ogni 2 m, filtrata): vale anche sui triangoli grandi dei poligoni veri
       WATER.aoU = { aoTex: { value: null }, aoH: { value: 100 }, aoC: { value: 2 }, aoV: { value: 101 } };
-      WATER.pav.onBeforeCompile = sh => { Object.assign(sh.uniforms, WATER.aoU);
-        sh.vertexShader = "uniform float aoH, aoC, aoV;\nvarying vec2 vAoUv;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAoUv = (vec2(position.x, position.z) + aoH) / aoC / aoV + .5 / aoV;");
-        sh.fragmentShader = "uniform sampler2D aoTex;\nvarying vec2 vAoUv;\n" + sh.fragmentShader.replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= texture2D(aoTex, vAoUv).r;"); };
-      WATER.pav.customProgramCacheKey = () => "pavAO"; }
+      WATER.pav.onBeforeCompile = sh => { Object.assign(sh.uniforms, WATER.aoU, CIEL.L);
+        sh.vertexShader = "uniform float aoH, aoC, aoV;\nvarying vec2 vAoUv, vPz;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvPz = (modelMatrix * vec4(transformed, 1.)).xz;").replace("#include <begin_vertex>", "#include <begin_vertex>\n  vAoUv = (vec2(position.x, position.z) + aoH) / aoC / aoV + .5 / aoV;");
+        sh.fragmentShader = LUM_GLSL + "uniform sampler2D aoTex;\nvarying vec2 vAoUv, vPz;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPz) * 1.1;\n#include <opaque_fragment>`).replace("#include <map_fragment>", "#include <map_fragment>\n  diffuseColor.rgb *= texture2D(aoTex, vAoUv).r;"); };
+      WATER.pav.customProgramCacheKey = () => "pavAO2"; }
     // ombra di contatto: ai vertici della griglia la quota di celle-edificio attorno, poi interpolata (sfuma su ~2 m dal muro)
     const AO = new Float32Array(V * V);
     for (let j = 0; j < V; j++) for (let i = 0; i < V; i++){ let a = 0, n = 0; for (let dj = -1; dj <= 0; dj++) for (let di = -1; di <= 0; di++){ const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue; n++; a += BL[jj * N + ii]; } AO[j * V + i] = n ? a / n : 0; }
@@ -8713,6 +8729,65 @@ $("#radio").addEventListener("pointerdown", e => { e.preventDefault(); e.stopPro
 const SC = { t: 0, f: 0, O: null, die: 0, U: { uT: { value: 0 }, uTex: { value: null }, uCol: { value: new THREE.Vector3(.96, .985, 1) }, uSole: { value: new THREE.Vector4(0, 1, 0, 0) },
   uOff: { value: new THREE.Vector2() }, uFine: { value: 1 } } };
 const LUCE = { t: -1e9, alt: 30 };
+/* ---------- Luce dell'ora, cielo, foschia e notte (`CIEL`, richiesta di Pietro: grafica più realistica, secondo passo) ----------
+   Tutto dipende dall'altezza vera del sole (`LUCE.alt`, luceTick): colori in `CKO` (gradi, zenit, orizzonte, sole, forza, cielo che illumina, forza). `cielTick` li dà alle luci del gioco e a quelle dei
+   3D di app.js (`SAL.hemi`, `SAL.sun`), al cielo, alla foschia e all'acqua. Il cielo è un disegno a tutto schermo dietro a tutto; la foschia sono sei cilindri trasparenti a distanza crescente:
+   valgono anche per i palazzi e il terreno della mappa, senza toccare i materiali. Di notte (`CIEL.nt` 0-1, dal tramonto) si accendono finestre a caso e le lanterne sui muri: la loro luce sta
+   in una tela dall'alto (`lumDisegna`) letta da muri, pavimento e acqua. Al chiuso restano le luci di sempre. `?alt=<gradi>` fissa il sole per le prove, `?cielo=0` spegne tutto. */
+const CKO = [[-11, "#070d20", "#16243f", "#8fb0ff", .55, "#6480bc", .78], [-6, "#17234a", "#4f5270", "#8fa6e0", .4, "#7285ba", .84], [-2, "#3d5080", "#e0936a", "#ff8a4a", .7, "#a08fb4", .98], [2, "#4e6ba6", "#f2b27c", "#ff9c52", 1.9, "#b9a8b8", 1.15], [7, "#568acb", "#ecd6ba", "#ffcf96", 2.5, "#cfd2da", 1.35], [14, "#4d8fd6", "#d3e3ee", "#fff0d8", 2.7, "#e2ecf6", 1.5], [60, "#4488d4", "#d3e6f3", "#fff8ea", 2.8, "#e6f0fa", 1.55]].map(r => r.map((v, i) => typeof v === "string" ? new THREE.Color(v) : v));
+const CIEL = { sd: new THREE.Vector3(0, 1, 0), on: !/[?&]cielo=0/.test(location.search), alt: 1e9, nt: 0, f: 1, ko: "", ho: new THREE.Color("#d3e3ee"), ze: new THREE.Color("#4d8fd6"), so: new THREE.Color(1, 1, 1), am: new THREE.Color(1, 1, 1), far: "#8fb7b1", cam: new THREE.Camera(), sky: new THREE.Scene(), neb: new THREE.Scene(),
+  U: { uHo: { value: null }, uZe: { value: null }, uSo: { value: null }, uIv: { value: new THREE.Matrix4() }, uNo: { value: 0 }, uOmb: { value: 0 } },
+  L: { uLm: { value: null }, uLu: { value: 1 }, uLq: { value: new THREE.Vector3(0, 0, 120) }, uNo: { value: 0 } }, lk: "", lt: 0 };
+CIEL.U.uHo.value = CIEL.ho; CIEL.U.uZe.value = CIEL.ze; CIEL.U.uSo.value = CIEL.so; CIEL.U.uNo = CIEL.L.uNo;
+const CIEL_N = `float cN(vec2 p){ return texture2D(uTex, p).b; }`;
+function cielInit(){
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute([-1, -1, 1, 3, -1, 1, -1, 3, 1], 3));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: Object.assign({ uSole: SC.U.uSole, uT: SC.U.uT, uTex: SC.U.uTex, uSd: { value: CIEL.sd } }, CIEL.U), depthWrite: false, depthFunc: THREE.LessEqualDepth,
+    vertexShader: `uniform mat4 uIv; varying vec3 vA, vB; void main(){ vec4 a = uIv * vec4(position.xy, -1., 1.), b = uIv * vec4(position.xy, 1., 1.); vA = a.xyz / a.w; vB = b.xyz / b.w; gl_Position = vec4(position.xy, 1., 1.); }`,
+    fragmentShader: `uniform vec3 uHo, uZe, uSo, uSd; uniform float uT, uNo; uniform sampler2D uTex; varying vec3 vA, vB; ${CIEL_N}
+      void main(){ vec3 d = normalize(vB - vA); if (d.y < -.004) discard; float h = max(d.y, 0.), s = max(0., dot(d, uSd));
+        vec3 c = mix(uHo, uZe, pow(smoothstep(0., .62, h), .62));
+        c += uSo * (1. - uNo) * (.16 * pow(s, 6.) + .35 * pow(s, 60.)) * (1. - .5 * h);
+        float nu = 0.; if (h > .015){ vec2 p = d.xz / (h + .14); nu = cN(p * .055 + uT * .0011) * .62 + cN(p * .16 - uT * .0016) * .38; nu = smoothstep(.5, .86, nu) * smoothstep(.015, .16, h) * .62; }
+        c = mix(c, mix(mix(uHo, vec3(1.), .45 * (1. - uNo)) + uSo * .18 * (1. - uNo), uHo * 1.5, uNo), nu);
+        if (uNo > .4){ vec3 q = floor(d * 170.); float r = fract(sin(dot(q, vec3(12.9898, 78.233, 37.719))) * 43758.5453); vec3 v = fract(d * 170.) - .5; c += step(.9975, r) * (1. - smoothstep(.12, .42, length(v))) * (.35 + r * 40. - 39.7) * smoothstep(.05, .3, h) * (1. - nu) * uNo;
+          c += vec3(.95, .93, .82) * smoothstep(.99935, .9995, s) * uNo * .95 + vec3(.25, .3, .42) * pow(s, 220.) * uNo * .5; }
+        else c += uSo * smoothstep(.9994, .9998, s) * 3. * (1. - nu * .8);
+        gl_FragColor = vec4(c, 1.); #include <colorspace_fragment>
+      }`.replace("gl_FragColor = vec4(c, 1.); #", "gl_FragColor = vec4(c, 1.);\n#") }));
+  m.frustumCulled = false; CIEL.sky.add(m);
+  const n = 40, R = [[1500, .22], [950, .17], [620, .13], [400, .1], [260, .075], [160, .05]];
+  R.forEach(([r, a], j) => { const p = [], ix = []; for (let i = 0; i <= n; i++){ const t = i / n * Math.PI * 2, x = Math.cos(t) * r, z = Math.sin(t) * r; p.push(x, -.6, z, x, r * .26, z); if (i < n){ const q = i * 2; ix.push(q, q + 2, q + 3, q, q + 3, q + 1); } }
+    const G = new THREE.BufferGeometry(); G.setAttribute("position", new THREE.Float32BufferAttribute(p, 3)); G.setIndex(ix);
+    const M = new THREE.Mesh(G, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { uHo: CIEL.U.uHo, uA: { value: a }, uH: { value: r * .26 }, uOmb: CIEL.U.uOmb },
+      vertexShader: "varying float vY; void main(){ vY = position.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "uniform vec3 uHo; uniform float uA, uH, uOmb; varying float vY; void main(){ float k = 1. - clamp(vY / uH, 0., 1.); gl_FragColor = vec4(uHo, uA * k * k * uOmb);\n#include <colorspace_fragment>\n}" })); M.frustumCulled = false; M.renderOrder = j; CIEL.neb.add(M); }); }
+const cielDentro = () => !!(wlIn() || HOUSE.in || PON.in || CHI.in || TAB.in || CAS.in);
+function cielTick(){ if (!CIEL.on) return; try{ luceTick(); }catch(e){} const alt = LUCE.alt; if (alt === undefined) return;
+  if (!CIEL.sky.children.length) cielInit();
+  if (Math.abs(alt - CIEL.alt) > .05){ CIEL.alt = alt; let i = 0; while (i < CKO.length - 2 && alt > CKO[i + 1][0]) i++; const a = CKO[i], b = CKO[i + 1], t = Math.max(0, Math.min(1, (alt - a[0]) / (b[0] - a[0]))), mx = (o, j) => o.copy(a[j]).lerp(b[j], t);
+    mx(CIEL.ze, 1); mx(CIEL.ho, 2); mx(CIEL.so, 3); mx(CIEL.am, 5); CIEL.is = a[4] + (b[4] - a[4]) * t; CIEL.ia = a[6] + (b[6] - a[6]) * t; CIEL.nt = 1 - scS(-7, -1.5, alt); CIEL.L.uNo.value = CIEL.nt; CIEL.L.uLu.value = .13 + .87 * scS(-8, 13, alt); CIEL.U.uOmb.value = 1 + .5 * scS(9, 0, alt) * (1 - CIEL.nt);
+    const nott = alt < -6, az = (LUCE.az ?? 180) + (nott ? 180 : 0), e = (nott ? 38 : Math.max(alt, 0)) * Math.PI / 180, el = (nott ? 38 : Math.max(alt, 9)) * Math.PI / 180, A = az * Math.PI / 180;
+    CIEL.sd.set(Math.sin(A) * Math.cos(e), Math.sin(e), -Math.cos(A) * Math.cos(e)); CIEL.dir = new THREE.Vector3(Math.sin(A) * Math.cos(el), Math.sin(el), -Math.cos(A) * Math.cos(el));
+    CIEL.far = "#" + new THREE.Color(CIEL.ho.r * .42, CIEL.ho.g * .59, CIEL.ho.b * .5).getHexString(); CIEL.ko = "";
+    const q = (h, v) => { const c = new THREE.Color(h), f = j => CIEL.am[j] * CIEL.ia / 1.55 * v + CIEL.so[j] * CIEL.is / 2.8 * .3; return "#" + c.setRGB(Math.min(1, c.r * f("r")), Math.min(1, c.g * f("g")), Math.min(1, c.b * f("b"))).getHexString(); };
+    CIEL.casa = q("#c58a6c", .8 - .35 * CIEL.nt); CIEL.terra = q("#d9d3c6", .8 - .35 * CIEL.nt); CIEL.ml = true; }
+  if (CIEL.ml && EMB){ CIEL.ml = false; lite(); }
+  const dn = cielDentro(), ko = dn + ""; if (CIEL.ko !== ko){ CIEL.ko = ko;
+    if (dn){ hemi.color.set(0xfff4e6); hemi.groundColor.set(0x5a4a40); hemi.intensity = 1.6; sun.color.set(0xffffff); sun.intensity = 2.2; sun.position.set(-3, 6, 4); }
+    else { hemi.color.copy(CIEL.am); hemi.groundColor.copy(CIEL.am).multiply(CIEL.gr || (CIEL.gr = new THREE.Color(.62, .55, .48))); hemi.intensity = CIEL.ia * 1.12; sun.color.copy(CIEL.so); sun.intensity = CIEL.is; sun.position.copy(CIEL.dir).multiplyScalar(8); }
+    VM.L.forEach(l => { l.intensity = l.i0 * (dn ? 1 : .35 + .65 * CIEL.ia / 1.55); });
+    if (typeof SAL !== "undefined" && SAL.hemi){ SAL.hemi.color.copy(CIEL.am); SAL.hemi.intensity = 1.8 * CIEL.ia; SAL.sun.color.copy(CIEL.so); SAL.sun.intensity = CIEL.is * .95; SAL.sun.position.copy(CIEL.dir).multiplyScalar(100); SAL.s2.intensity = .6 * CIEL.ia; SAL.espo = .95 - .5 * CIEL.nt; } else CIEL.ko = ""; }
+  if (CIEL.nt > 0 && CASE.lum && CIEL.lk !== CASE.bldT && performance.now() - CIEL.lt > 500){ CIEL.lk = CASE.bldT; CIEL.lt = performance.now(); lumDisegna(); }
+  if (CASE.O){ const k = gmM(S.lat); CIEL.L.uLq.value.set((CASE.O.lng - S.lng) * k.x, -(CASE.O.lat - S.lat) * k.y, 120); } }
+// luce delle lanterne vista dall'alto: macchie morbide attorno a ogni lanterna, spente dentro le case (niente luce che attraversa i muri)
+function lumDisegna(){ const N = 256, H = 120, s = N / 2 / H, c = CIEL.cv || (CIEL.cv = (() => { const q = document.createElement("canvas"); q.width = q.height = N; return q.getContext("2d"); })()); c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; c.fillRect(0, 0, N, N); c.globalCompositeOperation = "lighter";
+  for (const [x, y] of CASE.lum){ if (Math.abs(x) > H || Math.abs(y) > H) continue; const X = (x + H) * s, Y = (H - y) * s, r = 8.5 * s, g = c.createRadialGradient(X, Y, 0, X, Y, r); g.addColorStop(0, "rgb(235,235,235)"); g.addColorStop(.25, "rgb(130,130,130)"); g.addColorStop(.6, "rgb(34,34,34)"); g.addColorStop(1, "#000"); c.fillStyle = g; c.fillRect(X - r, Y - r, 2 * r, 2 * r); }
+  c.globalCompositeOperation = "source-over"; c.fillStyle = "#000"; for (const b of BLD.list){ const g = b.bb; if (g[2] < -H || g[0] > H || g[3] < -H || g[1] > H) continue; c.beginPath(); for (const R of b.R) R.forEach((p, i) => { const X = (p[0] + H) * s, Y = (H - p[1]) * s; i ? c.lineTo(X, Y) : c.moveTo(X, Y); }); c.fill("evenodd"); }
+  let T = CIEL.L.uLm.value; if (!T){ T = CIEL.L.uLm.value = new THREE.CanvasTexture(c.canvas); T.flipY = false; T.generateMipmaps = false; T.minFilter = THREE.LinearFilter; } T.needsUpdate = true; }
+const LUM_GLSL = `uniform sampler2D uLm; uniform vec3 uLq; uniform float uNo;
+  float lume(vec2 p){ vec2 q = (p - uLq.xy) / (2. * uLq.z) + .5; vec2 e = step(vec2(0.), q) * step(q, vec2(1.)); return texture2D(uLm, q).r * e.x * e.y * uNo; }\n`;
+const LUM_C = "vec3(1., .62, .27)";
 const scS = (a, b, x) => { x = Math.max(0, Math.min(1, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // R = trina di schiuma (filamenti e buchi), G = bollicine, B = chiazze larghe; valori distribuiti in modo uniforme: soglia = quanta acqua è coperta
 function scTex(){
@@ -8750,10 +8825,12 @@ function scBlob(){
 function luceTick(){
   const now = performance.now(); if (now - LUCE.t < 5000) return; LUCE.t = now;
   let alt = 30, az = 180; try{ const d = new Date(); alt = sunAlt(d); const h = d.getTime() / 36e5 % 24 + 12.335 / 15; az = 180 + (h - 12) * 15; }catch(e){}   // rotta del sole: 180 a mezzogiorno vero, 15° l'ora (basta per il controluce)
-  if (/[?&]notte=1/.test(location.search) || BRI.night || (typeof NIGHT !== "undefined" && NIGHT)) alt = Math.min(alt, -14); else if (alt < -6) alt = 25;   // notte spenta nelle impostazioni = luce di giorno
+  { const nt = /[?&]notte=1/.test(location.search) || BRI.night || (typeof NIGHT !== "undefined" && NIGHT), fx = /[?&]alt=(-?[\d.]+)/.exec(location.search);   // il tramonto passa da solo da giorno a notte; notte o giorno scelti a mano = luce piena di quell'ora
+    if (fx) alt = +fx[1]; else if (nt && alt > -5.5) alt = -14; else if (!nt && (alt < -6.5 || window.GTV_ORA === "giorno" && alt < 12)){ alt = 24; az = 200; } } LUCE.az = az;
   LUCE.alt = alt; const nt = 1 - scS(-8, -1, alt), tr = Math.exp(-Math.pow((alt - 1.5) / 5, 2)) * (1 - nt), g = 1 - nt, C = SC.U.uCol.value;
   C.set(.965 * (1 - tr) + tr, .985 * (1 - tr) + .89 * tr, 1 - .23 * tr);   // di notte la schiuma resta bianca come di giorno (richiesta di Pietro)
   LUC.col.value.set(C.x * g + .16 * nt, C.y * g + .2 * nt, C.z * g + .27 * nt);   // la vernice lucida invece di notte riflette un cielo scuro
+  if (CIEL.on) CIEL.alt = 1e9;
   const a = az * Math.PI / 180, e = Math.max(0, alt) * Math.PI / 180; SC.U.uSole.value.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e), scS(-4, 2, alt) * .55);
 }
 const scLoc = p => { const O = SC.O || (SC.O = { lat: S.lat, lng: S.lng, k: Object.assign({}, gmM(S.lat)) }); return [(p.lng - O.lng) * O.k.x, -(p.lat - O.lat) * O.k.y]; };

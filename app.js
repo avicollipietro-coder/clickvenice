@@ -14353,7 +14353,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=238").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=239").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18199,12 +18199,12 @@ function salLayer(){
     onAdd(m, gl){ SAL.cam = new T.Camera(); SAL.scene = new T.Scene(); SAL.site = {}; SAL.any = false; SAL.built = false; SAL.f0 = null; SAL.cor = false;
       SAL.hemi = new T.HemisphereLight(0xffffff, 0x8a8070, 2.0); SAL.scene.add(SAL.hemi);
       SAL.sun = new T.DirectionalLight(0xfff4e0, 2.4); SAL.sun.position.set(-40, 80, 60); SAL.scene.add(SAL.sun);
-      const s2 = new T.DirectionalLight(0xdfe8ff, 0.8); s2.position.set(50, 50, -40); SAL.scene.add(s2);
+      const s2 = SAL.s2 = new T.DirectionalLight(0xdfe8ff, 0.8); s2.position.set(50, 50, -40); SAL.scene.add(s2);
       SAL.r = new T.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); SAL.r.autoClear = false; SAL.r.outputColorSpace = T.SRGBColorSpace;
       if (CV_GTV) SAL.r.debug.checkShaderErrors = false; SAL.r.toneMapping = T.ACESFilmicToneMapping; setTimeout(salTryBuild, 300); },
     render(gl, matrix){
       if (!SAL.any || map.getZoom() < 14.3 || !salVisible()) return;
-      SAL.r.toneMappingExposure = NIGHT ? 0.5 : 0.95;
+      SAL.r.toneMappingExposure = CV_GTV && SAL.espo ? SAL.espo : NIGHT ? 0.5 : 0.95;   // nel gioco luci ed esposizione le dà gtvenice.js (`cielTick`)
       // un metro di salEN (111320 m per grado) in unità Mercatore: meterInMercatorCoordinateUnits di MapLibre usa 111195 m per grado e spostava tutti i 3D
       // dell'1,1 per mille della distanza da SAL_O (1-2 m all'Arsenale, 4-5 m al Lido) rispetto alla mappa, alle lastre e al personaggio
       const mc = maplibregl.MercatorCoordinate.fromLngLat([SAL.O.lng, SAL.O.lat], 0), k = 1 / (360 * 111320 * Math.cos(SAL.O.lat * Math.PI / 180));
