@@ -958,3 +958,8 @@
 - Sotto lo zoom 13 tutta la terra (sfondo e zone senza un colore loro) ha il colore delle case (`far`), tra 13 e 14 sfuma ai campi chiari mentre compaiono le case. Prima si coloravano solo le zone `residential` di OpenStreetMap, che a Venezia quasi non ci sono. Barene, parchi e verde restano coi loro colori. Nella mappa grande del gioco sfuma tra 12,5 e 13,5.
 - `rii-far`: canali e rii come linee color acqua fino a zoom 14 (dopo ci sono nelle tessere), dai dati dei canali già scaricati; larghi un po' più del vero perché si vedano. Spenti col satellitare.
 - Prove con zoom bassi: `lavoro/lt.py` (tessere finte da `dati/acqua.json`).
+
+## Mira all'indietro: l'avatar si gira di 180° (10.3; `GMEZ`, `giraMe`, `giraMira`, `guarda` in gtvenice.js; richiesta di Pietro del 28/12/2026)
+- Girando la visuale oltre 95° da dove guarda, il personaggio fa mezzo giro (0,3 s), a piedi da fermo e in skate; oltre 95° dall'altra parte torna. A piedi camminando non serve: si va già dove si guarda.
+- In skate la corsa non cambia: si scambiano `S.hdg` (dove guarda) e `SK.rev`. `SK.mir` = retro nato dalla mira: tirando la levetta verso di sé si tiene la velocità piena (il retro normale resta a 5,5 m/s). Levetta in avanti = si frena e si parte verso la mira.
+- Chi gira il personaggio sparando deve usare `guarda(rotta)`, mai `S.hdg = …`: in skate cambiava strada la tavola. Con un'arma il busto segue il mirino (`mr` in `skTick`).
