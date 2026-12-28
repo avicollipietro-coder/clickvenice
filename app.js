@@ -680,7 +680,7 @@ function mcHero(){
 }
 const sv5 = (id, st) => `<svg class="ic"${st ? ` style="${st}"` : ""}><use href="#sv5-${id}"/></svg>`;
 let SV5_F = "all";
-/* ---------- ClickApps (8.89, richiesta di Pietro): otto tasti quadrati, solo logo e nome sotto ----------
+/* ---------- ClickApps (8.89, richiesta di Pietro): nove tasti quadrati, solo logo e nome sotto ----------
    Nuova app = voce in APPS (logo SVG 64×64 o immagine) + azione in GO. ClickMove e ClickBusiness aprono un foglio con le loro voci (`apHub`). */
 const APPS = [
   ["maps", "VeniceMaps", "#fff,#fff", `<img src="app-maps.webp" alt="">`],
@@ -690,6 +690,7 @@ const APPS = [
   ["business", "ClickBusiness", "#fff,#fff", `<img src="app-business.webp" alt="">`],
   ["fish", "ClickFish", "#fff,#fff", `<img src="app-fish.webp" alt="">`],
   ["move", "ClickMove", "#fff,#fff", `<img src="app-move.webp" alt="">`],
+  ["news", "ClickNews", "#fff,#fff", `<svg viewBox="0 0 64 64" style="width:84%;height:84%"><g stroke="#102a43" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M50 22h7v27a5 5 0 0 1-10 0" fill="#ffc42e"/><path d="M8 11h42v38a5 5 0 0 0 5 5H14a6 6 0 0 1-6-6z" fill="#fff"/><path d="M14 17h30v8H14z" fill="#ff5a5f"/><path d="M14 31h13v13H14z" fill="#22959c"/><path d="M33 32h11M33 38h11M33 44h11M14 49h30" fill="none"/></g></svg>`],   // logo provvisorio: arriva quello di Pietro
   ["party", "ClickParty", "#fff,#fff", `<svg viewBox="0 0 1024 1024" style="width:92%;height:92%"><g stroke="#102a43" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"><path d="M430 60v110" fill="none"/><clipPath id="apPb"><circle cx="430" cy="500" r="330"/></clipPath><g clip-path="url(#apPb)" stroke="none"><path d="M100 170h660v660H100z" fill="#ff5a5f"/><path d="M100 170h330v220H100zM430 610h330v220H430z" fill="#ffc42e"/><path d="M430 170h330v220H430zM100 610h330v220H100zM290 390h140v220H290z" fill="#22959c"/></g><g fill="none"><path d="M118 390h624M118 610h624"/><ellipse cx="430" cy="500" rx="140" ry="330"/><circle cx="430" cy="500" r="330"/><path d="M850 130v110M795 185h110M900 350v70M865 385h70"/></g><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="#ff5a5f"/><path d="M480 470l410 160-138 48 138 128-44 42z" fill="#ffc42e" stroke="none"/><path d="M480 470l410 160-138 48 138 128-88 84-124-130-58 118z" fill="none"/></g></svg>`]];
 function apHub(titolo, L){
   openSheet(`<h3>${titolo}</h3>${L.map(([k, ic, n, d]) => `<button class="sxRow" data-ah="${k}" style="border-radius:0"><i class="ic ${ic.startsWith("mz:") ? "mzI" : "apIc"}">${ic.startsWith("mz:") ? mzImg(ic.slice(3)) : sv5(ic)}</i><span><b>${n}</b><small>${d}</small></span></button>`).join("")}
@@ -701,7 +702,7 @@ function apBusiness(){ const NO = ["barca", "facchino", "fattorino"]; apHub("Cli
   ["pro", "tools", "Professionisti di Venezia", "Chiedi un preventivo", () => sxScegli("Professionisti di Venezia", Object.keys(SRV).filter(k => !NO.includes(k)))]]); }
 function paintSrv(){
   const GO = { maps: () => setMode("nautica"), game: () => { location.href = "./?modo=gtv"; }, market: () => setMode("shop"), meteo: () => setMode("meteo"),
-    business: apBusiness, fish: () => fsOpen(), move: () => setMode("move"), party: () => openDiscos() };
+    business: apBusiness, fish: () => fsOpen(), move: () => setMode("move"), party: () => openDiscos(), news: () => newsOpen() };
   const box = $("#shipTypes"); if (box.dataset.t === SV5T && box.firstElementChild) return apRich(); box.dataset.t = SV5T;
   box.innerHTML = `
     <header class="top rise"><h1 class="cvLogo"><img src="logo-mark.webp" alt=""><img class="nm" src="clickvenice-nome.webp" alt="clickVenice"></h1>
@@ -9522,6 +9523,24 @@ async function openDiscos(focus){
     closeSheet(); setMode("nautica"); openPlan({ name: d.n, lat: g.lat, lng: g.lng }); });
 }
 $("#discoBanner").onclick = () => openDiscos();
+
+/* ---------- ClickNews (10.4, richiesta di Pietro): le notizie di Venezia in due righe ----------
+   Le prepara la funzione Supabase `notizie` (supabase/notizie/index.ts); qui si mostrano e si tiene l'ultima copia (`ln_news`) per quando manca la rete. */
+let NEWS_AT = 0;
+async function newsOpen(){
+  const X = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>`;
+  openSheet(`<header class="mnH"><i>${APPS.find(x => x[0] === "news")[3]}</i><h2>ClickNews</h2><button onclick="closeSheet()" aria-label="Chiudi">${X}</button></header><div id="nwB"></div>`, "light mnS news");
+  const giorno = t => { const k = d => d.toLocaleDateString("it-IT", { timeZone: "Europe/Rome" }), d = new Date(t); return k(d) === k(new Date()) ? "Oggi" : k(d) === k(new Date(Date.now() - 864e5)) ? "Ieri" : d.toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", timeZone: "Europe/Rome" }); };
+  const paint = (J, nota) => { const b = $("#nwB"); if (!b) return; let g = "";
+    b.innerHTML = (nota ? `<p class="mnM">${nota}</p>` : "") + J.n.map(n => { const d = giorno(n.at), h = d !== g ? `<h4>${d}</h4>` : ""; g = d;
+      return `${h}<article><b>${esc(n.t)}</b>${n.x ? `<p>${esc(n.x)}</p>` : ""}<a href="${esc(/^https:\/\//.test(n.l) ? n.l : "#")}" target="_blank" rel="noopener"><span>${[n.c, new Date(n.at).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" })].filter(Boolean).map(esc).join(" · ")}</span><span>${esc(n.f)} ↗</span></a></article>`; }).join(""); };
+  const C = store.get("ln_news", null), buona = C && C.n && C.n.length;
+  if (buona) paint(C); else $("#nwB").innerHTML = `<p class="mnM">Cerco le notizie…</p>`;
+  if (buona && Date.now() - NEWS_AT < 10 * 60e3) return;
+  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/notizie", {}, 60000), J = r.ok ? await r.json() : null; if (!J || !J.n) throw 0;
+    NEWS_AT = Date.now(); if (J.n.length){ store.set("ln_news", J); paint(J); } else if (!buona) $("#nwB").innerHTML = `<p class="mnM">Nessuna notizia nuova in questi giorni.</p>`;
+  }catch(e){ if (buona) paint(C, "Notizie salvate: ora non riesco ad aggiornarle."); else if ($("#nwB")){ $("#nwB").innerHTML = `<p class="mnM">Non riesco a leggere le notizie: controlla la connessione.</p><button class="btn" id="nwR">Riprova</button>`; $("#nwR").onclick = newsOpen; } }
+}
 
 /* =========================================================
    INCONTRA: stati sulla mappa (solo la zona), match reciproco, chat

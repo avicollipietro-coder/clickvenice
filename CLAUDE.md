@@ -963,3 +963,10 @@
 - Girando la visuale oltre 95° da dove guarda, il personaggio fa mezzo giro (0,3 s), a piedi da fermo e in skate; oltre 95° dall'altra parte torna. A piedi camminando non serve: si va già dove si guarda.
 - In skate la corsa non cambia: si scambiano `S.hdg` (dove guarda) e `SK.rev`. `SK.mir` = retro nato dalla mira: tirando la levetta verso di sé si tiene la velocità piena (il retro normale resta a 5,5 m/s). Levetta in avanti = si frena e si parte verso la mira.
 - Chi gira il personaggio sparando deve usare `guarda(rotta)`, mai `S.hdg = …`: in skate cambiava strada la tavola. Con un'arma il busto segue il mirino (`mr` in `skTick`).
+
+## ClickNews: le notizie di Venezia (10.4; `newsOpen` in app.js; `supabase/notizie/index.ts`, `sql/notizie.sql`; richiesta di Pietro del 28/12/2026)
+- Voce `news` di `APPS`. La funzione `notizie` legge al massimo ogni 30 minuti (solo se qualcuno apre) i feed di Comune di Venezia, VeneziaToday, Gente Veneta, Venezia Radio TV. ANSA e Il Gazzettino no: i feed dicono «for personal use only».
+- Riscritte in due righe (`t`, `x`, `cat`, `ok`) da Claude Haiku 5.5 se nel progetto Supabase c'è il segreto `ANTHROPIC_API_KEY` (mai provato con una chiave vera); senza, si vede il titolo del giornale. Regole di scrittura in `REGOLE`: parole proprie, solo fatti del testo, niente nomi di persone private nella cronaca. Errori dell'ultimo giro in `notizie_stato.err`.
+- La prima edizione (28/12/2026) l'ha scritta Claude a mano. Fonte e link sempre in piccolo sotto ogni notizia.
+- `ok`: true = si vede, false = scartata, null = ancora da riscrivere (si vede solo se il titolo parla di Venezia).
+- Funzione e tabelle stanno solo sul server della beta: crearle anche su LAGUNA NAV prima di portarle su clickvenice.com. Il logo è provvisorio, in attesa di quello di Pietro.
