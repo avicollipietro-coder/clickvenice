@@ -1013,3 +1013,7 @@
 - `gunTrace`: entro 120 m i muri sono le piante vere (`bldFind`, `bldTop`), non la griglia delle tessere: nelle calli 326 colpi su 720 si fermavano più di 1 m prima del muro che si vede. Oltre resta la griglia.
 - Dispersione a piedi ridotta (0,25° da fermo, fino a 0,75° muovendosi, 0,15° con «Mira»; prima 0,7-1,9°). Numeri scelti da Claude.
 - Online gli altri vedono la rotta del corpo ma non le gambe girate. Prove: `lavoro/mi1.py`, `mi2.py`, `mi3.py`.
+
+## Arrampicata di fronte al muro e mai incastrati (11.1; `muroDavanti`, `fuoriMuro`, `siEsce`, `INC` in gtvenice.js; segnalazioni di Pietro del 28/12/2026)
+- Con `S.cl` la levetta non gira più il personaggio: `S.hdg` è sempre il contrario della normale del muro (`S.cl.o.nb`). Il muro è quello che si ha davanti (`muroDavanti`: raggi nella direzione di marcia), non il più vicino; le coste corte di traverso non contano nemmeno spostandosi di lato.
+- `fuoriMuro` a ogni fotogramma a piedi: dentro un muro si va subito nel posto libero più vicino da cui si può uscire (`siEsce`, almeno 1 m di strada); fermi 0,7 s spingendo la levetta in una fessura senza uscita, uguale. Su un tetto rifatto più alto dalla mappa si torna sulle tegole. `INC.n` conta le volte. Non al chiuso, in Online vale. Prove: `lavoro/mu1.py`, `mu3.py`.

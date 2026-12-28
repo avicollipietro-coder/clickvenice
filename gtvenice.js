@@ -5126,10 +5126,11 @@ function pip(R, x, y){ let c = false; for (const r of R) for (let i = 0, j = r.l
 function bldFind(p){ if (!bldReady(p) || cavBits(p)) return null; const [x, y] = bldLoc(p), a = BLD.grid.get(Math.floor(x / BG) + "," + Math.floor(y / BG)); if (!a) return null;
   let best = null; for (const i of a){ const b = BLD.list[i]; if (x < b.bb[0] || x > b.bb[2] || y < b.bb[1] || y > b.bb[3]) continue; if ((!best || b.h > best.h) && pip(b.R, x, y)) best = b; } return best; }
 // lato di edificio più vicino a un punto (entro rmax m): punto sul muro, normale verso fuori, edificio
-function bldEdge(p, rmax, only){ if (!bldReady(p)) return null; const [x, y] = bldLoc(p); let best = null;
+function bldEdge(p, rmax, only, dir){ if (!bldReady(p)) return null; const [x, y] = bldLoc(p); let best = null;
   const cells = new Set(); for (let gx = Math.floor((x - rmax) / BG); gx <= Math.floor((x + rmax) / BG); gx++) for (let gy = Math.floor((y - rmax) / BG); gy <= Math.floor((y + rmax) / BG); gy++) (BLD.grid.get(gx + "," + gy) || []).forEach(i => cells.add(i));
   for (const i of cells){ const b = BLD.list[i]; if (only && b !== only) continue; if (x < b.bb[0] - rmax || x > b.bb[2] + rmax || y < b.bb[1] - rmax || y > b.bb[3] + rmax) continue;
     for (const r of b.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-4) continue;
+      if (dir !== undefined && L2 < .8 && Math.abs(ex * Math.sin(dir * Math.PI / 180) + ey * Math.cos(dir * Math.PI / 180)) > .64 * Math.sqrt(L2)) continue;   // `dir` = normale del muro a cui si è appesi: le coste corte di traverso non contano
       const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)), cx = ax + ex * t, cy = ay + ey * t, d = Math.hypot(x - cx, y - cy);
       if (d <= rmax && (!best || d < best.d)) best = { d, cx, cy, ex, ey, b }; } }
   if (!best) return null; const L = Math.hypot(best.ex, best.ey); let nx = -best.ey / L, ny = best.ex / L;   // normale del lato
@@ -6109,12 +6110,34 @@ function bldBlock(p, Z, b){
         return true; } }
   return false;
 }
+// il muro che si ha davanti andando in direzione `h`: tre raggi (centro e spalle) contro le piante vere. Non il muro più vicino: in una calle o in un angolo
+// era spesso quello di fianco. A pari distanza vince il lato più lungo e più di fronte, così non ci si attacca alla costa di uno spigolo
+function muroDavanti(h, dist, Z){ if (!bldReady(S)) return null; const [x, y] = bldLoc(S), a = h * Math.PI / 180, ux = Math.sin(a), uy = Math.cos(a), L = [], seen = new Set(), R = dist + .5;
+  for (let gx = Math.floor((x - R) / BG); gx <= Math.floor((x + R) / BG); gx++) for (let gy = Math.floor((y - R) / BG); gy <= Math.floor((y + R) / BG); gy++) for (const i of BLD.grid.get(gx + "," + gy) || []) seen.add(i);
+  for (const i of seen){ const b = BLD.list[i]; if (b.h <= Z + STEP) continue;
+    for (const r of b.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, l = Math.hypot(ex, ey), D = ux * ey - uy * ex; if (l < .05 || Math.abs(D) < .3 * l) continue;   // muri quasi di taglio: no
+      for (const o of [0, .22, -.22]){ const px = ax - x - uy * o, py = ay - y + ux * o, t = (px * ey - py * ex) / D, q = (px * uy - py * ux) / D; if (t < -.05 || t > dist || q < 0 || q > 1) continue;
+        L.push({ t: t + (o ? .04 : 0), l, q, ax, ay, ex, ey, b, f: Math.abs(D) / l }); } } }
+  if (!L.length) return null; const m = Math.min(...L.map(w => w.t)), w = L.filter(w => w.t < m + .35).sort((p, q) => Math.min(q.l, 1.2) * q.f - Math.min(p.l, 1.2) * p.f || p.t - q.t)[0];
+  const k = w.l > .7 ? Math.max(.3 / w.l, Math.min(1 - .3 / w.l, w.q)) : .5; let nx = -w.ey / w.l, ny = w.ex / w.l; if (nx * ux + ny * uy > 0){ nx = -nx; ny = -ny; }   // verso chi guarda; mani sul muro, non oltre lo spigolo
+  return { C: { lat: BLD.O.lat + (w.ay + w.ey * k) / BLD.k.y, lng: BLD.O.lng + (w.ax + w.ex * k) / BLD.k.x }, nb: (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, b: w.b, d: w.t }; }
+/* mai incastrati (segnalazione di Pietro): dentro un muro, o in una fessura da cui non si esce in nessuna direzione. `fuoriMuro` a ogni fotogramma a piedi:
+   su un tetto che la mappa ha rifatto più alto si torna sulle tegole; altrimenti, nel posto libero più vicino da cui si possa davvero andare via */
+const INC = { t: 0, lat: 0, lng: 0, n: 0 };
+function siEsce(p, Z){ const k = gmM(p.lat); for (let a = 0; a < 360; a += 22.5){ let q = p; for (let i = 0; i < 12; i++){ const v = vecMove(gmOff(q, a, .14), Z); if (!v) break; q = v; } if (Math.hypot((q.lat - p.lat) * k.y, (q.lng - p.lng) * k.x) > 1) return true; } return false; }
+function fuoriMuro(now, mag){
+  if (S.cl || S.boat || S.car || S.pass || S.swim || SK.gr || POS || NOST && !DU || !playing || VITA.ko || SKY.on || ELI.on || CRO.on || wlIn() || LOC.sit || garIn(S, 1.5) || !bldReady(S) || bits(S) === null){ INC.t = 0; return; }
+  const Z = feetZ(); let chiuso = false; const b = bldFind(S);
+  if (b && b.h > Z + STEP && blockedAt(S, Z)){ const h = bldTop(b, S); if (S.fl > 2 && h - Z < 5){ S.fl = h; S.y = Math.max(0, S.y); return; } chiuso = true; }
+  if (!chiuso){ if (mag < .3 || S.y > .02 || distOf(S, INC) > .12 || !INC.t){ INC.t = now; INC.lat = S.lat; INC.lng = S.lng; return; } if (now - INC.t < 700) return; INC.t = 0; if (siEsce(S, Z)) return; }
+  for (let r = .3; r < 30; r += r < 4 ? .2 : .6) for (let a = 0; a < 360; a += Math.max(8, 26 / r)){ const q = gmOff(S, S.hdg + 180 + a, r); if (bits(q) === null || blockedAt(q, Z) || (Z < 2 && inWater(q)) || !siEsce(q, Z)) continue;
+    S.lat = q.lat; S.lng = q.lng; S.v = 0; INC.t = 0; INC.n++; return; } }
 // cosa c'è davanti: cima, tipo di arrampicata, muro (punto, direzione verso fuori), dove si arriva in cima
 function obstacle(Z){
   for (const d of [.55 * CK + .15, .85 * CK + .2]){ const p = gmOff(S, skDir(), d);
     for (const s of SLABS){ if (!(s.bot < Z + BODY && s.top > Z + STEP && inRect(s, p))) continue;
       const k = gmM(s.lat), e = (S.lng - s.lng) * k.x, n = (S.lat - s.lat) * k.y, r = s.out * Math.PI / 180, u = e * Math.sin(r) + n * Math.cos(r), w = e * Math.cos(r) - n * Math.sin(r);
-      let nb, off; if (Math.abs(u) / s.hl > Math.abs(w) / s.hw){ nb = u > 0 ? s.out : (s.out + 180) % 360; off = { u: Math.sign(u) * s.hl, w: Math.max(-s.hw, Math.min(s.hw, w)) }; }
+      let nb, off; if (s.climb ? Math.abs(u) / s.hl > Math.abs(w) / s.hw : Math.abs(u) - s.hl > Math.abs(w) - s.hw){ nb = u > 0 ? s.out : (s.out + 180) % 360; off = { u: Math.sign(u) * s.hl, w: Math.max(-s.hw, Math.min(s.hw, w)) }; }
       else { nb = (s.out + (w > 0 ? 90 : 270)) % 360; off = { u: Math.max(-s.hl, Math.min(s.hl, u)), w: Math.sign(w) * s.hw }; }
       if (s.climb) off = Math.abs(off.u) === s.hl ? { u: off.u, w: 0 } : { u: 0, w: off.w };   // scala e pali: ci si attacca al centro della faccia
       const C = gmOff(gmOff(s, s.out, off.u), (s.out + 90) % 360, off.w);
@@ -6122,7 +6145,7 @@ function obstacle(Z){
       return { top: s.top, climb: s.climb || "wall", C, nb, land, slab: s }; }
     const b = bits(p); if (b === null || !(b & 2) || (b & 4)) continue;
     const h = bldH(p); if (h === undefined || h <= Z + STEP) continue;
-    const e = bldEdge(S, 2.5) || bldEdge(p, 2.5);
+    const e = muroDavanti(skDir(), d + 1, Z) || bldEdge(S, 2.5) || bldEdge(p, 2.5);
     let C, nb; if (e){ C = e.C; nb = e.nb; } else { nb = (S.hdg + 180) % 360; C = p; for (let t = 0; t < d; t += .1){ const q = gmOff(S, S.hdg, t), bq = bits(q); if (bq !== null && (bq & 2) && !(bq & 4)){ C = q; break; } } }
     return { top: h, climb: "wall", C, nb, land: gmOff(C, (nb + 180) % 360, .9), b: e && e.b }; }
   return null;
@@ -6176,7 +6199,7 @@ function climbTick(dt, ix, iy){
     if (iy < -.55){ if (c.c - FLOOR >= FLOOR - .01) clStart("climb", o, { Zb: c.Zb, Zt: c.c - FLOOR - HANG, c: c.c - FLOOR, dir: -1 }); else clDrop(); return; }
     if (Math.abs(ix) > .45 && o.climb === "wall"){   // di lato lungo il muro, sotto il cornicione
       const side = (S.hdg + (ix > 0 ? 90 : 270)) % 360, C2 = gmOff(o.C, side, 1.1 * dt * Math.min(1, Math.abs(ix) * 1.4)), inner = gmOff(C2, S.hdg, .3), b = bits(inner);
-      const h = bldH(inner), e = bldEdge(gmOff(C2, o.nb, DW), 1.5);
+      const h = bldH(inner), e = bldEdge(gmOff(C2, o.nb, DW), 1.5, null, o.nb);
       if (b !== null && (b & 2) && h !== undefined && h >= c.c + .5 && e){ o.C = e.C; o.nb = e.nb; o.land = gmOff(e.C, (e.nb + 180) % 360, .9); o.top = h; clAttach(o); c.side = ix; }
       else c.side = 0;
     } else c.side = 0;
@@ -7545,7 +7568,8 @@ function step(now){
   const keyb = S.keys.f || S.keys.b || S.keys.l || S.keys.r;
   giraMira(dt, now, ix, iy, mag);
   const h0 = S.hdg;
-  if (POS && POSG.lib){ if (!S.boat) posMuovi(dt, now); } else if (SK.on && (SK.gr || rgSale(dt))) rgVa(dt, ix, iy, mag); else if (SK.on) skMove(dt, ix, iy, mag, running); else {
+  if (S.cl){ S.v = 0; STR.on = STR.m = false; }   // arrampicandosi la levetta non gira il personaggio (dava il profilo al muro): la direzione la dà il muro, in climbTick
+  else if (POS && POSG.lib){ if (!S.boat) posMuovi(dt, now); } else if (SK.on && (SK.gr || rgSale(dt))) rgVa(dt, ix, iy, mag); else if (SK.on) skMove(dt, ix, iy, mag, running); else {
   let want = mag < .12 ? 0 : running ? rig.VS * 1.2 : keyb ? rig.VJ : mag < .6 ? rig.VW * Math.max(.5, mag / .6) : rig.VW + (rig.VJ - rig.VW) * Math.min(1, (mag - .6) / .3);
   if (want > rig.VW) want *= ciboV("corsa");
   want *= SPD * (1 - .4 * Math.min(1, (S.folla || 0) * 1.4));   // tra la gente si va più piano, mai fermi
@@ -7562,7 +7586,7 @@ function step(now){
     S.hdg = (S.hdg + Math.max(-maxT, Math.min(maxT, d * Math.min(1, dt * 12))) + 360) % 360; } }
   S.turn = (S.turn || 0) + ((STR.on ? 0 : angDiff(h0, S.hdg) / Math.max(dt, 1e-3)) - (S.turn || 0)) * Math.min(1, dt * 8);
   const Zf = feetZ(), air = S.y > .02 || S.vy > 0, go = q => !blockedAt(q, Zf);
-  if (S.cl){ S.v = 0; climbTick(dt, ix, iy); }
+  if (S.cl){ S.v = 0; climbTick(dt, ix, iy); if (S.cl && S.cl.o.nb !== undefined) S.hdg = (S.cl.o.nb + 180) % 360; }
   else if (S.v > .05 && !SK.gr && !(POS && POSG.lib)){
     const step = S.v * dt, mh = skDir(), nx = gmOff(S, mh, step), look = gmOff(S, mh, step + .5);
     // con le piante vere degli edifici: passo e poi il cerchio del corpo spinto fuori dai muri (scivola lungo i muri, entra nelle calli strette)
@@ -7576,6 +7600,7 @@ function step(now){
       if (!ok){ if (S.v > 6.5 && !S.swim) hurt((S.v / ciboV(SK.on ? "skate" : "corsa") * 3.6 - 22) / (SK.on ? 60 : 30), "muro"); S.v *= .3; if (now - bumpT > 2500 && !air && !CRO.on && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in){ bumpT = now; hint(S.fl > .5 ? "Salta per arrampicarti" : "Di qua non si passa · salta per arrampicarti"); } }
     }
   }
+  try{ fuoriMuro(now, mag); }catch(e){ console.warn("incastro", e); }
   if (!S.cl && air && S.grabT > now) tryGrab(false);   // salto da fermo davanti al muro
   if (!NOST && !S.cl && !SK.gr) rmpVola();   // bordo di una rampa da skate: si vola
   // il piano sotto i piedi (tetti, gru, bricole): se manca si cade, se è più su si sale
@@ -9953,6 +9978,6 @@ function onlMappa(){ if (!radar) return; ptMappa(); ptDotMappa(); const viv = ne
 if (window.GTV_DBG) Object.assign(GTV_DBG, { perD, ptMacchia, ptStrade, ptFilo, ptFuga, landOk, botOk, ptPunti, ptGente, ptCompare, ptLascia, saltoTick, jump, MIR, MIRINI, mirPrendi, mirGira, mirUpd, aimToggle, fpEsci, tpAimDir, mirPunto, gunTrace, gunScreenRay, TP, curW, wpnSet, wlCell, SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { MON, monTick, monCell });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { SHK, trema, affondaUrto, schianto, boatCrash, scafoKg, PER, perMax, NPC, monMare });
-if (window.GTV_DBG) Object.assign(GTV_DBG, { RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { INC, siEsce, bldTop, bldEdge, blockedAt, vecMove, salta(){ S.vy = JUMP; S.grabT = performance.now() + 1100; }, RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { ESP, espEntra, espEsci, bits, SOL, LOC });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { RIP, CRO });
