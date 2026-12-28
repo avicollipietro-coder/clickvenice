@@ -1397,7 +1397,7 @@ function shopTick(dt, now){
   const ci = chiTick(now); if (CHI.in) near = ci; else if (!near && ci) near = ci;
   const cm = cmpTick(dt, now); if (CMP.in) near = cm; else if (!near && cm) near = cm;
   const mc = micTick(dt, now); if (MIC.in) near = mc; else if (!near && mc) near = mc;
-  ciboTick(dt); const tn = negTick(dt, now) || solTick(dt, now) || locFuori(dt, now), tt = TAB.sup || TAB.neg ? null : tabTick(dt, now), ts = supTick(dt, now), tb = TAB.neg ? tn : TAB.sup ? ts : tn || tt || ts; if (TAB.in) near = tb; else if (!near && tb) near = tb;
+  ciboTick(dt); const tN = negTick(dt, now), tS = solTick(dt, now), tL = locFuori(dt, now), tn = tN || tS || tL, tt = TAB.sup || TAB.neg ? null : tabTick(dt, now), ts = supTick(dt, now), tb = TAB.neg ? tn : TAB.sup ? ts : tn || tt || ts; if (TAB.in) near = tb; else if (!near && tb) near = tb;
   const sq = squShop(dt); if (!near && sq) near = sq;
   { let ga = null; try{ ga = garTick(dt); }catch(e){ if (!GARG.err){ GARG.err = 1; console.warn("garage", e); } } if (!near && ga) near = ga; }
   const po = ponTick(now); if (PON.in) near = po; else if (!near && po) near = po;

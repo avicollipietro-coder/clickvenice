@@ -976,3 +976,6 @@
 - `caseHide` non sposta più gli indici: i vertici tolti diventano triangoli di grandezza zero.
 - Prove (`lavoro/blo2.py`): triangoli delle case 295 mila → 95-175 mila, 7-10 disegni invece di 4, nessun vertice visibile saltato; fotogrammi nel simulatore +12-22% a livello iPad, +2-5% al livello Android 2. `?blocchi=0` lo spegne.
 - Provato e scartato per gli alberi (sono 750-1000, nessun guadagno). Occlusion culling non fatto: costa processore.
+
+## Negozi «incollati» al personaggio (10.6, segnalazione di Pietro del 28/12/2026)
+- In `shopTick` i tick dei negozi erano legati con `||` (`negTick() || solTick() || locFuori()`): vicino a un negozio il primo rispondeva e gli altri non aggiornavano più la posizione delle loro facciate, che quindi seguivano il personaggio (stesso difetto della polizia, 9.72). I tick si chiamano SEMPRE tutti, poi si sceglie il risultato. Prova: `lavoro/neg.py`.
