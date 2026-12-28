@@ -7514,7 +7514,7 @@ function step(now){
     if (S.y === 0){ S.vy = 0; rig.landed(); const drop = (S.fallTop ?? S.fl) - S.fl; S.fallTop = null;
       const gr = S.rmpV ? 9 : 4; S.rmpV = 0; if (drop > gr) hurt(S.fl < .2 && inWater(S) ? (drop - 12) / 30 : (drop - gr) / 14, "caduta"); } }
   else S.fallTop = null;
-  if (S.boat && !S.boat.croL && !S.boat.bel){ if (S.boat.pos) posNaviga(S.boat, dt, now); else boatDrive(S.boat, dt, ix, iy); S.v = 0; try{ SND.tick(dt, S.boat); }catch(e){} }
+  if (S.boat && !S.boat.croL && !S.boat.bel){ if (S.boat.pos) posNaviga(S.boat, dt, now); else { const L = gasLevetta(ix, iy, keyb); boatDrive(S.boat, dt, L[0], L[1]); } S.v = 0; try{ SND.tick(dt, S.boat); }catch(e){} }
   if (S.car){ carDrive(S.car, dt, ix, iy); if (!S.car.bici) try{ SND.tick(dt, S.car); }catch(e){} }
   if (!DU) try{ roadTick(); carTick(dt); }catch(e){ console.warn("auto", e); }
   try{ wakeTick(dt); }catch(e){ console.warn("scia", e); }
@@ -8778,6 +8778,11 @@ function urtoRiva(C, u){ const A = assi(C.h), r = [A.fe * u, A.fn * u], k = gmM(
   const c = urto(C, [r[0] + A.se * lo, r[1] + A.sn * lo], T.n), forza = v0 >= BTZ_V; if (forza && c > .45){ const p = { lat: C.lat + r[1] / k.y, lng: C.lng + r[0] / k.x }; scintille(p, T.n, A, va, 6 + c * 3); scafoDanno(C, c, C.cop ? .5 : 1); } const m = Math.min(T.d, .2), q = { lat: C.lat + T.n[1] * m / k.y, lng: C.lng + T.n[0] * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } if (c > 1){ const d = distOf(C, S); if (d < 40) bottoSnd(c, 1 - d / 40, forza); } return true; }
 // scarroccio e giro rimasti dopo un urto
 function scarroccia(C, dt){ if (!C.vs && !C.wz) return; gira(C, dt); if (C.vs){ const q = gmOff(C, C.h + 90, C.vs * dt), z = gmOff(q, C.h + 90, Math.sign(C.vs) * C.Bw / 2); if (waterOk(z)){ C.lat = q.lat; C.lng = q.lng; } else C.vs *= -.4; } }
+/* levetta in barca (richiesta di Pietro): il gas è quanto la spingi, in qualunque direzione, la parte di lato gira il motore; tutta di lato = gas pieno col motore girato.
+   Retro solo tirandola indietro: oltre 118° dalla prua, e per tornare avanti sotto i 104° (così al confine non balla). La tastiera ha già gas e timone separati */
+const LEV = { r: false };
+function gasLevetta(ix, iy, tasti){ const m = Math.min(1, Math.hypot(ix, iy)); if (tasti || m < .08){ LEV.r = false; return [ix, iy]; }
+  const a = Math.abs(Math.atan2(ix, iy)) * 180 / Math.PI; LEV.r = a > (LEV.r ? 104 : 118); return [ix, LEV.r ? -m : m]; }
 function boatDrive(B, dt, ix, iy){
   if (B.sink){ ix = 0; iy = 0; }
   if (B.orm){ B.v = B.vs = B.wz = B.thr = 0; B.planed = B.rosa = false; B.ing = 0; B.steer *= .9; B.pitch *= .94; B.roll *= .94; B.lift *= .94; if (B.eng) B.eng.rotation.y = B.steer * .45; if (Math.abs(iy) > .6 && performance.now() - (ORM.hT || 0) > 4000){ ORM.hT = performance.now(); hint("Sei legato alla riva: prima slega la barca", 2200); } return; }
