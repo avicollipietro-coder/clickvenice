@@ -987,3 +987,10 @@
 - Modalità leggera: anche la tela dell'atlante delle case si butta dopo il caricamento; se la scheda grafica si perde e torna si rifà tutto (`CASE.ctx`).
 - Simulatore, `?legg=2` con gente e barche: Rialto 443 → 290 MB, Strada Nova 449 → 314, stessa immagine. Prove: `lavoro/mem1.py`, `mem3.py`, `mem5.py`. Sull'iPad vero da confermare con `mem.tot` in `gtv_log`.
 - Ancora da fare: `syncPull` può ricaricare la pagina anche a partita iniziata (rete lenta e dati più nuovi da un altro dispositivo).
+
+## Fondale visibile con la rifrazione (10.8; `FON`, `fonZ`, `fonFai`, `fonOn` in gtvenice.js; `strumenti/fondali/fondali.py`; richiesta di Pietro del 28/12/2026)
+- Tutto nello shader dell'acqua (`WATER.mat`), nessun disegno in più e nessun oggetto sott'acqua: raggio piegato (indice 1,33, con le onde) fino al fondo o al muro della riva; fango, sabbia, alghe e riflessi del sole che ballano. L'acqua torbida assorbe: oltre ~3 m si vede solo il verde, è voluto.
+- Profondità = `gtvenice/fondali.png` (griglia di 75 m dalla mappa del Comune di Venezia, posizioni con errore di 100-200 m) + marea fissa `FON.T` 0,20 m, la stessa di `secca.png`: se si cambia una si cambia l'altra. Mai dal server.
+- Rii sotto i ~14 m di larghezza: nessuna misura attendibile (i pochi punti lì sono del Canal Grande spostati): 1,8 m sotto lo zero, STIMA di Claude. Anche il fondo che risale contro la riva è a occhio.
+- È solo aspetto: le barche non si incagliano sulle secche (da fare solo se Pietro lo chiede).
+- Impostazioni gioco → «Fondale visibile» (`IMP.fondale`), `?fondale=0`; spento con «Acqua con riflessi» spenta e al livello Android 3, senza riflessi del sole ai livelli 1-2. Prove: `lavoro/fo*.py`. Peso nel simulatore: −5% di fotogrammi nei rii, −25% con lo schermo pieno d'acqua bassa; mai misurato su dispositivi veri.
