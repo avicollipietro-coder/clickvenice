@@ -928,3 +928,10 @@
 
 ## Tasto «Scendi» rimasto acceso (9.96, segnalazione di Pietro)
 - Per far rifare il tasto a `boardTick` si mette `boardShown = null`, MAI `""`: `""` vuol dire «nessuna barca vicina, già nascosto», quindi scendendo lontano da riva il tasto non spariva più.
+
+## Barche legate alla riva e salire sulla barca di un altro (9.98; `lega*`, `ORM`, `osp*`, `OSP`, `seatPosto` in gtvenice.js; richiesta di Pietro del 28/12/2026)
+- «Lega la barca» (`#bLega`, tasto L): quasi fermi entro 3 m da una riva o da un pontile (`PIERS`). La barca si accosta da sola di fianco se c'è posto, due cime con le bitte a terra. Legata non parte finché non si slega. Le barche proprie legate restano lì anche alla partita dopo (`H.orm`), le altre no.
+- Ospite: `S.pass` = barca (come nel soccorso) e `OSP.B` = questo caso; un controllo su `S.pass` che deve valere solo per il soccorso va scritto `S.pass && !OSP.B`. Posto in `ospPosto`: di fianco al volante, a sinistra alla manetta, sul divano in gondola. Si sale da 3,5 m a terra o a nuoto, da 2,6 m dalla propria barca; non sulle moto d'acqua né sulle pattuglie che inseguono. Il pilota continua il suo giro, si spara come alla guida.
+- «Ruba barca» (`#bRuba`): pilota in acqua (`ospLancia`, `ospVolo`: 11 s a galla) e si passa alla guida, anche in gondola. Rubarla a Polizia o Finanza = ricercato.
+- Battle Royale: gli altri ti vedono sulla barca; si sale anche su quella di un compagno di squadra (bit 8192, senza rubarla). Questa parte non è mai stata provata con due telefoni.
+- Dati OpenStreetMap sul Canal Grande (28/12/2026, entro 60 m): 787 edifici, 164 hanno un nome da palazzo («Palazzo…», «Ca'…», «Fondaco…»): i palazzi si riconoscono dal nome, non dal tipo (nessuno è segnato `palace`).
