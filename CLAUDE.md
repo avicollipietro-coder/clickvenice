@@ -994,3 +994,15 @@
 - Rii sotto i ~14 m di larghezza: nessuna misura attendibile (i pochi punti lì sono del Canal Grande spostati): 1,8 m sotto lo zero, STIMA di Claude. Anche il fondo che risale contro la riva è a occhio.
 - È solo aspetto: le barche non si incagliano sulle secche (da fare solo se Pietro lo chiede).
 - Impostazioni gioco → «Fondale visibile» (`IMP.fondale`), `?fondale=0`; spento con «Acqua con riflessi» spenta e al livello Android 3, senza riflessi del sole ai livelli 1-2. Prove: `lavoro/fo*.py`. Peso nel simulatore: −5% di fotogrammi nei rii, −25% con lo schermo pieno d'acqua bassa; mai misurato su dispositivi veri.
+
+## Memoria nascosta (10.9; richiesta di Pietro del 28/12/2026: con la 10.8 l'iPad si chiudeva ancora a 347-381 MB stimati)
+- Il contatore `#ram` non vede tutto: lavoratori (Worker), immagini della pagina e tele. Ripartizione vera con la traccia `memory-infra` di Chrome: `lavoro/cr5.py`; giro di 10 posti `lavoro/cr11.py`.
+- Con `CV_GTV` non si caricano più le cose di Naviga che nel gioco non si vedono: numeri dei fondali (`loadChart`), linee dei canali (`drawCanali`), orari (`loadPontiliActv`): il lavoratore della mappa passa da 73 a 15 MB. Un nuovo dato di Naviga messo in una sorgente della mappa va escluso con `CV_GTV`.
+- Le due scene del menu si tolgono quando parte il gioco. Modalità leggera (`window.GTV_LEGG`): ponti già fatti ma lontani tenuti pochi (`PONTI.C`, prima fino a 160 × 0,4 MB, cresceva girando), tessere delle collisioni solo quelle che servono + 2, tessere della mappa lasciate indietro al massimo 8, scritte e calandra Yamaha a metà misura.
+- Il contatore ora conta anche ponti conservati e tessere delle collisioni; tetto `MT.max` 400. Nel «riassunto 10 s» c'è `mem`: si vede se sale prima di una chiusura.
+- Da fermi non ci sono perdite: niente ricaricato, oggetti grafici stabili (`lavoro/cr4.py`).
+
+## Slide con lo skate sulle ringhiere dei ponti (10.9; `rgSale`, `rgVa`, `rgVia`, `SK.gr` in gtvenice.js; `window.SAL_RINGH`, `ptRing` in app.js, `PTG.ringhiera` in ponti-grandi.js; richiesta di Pietro del 28/12/2026)
+- Ci si sale SOLO atterrando sulla ringhiera (in discesa, entro 50 cm dal corrimano, più o meno nella sua direzione): altrimenti il ponte si fa normalmente. Si scivola fino in fondo, Salta = giù dalla parte della levetta. Scintille e suono di ferro solo sulle ringhiere di ferro.
+- La ringhiera è alta ~1 m: con un tocco non ci si arriva, serve il salto caricato.
+- Vale per ponticelli, ponti grandi, Accademia, Scalzi e Costituzione. Non per Rialto. Nuovo ponte = sue ringhiere in `SAL_RINGH`: { br, fe, P: [[lat, lng, quota]…] }; se cambia l'altezza di una ringhiera nel modello cambiarla anche lì. Prove: `lavoro/gr2.py`, `gr3.py`.

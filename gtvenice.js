@@ -598,6 +598,8 @@ const LEGG = (() => { const p = window.SCAT && window.SCAT.prima, u = /[?&]legg=
   if (p && p.mod !== "naviga" && p.tipo !== "in sottofondo") v = { l: Math.min(2, (v.l || 0) + 1), n: 3 }; else if (v.n > 0) v = v.n > 1 ? { l: v.l, n: v.n - 1 } : { l: 0, n: 0 };
   store.set("ln_gtv_legg", v); const D = window.SCAT && window.SCAT.D, vecchio = D && /^iP/.test(D.tel) && parseInt(D.os) > 0 && parseInt(D.os) <= 16;   // iPadOS/iOS fino al 16: poca memoria, leggera da subito
   return u ? +u[1] : ANDR ? 0 : Math.max(v.l, vecchio ? 1 : 0); })();
+window.GTV_LEGG = LEGG;   // app.js: scritte e calandre a metà misura
+if (LEGG) try{ for (const s of Object.values(map.style.sourceCaches)) s._maxTileCacheSize = 8; }catch(e){}   // tessere già lasciate indietro: poche
 if (LEGG && !ANDR && !QT){ Object.assign(QL[0], LEGG > 1 ? { cull: 420, bld: 160, alb: 1500, albR: 350, ponti: 200, ped: 6, brc: 430, lod: 5 } : { cull: 600, bld: 190, alb: 3000, albR: 500, ponti: 260, ped: 8, brc: 560, lod: 7 }); window.GTV_Q = DU ? null : QL[0]; }
 if (LEGG) setPR(Math.min(1, PR_MAX));
 if (ANDR) setPR(Math.min(1, PR_MAX));
@@ -859,7 +861,7 @@ const audSblocca = () => { if (!playing || document.hidden) return; try{ const c
 for (const k of ["pointerup", "touchend", "keydown"]) document.addEventListener(k, audSblocca, true);
 // prima di partire si aspetta che le barche siano al loro posto (al massimo 12 s): senza, il lancio della Battle Royale salterebbe
 let attesa = 0;
-function parti(){ if (playing) return; if (EMB && !S.moored && attesa++ < 60) return setTimeout(parti, 200); if (ON && !ON.pt.via){ if (!ON.pt.ld) ON.pt.caricato(); return setTimeout(parti, 120); } if (RIP.r && !RIP.pronta()) return setTimeout(parti, 200); $("#load").style.display = "none"; playing = window.GTV_GIOCA = true; try{ if (POS) posInizio(); else if (RIP.r) RIP.vai(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (RIP.r) return; if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
+function parti(){ if (playing) return; if (EMB && !S.moored && attesa++ < 60) return setTimeout(parti, 200); if (ON && !ON.pt.via){ if (!ON.pt.ld) ON.pt.caricato(); return setTimeout(parti, 120); } if (RIP.r && !RIP.pronta()) return setTimeout(parti, 200); $("#load").style.display = "none"; document.querySelectorAll("#load .gmArt i, #gtvMenu .gmArt i").forEach(i => i.remove()); playing = window.GTV_GIOCA = true; try{ if (POS) posInizio(); else if (RIP.r) RIP.vai(); else croStart(); }catch(e){ console.warn("inizio", e); } setTimeout(menuVai, 700); setTimeout(adminGun, 1500); audSblocca(); if (RIP.r) return; if (POS) return hint("Cammina: il gioco ti segue. Guarda dove metti i piedi!", 5200); hint(matchMedia("(pointer:coarse)").matches ? "Pollice a sinistra per muoverti, trascina a destra per girare e mirare, tocca lo schermo per colpire" : "W A S D per muoverti, Maiusc per correre, trascina per girare la visuale", 4200); }
 
 /* ---------- dove si può camminare: acqua, case, ponti (come il videogioco di Naviga) ---------- */
 const GMT_Z = 14, GMT_S = 1536, GMT = new Map(), GMISS = new Map();
@@ -6270,7 +6272,7 @@ function skModel(){
     for (const x of [-.085, .085]){ const w = add(new THREE.CylinderGeometry(.03, .03, .036, 14).rotateZ(Math.PI / 2), 0xf3ead2, x, .03, z); add(new THREE.CylinderGeometry(.011, .011, .04, 8).rotateZ(Math.PI / 2), 0x3a3d42, x, .03, z); } }
   F.traverse(o => { o.frustumCulled = false; }); const T = new THREE.Group(); F.position.y = -.1; T.position.y = .1; T.add(F); G.add(T); SK.fl = T; SK.g = G; man.add(G); G.visible = false; }
 function skVia(){ if (SK.B) Object.values(SK.B).forEach(b => skRotW(b, 0)); SK.w = 0; SK.dy = 0; if (SK.g) SK.g.visible = false; model.rotation.order = "XYZ"; model.rotation.y = 0; model.position.z = 0; }
-function skSet(on){ if (on === SK.on || (on && POS) || (on && skNo())) return; if (on && !SK.g) skModel(); SK.on = on; SK.rev = false; $("#bSk").classList.toggle("on", on); SK.pt = SK.since = 9; SK.dy = 0; SK.flip = 0; SK.air = false; SK.grad = 0; skRoll();
+function skSet(on){ if (on === SK.on || (on && POS) || (on && skNo())) return; if (on && !SK.g) skModel(); SK.on = on; SK.rev = false; SK.gr = null; $("#bSk").classList.toggle("on", on); SK.pt = SK.since = 9; SK.dy = 0; SK.flip = 0; SK.air = false; SK.grad = 0; skRoll();
   if (on){ SK.drop = 0; if (S.v > 1) S.v += 1.5; skClack(.5); } else { S.v = Math.min(S.v, rig.VJ * SPD); if (skNo()) skVia(); } if (navigator.vibrate) try{ navigator.vibrate(12); }catch(e){} }
 const skBtn = $("#bSk"); skBtn.addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); skSet(!SK.on); });
 addEventListener("keydown", e => { if (e.code === "KeyK" && !e.repeat && !/INPUT|TEXTAREA/.test((e.target || {}).tagName || "")) skSet(!SK.on); });
@@ -6310,6 +6312,24 @@ function skMove(dt, ix, iy, mag, running){
   SK.pt += dt; SK.since += dt; if (!air && !SK.brake && tgt > 1 && SK.pt > .75 && (S.v < tgt * .9 || SK.since > 2.8)){ SK.pt = 0; SK.since = 0; }
   // pendenza sotto la tavola (ponti)
   const Z = feetZ(); let g = 0; if (!air){ const a = floorAt(gmOff(S, S.hdg, .45), Z + .1), b = floorAt(gmOff(S, (S.hdg + 180) % 360, .45), Z + .1); if (a !== undefined && b !== undefined && Math.abs(a - b) < .8) g = (a - b) / .9; } SK.grad += (g - SK.grad) * Math.min(1, dt * 7); }
+/* ---------- scivolare sulle ringhiere dei ponti (richiesta di Pietro) ----------
+   `window.SAL_RINGH` (app.js, `ptRing`) = corrimano e parapetti di ponticelli, ponti grandi, Accademia, Scalzi e Costituzione. Ci si sale SOLO atterrandoci sopra (in discesa, coi piedi alla sua quota,
+   più o meno nella sua direzione); altrimenti il ponte si fa come sempre. Si scivola fino in fondo; Salta = giù, dalla parte della levetta. `SK.gr` = { r, i, t, d } ringhiera, tratto, metri nel tratto, verso. */
+function rgSale(dt){ if (!SK.on || SK.gr || S.vy > 0 || S.v < 1.8 || performance.now() < (SK.grT || 0) || !window.SAL_RINGH) return false; const k = gmM(S.lat), Z = feetZ(), giu = Z + S.vy * dt * MAN_K * 1.5, h = skDir() * Math.PI / 180, sx = Math.sin(h), sy = Math.cos(h); let m = null;
+  for (const r of window.SAL_RINGH){ const P = r.P, c = P[P.length >> 1]; if (Math.abs(c[0] - S.lat) * k.y > 60 || Math.abs(c[1] - S.lng) * k.x > 60) continue;
+    for (let i = 0; i < P.length - 1; i++){ const ax = (P[i][1] - S.lng) * k.x, ay = (P[i][0] - S.lat) * k.y; if (ax * ax + ay * ay > 4) continue; const bx = (P[i + 1][1] - S.lng) * k.x - ax, by = (P[i + 1][0] - S.lat) * k.y - ay, L = Math.hypot(bx, by), t = -(ax * bx + ay * by) / L; if (t < -.05 || t > L + .05) continue;
+      const q = Math.abs(ax * by - ay * bx) / L, y = P[i][2] + (P[i + 1][2] - P[i][2]) * t / L, co = (bx * sx + by * sy) / L; if (q > .5 || Math.abs(co) < .55 || Z < y - .34 || (S.y > .02 ? giu : Z) > y + (S.y > .02 ? .04 : .2) || (m && q > m.q)) continue; m = { q, r, i, t, d: Math.sign(co) }; } }
+  if (!m) return false; SK.gr = m; S.y = 0; S.vy = 0; S.fallTop = null; SK.fT = 0; SK.flip = 0; SK.sq = .8; SK.gs = 0; skClack(1.1, m.r.fe ? 2600 : 1500); if (navigator.vibrate) try{ navigator.vibrate(22); }catch(e){} return true; }
+function rgVia(){ SK.gr = null; SK.grT = performance.now() + 380; SK.grad = 0; }
+function rgVa(dt, ix, iy, mag){ const g = SK.gr, P = g.r.P, k = gmM(S.lat); SK.pt = 9; SK.since = 0; SK.brake = false;
+  if (S.vy > 0){ if (mag > .2){ const d = angDiff(skDir(), (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360); if (Math.abs(d) < 120) S.hdg = (S.hdg + Math.max(-40, Math.min(40, d)) + 360) % 360; } rgVia(); return; }   // salto giù
+  const lun = i => Math.hypot((P[i + 1][1] - P[i][1]) * k.x, (P[i + 1][0] - P[i][0]) * k.y); let L = lun(g.i), sl = (P[g.i + 1][2] - P[g.i][2]) / L * g.d;
+  S.v = Math.max(2.6, Math.min(SK.VX, S.v - (9.8 * sl * .45 + .5) * dt)); g.t += S.v * dt * g.d; let fine = false;
+  while (g.t < 0 || g.t > L){ if (g.t < 0){ if (!g.i){ g.t = 0; fine = true; break; } g.i--; L = lun(g.i); g.t += L; } else { if (g.i >= P.length - 2){ g.t = L; fine = true; break; } g.t -= L; g.i++; L = lun(g.i); } }
+  const a = P[g.i], b = P[g.i + 1], u = g.t / L; S.lat = a[0] + (b[0] - a[0]) * u; S.lng = a[1] + (b[1] - a[1]) * u; S.fl = a[2] + (b[2] - a[2]) * u; S.y = 0; S.vy = 0;
+  let h = Math.atan2((b[1] - a[1]) * k.x, (b[0] - a[0]) * k.y) * 180 / Math.PI + (g.d < 0 ? 180 : 0) + (SK.rev ? 180 : 0); S.hdg = (S.hdg + angDiff(S.hdg, (h + 720) % 360) * Math.min(1, dt * 16) + 360) % 360; SK.grad = (b[2] - a[2]) / L * g.d * (SK.rev ? -1 : 1);
+  SK.gs += dt; if (SK.gs > .07){ SK.gs = 0; skClack(.22 + Math.random() * .1, g.r.fe ? 2300 + Math.random() * 900 : 1100 + Math.random() * 400); if (g.r.fe && !ANDR){ const q = (h + 180) * Math.PI / 180; try{ scintille({ lat: S.lat, lng: S.lng, y: S.fl + .05 }, [Math.sin(q), Math.cos(q)], { fe: Math.sin(q), fn: Math.cos(q) }, S.v * .5, 3); }catch(e){} } }
+  if (fine) rgVia(); }
 function skRetro(dt, ix, iy, mag, giu, air, running){ const m = SK.rev ? 1 : -1; SK.brake = false; SK.pt += dt; SK.since += dt;
   if (!air){ if (SK.rev && giu){ const t = (SK.mir ? running ? SK.VB : 3 + (SK.V - 3) * Math.min(1, mag / .8) : SK_VR * Math.min(1, mag / .8)) * ciboV("skate"); S.v = S.v < t ? Math.min(t, S.v + 5 * dt) : Math.max(t, S.v - 3 * dt); if (SK.pt > .9 && SK.since > 1.8){ SK.pt = 0; SK.since = 0; } }
     else if (giu || mag >= .12){ S.v = Math.max(0, S.v - 11 * dt); SK.brake = S.v > 1.5; } else S.v = Math.max(0, S.v - (.9 + .02 * S.v * S.v) * dt);
@@ -6344,7 +6364,7 @@ function skTick(dt){
   man.position.y += SK.dy; if (blob) blob.position.y += 0;
   const G = SK.g; G.visible = !FP.on; G.position.y = S.y + (1 - SK.drop) * .5; G.rotation.set(-SK.pitch, 0, 0); SK.fl.rotation.set(0, 0, SK.flip + SK.lean * .55); SK.fl.position.y = .1 + (SK.fT > 0 ? .12 * Math.sin(Math.PI * SK.fT) : 0); if (!SK.on) G.position.y -= 0, G.visible = G.visible && W > .5;
   // corpo di lato, ginocchia piegate, peso nella curva
-  const cr = .1 + .05 * Math.min(1, S.v / 10) + .16 * SK.sq + .24 * SK.cw + (air ? .10 : 0) + (push >= 0 ? .06 * Math.sin(Math.PI * push) : 0) + (running0() ? .03 : 0);
+  const cr = .1 + .05 * Math.min(1, S.v / 10) + .16 * SK.sq + .24 * SK.cw + (air ? .10 : 0) + (push >= 0 ? .06 * Math.sin(Math.PI * push) : 0) + (running0() ? .03 : 0) + (SK.gr ? .13 : 0);
   model.rotation.order = "ZYX"; model.rotation.set(0, SK.yaw * W, (SK.lean * .8) * W); model.position.y = S.y + rig.lift * (1 - W) + (.1 - cr) * W; model.position.z = -.02 * W;
   const L = limbs(), Bn = skBones(); man.updateMatrixWorld(true); if (!SK.am){ const p = L.fL.h.getWorldPosition(new THREE.Vector3()); man.worldToLocal(p); SK.am = Math.max(.06, Math.min(.16, p.y - model.position.y)); }
   const A = SK.am, up = SK.fT > 0 ? .16 * Math.sin(Math.PI * SK.fT) : 0, on = (x, z) => G.localToWorld(new THREE.Vector3(x, .115 + A + up, z)), lo = (x, y, z) => man.localToWorld(new THREE.Vector3(x, y, z)), dirL = (x, y, z) => new THREE.Vector3(x, y, z).transformDirection(man.matrixWorld);
@@ -6475,9 +6495,10 @@ function tilesBuild_(){
   if (S.boat) [0, 40, -40].forEach(a => add(gmOff(S, (S.hdg + a + 360) % 360, 600)));   // in barca solo davanti (a piedi bastano 300 m)
   // memoria: si tengono tutte le tessere che servono adesso (a piedi ~4, in barca fino a ~12) più qualcuna; mai scartare una che serve,
   // se no si ricostruisce subito e si entra in un giro continuo (era il rallentamento a 2 fps in barca)
-  if (GMT.size > Math.max(10, need.size + 3)){ const me = tileOf(S.lat, S.lng);
+  const tieni = LEGG && !ANDR ? need.size + 2 : Math.max(10, need.size + 3);   // 2,4 MB l'una
+  if (GMT.size > tieni){ const me = tileOf(S.lat, S.lng);
     [...GMT.keys()].filter(k => !need.has(k)).map(k => { const [x, y] = k.split("/").map(Number); return [k, Math.abs(x - me.tx) + Math.abs(y - me.ty)]; })
-      .sort((a, b) => b[1] - a[1]).slice(0, GMT.size - Math.max(10, need.size + 3)).forEach(([k]) => { GMT.delete(k); TC.checked.delete(k); }); }
+      .sort((a, b) => b[1] - a[1]).slice(0, GMT.size - tieni).forEach(([k]) => { GMT.delete(k); TC.checked.delete(k); }); }
   let want = new Set([...need].filter(k => !GMT.has(k) && !(GMISS.get(k)?.t > now)));
   // prima si guarda se la tessera è già salvata sul telefono
   want.forEach(k => { if (TC.checked.has(k)) return; TC.checked.add(k); GMISS.set(k, { n: 0, t: now + 5000 }); TC.get(k).then(m => { if (m) { GMT.set(k, corTes(k, m)); GMISS.delete(k); } else GMISS.delete(k); }); });
@@ -7513,7 +7534,7 @@ function step(now){
   const keyb = S.keys.f || S.keys.b || S.keys.l || S.keys.r;
   giraMira(dt, now, ix, iy, mag);
   const h0 = S.hdg;
-  if (POS && POSG.lib){ if (!S.boat) posMuovi(dt, now); } else if (SK.on) skMove(dt, ix, iy, mag, running); else {
+  if (POS && POSG.lib){ if (!S.boat) posMuovi(dt, now); } else if (SK.on && (SK.gr || rgSale(dt))) rgVa(dt, ix, iy, mag); else if (SK.on) skMove(dt, ix, iy, mag, running); else {
   let want = mag < .12 ? 0 : running ? rig.VS * 1.2 : keyb ? rig.VJ : mag < .6 ? rig.VW * Math.max(.5, mag / .6) : rig.VW + (rig.VJ - rig.VW) * Math.min(1, (mag - .6) / .3);
   if (want > rig.VW) want *= ciboV("corsa");
   want *= SPD * (1 - .4 * Math.min(1, (S.folla || 0) * 1.4));   // tra la gente si va più piano, mai fermi
@@ -7527,7 +7548,7 @@ function step(now){
   S.turn = (S.turn || 0) + ((angDiff(h0, S.hdg) / Math.max(dt, 1e-3)) - (S.turn || 0)) * Math.min(1, dt * 8);
   const Zf = feetZ(), air = S.y > .02 || S.vy > 0, go = q => !blockedAt(q, Zf);
   if (S.cl){ S.v = 0; climbTick(dt, ix, iy); }
-  else if (S.v > .05 && !(POS && POSG.lib)){
+  else if (S.v > .05 && !SK.gr && !(POS && POSG.lib)){
     const step = S.v * dt, mh = skDir(), nx = gmOff(S, mh, step), look = gmOff(S, mh, step + .5);
     // con le piante vere degli edifici: passo e poi il cerchio del corpo spinto fuori dai muri (scivola lungo i muri, entra nelle calli strette)
     const vm = !air && !CRO.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && !CHI.in && !CMP.in && !MIC.in && !TAB.in && !CAS.in && !garIn(S, 1.5) && bldReady(S) ? vecMove(nx, Zf) : null, vd = vm ? distOf(S, vm) : 0;
@@ -7541,9 +7562,9 @@ function step(now){
     }
   }
   if (!S.cl && air && S.grabT > now) tryGrab(false);   // salto da fermo davanti al muro
-  if (!NOST && !S.cl) rmpVola();   // bordo di una rampa da skate: si vola
+  if (!NOST && !S.cl && !SK.gr) rmpVola();   // bordo di una rampa da skate: si vola
   // il piano sotto i piedi (tetti, gru, bricole): se manca si cade, se è più su si sale
-  if (!S.cl && !S.boat && !S.car && !S.pass && !ELI.on){ const Z = feetZ(), f = floorAt(S, Z);
+  if (!S.cl && !S.boat && !S.car && !S.pass && !ELI.on && !SK.gr){ const Z = feetZ(), f = floorAt(S, Z);
     if (SK.on && f !== undefined && Math.abs(f - S.fl) > 1e-3 && Math.abs(f - S.fl) < .5 && S.y <= 0 && S.vy <= 0){ SK.dy += S.fl - f; S.fl = f; }   // in skate: su e giù per i ponti senza saltellare
     else if (f !== undefined && f < S.fl && S.fl - f < .3 && S.y <= 0 && S.vy <= 0 && (f > 2 || garIn(S) || CRO.on || CMP.in || MIC.in || TAB.in || CAS.in)) S.fl = f;   // giù per le tegole senza saltellare
     else if (f !== undefined && Math.abs(f - S.fl) > 1e-3){ S.y = Math.max(0, (Z - f) / MAN_K); S.fl = f; } }
@@ -7624,7 +7645,7 @@ function step(now){
     $("#fps").textContent = fps + " fps"; $("#perf").textContent = `mappa ${q(PERF.map - PERF.me - PERF.d3)} · 3D ${q(PERF.d3)} · tu ${q(PERF.me)} · gioco ${q(PERF.js)} · app ${Math.round(PERF.long)} ms` + (SLOW.ms && now - SLOW.t < 10000 ? ` · lento: ${SLOW.n} ${Math.round(SLOW.ms)}` : "");
     S.fpsLast = fps; LOG.acc = LOG.acc || { n: 0, f: 0, min: 999, map: 0, d3: 0, me: 0, js: 0, app: 0 }; const A = LOG.acc;
     A.n++; A.f += fps; A.min = Math.min(A.min, fps); A.map += q(PERF.map - PERF.me - PERF.d3); A.d3 += q(PERF.d3); A.me += q(PERF.me); A.js += q(PERF.js); A.app += PERF.long;
-    if (A.n >= 10){ logRow("riassunto 10 s", A.app / A.n, { fps: Math.round(A.f / A.n), fpsMin: A.min, mappa: Math.round(A.map / A.n), d3: Math.round(A.d3 / A.n), tu: Math.round(A.me / A.n), gioco: Math.round(A.js / A.n), pr: PR, omb: Math.round((OMB.ms || 0) * 10) / 10, ombP: OMB.poco || 0, q: Q.l, gpu: gpuName(), cpu: navigator.hardwareConcurrency || null, ua: /Android[^;)]*/.exec(navigator.userAgent)?.[0] }); LOG.acc = null; }
+    if (A.n >= 10){ logRow("riassunto 10 s", A.app / A.n, { fps: Math.round(A.f / A.n), fpsMin: A.min, mappa: Math.round(A.map / A.n), d3: Math.round(A.d3 / A.n), tu: Math.round(A.me / A.n), gioco: Math.round(A.js / A.n), pr: PR, mem: window.GMEM ? Math.round(GMEM.mb() + MEMO.cpu) : null, omb: Math.round((OMB.ms || 0) * 10) / 10, ombP: OMB.poco || 0, q: Q.l, gpu: gpuName(), cpu: navigator.hardwareConcurrency || null, ua: /Android[^;)]*/.exec(navigator.userAgent)?.[0] }); LOG.acc = null; }
     for (const k in PERF) PERF[k] = 0; S.fpsN = 0; S.fpsT = now; perfWrap3d(); slowWrap();
     if (playing && now - (S.resT || 0) > 2500){ S.resT = now; autoRes(fps); } }
 }
@@ -7786,10 +7807,10 @@ function memStima(){ if (performance.now() - MEMO.t < 5000 && MEMO.v) return MEM
   const giro = (r, on, vis) => { const v = vis && !(on && !r.visible), m = r.material, q = r.geometry; if (q){ const nuovo = !g2.has(q), nv = v && !g.has(q); if (nuovo || nv){ let n = 0; for (const k in q.attributes){ const a = q.attributes[k].array; if (a) n += a.byteLength; } if (q.index && q.index.array) n += q.index.array.byteLength; if (nuovo){ g2.add(q); cb += n; } if (nv){ g.add(q); gb += n; } } }
     if (m) for (const u of Array.isArray(m) ? m : [m]) for (const t of matTex(u)){ const i = t.image; if (!i || !i.width) continue; const n = i.width * i.height; if (!x2.has(t.source)){ x2.add(t.source); if (!i.via) cb += n * 4; } if (v && !x.has(t.source)){ x.add(t.source); tb += n * 5.33; } }
     for (const c of r.children) giro(c, on, v); };
-  giro(scene, false, true); const sd = typeof SAL !== "undefined" && SAL.scene; if (sd) giro(sd, true, true); const I = renderer ? renderer.info.memory : {}, J = typeof SAL !== "undefined" && SAL.r ? SAL.r.info.memory : {}, gpu = window.GMEM ? GMEM.mb() : tb / 1e6 + gb / 1e6; MEMO.cpu = cb / 1e6;
+  giro(scene, false, true); const sd = typeof SAL !== "undefined" && SAL.scene; if (sd) giro(sd, true, true); const I = renderer ? renderer.info.memory : {}, J = typeof SAL !== "undefined" && SAL.r ? SAL.r.info.memory : {}, gpu = window.GMEM ? GMEM.mb() : tb / 1e6 + gb / 1e6; try{ cb += (PONTI.mb || 0) * 1e6; }catch(e){} cb += GMT.size * GMT_S * GMT_S; MEMO.cpu = cb / 1e6;   // anche ponti conservati e tessere delle collisioni
   return MEMO.v = { mod: Math.round(gb / 1e6), img: Math.round(tb / 1e6), geo: (I.geometries || 0) + (J.geometries || 0), tex: (I.textures || 0) + (J.textures || 0), cpu: Math.round(cb / 1e6), gpu: Math.round(gpu), tot: Math.round(gpu + cb / 1e6), st: MT.st, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }; }
 /* Tetto (solo `LEGG`): sopra `MT.max` MB si butta subito tutto ciò che non si vede e la distanza dei palazzi 3D scende un passo ogni 3 s (fino a 240 m); sotto l'88% per 20 s risale (440 MB scelti il 25/12/2026 dal giro di prova: senza gente prima ~510, dopo ~300; con gente e barche in giro ~370-390; tararlo con `mem.tot` delle chiusure in `gtv_log`). */
-const MT = { st: 0, max: LEGG && !ANDR ? 440 : 0, giu: 0, t: 0 };
+const MT = { st: 0, max: LEGG && !ANDR ? 400 : 0, giu: 0, t: 0 };
 function memTetto(){ const now = performance.now(), m = window.GMEM ? GMEM.mb() + MEMO.cpu : 0, el = $("#ram"); if (now - MEMO.t > 5000) memStima();
   if (el){ const T = MT.max || 900, q = m / T, tx = Math.round(m) + " MB"; if (el.textContent !== tx) el.textContent = tx; el.className = q > 1 ? "r" : q > .92 ? "g" : ""; }
   if (!MT.max || now - MT.t < 3000 || !playing) return; MT.t = now; if (!MT.cull) MT.cull = QL[0].cull;
@@ -8826,7 +8847,7 @@ function cantTick(now){ if (now - CANT.t < 200) return; const dt = Math.min(.5, 
   if (on && CANT.on !== on && on.hp < BOAT_HP) hint("Riparazione in corso: resta fermo", 1800); CANT.on = on; }
 // scintille dal punto toccato: schizzano lungo il muro, nel verso in cui struscia la barca. n = normale [est, nord], A = assi(rotta)
 function scintille(p, n, A, v, quante){ const k = gmM(S.lat), e = (p.lng - S.lng) * k.x, m = (p.lat - S.lat) * k.y; if (Math.hypot(e, m) > 120) return; const ve = A.fe * v, vn = A.fn * v, c = ve * n[0] + vn * n[1], te = (ve - c * n[0]) * .55, tn = (vn - c * n[1]) * .55, C = [0xfff6d8, 0xffd27a, 0xffa53a, 0xff7a1f], O = { lat: S.lat, lng: S.lng };
-  for (let i = 0; i < quante * 1.4 && PART.length < PART_N; i++){ const f = 1 + Math.random() * 3.4, z = (Math.random() - .5) * 5, u = .4 + Math.random() * .9; PART.push({ a: O, f: WL + .02, p: new THREE.Vector3(e + n[0] * .08, WL + .3 + Math.random() * .25, -(m + n[1] * .08)), v: new THREE.Vector3(te * u + n[0] * f - n[1] * z, .8 + Math.random() * 3.6, -(tn * u + n[1] * f + n[0] * z)), life: .28 + Math.random() * .5, t: 0, s: .045 + Math.random() * .05, c: new THREE.Color(C[i % 4]), g: 9.8 }); } }
+  for (let i = 0; i < quante * 1.4 && PART.length < PART_N; i++){ const f = 1 + Math.random() * 3.4, z = (Math.random() - .5) * 5, u = .4 + Math.random() * .9; PART.push({ a: O, f: p.y === undefined ? WL + .02 : p.y - 1, p: new THREE.Vector3(e + n[0] * .08, (p.y === undefined ? WL + .3 : p.y) + Math.random() * .25, -(m + n[1] * .08)), v: new THREE.Vector3(te * u + n[0] * f - n[1] * z, .8 + Math.random() * 3.6, -(tn * u + n[1] * f + n[0] * z)), life: .28 + Math.random() * .5, t: 0, s: .045 + Math.random() * .05, c: new THREE.Color(C[i % 4]), g: 9.8 }); } }
 function rimbalzo(B, dt, rate){ const n = Math.max(1, Math.min(6, Math.ceil((Math.abs(B.v) + Math.abs(B.vs || 0)) * dt / .22))); for (let i = 0; i < n; i++) rimPasso(B, dt / n, rate); }   // veloci: più passi, così il muro non si salta
 // scontro con una barca più leggera: chi pesa di più non perde salute (richiesta di Pietro)
 const piuLeggera = (o, B) => !!o && !BR.on && Math.round(scafoKg(o)) < Math.round(scafoKg(B));

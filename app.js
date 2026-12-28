@@ -6101,6 +6101,7 @@ function fondaleAt(la, lo){
 /* ---------- fondali dalla mappa del Comune ---------- */
 let CHART = [], CHART_G = new Map();
 async function loadChart(){
+  if (CV_GTV) return;   // nel gioco questi numeri non si vedono: tenevano ~25 MB nel lavoratore della mappa
   let c = store.get("ln_fondali_v1", null);
   if (!(c && c.p)){ const s = await fromServer("fondali"); if (s && s.p && s.p.length > 100){ c = { t: Date.now(), p: s.p }; store.set("ln_fondali_v1", c); } }
   if (!(c && c.p)) return;
@@ -7430,6 +7431,7 @@ function riiFar(pack){   // canali e rii in mezzo alla terra anche da lontano: l
       "line-width": ["interpolate", ["linear"], ["zoom"], 9.5, 0, 11, ["case", ["==", ["get", "g"], 1], 1.1, .5], 12.5, ["case", ["==", ["get", "g"], 1], 2, 1.2], 14, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13.9, 1, 14.15, 0] } }, before); }catch(e){ console.warn("rii", e); }
 }
 function drawCanali(pack){
+  if (CV_GTV) return;
   if (!map || !map.getSource("canali") || !pack || !pack.w) return;
   const inCity = (la, lo) => la > 45.426 && la < 45.448 && lo > 12.306 && lo < 12.366;
   const f = [];
@@ -7927,6 +7929,7 @@ function addAeroLayer(){   // aeroporto Marco Polo: tasto nero sempre visibile c
 }
 let PONTILI_ACTV = store.get("ln_actv_pontili", null), trStop = null, trPlan = null;
 async function loadPontiliActv(){
+  if (CV_GTV) return;   // accendeva il lavoratore degli orari
   if (PONTILI_ACTV && Date.now() - PONTILI_ACTV.t < 7 * 864e5) return;
   try{ const j = await ACTV("azione=fermate"); if (j.pontili){ PONTILI_ACTV = { t: Date.now(), p: j.pontili }; store.set("ln_actv_pontili", PONTILI_ACTV); } }catch(e){}
 }
@@ -14385,7 +14388,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=252").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=253").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -16206,7 +16209,7 @@ function yamCowl(T){
 const YAM_TX = {};
 function mbYamTex(T, num){
   if (YAM_TX[num] && YAM_TX[num].T === T) return YAM_TX[num].t;
-  const W = 2048, H = 512, c = document.createElement("canvas"); c.width = W; c.height = H; const x = c.getContext("2d"), per = YAM_U[YAM_U.length - 1], hh = .771 - .318, X = m => m / per * W, Yp = y => H - (y - .318) / hh * H, ppm = W / per;
+  const W = 2048, H = 512, sc = window.GTV_LEGG ? .5 : 1, c = document.createElement("canvas"); c.width = W * sc; c.height = H * sc; const x = c.getContext("2d"); x.scale(sc, sc); const per = YAM_U[YAM_U.length - 1], hh = .771 - .318, X = m => m / per * W, Yp = y => H - (y - .318) / hh * H, ppm = W / per;
   const sy = H / hh / ppm;   // l'immagine ha scale diverse nei due versi: le scritte si correggono con sy
   x.fillStyle = "#07080a"; x.fillRect(0, 0, W, H);
   const uOf = a => { let k = 0; while (YAM_PL[k][0] < a) k++; return YAM_U[k]; }, uF = uOf(.02);   // u: 0 = dietro al centro, poi fianco +z, muso, fianco -z
@@ -17256,7 +17259,7 @@ function brBuild(k, T, pieces, lines){
   const u = [Math.sin(ax.b * Math.PI / 180), Math.cos(ax.b * Math.PI / 180)], v = [u[1], -u[0]];
   const q = (a, s) => [ax.c[0] + u[0] * a + v[0] * s, ax.c[1] + u[1] * a + v[1] * s], a = L * 0.42, s = W * 0.45;
   SAL["dbg_" + k] = { found: ax.found, L: Math.round(ax.L), b: Math.round(ax.b) };
-  try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== k).concat(brSlabs(k, ax, L, W)); }catch(e){}   // il gioco cammina sull'arco
+  try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== k).concat(brSlabs(k, ax, L, W)); const t = BR_WALK[k]; if (t) window.SAL_RINGH = (window.SAL_RINGH || []).filter(r => r.br !== k).concat(ptRing(ax.c, ax.b, Object.assign({ L: L / 2 - .4, f: x => t.top(x, L) }, { accademia: { z: W / 2 - .1, h: 1.07 }, calatrava: { z: x => W * (.75 + .25 * (1 - (2 * x / L) ** 2)) / 2, h: 1.18, fe: 1 }, scalzi: { z: W / 2 - .25, h: 1.23 } }[k]), k)); }catch(e){}   // il gioco cammina sull'arco
   return { group: G, hide: [], shapes: [[q(-a, -s), q(a, -s), q(a, s), q(-a, s), q(-a, -s)]] };
 }
 
@@ -17703,7 +17706,7 @@ function stzEmblem(T){   // stemma FS alato in bronzo
   x.fillStyle = "#5a4020"; x.font = "italic 900 92px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("FS", 512, 134);
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t;
 }
-function stzText(T, txt, bg, fg, w, h, font){ const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = bg; x.fillRect(0, 0, w, h);
+function stzText(T, txt, bg, fg, w, h, font){ const c = document.createElement("canvas"), sc = window.GTV_LEGG ? .5 : 1; c.width = w * sc; c.height = h * sc; const x = c.getContext("2d"); x.scale(sc, sc); x.fillStyle = bg; x.fillRect(0, 0, w, h);
   x.fillStyle = fg; x.font = font; x.textBaseline = "middle"; x.fillText(txt, 14, h / 2 + 2); const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; return t; }
 function stzBuild(T, pieces){
   const O = SAL_O, a = salEN(O, SLU.A.lng, SLU.A.lat), b = salEN(O, SLU.B.lng, SLU.B.lat), Lf = Math.hypot(b[0] - a[0], b[1] - a[1]);
@@ -18652,8 +18655,10 @@ function pontiTick(){
 }
 /* ogni ponte si costruisce una volta sola e resta in `PONTI.C`; quando cambiano i ponti vicini si riuniscono solo quelli già pronti. Prima si rifacevano tutti
    da capo ogni 70 m (150 ms su iPad, 1-5 s su Android). Nel gioco i ponti nuovi si fanno pochi per volta, tra un fotogramma e l'altro */
+// due ringhiere (una per lato) di un ponte: R = { L mezza lunghezza, z distanza dall'asse (o funzione di x), h altezza sul piano, f piano, hk, fe = di ferro }
+function ptRing(m, b, R, br){ const u = [Math.sin(b * Math.PI / 180), Math.cos(b * Math.PI / 180)], n = Math.max(2, Math.ceil(R.L * 4)); return [-1, 1].map(s => { const P = []; for (let i = 0; i <= n; i++){ const x = -R.L + 2 * R.L * i / n, z = s * (typeof R.z === "function" ? R.z(x) : R.z); P.push([SAL_O.lat + (m[1] + u[1] * x - u[0] * z) / VD_KY, SAL_O.lng + (m[0] + u[0] * x + u[1] * z) / VD_KX, (R.f(x) + R.h) * (R.hk || 1)]); } return { br, fe: R.fe ? 1 : 0, P }; }); }
 function pontiJob(){
-  const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
+  const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], rin = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
   const AT = { brick: [["position", 3], ["normal", 3], ["uv", 2]], stone: [["position", 3], ["normal", 3], ["color", 3]], rail: [["position", 3], ["normal", 3], ["uv", 2]] }; AT.muro = AT.legno = AT.pietra = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];
   try{ if (!J.k){ J.k = 1; ptScelti(list); }
    for (const p of list){ const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || "", p.cw || "", p.hk || ""].join(); use.add(k); if (C.has(k)) continue;
@@ -18662,6 +18667,8 @@ function pontiJob(){
     ORD.forEach(q => { if (!parts[q] || !parts[q].length) return; const L1 = parts[q].map(g => g.index ? g.toNonIndexed() : g); r[q] = ptMerge(T, L1, AT[q]); r[q].applyMatrix4(Mx); }); C.set(k, r); }
   list.forEach(p => { const L = p.L + (window.GTV_WET && window.CV_GTV ? 0 : .6), k = [p.m[0].toFixed(1), p.m[1].toFixed(1), L.toFixed(1), p.b.toFixed(0), lite ? 1 : 0, p.k, p.w || "", p.cw || "", p.hk || ""].join(), r = C.get(k); ORD.forEach(q => { if (r[q]) acc[q].push(r[q]); });
     // lastre per camminarci sopra nel gioco (stessa curva del piano)
+    // ringhiere e parapetti su cui si scivola con lo skate: [lat, lng, quota] ogni mezzo metro
+    if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200 + p.L / 2){ const w = p.cw || PT_W, R = p.e ? PTG.ringhiera(p.e) : Object.assign({ L: L / 2 - .35, hk: p.hk || 1, f: ptForma(L, p.k).top }, [{ z: w / 2 - .14, h: 1.06, fe: 1 }, { z: w / 2 - .27, h: .97 }, { z: w / 2 + .05, h: 1.1 }][p.k || 0]); rin.push(...ptRing(p.m, p.b, R, "p")); }
     if (p.e){ if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200 + p.L / 2){ const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)]; for (const [x, z, hl, hw, bot, top, hard] of PTG.lastre(p.e, p.w)) slabs.push(Object.assign({ lat: SAL_O.lat + (p.m[1] + u[1] * x - u[0] * z) / VD_KY, lng: SAL_O.lng + (p.m[0] + u[0] * x + u[1] * z) / VD_KX, out: p.b, hl, hw, bot, top }, hard ? { hard: 1, pt: 1 } : hw > .2 ? { br: "p" } : { pt: 1 })); } return; }
     if (gtv && Math.hypot(p.m[0] - ce, p.m[1] - cn) < 200){ const PT_W = p.cw || 3, S0 = ptForma(L, p.k), S = p.hk && p.hk !== 1 ? Object.assign({}, S0, { top: x => S0.top(x) * p.hk }) : S0, u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], n = Math.ceil(L / (p.k ? .5 : .6)), dx = L / n;
       for (let i = 0; i < n; i++){ const x = -L / 2 + (i + .5) * dx, e = p.m[0] + u[0] * x, nn = p.m[1] + u[1] * x;
@@ -18671,7 +18678,9 @@ function pontiJob(){
         for (let i = 0; i < m; i++){ const x = -Lw / 2 + (i + .5) * d, y = Math.min(S.top(x - d / 2), S.top(x + d / 2)); for (const z of [-1, 1]) lst(x, z * zz, d / 2, p.k === 1 ? .27 : .25, y - .25, S.top(x) + (p.k === 1 ? .95 : 1.1)); }
         if (p.k === 2) for (const e of ptCavalletti(L, p.sm)) lst(e * S.a, 0, .4, PT_W / 2 + .5, -1.2, -.27, { hard: 1 }); } } });
   }catch(e){ PONTI.job = null; PONTI.keys = null; throw e; }
-  PONTI.job = null; if (C.size > 160) for (const k of C.keys()) if (!use.has(k)) C.delete(k);
+  // ponti già fatti ma lontani: ~0,4 MB l'uno. In modalità leggera se ne tengono pochi (prima fino a 160 = ~65 MB, che cresceva girando)
+  PONTI.job = null; const via = C.size - (window.GTV_LEGG ? use.size + 8 : 160); if (via > 0){ let n = 0; for (const k of [...C.keys()]) if (!use.has(k) && (!window.GTV_LEGG || n++ < via)) C.delete(k); }
+  PONTI.mb = 0; for (const r of C.values()) for (const q in r) for (const a in r[q].attributes) PONTI.mb += r[q].attributes[a].array.byteLength / 1e6;
   const old = PONTI.g; const G = new T.Group(); G.name = "ponti";
   for (const q of ["muro", "legno", "pietra"]) if (acc[q].length) G.add(new T.Mesh(ptMerge(T, acc[q], AT[q]), M[q]));
   if (acc.brick.length || acc.stone.length){ if (acc.brick.length) G.add(new T.Mesh(ptMerge(T, acc.brick, [["position", 3], ["normal", 3], ["uv", 2]]), M.brick));
@@ -18679,7 +18688,7 @@ function pontiJob(){
     if (acc.rail.length) G.add(new T.Mesh(ptMerge(T, acc.rail, [["position", 3], ["normal", 3], ["uv", 2]]), M.rail)); }
   if (old){ SAL.scene.remove(old); old.children.forEach(m => m.geometry.dispose()); }
   PONTI.g = G; PONTI.n = list.length; PONTI.lista = list; SAL.scene.add(G); SAL.O = SAL.O || SAL_O; SAL.any = true;
-  if (gtv) try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== "p" && !s.pt).concat(slabs); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
+  if (gtv) try{ window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => s.br !== "p" && !s.pt).concat(slabs); window.SAL_RINGH = (window.SAL_RINGH || []).filter(r => r.br !== "p").concat(rin); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; }catch(e){}
   try{ map.triggerRepaint(); }catch(e){}
 }
 /* ---------- nave da crociera ormeggiata alla Stazione Marittima (modello «CruiseShip» del LowPoly Ship Pack di Quaternius, CC0, OpenGameArt) ----------
