@@ -970,3 +970,9 @@
 - La prima edizione (28/12/2026) l'ha scritta Claude a mano. Fonte e link sempre in piccolo sotto ogni notizia.
 - `ok`: true = si vede, false = scartata, null = ancora da riscrivere (si vede solo se il titolo parla di Venezia).
 - Funzione e tabelle stanno solo sul server della beta: crearle anche su LAGUNA NAV prima di portarle su clickvenice.com. Il logo è provvisorio, in attesa di quello di Pietro.
+
+## Case fuori dallo schermo (frustum culling) (10.5; `BLO`, `BLO_L`, `caseTaglia`, `caseHide` in gtvenice.js; richiesta di Pietro del 28/12/2026)
+- Le case restano 4 geometrie sole (muri, tetti, dettagli, palazzi), ma i vertici sono in ordine di quadrato di 88 m; a ogni fotogramma `caseTaglia` riscrive `geometry.groups` con i soli quadrati in vista (file vicine unite). Per questo il materiale è un array di uno: chi legge `CASE.walls.material` deve usare `[0]`. `CASE.rng` resta per indice di `BLD.list`.
+- `caseHide` non sposta più gli indici: i vertici tolti diventano triangoli di grandezza zero.
+- Prove (`lavoro/blo2.py`): triangoli delle case 295 mila → 95-175 mila, 7-10 disegni invece di 4, nessun vertice visibile saltato; fotogrammi nel simulatore +12-22% a livello iPad, +2-5% al livello Android 2. `?blocchi=0` lo spegne.
+- Provato e scartato per gli alberi (sono 750-1000, nessun guadagno). Occlusion culling non fatto: costa processore.
