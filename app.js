@@ -2990,7 +2990,7 @@ function addLayers(){
   if (map.getStyle().glyphs) map.addLayer({ id: "canali-lbl", type: "symbol", source: "canali", minzoom: 12.5, layout: { visibility: LY.canali ? "visible" : "none",
     "symbol-placement": "line", "text-field": ["get", "n"], "text-size": 11, "text-font": ["Noto Sans Regular"], "symbol-spacing": 350, "text-max-angle": 30 },
     paint: { "text-color": "#1b365d", "text-halo-color": "#f4f1ea", "text-halo-width": 1.6 } });
-  loadCanals().then(drawCanali);
+  loadCanals().then(p => { drawCanali(p); riiFar(p); });
   // bricole: puntini da lontano, 3D da vicino
   map.addSource("bricole", { type: "geojson", data: empty });
   map.addLayer({ id: "bricole", type: "circle", source: "bricole", paint: {
@@ -7210,18 +7210,21 @@ const MC = () => STILI_MAPPA[MSTILE][NIGHT ? "night" : "day"];
 let LAND_COL, LAND_FAR, BRICK, BRICK_LINE, CANAL_LBL; { const C = MC(); LAND_COL = C.land; LAND_FAR = C.far; BRICK = C.brick; BRICK_LINE = C.brickLine; CANAL_LBL = C.canal; }   // calli e campi avorio caldo, case terracotta desaturata
 // corallo le case senza altezza nota (quasi tutte), giallo e arancio alcune delle altre, scelte dall'altezza: così il colore non cambia mai sul bordo tra due tessere (col numero OpenStreetMap cambiava)
 function brickCol(){ const C = MC(); return C.brick2 ? ["match", ["round", ["to-number", ["get", "render_height"], 5]], [4, 8, 11, 14, 17, 21], C.brick2, [3, 7, 10, 13, 16, 19], C.brick3, BRICK] : BRICK; }
+// terra da lontano (10.2, richiesta di Pietro): color case finché le case non si vedono, poi (zoom 13-14) calli e campi chiari. I rii li disegna `rii-far`
+const landZ = () => CV_GTV ? LAND_COL : ["interpolate", ["linear"], ["zoom"], 13, LAND_FAR, 14, LAND_COL];
+const riiCol = () => WATER_COL && !NIGHT ? WATER_COL : ["interpolate", ["linear"], ["zoom"], 12.7, WATER_DEFAULT, 13.2, WATER_RII];   // da vicino il colore dei canali della mappa
 function applyLandColors(){
   if (!map || !BASE_LAYERS.length) return; const base = new Set(BASE_LAYERS.map(l => l.id));
   BASE_LAYERS.forEach(l => { const id = l.id, water = /water|river|canal|ocean|sea|lake/i.test(id); if (!map.getLayer(id)) return;
     try{
-      if (l.type === "background") map.setPaintProperty(id, "background-color", LAND_COL);
+      if (l.type === "background") map.setPaintProperty(id, "background-color", landZ());
       else if (l.type === "fill-extrusion" && /building/i.test(id)) map.setPaintProperty(id, "fill-extrusion-color", brickCol());
       else if (l.type === "fill" && /building/i.test(id)){ map.setPaintProperty(id, "fill-color", brickCol()); try{ map.setPaintProperty(id, "fill-outline-color", BRICK_LINE); }catch(e){}
         try{ map.setLayerZoomRange(id, 13, 24); }catch(e){} }   // case piatte a ogni zoom: restano mattone anche col 3D nascosto (2D o Secca)
-      else if (l.type === "fill" && /landuse_residential/i.test(id)){ map.setPaintProperty(id, "fill-color", LAND_FAR); try{ map.setPaintProperty(id, "fill-opacity", 1); map.setLayerZoomRange(id, 0, 13.6); }catch(e){} }   // da lontano: zone abitate mattone chiaro
+      else if (l.type === "fill" && /landuse_residential/i.test(id)){ map.setPaintProperty(id, "fill-color", landZ()); try{ map.setPaintProperty(id, "fill-opacity", 1); map.setLayerZoomRange(id, 0, CV_GTV ? 13.6 : 14); }catch(e){} }
       else if (l.type === "fill" && /wetland|marsh/i.test(id)){ try{ map.setPaintProperty(id, "fill-pattern", null); }catch(e){}   // barene: tinta unita marrone, senza il disegno dell'erba
         map.setPaintProperty(id, "fill-color", MC().barena); map.setPaintProperty(id, "fill-opacity", 1); }
-      else if (l.type === "fill" && !water) map.setPaintProperty(id, "fill-color", LAND_COL);
+      else if (l.type === "fill" && !water) map.setPaintProperty(id, "fill-color", landZ());
       else if (l.type === "symbol" && /water|waterway|marine|ocean|lake|river/i.test(id)){ map.setPaintProperty(id, "text-color", CANAL_LBL); map.setPaintProperty(id, "text-halo-color", LAND_COL); map.setPaintProperty(id, "text-halo-width", 1.6); }
     }catch(e){} });
 }
@@ -7232,6 +7235,7 @@ function applyWaterColor(){
   // senza un colore scelto da tropss: canali principali e laguna #8EC5E5, rii interni (canali stretti e corsi d'acqua) #A3D2EC
   L.forEach(l => { try{ map.setPaintProperty(l.id, l.type + "-color", WATER_COL && !NIGHT ? WATER_COL : l.type === "line" ? WATER_RII
     : ["match", ["coalesce", ["get", "class"], ""], ["river", "canal", "stream", "ditch", "drain"], WATER_RII, WATER_DEFAULT]); }catch(e){} });
+  try{ if (map.getLayer("rii-far")) map.setPaintProperty("rii-far", "line-color", riiCol()); }catch(e){}
   const inp = $("#waterCol"); if (inp) inp.value = WATER_COL || WATER_DEFAULT;
 }
 /* ---------- Modalità notte: finito il crepuscolo (sole 6° sotto l'orizzonte a Venezia) la mappa diventa scura ---------- */
@@ -7415,6 +7419,15 @@ async function loadCantieri(){
   drawCantieri();
 }
 // dalla rete dei canali tengo solo quelli lagunari: vie d'acqua segnate (fairway) e i "Canale ..." fuori dal centro storico
+function riiFar(pack){   // canali e rii in mezzo alla terra anche da lontano: le tessere della mappa sotto lo zoom 13 non hanno quelli stretti
+  if (CV_GTV || !map || map.getSource("rii-far") || !pack || !pack.w) return; const f = [];
+  pack.w.forEach(w => { if (w[1]) return; const c = []; for (let i = 0; i < w[2].length; i += 2) c.push([w[2][i + 1] / 1e6, w[2][i] / 1e6]); if (c.length > 1) f.push({ type: "Feature", properties: { g: /^canal/i.test(pack.n[w[0]] || "") ? 1 : 0 }, geometry: { type: "LineString", coordinates: c } }); });
+  // sopra gli isolati piatti (tra zoom 13 e 14 sono fusi e coprono i rii), sotto i 3D
+  const S = map.getStyle().layers, i = S.findIndex(l => l.type === "fill" && l["source-layer"] === "building"), before = ((i >= 0 ? S[i + 1] : S.find(l => /^(transportation|aeroway)$/.test(l["source-layer"] || ""))) || {}).id;
+  try{ map.addSource("rii-far", { type: "geojson", data: { type: "FeatureCollection", features: f }, tolerance: .2 });
+    map.addLayer({ id: "rii-far", type: "line", source: "rii-far", maxzoom: 14.2, layout: { "line-cap": "round", "line-join": "round", visibility: mapMode === "sat" ? "none" : "visible" }, paint: { "line-color": riiCol(),
+      "line-width": ["interpolate", ["linear"], ["zoom"], 9.5, 0, 11, ["case", ["==", ["get", "g"], 1], 1.1, .5], 12.5, ["case", ["==", ["get", "g"], 1], 2, 1.2], 14, 2.2], "line-opacity": ["interpolate", ["linear"], ["zoom"], 13.9, 1, 14.15, 0] } }, before); }catch(e){ console.warn("rii", e); }
+}
 function drawCanali(pack){
   if (!map || !map.getSource("canali") || !pack || !pack.w) return;
   const inCity = (la, lo) => la > 45.426 && la < 45.448 && lo > 12.306 && lo < 12.366;
@@ -14353,7 +14366,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=246").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=247").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18255,6 +18268,7 @@ function verdeLayer(){
   }catch(e){ console.warn("verde", e); }
 }
 function verdeVis(){
+  try{ if (map && map.getLayer("rii-far")){ const s = mapMode === "sat" ? "none" : "visible"; if (map.getLayoutProperty("rii-far", "visibility") !== s) map.setLayoutProperty("rii-far", "visibility", s); } }catch(e){}
   if (!map || !map.getLayer("verde")) return; const v = mapMode !== "sat", n = !!NIGHT;
   if (v !== VERDE.vis){ VERDE.vis = v; try{ map.setLayoutProperty("verde", "visibility", v ? "visible" : "none"); }catch(e){} }
   if (n !== VERDE.night){ VERDE.night = n; try{ map.setPaintProperty("verde", "fill-opacity", n ? .45 : 1); }catch(e){} }

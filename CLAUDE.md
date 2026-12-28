@@ -953,3 +953,8 @@
 
 ## Levetta in barca: gas pieno anche di lato (10.1; `gasLevetta`, `LEV` in gtvenice.js; richiesta di Pietro del 28/12/2026; vale al posto di «su = gas, lati = timone»)
 - Gas = quanto è spinta la levetta, in qualunque direzione; la parte di lato gira il motore. Tutta di lato = gas pieno col motore girato. Retro solo oltre 118° dalla prua (torna avanti sotto 104°). Solo levetta e barche del giocatore: tastiera, macchine e bici come prima. Per girare piano senza accelerare si spinge poco.
+
+## Terra e canali visti da lontano (10.2; `landZ`, `riiFar`, `riiCol` in app.js, `terra` e `mp-rii` in mappa.js; richiesta di Pietro del 28/12/2026)
+- Sotto lo zoom 13 tutta la terra (sfondo e zone senza un colore loro) ha il colore delle case (`far`), tra 13 e 14 sfuma ai campi chiari mentre compaiono le case. Prima si coloravano solo le zone `residential` di OpenStreetMap, che a Venezia quasi non ci sono. Barene, parchi e verde restano coi loro colori. Nella mappa grande del gioco sfuma tra 12,5 e 13,5.
+- `rii-far`: canali e rii come linee color acqua fino a zoom 14 (dopo ci sono nelle tessere), dai dati dei canali già scaricati; larghi un po' più del vero perché si vedano. Spenti col satellitare.
+- Prove con zoom bassi: `lavoro/lt.py` (tessere finte da `dati/acqua.json`).
