@@ -1006,3 +1006,10 @@
 - Ci si sale SOLO atterrando sulla ringhiera (in discesa, entro 50 cm dal corrimano, più o meno nella sua direzione): altrimenti il ponte si fa normalmente. Si scivola fino in fondo, Salta = giù dalla parte della levetta. Scintille e suono di ferro solo sulle ringhiere di ferro.
 - La ringhiera è alta ~1 m: con un tocco non ci si arriva, serve il salto caricato.
 - Vale per ponticelli, ponti grandi, Accademia, Scalzi e Costituzione. Non per Rialto. Nuovo ponte = sue ringhiere in `SAL_RINGH`: { br, fe, P: [[lat, lng, quota]…] }; se cambia l'altezza di una ringhiera nel modello cambiarla anche lì. Prove: `lavoro/gr2.py`, `gr3.py`.
+
+## Mira a piedi: resta dove la metti, il corpo la segue, i colpi vanno sul mirino (11.0; `STR`, `visPiedi`, `corpoMira` in gtvenice.js; segnalazioni di Pietro del 28/12/2026; vale al posto di quanto scritto su `S.yaw` che torna dietro e, a piedi, su «Mira all'indietro»)
+- Con un'arma in mano la visuale non torna mai da sola. A mani nude resta ferma da fermi e segue il personaggio solo camminando. In skate, barca e macchina come prima.
+- Con un'arma da fuoco `S.hdg` = dove si mira e ci si sposta di lato o all'indietro senza girarsi: la direzione vera del movimento è `skDir()` (`STR.h`), non `S.hdg`. Le gambe seguono il movimento, il busto la mira (`corpoMira`; all'indietro `rig.dir` −1 = passo al contrario). Col tasto Corri ci si gira dove si va, sparando si torna a mirare.
+- `gunTrace`: entro 120 m i muri sono le piante vere (`bldFind`, `bldTop`), non la griglia delle tessere: nelle calli 326 colpi su 720 si fermavano più di 1 m prima del muro che si vede. Oltre resta la griglia.
+- Dispersione a piedi ridotta (0,25° da fermo, fino a 0,75° muovendosi, 0,15° con «Mira»; prima 0,7-1,9°). Numeri scelti da Claude.
+- Online gli altri vedono la rotta del corpo ma non le gambe girate. Prove: `lavoro/mi1.py`, `mi2.py`, `mi3.py`.

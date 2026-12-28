@@ -757,7 +757,7 @@ function makeRig(model, idleClip, A){
     else if (v < R.VS){ tt = (v - R.VJ) / (R.VS - R.VJ); w[1] = 1 - tt; w[2] = tt; stride = LOC[1].st + (LOC[2].st - LOC[1].st) * tt; }
     else { w[2] = 1; stride = LOC[2].st; }
     R.jogW = w[1]; R.sprintW = w[2];
-    R.ph = (R.ph + dt * Math.max(vg, (1 - wi) * .5) / stride) % 1;   // il passo segue la velocità
+    R.ph = (R.ph + (R.dir || 1) * dt * Math.max(vg, (1 - wi) * .5) / stride + 1) % 1;   // il passo segue la velocità
     LOC.forEach(x => { x.a.time = R.ph * x.c.d; });
     // in aria, atterraggio, pugno, ballo: si sovrappongono sfumando
     const ease = (x, t, k) => x + (t - x) * Math.min(1, dt * k);
@@ -931,7 +931,7 @@ function stepTick(){
   if (!rig || !SND.ctx || !playing){ return; }
   const ph = rig.ph, prev = STEPS.ph; STEPS.ph = ph;
   if (prev === null || SK.on || S.boat || S.swim || S.cl || S.y > .02 || S.v < .35) return;
-  const hit = x => (prev < x && ph >= x) || (prev > ph && (x > prev || x <= ph));
+  const p0 = rig.dir < 0 ? ph : prev, p1 = rig.dir < 0 ? prev : ph, hit = x => (p0 < x && p1 >= x) || (p0 > p1 && (x > p0 || x <= p1));   // all'indietro la fase scende
   if (hit(.08) || hit(.58)) footstep(S.v > rig.VJ * SPD * .7, !!onPier(S));
 }
 /* ---------- suoni d'ambiente: onde dell'acqua (sciacquio sulle rive e sullo scafo) e motori delle barche che passano vicino ----------
@@ -6111,7 +6111,7 @@ function bldBlock(p, Z, b){
 }
 // cosa c'è davanti: cima, tipo di arrampicata, muro (punto, direzione verso fuori), dove si arriva in cima
 function obstacle(Z){
-  for (const d of [.55 * CK + .15, .85 * CK + .2]){ const p = gmOff(S, S.hdg, d);
+  for (const d of [.55 * CK + .15, .85 * CK + .2]){ const p = gmOff(S, skDir(), d);
     for (const s of SLABS){ if (!(s.bot < Z + BODY && s.top > Z + STEP && inRect(s, p))) continue;
       const k = gmM(s.lat), e = (S.lng - s.lng) * k.x, n = (S.lat - s.lat) * k.y, r = s.out * Math.PI / 180, u = e * Math.sin(r) + n * Math.cos(r), w = e * Math.cos(r) - n * Math.sin(r);
       let nb, off; if (Math.abs(u) / s.hl > Math.abs(w) / s.hw){ nb = u > 0 ? s.out : (s.out + 180) % 360; off = { u: Math.sign(u) * s.hl, w: Math.max(-s.hw, Math.min(s.hw, w)) }; }
@@ -6282,14 +6282,23 @@ function skRoll(){ const c = SND.ctx; if (!SK.on || !c || !SND.noise){ if (SK.sg
 function skClack(v, f = 900){ const out = stepFx(); if (!out || !SND.on || !SND.noise) return; const c = SND.ctx, t = c.currentTime, s = c.createBufferSource(); s.buffer = SND.noise; const b = c.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = f; b.Q.value = 1.6; const g = c.createGain(); g.gain.setValueAtTime(v * 1.6, t); g.gain.exponentialRampToValueAtTime(.001, t + .06); s.connect(b); b.connect(g); g.connect(out); s.start(t, Math.random() * 1.5, .08); }
 // ---- movimento: velocità e direzione (la posizione la sposta il ciclo del gioco, con gli stessi muri di quando cammini)
 // retro (richiesta di Pietro): levetta indietro = si frena e poi si va all'indietro senza girarsi (`SK.rev`); S.v resta positiva, la direzione vera è `skDir()`
-const SK_VR = 5.5, skDir = () => SK.on && SK.rev ? (S.hdg + 180) % 360 : S.hdg;
+const SK_VR = 5.5, skDir = () => SK.on ? SK.rev ? (S.hdg + 180) % 360 : S.hdg : STR.on && STR.m ? STR.h : S.hdg;
 /* mira all'indietro (richiesta di Pietro, 28/12/2026): metà davanti = l'avatar guarda avanti, metà dietro = si gira di 180°, a piedi e in skate.
    In skate la corsa non cambia: si scambiano `S.hdg` (dove guarda) e `SK.rev` (va al contrario di dove guarda). Conta solo la visuale girata col dito o coi tasti. */
 const GMEZ = { s: 0, k: 0 };
+/* a piedi con un'arma da fuoco in mano (richiesta di Pietro): il corpo guarda sempre dove mira (`S.hdg` = visuale) e ci si sposta nella direzione della levetta (`STR.h`), anche di lato e all'indietro.
+   Correndo col tasto Corri ci si gira dove si va, sparando si torna a guardare il mirino. `corpoMira`: le gambe vanno dalla parte del movimento, il busto resta sulla mira. */
+const STR = { on: false, m: false, h: 0, off: 0, back: false };
+const visPiedi = () => playing && !FP.on && !S.boat && !S.car && !S.pass && !S.cl && !S.swim && !SKY.on && !ELI.on && !LOC.sit && !VITA.ko && !HOUSE.in && !BIA.in && !PON.in && !(POS && POSG.lib);   // a piedi con la visuale alle spalle
+function corpoMira(dt){ if (SK.on || SK.w > .03){ STR.off = 0; rig.dir = 1; return; } let t = 0; rig.dir = 1;
+  if (STR.on && STR.m && S.v > .15){ const r = angDiff(S.hdg, STR.h), a = Math.abs(r); STR.back = a > (STR.back ? 82 : 100); if (STR.back){ rig.dir = -1; t = r - 180 * Math.sign(r); } else t = r; t = Math.max(-85, Math.min(85, t)); } else STR.back = false;
+  STR.off += (t - STR.off) * Math.min(1, dt * 11); const o = Math.abs(STR.off) < .6 && !t ? STR.off = 0 : STR.off * Math.PI / 180; if (!o && !STR.w) return; STR.w = o !== 0;
+  model.rotation.y = -o; if (!STR.B){ STR.B = []; model.traverse(b => { if (b.isBone && /CC_Base_(Waist|Spine01|Spine02)_\d*$/.test(b.name)) STR.B.push(b); }); } for (const b of STR.B) skRotW(b, o / STR.B.length); }
 function giraMe(d){ GMEZ.s = d > 0 ? 1 : -1; GMEZ.k = 1; S.hdg = (S.hdg + 180) % 360;
   if (SK.on){ SK.rev = S.v > .8 && !SK.rev; SK.mir = SK.rev; SK.grad *= -1; SK.pitch = -(SK.pitch || 0); SK.lean = 0; SK.pt = 9; } else S.v *= .2; }
 function giraMira(dt, now, ix, iy, mag){ GMEZ.k = Math.max(0, GMEZ.k - dt / .3);
   if (!playing || S.boat || S.car || S.pass || S.cl || SKY.on || ELI.on || LOC.sit || VITA.ko || (POS && POSG.lib) || (FP.on && !SK.on) || now - (S.camT || 0) > 250) return;
+  if (!SK.on && visPiedi()) return;   // a piedi il corpo segue la mira da solo (`STR`)
   if (mag >= .12){ if (!SK.on) return; const lev = Math.abs(Math.atan2(ix, iy) * 180 / Math.PI); if (lev > 60 && lev < 125) return; }   // a piedi camminando si va già dove si guarda; in skate la levetta di lato sta curvando
   const d = angDiff(S.hdg, S.yaw); if (Math.abs(d) > 95) giraMe(d); }
 // sparando ci si gira verso il bersaglio; in skate solo mezzo giro, se serve: la tavola non cambia strada
@@ -6968,7 +6977,9 @@ function gunTrace(o, d, maxD){ const k = gmM(S.lat), H = FP.NPC_H * MAN_K, GENTE
     let solid = false; for (const s of slabAt(ll)) if (y >= s.bot && y <= s.top){ solid = true; break; }
     if (solid){ hit = { t, kind: "muro" }; break; }
     const b = bits(ll);
-    if (b !== null && (b & 2)){ const h = bldH(ll), hh = h === undefined ? 10 : h; if ((b & 4) ? (y > 2.6 && y < hh) : y < hh){ hit = { t, kind: "muro" }; break; } }
+    // vicino: piante vere degli edifici, le stesse che si vedono. La griglia delle tessere (1,1 m, con edifici che non si disegnano) fermava i colpi su muri invisibili alti 10 m
+    if (bldReady(ll)){ const c = bldFind(ll); if (c && y < bldTop(c, ll) && !((b & 4) && y <= 2.6)){ hit = { t, kind: "muro" }; break; } }
+    else if (b !== null && (b & 2)){ const h = bldH(ll), hh = h === undefined ? 10 : h; if ((b & 4) ? (y > 2.6 && y < hh) : y < hh){ hit = { t, kind: "muro" }; break; } }
     if (y < .02){ hit = { t, kind: inWater(ll) ? "acqua" : "terra" }; break; } }
   if (hit) return { t: hit.t, kind: hit.kind, boat: hit.boat, eng: hit.eng };
   if (best) return { t: bt, npc: best, head };
@@ -7236,7 +7247,7 @@ function shoot(){
     o = S.drv ? drvFrom() : new THREE.Vector3(0, base + 1.3 * MAN_K, 0);
     const ta = tpAimDir(o), as = ta ? null : gunAssist(o); if (ta) d = ta; else if (as){ d = as.d; guarda((Math.atan2(d.x, -d.z) * 180 / Math.PI + 360) % 360); }
     else d = new THREE.Vector3(Math.sin(yr), 0, -Math.cos(yr));
-    const sp = A.pal ? 0 : (ta ? (GUN.adsOn ? .25 : .7 + Math.min(1.2, S.v * .3)) : as ? .6 : 1.5) * A.sp * (1 + GUN.bloom) * Math.PI / 180; d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp); d.y += (Math.random() - .5) * sp; d.normalize(); GUN.bloom = Math.min(2, GUN.bloom + .22);
+    const sp = A.pal ? 0 : (ta ? (GUN.adsOn ? .15 : .25 + Math.min(.5, S.v * .1)) : as ? .6 : 1.5) * A.sp * (1 + GUN.bloom) * Math.PI / 180; d.applyAxisAngle(new THREE.Vector3(0, 1, 0), (Math.random() - .5) * sp); d.y += (Math.random() - .5) * sp; d.normalize(); GUN.bloom = Math.min(2, GUN.bloom + .22);
     mz = null; const HD = w === "pistola" ? GUN.hand : A.hand, m = !S.drv && HD && HD.getObjectByName("muzzle"); if (m){ man.updateMatrixWorld(true); mz = new THREE.Vector3(); m.getWorldPosition(mz); }
     if (!mz) mz = o.clone().addScaledVector(d, .6);
     gunWFlash.position.copy(mz); gunWFlash.visible = true; GUN.aimT = now; }
@@ -7298,7 +7309,7 @@ function gunTick(dt, now){
   // raffica: si tiene premuto lo schermo (fermi per 0,18 s), un secondo dito a destra, X o il tasto del mouse
   GUN.bloom = Math.max(0, GUN.bloom - dt * 1.6);
   if (S.gun && (S.drv || (!S.boat && !S.car && !OSP.B)) && ARM().auto){ const L = T.look; if (L && !L.chk && now - L.t0 > 180){ L.chk = true; L.fire = Math.hypot(L.x - L.x0, L.y - L.y0) < 12; } if ((L && L.fire) || T.fire || GUN.keyF) shoot(); }
-  if (rig) rig.aiming = !!S.gun && !ARM().melee && !FP.on && !S.boat && !OSP.B && !S.swim && !S.cl && (S.v < 4.5 || now - GUN.last < 2500);
+  if (rig) rig.aiming = !!S.gun && !ARM().melee && !FP.on && !S.boat && !OSP.B && !S.swim && !S.cl && (S.v < 4.5 || STR.on || now - GUN.last < 2500);
   if (GUN.rl > 0){ GUN.rl -= dt; if (GUN.rl <= 0){ const n = Math.min(GUN.cap - GUN.mag, GUN.res); GUN.mag += n; GUN.res -= n; GUN.rl = 0; if (MIR.torna === curW() && S.gun && !GUN.adsOn){ MIR.torna = false; aimToggle(); } } gunHud(); }
   const on = FP.on && S.gun; document.documentElement.classList.toggle("gtvAds", on && GUN.adsOn);
   const sn = snipOn(), mk = on && !sn ? mirOf(curW()) : null; if (FP.on && !sn && VIEWS[S.view] && VIEWS[S.view].fp && !GUN.adsOn) fpEsci();   // abbassato il mirino si torna alle spalle
@@ -7542,10 +7553,14 @@ function step(now){
   if (rig.punchT < .8) want = Math.min(want, rig.VW * .6);
   const acc = want > S.v ? (S.v < rig.VW * SPD ? 16 : 10) : 18;   // partenza decisa, frenata ancora più decisa
   S.v = want > S.v ? Math.min(want, S.v + acc * dt) : Math.max(want, S.v - acc * dt);
-  if (mag >= .12 && FP.on && !S.swim) S.hdg = (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360;
+  { const vp = visPiedi(); STR.on = vp && !!S.gun && !ARM().melee && (!running || GUN.adsOn || now - GUN.last < 1200);
+    if (STR.on){ if (mag >= .12){ const dir = (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360; if (!STR.m || S.v < .6) STR.h = dir; else { const d = angDiff(STR.h, dir), x = 900 * dt; STR.h = (STR.h + Math.max(-x, Math.min(x, d)) + 360) % 360; } STR.m = true; } else if (S.v < .05) STR.m = false; }
+    else { if (STR.m) S.hdg = STR.h; STR.m = false; }
+    if (STR.on || (vp && mag < .12 && S.v < .4 && now - (S.camT || 0) < 1500 && S.camT > 0)) S.hdg = (S.hdg + angDiff(S.hdg, S.yaw) * Math.min(1, dt * 14) + 360) % 360; }
+  if (STR.on){} else if (mag >= .12 && FP.on && !S.swim) S.hdg = (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360;
   else if (mag >= .12){ const dir = (S.yaw + Math.atan2(ix, iy) * 180 / Math.PI + 360) % 360, d = angDiff(S.hdg, dir), maxT = (S.v > rig.VJ ? 300 : 620) * dt;
     S.hdg = (S.hdg + Math.max(-maxT, Math.min(maxT, d * Math.min(1, dt * 12))) + 360) % 360; } }
-  S.turn = (S.turn || 0) + ((angDiff(h0, S.hdg) / Math.max(dt, 1e-3)) - (S.turn || 0)) * Math.min(1, dt * 8);
+  S.turn = (S.turn || 0) + ((STR.on ? 0 : angDiff(h0, S.hdg) / Math.max(dt, 1e-3)) - (S.turn || 0)) * Math.min(1, dt * 8);
   const Zf = feetZ(), air = S.y > .02 || S.vy > 0, go = q => !blockedAt(q, Zf);
   if (S.cl){ S.v = 0; climbTick(dt, ix, iy); }
   else if (S.v > .05 && !SK.gr && !(POS && POSG.lib)){
@@ -7569,7 +7584,7 @@ function step(now){
     else if (f !== undefined && f < S.fl && S.fl - f < .3 && S.y <= 0 && S.vy <= 0 && (f > 2 || garIn(S) || CRO.on || CMP.in || MIC.in || TAB.in || CAS.in)) S.fl = f;   // giù per le tegole senza saltellare
     else if (f !== undefined && Math.abs(f - S.fl) > 1e-3){ S.y = Math.max(0, (Z - f) / MAN_K); S.fl = f; } }
   // telecamera sempre alle spalle: segue la direzione del personaggio (più svelta quando ti muovi); se trascini la visuale, dopo 0,8 s torna dietro
-  if (!FP.on && !T.look && now - (S.camT || 0) > (S.drv ? 1500 : 800) && !((S.drv || (SK.on && S.gun)) && now - GUN.last < 2500)) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (bFp() ? 16 : S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
+  if (!FP.on && !T.look && !(visPiedi() && !SK.on && (S.gun || S.v < .4)) && now - (S.camT || 0) > (S.drv ? 1500 : 800) && !((S.drv || (SK.on && S.gun)) && now - GUN.last < 2500)) S.yaw = (S.yaw + angDiff(S.yaw, S.hdg) * Math.min(1, dt * (bFp() ? 16 : S.v > .3 ? 4.5 : 2.5)) + 360) % 360;
   // in acqua si nuota (non sulle passerelle, sui ponti o a bordo)
   { const was = S.swim; S.swim = !POS && !SKY.on && !ELI.on && !CRO.on && !S.boat && !S.car && !S.pass && !S.cl && S.y <= 0 && S.fl < .2 && inWater(S);
     if (S.swim !== was){ GUN.adsOn = false; try{ wpnVis(); gunHud(); }catch(e){} }
@@ -7591,7 +7606,7 @@ function step(now){
   S.lean = (S.lean || 0) + (Math.max(-.22, Math.min(.22, S.turn * S.v * .00055)) - (S.lean || 0)) * Math.min(1, dt * 6);
   model.rotation.z = S.boat || OSP.B ? 0 : S.lean;
   if (SKY.on) rig.update(dt, 0, SKY.chute < .5, SPD, false, SKY.chute >= .5 ? "manetta" : null, null); else rig.update(dt, S.cl || SK.on ? 0 : S.y > 0 ? S.v * .5 : S.v, S.cl ? !!(S.cl.yac && S.cl.yac.giu) : !SK.on && S.y > .05, SPD, S.swim, S.boat ? (S.boat.helm && S.boat.helm.type === "volante" ? "volante" : S.boat.gond ? null : "manetta") : OSP.B || LOC.sit || (S.car && S.car.t === 11) ? "manetta" : null, S.cl && !(S.cl.yac && S.cl.yac.giu) ? (S.cl.st === "vault" ? "vault" : "ik") : null);
-  model.position.y = S.y + rig.lift;
+  model.position.y = S.y + rig.lift; corpoMira(dt);
   S.swimY = (S.swimY || 0) + ((S.swim ? WL + SWIM_Y : 0) - (S.swimY || 0)) * Math.min(1, dt * 6);
   if (!S.boat && !OSP.B){ const gy = S.cl ? 0 : S.fl > .2 ? .04 : onPier(S) ? .1 : S.swimY + (S.swim ? Math.sin(now / 420) * .03 : 0); man.position.y = S.fl + gy + (LOC.sit ? LOC_Y : 0);
     blob.position.y = .03 + Math.max(0, gy) + (S.cl ? floorAt(S, S.fl) || 0 : S.fl); }
@@ -9599,7 +9614,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { STR, FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, MIS, misStart, misSetup, misTick, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
