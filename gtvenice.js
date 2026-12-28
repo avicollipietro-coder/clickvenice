@@ -5212,31 +5212,42 @@ function caseStrato(b){ if (b.sov !== undefined) return b.sov; const ib = BLD.li
     for (const j of BLD.grid.get(Math.floor(x / BG) + "," + Math.floor(y / BG)) || []){ const o = BLD.list[j]; if (j === ib || S0.has(j) || o.h > b.h || (o.h === b.h && j > ib) || !pip(o.R, x, y)) continue; S0.add(j); } }
   return b.sov = Math.min(5, S0.size); }
 const BLO_L = 88;   // lato dei quadrati di case, in metri
+/* elenchi che crescono senza passare dagli elenchi di JavaScript (8 byte a numero): alla fine vanno così come sono alla scheda grafica (10.7) */
+class Fila { constructor(T, n){ this.T = T; this.a = new T(n); this.length = 0; }
+  posto(k){ if (this.length + k > this.a.length){ const b = new this.T(Math.ceil((this.length + k) * 1.4)); b.set(this.a.subarray(0, this.length)); this.a = b; } }
+  push(){ const k = arguments.length; if (this.length + k > this.a.length) this.posto(k); const a = this.a; let j = this.length; for (let i = 0; i < k; i++) a[j++] = arguments[i]; this.length = j; }
+  fine(){ return this.a.subarray(0, this.length); } }
+const CASV = { P: 0, D: 0, R: 0, X: 0 };   // quanto serviva l'ultima volta: gli elenchi nascono già della misura giusta
 function* caseGen(){
   if (!BLD.O || !BLD.list.length) return; const t0 = performance.now();
   if (!CASE.tex){ const A = caseAtlante(), t = new THREE.CanvasTexture(A.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; CASE.tex = t; CASE.A = A;
     const mt = new THREE.CanvasTexture(A.mask); mt.anisotropy = t.anisotropy; CASE.mtex = mt;
-    const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r; }
+    const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r;
+    if (SNELLA) for (const x of [t, mt]) x.onUpdate = () => { x.onUpdate = null; const c = x.source.data; x.source.data = { width: c.width, height: c.height, via: 1 }; c.width = c.height = 1; };   // la tela dopo il passaggio alla scheda grafica non serve più
+    if (!CASE.ctx && EMB){ CASE.ctx = 1; map.getCanvas().addEventListener("webglcontextrestored", () => { CASE.tex = CASE.wmat = CASE.rmat = null; CASE.bldT = null; }); } }
   const A = CASE.A, AW = A.cols * A.cw, AH = A.rows * A.ch, PAD = 2;
-  const P = [], N = [], U = [], C = [], RP = [], RU = [], RC = [], DP = [], DC = [], rng = [], LU = [], LN = [], XP = [], XN = [], XU = [], XC = [], XA = [], palOk = BLD.list.some(b => b.pal != null) && palCarica();
+  const fl32 = n => new Fila(Float32Array, n), ui = n => new Fila(Uint32Array, n), nP = Math.ceil((CASV.P || 20000) * 1.06), nD = Math.ceil((CASV.D || 40000) * 1.06), nR = Math.ceil((CASV.R || 8000) * 1.06), nX = Math.ceil(CASV.X * 1.06) + 60;
+  // punti a quattro per rettangolo con l'indice (PI, DI, XI); normali in un byte a numero
+  const P = fl32(nP * 3), N = new Fila(Int8Array, nP * 4), U = fl32(nP * 2), C = fl32(nP * 3), LU = fl32(nP), PI = ui(nP * 1.5), RP = fl32(nR * 3), RU = fl32(nR * 2), RC = fl32(nR * 3), RI = ui(nR), DP = fl32(nD * 3), DC = fl32(nD * 3), DI = ui(nD * 1.5), rng = [], LN = [], XP = fl32(nX * 3), XN = new Fila(Int8Array, nX * 4), XU = fl32(nX * 2), XC = fl32(nX * 3), XA = fl32(nX), XI = ui(nX * 1.5), palOk = BLD.list.some(b => b.pal != null) && palCarica();
   const uvOf = i => { const c = i % A.cols, r = Math.floor(i / A.cols); return [(c * A.cw + PAD) / AW, ((c + 1) * A.cw - PAD) / AW, 1 - ((r + 1) * A.ch - PAD) / AH, 1 - (r * A.ch + PAD) / AH]; };
   let tint = [1, 1, 1], rtint = [1, 1, 1];
   // muro: da (ax,ay) a (bx,by) in metri (x est, y nord), scena z = −nord; f0..f1 = parte del riquadro in larghezza
   const quad = (ax, ay, bx, by, y0, y1, nx, ny, ci, f0 = 0, f1 = 1) => { const [u0, u1, v0, v1] = uvOf(ci), ua = u0 + (u1 - u0) * f0, ub = u0 + (u1 - u0) * f1;
-    P.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y0, -ay, bx, y1, -by, ax, y1, -ay); for (let i = 0; i < 6; i++){ N.push(nx, 0, -ny); C.push(tint[0], tint[1], tint[2]); }
-    U.push(ua, v0, ub, v0, ub, v1, ua, v0, ub, v1, ua, v1);
-    { const h = Math.abs(Math.sin((BLD.O.lng * BLD.k.x + ax) * 7.13 + (BLD.O.lat * BLD.k.y + ay) * 3.71 + y0 * 5.3) * 43758.5453) % 1, l = h < .34 ? .55 + h * 1.3 : 0; for (let i = 0; i < 6; i++) LU.push(l); } };   // finestra accesa di notte: circa una su tre, sempre le stesse
-  const rtri = (a, b, c, ua, ub, uc) => { RP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); RU.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); const t = rtint; RC.push(t[0], t[1], t[2], t[0], t[1], t[2], t[0], t[1], t[2]); };
-  const dtri = (a, b, c, col) => { DP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); DC.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]); };
+    const v = P.length / 3; P.push(ax, y0, -ay, bx, y0, -by, bx, y1, -by, ax, y1, -ay); PI.push(v, v + 1, v + 2, v, v + 2, v + 3); const n0 = Math.round(nx * 127), n1 = Math.round(-ny * 127); for (let i = 0; i < 4; i++){ N.push(n0, 0, n1, 0); C.push(tint[0], tint[1], tint[2]); }
+    U.push(ua, v0, ub, v0, ub, v1, ua, v1);
+    { const h = Math.abs(Math.sin((BLD.O.lng * BLD.k.x + ax) * 7.13 + (BLD.O.lat * BLD.k.y + ay) * 3.71 + y0 * 5.3) * 43758.5453) % 1, l = h < .34 ? .55 + h * 1.3 : 0; LU.push(l, l, l, l); } };   // finestra accesa di notte: circa una su tre, sempre le stesse
+  const rtri = (a, b, c, ua, ub, uc) => { const v = RP.length / 3; RI.push(v, v + 1, v + 2); RP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); RU.push(ua[0], ua[1], ub[0], ub[1], uc[0], uc[1]); const t = rtint; RC.push(t[0], t[1], t[2], t[0], t[1], t[2], t[0], t[1], t[2]); };
+  const dtri = (a, b, c, col) => { const v = DP.length / 3; DI.push(v, v + 1, v + 2); DP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2]); DC.push(col[0], col[1], col[2], col[0], col[1], col[2], col[0], col[1], col[2]); };
+  const dquad = (a, b, c, d, col) => { const v = DP.length / 3; DI.push(v, v + 1, v + 2, v, v + 2, v + 3); DP.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); for (let i = 0; i < 4; i++) DC.push(col[0], col[1], col[2]); };
   const W3 = (x, y, h) => [x, h, -y];
   // scatola in un riferimento (o + u·s + v·d), s0..s1, d0..d1, quota y0..y1
   const fbox = (ox, oy, ux, uy, vx, vy, s0, s1, d0, d1, y0, y1, col) => { const pt = (s, d) => [ox + ux * s + vx * d, oy + uy * s + vy * d];
     const c = [pt(s0, d0), pt(s1, d0), pt(s1, d1), pt(s0, d1)], bt = c.map(p => W3(p[0], p[1], y0)), tp = c.map(p => W3(p[0], p[1], y1));
-    dtri(tp[0], tp[1], tp[2], col); dtri(tp[0], tp[2], tp[3], col); const cb = col.map(v => v * .72); dtri(bt[0], bt[2], bt[1], cb); dtri(bt[0], bt[3], bt[2], cb);
-    for (let i = 0; i < 4; i++){ const j = (i + 1) % 4, cs = col.map(v => v * (.8 + .08 * (i % 2))); dtri(bt[i], bt[j], tp[j], cs); dtri(bt[i], tp[j], tp[i], cs); } };
+    dquad(tp[0], tp[1], tp[2], tp[3], col); dquad(bt[0], bt[3], bt[2], bt[1], col.map(v => v * .72));
+    for (let i = 0; i < 4; i++){ const j = (i + 1) % 4, cs = col.map(v => v * (.8 + .08 * (i % 2))); dquad(bt[i], bt[j], tp[j], tp[i], cs); } };
   const frust = (cx, cy, y0, y1, r0, r1, col, n = 6, cap = true) => { for (let i = 0; i < n; i++){ const a0 = i / n * Math.PI * 2, a1 = (i + 1) / n * Math.PI * 2, cs = col.map(v => v * (.78 + .22 * Math.abs(Math.cos(a0 + .6))));
     const p0 = W3(cx + Math.cos(a0) * r0, cy + Math.sin(a0) * r0, y0), p1 = W3(cx + Math.cos(a1) * r0, cy + Math.sin(a1) * r0, y0), q0 = W3(cx + Math.cos(a0) * r1, cy + Math.sin(a0) * r1, y1), q1 = W3(cx + Math.cos(a1) * r1, cy + Math.sin(a1) * r1, y1);
-    dtri(p0, p1, q1, cs); dtri(p0, q1, q0, cs); if (cap) dtri(W3(cx, cy, y1), q0, q1, col); } };
+    dquad(p0, p1, q1, q0, cs); if (cap) dtri(W3(cx, cy, y1), q0, q1, col); } };
   const STONE = [.9, .88, .84], WOOD = [.46, .34, .23], BRICK = [.6, .31, .21], BELL = [.9, .87, .82];
   const chimney = (cx, cy, yb, yt) => { fbox(cx, cy, 1, 0, 0, 1, -.22, .22, -.22, .22, yb, yt, BRICK); frust(cx, cy, yt, yt + .75, .26, .5, BELL); frust(cx, cy, yt + .75, yt + .85, .52, .52, BELL.map(v => v * .92)); frust(cx, cy, yt + .85, yt + 1.12, .3, .02, [.55, .3, .2]); };
   const altana = (ox, oy, ux, uy, aw, ad, yp, ybot) => { const vx = -uy, vy = ux;
@@ -5248,7 +5259,7 @@ function* caseGen(){
     for (const s of [-1, 1]){ const ss = s * (aw / 2 - .04); fbox(ox, oy, ux, uy, vx, vy, ss - .04, ss + .04, -ad / 2, ad / 2, yp + 1.05, yp + 1.12, rail); fbox(ox, oy, ux, uy, vx, vy, ss - .03, ss + .03, -ad / 2, ad / 2, yp + .3, yp + .35, rail); } };
   // un riquadro di palazzo: colonna c dello stile st, ordine o, da a a b in pianta
   const pquad = (a, b, y0, y1, e, st, c, o, col, acc) => { const sp = c === "R", [x0, x1] = PAL.C[sp ? "Q" : c], K = .5 / PAL.S, p = .012, bu = (st % 2) * .5, bv = 1 - (st >> 1) * .5; let ua = bu + (x0 + p) * K, ub = bu + (x1 - p) * K; if (sp) [ua, ub] = [ub, ua]; const va = bv - .5 + (PAL.Y[o] + (o ? 0 : .01)) * K, vb = bv - .5 + (PAL.Y[o + 1] - (o === 3 ? .02 : 0)) * K;
-    XP.push(a[0], y0, -a[1], b[0], y0, -b[1], b[0], y1, -b[1], a[0], y0, -a[1], b[0], y1, -b[1], a[0], y1, -a[1]); XU.push(ua, va, ub, va, ub, vb, ua, va, ub, vb, ua, vb); for (let i = 0; i < 6; i++){ XN.push(e.nx, 0, -e.ny); XC.push(col[0], col[1], col[2]); XA.push(acc); } };
+    const v = XP.length / 3; XI.push(v, v + 1, v + 2, v, v + 2, v + 3); XP.push(a[0], y0, -a[1], b[0], y0, -b[1], b[0], y1, -b[1], a[0], y1, -a[1]); XU.push(ua, va, ub, va, ub, vb, ua, vb); for (let i = 0; i < 4; i++){ XN.push(Math.round(e.nx * 127), 0, Math.round(-e.ny * 127), 0); XC.push(col[0], col[1], col[2]); XA.push(acc); } };
   const PALI = [["#b3202a", "#f1ece0"], ["#1f3f8a", "#f1ece0"], ["#1d6a45", "#f1ece0"], ["#c9971f", "#8f1f22"], ["#20262e", "#d9b23a"]].map(q => q.map(hexRGB));
   // balcone lungo quanto la finestra o la polifora, con balaustri e mensole
   const pbalc = (e, s0, s1, y, dep, vic) => { const B = (a, b, c, d, y0, y1, k = 1) => fbox(e.Ax, e.Ay, e.tx, e.ty, e.nx, e.ny, a, b, c, d, y0, y1, k === 1 ? STONE : STONE.map(v => v * k)); B(s0, s1, 0, dep, y - .14, y); B(s0, s1, dep - .17, dep - .01, y + .72, y + .82); const n = Math.max(1, Math.round((s1 - s0) / 1.3));
@@ -5269,7 +5280,7 @@ function* caseGen(){
   let ib = 0; const one = b => {
     const r0 = b.R[0]; let cx = 0, cy = 0; for (const [px, py] of r0){ cx += px; cy += py; } cx /= r0.length; cy /= r0.length;
     if (!b.cor && caseExcluded(cx, cy, b.R) || (hx && pip(b.R, hx[0], hx[1]))){ rng[ib] = null; return; }
-    const isP = palOk && b.pal != null, x0i = XP.length / 3, w0 = P.length / 3, rr0 = RP.length / 3, d0i = DP.length / 3, H = b.h, fl = Math.max(1, b.fl || Math.round(H / CASA_FL)), fh = H / fl;
+    const isP = palOk && b.pal != null, x0i = XI.length, w0 = PI.length, rr0 = RI.length, d0i = DI.length, H = b.h, fl = Math.max(1, b.fl || Math.round(H / CASA_FL)), fh = H / fl;
     const R = caseRnd(BLD.O.lat + cy / BLD.k.y, BLD.O.lng + cx / BLD.k.x);
     // lati: lunghezza, direzione, normale verso fuori, acqua davanti
     const FU = (isP ? .18 : .06) + .05 * caseStrato(b), E = [], far = Math.hypot(cx, cy) > Q.det;   // lontano (Android): niente balconi, cornicioni, camini e altane
@@ -5357,17 +5368,20 @@ function* caseGen(){
         if (gab.s1 - gab.s0 > aw + 1 && gab.q1 - gab.q0 > ad + .4) altana(ox, oy, gab.ux, gab.uy, aw, ad, ridge + .8, (sd, dd) => roofY(s + sd, q + dd)); }
       else if (lg){ const vx = -lg.uy, vy = lg.ux, ok = [[-1, -1], [1, -1], [1, 1], [-1, 1]].every(([a, c]) => pip(b.R, cx + lg.ux * a * aw / 2 + vx * c * ad / 2, cy + lg.uy * a * aw / 2 + vy * c * ad / 2));
         if (ok) altana(cx, cy, lg.ux, lg.uy, aw, ad, H + 1.0, () => H); } }
-    rng[ib] = [w0, P.length / 3 - w0, rr0, RP.length / 3 - rr0, d0i, DP.length / 3 - d0i, x0i, XP.length / 3 - x0i];
+    rng[ib] = [w0, PI.length - w0, rr0, RI.length - rr0, d0i, DI.length - d0i, x0i, XI.length - x0i];
   };
   // case in ordine di quadrato (BLO_L metri, righe a serpentina): ogni quadrato è un pezzo di fila dei disegni, `caseTaglia` salta quelli fuori dallo schermo
   const BLK = [], ord = BLD.list.map((b, i) => { let x = 0, y = 0; const r = b.R[0]; for (const q of r){ x += q[0]; y += q[1]; } const c = Math.floor(x / r.length / BLO_L + .5), d = Math.floor(y / r.length / BLO_L + .5); return [d * 1000 + (d & 1 ? -c : c), i]; }).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let qk = null; for (const [k, i] of ord){ if (k !== qk){ qk = k; BLK.push([P.length / 3, RP.length / 3, DP.length / 3, XP.length / 3]); } ib = i; one(BLD.list[i]); yield; }
+  let qk = null; for (const [k, i] of ord){ if (k !== qk){ qk = k; BLK.push([PI.length, RI.length, DI.length, XI.length]); } ib = i; one(BLD.list[i]); yield; }
   const olds = [CASE.walls, CASE.roofs, CASE.dets, CASE.pal];
-  const mk = (pos, ex, mat, qi) => { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); ex(g);
-    const idx = new Uint32Array(pos.length / 3); for (let i = 0; i < idx.length; i++) idx[i] = i; g.setIndex(new THREE.BufferAttribute(idx, 1));
+  CASV.P = P.length / 3; CASV.D = DP.length / 3; CASV.R = RP.length / 3; CASV.X = XP.length / 3;
+  // dopo il passaggio alla scheda grafica la copia di qui si butta (resta l'indice, che serve a `caseHide`)
+  const via = a => a.onUpload(function(){ this.array = new this.array.constructor(0); }), mk = (P0, I0, ex, mat, qi) => { const g = new THREE.BufferGeometry(), pos = P0.fine(), idx = I0.a.slice(0, I0.length); g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); ex(g);
+    const no = g.attributes.normal; if (no.array instanceof Float32Array){ const a = no.array, n = a.length / 3, q = new Int8Array(n * 4); for (let i = 0; i < n; i++){ q[i * 4] = Math.round(a[i * 3] * 127); q[i * 4 + 1] = Math.round(a[i * 3 + 1] * 127); q[i * 4 + 2] = Math.round(a[i * 3 + 2] * 127); } g.setAttribute("normal", new THREE.BufferAttribute(q, 4, true)); }
+    for (const k in g.attributes) via(g.attributes[k]); g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 500);
     const m = new THREE.Mesh(g, [mat]); m.frustumCulled = false; const n = idx.length; m.userData.blo = BLK.map((q, j) => { const a = q[qi], z = j + 1 < BLK.length ? BLK[j + 1][qi] : n, B = new THREE.Box3(); B.makeEmpty();
-      const mn = B.min, mx = B.max; for (let v = a * 3; v < z * 3; v += 3){ const x = pos[v], y = pos[v + 1], w = pos[v + 2]; if (x < mn.x) mn.x = x; if (x > mx.x) mx.x = x; if (y < mn.y) mn.y = y; if (y > mx.y) mx.y = y; if (w < mn.z) mn.z = w; if (w > mx.z) mx.z = w; } return { a, n: z - a, B }; }).filter(q => q.n);
-    g.addGroup(0, n, 0); return m; };
+      const mn = B.min, mx = B.max; for (let i = a; i < z; i++){ const v = idx[i] * 3, x = pos[v], y = pos[v + 1], w = pos[v + 2]; if (x < mn.x) mn.x = x; if (x > mx.x) mx.x = x; if (y < mn.y) mn.y = y; if (y > mx.y) mx.y = y; if (w < mn.z) mn.z = w; if (w > mx.z) mx.z = w; } return { a, n: z - a, B }; }).filter(q => q.n);
+    g.addGroup(0, n, 0); return m; }, at = (g, k, F, z, no) => g.setAttribute(k, new THREE.BufferAttribute(F.fine(), z, !!no));
   // muri: l'intonaco (maschera CASE.mtex) prende il colore della casa dai vertici, il resto del disegno resta com'è
   const muro = pz => { const m = new THREE.MeshLambertMaterial(pz ? { map: PAL.t, vertexColors: true } : { map: CASE.tex, vertexColors: true }); if (pz && PAL.n){ m.normalMap = PAL.n; m.normalScale.set(.9, .9); }
     m.onBeforeCompile = (sh, R) => { ombShader(sh, R); if (!pz) sh.uniforms.plMask = { value: CASE.mtex }; riflU(sh); const lucidi = lucOn();
@@ -5383,10 +5397,10 @@ function* caseGen(){
   CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
   if (!CASE.dmat){ const m = CASE.dmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => "caseDet2";   // colore oltre 1,5 = vetro di una lanterna
     m.onBeforeCompile = (sh, R) => { ombShader(sh, R); sh.uniforms.uNo = CIEL.L.uNo; sh.fragmentShader = "uniform float uNo;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", "if (vColor.r > 1.5) outgoingLight = mix(vec3(.55, .55, .5), vec3(1.6, 1.15, .62), uNo);\n#include <opaque_fragment>"); }; }
-  const nw = mk(P, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(C, 3)); g.setAttribute("acc", new THREE.Float32BufferAttribute(LU, 1)); }, CASE.wmat, 0); yield;
-  const nr = mk(RP, g => { g.setAttribute("uv", new THREE.Float32BufferAttribute(RU, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(RC, 3)); g.computeVertexNormals(); }, CASE.rmat, 1); yield;
-  const nd = mk(DP, g => { g.setAttribute("color", new THREE.Float32BufferAttribute(DC, 3)); g.computeVertexNormals(); }, CASE.dmat, 2); yield;
-  const np = XP.length ? mk(XP, g => { g.setAttribute("normal", new THREE.Float32BufferAttribute(XN, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(XU, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(XC, 3)); g.setAttribute("acc", new THREE.Float32BufferAttribute(XA, 1)); }, PAL.m, 3) : null; if (!np && CASE.pal && PAL.t){ PAL.t.dispose(); if (PAL.n) PAL.n.dispose(); }   // lontano dai palazzi le immagini lasciano la scheda grafica
+  const nw = mk(P, PI, g => { at(g, "normal", N, 4, true); at(g, "uv", U, 2); at(g, "color", C, 3); at(g, "acc", LU, 1); }, CASE.wmat, 0); yield;
+  const nr = mk(RP, RI, g => { at(g, "uv", RU, 2); at(g, "color", RC, 3); g.computeVertexNormals(); }, CASE.rmat, 1); yield;
+  const nd = mk(DP, DI, g => { at(g, "color", DC, 3); g.computeVertexNormals(); }, CASE.dmat, 2); yield;
+  const np = XP.length ? mk(XP, XI, g => { at(g, "normal", XN, 4, true); at(g, "uv", XU, 2); at(g, "color", XC, 3); at(g, "acc", XA, 1); }, PAL.m, 3) : null; if (!np && CASE.pal && PAL.t){ PAL.t.dispose(); if (PAL.n) PAL.n.dispose(); }   // lontano dai palazzi le immagini lasciano la scheda grafica
   olds.forEach(o => { if (o){ scene.remove(o); o.geometry.dispose(); } }); CASE.walls = nw; CASE.roofs = nr; CASE.dets = nd; CASE.pal = np; scene.add(nw, nr, nd); if (np) scene.add(np);
   CASE.lum = LN; CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
 }
@@ -5395,9 +5409,9 @@ function caseHide(set){
   const key = [...set].sort((a, b) => a - b).join(","); if (key === CASE.key || !CASE.walls) return; CASE.key = key;
   for (const [mesh, ai, ci] of [[CASE.walls, 0, 1], [CASE.roofs, 2, 3], [CASE.dets, 4, 5], [CASE.pal, 6, 7]]){ if (!mesh) continue; const idx = mesh.geometry.index.array;
     // i vertici tolti restano al loro posto (triangoli di grandezza zero): i pezzi dei quadrati non si spostano
-    const U = mesh.userData; let mosso = false; for (const r of U.tolti || []) for (let v = r[0]; v < r[1]; v++) idx[v] = v, mosso = true;
-    U.tolti = []; set.forEach(i => { const r = CASE.rng[i]; if (r && r[ci]) U.tolti.push([r[ai], r[ai] + r[ci]]); });
-    for (const r of U.tolti){ mosso = true; idx.fill(r[0], r[0], r[1]); } if (mosso) mesh.geometry.index.needsUpdate = true; }
+    const U = mesh.userData; let mosso = false; for (const r of U.tolti || []) idx.set(r[2], r[0]), mosso = true;
+    U.tolti = []; set.forEach(i => { const r = CASE.rng[i]; if (r && r[ci]) U.tolti.push([r[ai], r[ai] + r[ci], idx.slice(r[ai], r[ai] + r[ci])]); });
+    for (const r of U.tolti){ mosso = true; idx.fill(idx[r[0]], r[0], r[1]); } if (mosso) mesh.geometry.index.needsUpdate = true; }
 }
 /* quadrati di case fuori dallo schermo: non si disegnano (10.5, richiesta di Pietro). Un disegno solo per ogni fila di quadrati in vista, stessa memoria di prima. `?blocchi=0` lo spegne */
 const BLO = { on: !/[?&]blocchi=0/.test(location.search), F: new THREE.Frustum(), M: new THREE.Matrix4(), B: new THREE.Box3(), n: 0, tri: 0 };
@@ -7986,7 +8000,7 @@ function bake(root){
     if (o.isSprite || o.isPoints || o.isLine){ keep.push(o); return; }
     if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !o.visible) return;
     const mt = Array.isArray(o.material) ? o.material[0] : o.material; if (!mt || mt.visible === false) return;
-    let geo = o.geometry.clone(); geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    let geo = window.GTV_SFUSA ? window.GTV_SFUSA(THREE, o.geometry.clone()) : o.geometry.clone(); geo.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
     if (geo.index) geo = geo.toNonIndexed();
     if (!geo.attributes.normal) geo.computeVertexNormals();
     const tex = mt.map || null, tr = !!mt.transparent && (mt.opacity ?? 1) < .99, lu = mt.userData && mt.userData.lucido ? (tex ? mt.userData.lucido : .5) : 0;
@@ -8005,7 +8019,7 @@ function bake(root){
       : new THREE.MeshLambertMaterial({ map: tex, color: mt.color ? mt.color.clone() : 0xffffff, transparent: tr, opacity: tr ? mt.opacity : 1, side: THREE.DoubleSide, depthWrite: !tr });
     if (lu) lucidoMat(mat, lu); else if (key === "vc" && lucidi) lucidoMat(mat, 1, true); else if (tr && !tex) lucidoMat(mat, .55); else if (tex && !tr && mt.userData && mt.userData.glo && mt.userData.glo[0] > .15) lucidoMat(mat, mt.userData.glo[0] * .6);
     const merged = mergeGeometries(geos, false);
-    if (merged) G.add(new THREE.Mesh(merged, mat)); else geos.forEach(x => G.add(new THREE.Mesh(x, mat)));
+    if (merged) G.add(new THREE.Mesh(window.GTV_STRINGI ? window.GTV_STRINGI(THREE, merged) : merged, mat)); else geos.forEach(x => G.add(new THREE.Mesh(x, mat)));
   });
   keep.forEach(o => { const c = o.clone(); c.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); G.add(c); });
   return G;
@@ -8029,13 +8043,13 @@ const distOf = (a, b) => { const k = gmM(a.lat); return Math.hypot((b.lng - a.ln
 // copia leggera di un modello di barca: tutte le parti a tinta unita fuse e semplificate
 function lodGeo(tpl, q){
   try{ if (!MeshoptSimplifier.supported) return null; tpl.updateMatrixWorld(true); const inv = tpl.matrixWorld.clone().invert(), parts = [];
-    tpl.traverse(o => { if (!o.isMesh || !o.geometry.attributes.color) return; const g = o.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
+    tpl.traverse(o => { if (!o.isMesh || !o.geometry.attributes.color) return; const g = window.GTV_SFUSA ? window.GTV_SFUSA(THREE, o.geometry.clone()) : o.geometry.clone(); g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld));
       Object.keys(g.attributes).forEach(a => { if (a !== "position" && a !== "color") g.deleteAttribute(a); }); parts.push(g.index ? g.toNonIndexed() : g); });
     if (!parts.length) return null; let g = mergeGeometries(parts, false); g = mergeVertices(g, 1e-3);
     const idx = new Uint32Array(g.index.array), pos = new Float32Array(g.attributes.position.array);
     const tgt = Math.min(idx.length, 3 * Math.round(Math.max(450, idx.length * (q || .045)) / 3));
     const [out] = MeshoptSimplifier.simplifySloppy(idx, pos, 3, null, tgt, .06);
-    g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
+    g.setIndex(new THREE.BufferAttribute(out, 1)); g.computeVertexNormals(); if (window.GTV_STRINGI) g = window.GTV_STRINGI(THREE, g.toNonIndexed()); g.computeBoundingSphere(); return g;
   }catch(e){ console.warn("lod", e); return null; }
 }
 // barche lontane (NPC, gondole, taxi) come copia leggera, solo coi livelli Android: il modello pieno (17-40 mila triangoli) solo entro FAR_R

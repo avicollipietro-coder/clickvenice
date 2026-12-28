@@ -14385,7 +14385,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=250").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=251").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18076,6 +18076,23 @@ function sal3dSave(id, pieces, lines){ try{
 /* GTVenice: ogni zona 3D è fatta di centinaia di pezzi (fino a ~1400) e ogni pezzo è un comando di disegno: l'iPad li regge, Chrome su Android no.
    `salBake` fonde i pezzi fermi con lo stesso materiale (il colore va nei vertici, il resto del materiale resta uguale): da centinaia di disegni a pochi.
    Restano com'erano trasparenti, istanze, scritte sprite e linee. Solo nel gioco: in Naviga non si tocca niente. */
+/* Memoria (10.7): un pezzo fuso ha tre punti per triangolo e undici numeri lunghi per punto. `stringi` unisce i punti identici (con un indice) e accorcia normali, colori (16 bit) e lucido (8 bit):
+   stesso disegno, circa un terzo dei byte sia sulla scheda grafica sia nel gioco. Le posizioni restano intere. `sfusa` rimette numeri normali prima di rifondere. Usate anche da gtvenice.js. */
+window.GTV_STRINGI = function(T, g){ const A = g.attributes, P = A.position, N = A.normal, C = A.color, U = A.uv, L = A.glo; if (g.index || !P || !N || P.isInterleavedBufferAttribute || !(P.array instanceof Float32Array) || !(N.array instanceof Float32Array) || Object.keys(g.morphAttributes).length || g.groups.length) return g;
+  for (const k in A) if (!/^(position|normal|color|uv|glo)$/.test(k)) return g; const n = P.count; if (n < 60) return g; for (const a of [U, L, C]) if (a && !(a.array instanceof Float32Array)) return g;
+  let mez = false; if (C){ if (C.itemSize !== 3) return g; for (let i = 0, a = C.array; i < a.length; i++){ if (!(a[i] >= 0 && a[i] < 1000)) return g; if (a[i] > 1) mez = true; } } const c16 = mez ? T.DataUtils.toHalfFloat : x => Math.round(x * 65535);   // colori oltre 1 (luci): numeri a virgola mobile da 16 bit
+  const W = 5 + (C ? 2 : 0) + (U ? 2 : 0) + (L ? 1 : 0), K = new Uint32Array(n * W), F = new Float32Array(K.buffer), S = new Int16Array(K.buffer), H = new Uint16Array(K.buffer), B = new Uint8Array(K.buffer), p = P.array, q = N.array, c = C && C.array, u = U && U.array, l = L && L.array;
+  let bit = 1024; while (bit < n * 1.6) bit *= 2; const tab = new Int32Array(bit).fill(-1), M = bit - 1, ix = n > 65535 ? new Uint32Array(n) : new Uint16Array(n); let m = 0;
+  for (let i = 0; i < n; i++){ const o = m * W; F[o] = p[i * 3] + 0; F[o + 1] = p[i * 3 + 1] + 0; F[o + 2] = p[i * 3 + 2] + 0; const s = (o + 3) * 2; S[s] = Math.round(q[i * 3] * 32767); S[s + 1] = Math.round(q[i * 3 + 1] * 32767); S[s + 2] = Math.round(q[i * 3 + 2] * 32767); S[s + 3] = 0; let w = o + 5;
+    if (c){ const h = w * 2; H[h] = c16(c[i * 3]); H[h + 1] = c16(c[i * 3 + 1]); H[h + 2] = c16(c[i * 3 + 2]); H[h + 3] = 0; w += 2; } if (u){ F[w] = u[i * 2] + 0; F[w + 1] = u[i * 2 + 1] + 0; w += 2; }
+    if (l){ K[w] = 0; B[w * 4] = Math.round(Math.min(1, Math.max(0, l[i * 2])) * 255); B[w * 4 + 1] = Math.round(Math.min(1, Math.max(0, l[i * 2 + 1])) * 255); }
+    let h = 2166136261; for (let j = 0; j < W; j++){ h = Math.imul(h ^ K[o + j], 16777619); h ^= h >>> 15; } h &= M;
+    for (;;){ const t = tab[h]; if (t < 0){ tab[h] = m; ix[i] = m++; break; } let j = 0; const r = t * W; while (j < W && K[r + j] === K[o + j]) j++; if (j === W){ ix[i] = t; break; } h = (h + 1) & M; } }
+  const np = new Float32Array(m * 3), nn = new Int16Array(m * 4), nc = c && new Uint16Array(m * 4), nu = u && new Float32Array(m * 2), nl = l && new Uint8Array(m * 4);
+  for (let i = 0; i < m; i++){ const o = i * W; for (let j = 0; j < 3; j++) np[i * 3 + j] = F[o + j]; for (let j = 0; j < 4; j++) nn[i * 4 + j] = S[(o + 3) * 2 + j]; let w = o + 5; if (nc){ for (let j = 0; j < 4; j++) nc[i * 4 + j] = H[w * 2 + j]; w += 2; } if (nu){ nu[i * 2] = F[w]; nu[i * 2 + 1] = F[w + 1]; w += 2; } if (nl) for (let j = 0; j < 4; j++) nl[i * 4 + j] = B[w * 4 + j]; }
+  const G = new T.BufferGeometry(); G.setAttribute("position", new T.BufferAttribute(np, 3)); G.setAttribute("normal", new T.BufferAttribute(nn, 4, true)); if (nc){ const b = new T.InterleavedBuffer(nc, 4); b.isFloat16BufferAttribute = mez; G.setAttribute("color", new T.InterleavedBufferAttribute(b, 3, 0, !mez)); } if (nu) G.setAttribute("uv", new T.BufferAttribute(nu, 2)); if (nl) G.setAttribute("glo", new T.BufferAttribute(nl, 4, true));
+  G.setIndex(new T.BufferAttribute(m > 65535 || ix instanceof Uint16Array ? ix : new Uint16Array(ix), 1)); return G; };
+window.GTV_SFUSA = function(T, g){ const V = { position: 3, normal: 3, color: 3, uv: 2, glo: 2 }; for (const k in V){ const a = g.attributes[k]; if (!a || (a.array instanceof Float32Array && !a.isInterleavedBufferAttribute && a.itemSize === V[k])) continue; const z = V[k], n = a.count, f = new Float32Array(n * z), q = a.isInterleavedBufferAttribute && !a.normalized ? T.DataUtils.fromHalfFloat : x => x; for (let i = 0; i < n; i++){ f[i * z] = q(a.getX(i)); f[i * z + 1] = q(a.getY(i)); if (z > 2) f[i * z + 2] = q(a.getZ(i)); } g.setAttribute(k, new T.BufferAttribute(f, z)); } return g; };
 function salBake(T, root){
   root.updateMatrixWorld(true); const inv = new T.Matrix4().copy(root.matrixWorld).invert(), groups = new Map(), done = [];
   const tid = t => t ? t.uuid : "";
@@ -18102,7 +18119,7 @@ function salBake(T, root){
         if (uv && u){ uv[w * 2] = u.getX(v); uv[w * 2 + 1] = u.getY(v); } } });
     const B = new T.BufferGeometry(); B.setAttribute("position", new T.BufferAttribute(pos, 3)); B.setAttribute("normal", new T.BufferAttribute(nor, 3)); B.setAttribute("color", new T.BufferAttribute(col, 3)); if (uv) B.setAttribute("uv", new T.BufferAttribute(uv, 2));
     const mt = e.m.clone(); mt.onBeforeCompile = e.m.onBeforeCompile; mt.customProgramCacheKey = e.m.customProgramCacheKey; mt.vertexColors = true; if (mt.color) mt.color.setRGB(1, 1, 1);
-    const R = new T.Mesh(B, mt); R.renderOrder = e.ro; root.add(R); });
+    const R = new T.Mesh(window.GTV_STRINGI(T, B), mt); R.renderOrder = e.ro; root.add(R); });
   // via i pezzi fusi (chi ha figli rimasti lascia al suo posto un gruppo vuoto con la stessa posizione), poi i gruppi rimasti vuoti
   done.forEach(o => { const p = o.parent; if (!p) return; if (o.children.length){ const h = new T.Group(); h.position.copy(o.position); h.quaternion.copy(o.quaternion); h.scale.copy(o.scale); o.children.slice().forEach(c => h.add(c)); p.add(h); } p.remove(o); });
   const prune = o => { o.children.slice().forEach(prune); if (o !== root && o.type === "Group" && !o.children.length && o.parent) o.parent.remove(o); }; prune(root);

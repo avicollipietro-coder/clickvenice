@@ -979,3 +979,11 @@
 
 ## Negozi «incollati» al personaggio (10.6, segnalazione di Pietro del 28/12/2026)
 - In `shopTick` i tick dei negozi erano legati con `||` (`negTick() || solTick() || locFuori()`): vicino a un negozio il primo rispondeva e gli altri non aggiornavano più la posizione delle loro facciate, che quindi seguivano il personaggio (stesso difetto della polizia, 9.72). I tick si chiamano SEMPRE tutti, poi si sceglie il risultato. Prova: `lavoro/neg.py`.
+
+## Memoria: modelli e case a un terzo dei byte (10.7; `GTV_STRINGI`, `GTV_SFUSA` in app.js; `Fila`, `caseGen` in gtvenice.js; richiesta di Pietro del 28/12/2026 per le chiusure improvvise)
+- Dal registro (iPadOS 15.5, 28/12): 10 chiusure in gioco, 7 con 434-639 MB stimati, nessuna vicina a una pubblicazione: memoria, non aggiornamenti.
+- `GTV_STRINGI(T, geo)`: unisce i punti identici e accorcia i numeri (normali e colori 16 bit, lucido 8 bit; colori oltre 1 = mezza precisione). La usano `bake`, `lodGeo` e `salBake`. Chi vuole rifondere o rileggere quelle geometrie passa prima da `GTV_SFUSA`; mai leggere `attributes.color.array` direttamente (sono quattro numeri per punto). Un attributo nuovo va aggiunto a tutte e due, altrimenti la geometria resta com'è.
+- Case: quattro punti per rettangolo con l'indice; elenchi `Fila` (prima elenchi JavaScript: ~85 MB per un attimo a ogni ricostruzione, mai contati). Dopo il passaggio alla scheda grafica restano solo gli indici: `CASE.*.geometry.attributes.*.array` è VUOTO. `rng` e `blo` sono in posizioni dell'indice.
+- Modalità leggera: anche la tela dell'atlante delle case si butta dopo il caricamento; se la scheda grafica si perde e torna si rifà tutto (`CASE.ctx`).
+- Simulatore, `?legg=2` con gente e barche: Rialto 443 → 290 MB, Strada Nova 449 → 314, stessa immagine. Prove: `lavoro/mem1.py`, `mem3.py`, `mem5.py`. Sull'iPad vero da confermare con `mem.tot` in `gtv_log`.
+- Ancora da fare: `syncPull` può ricaricare la pagina anche a partita iniziata (rete lenta e dati più nuovi da un altro dispositivo).
