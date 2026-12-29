@@ -1117,3 +1117,9 @@
 - `python3 strumenti/pagine.py`, poi `python3 strumenti/venicegame.py <cartella>` rifà tutta la cartella da pubblicare: là non si modifica mai niente a mano. Pagina = gtvenice.html con `window.CV_SOLO` = 1: in app.js «Accedi» / «@nome» al posto di «clickVenice» e niente notifiche.
 - Stesso server e stessi account. I salvataggi senza account restano divisi: sono del singolo indirizzo.
 - Un file nuovo che non serve al gioco va aggiunto a `VIA` nello script. Prova: `lavoro/vg1.py` (apre il menu, l'accesso e la Storia, elenca i file mancanti).
+
+## Beta su venicemaps.it (11.991; richiesta di Pietro del 30/12/2026; vale al posto di «mai aggiungere CNAME qui»)
+- Dominio comprato su Dynadot (name server di Dynadot). Il nome «ClickVenice Beta» vale già lì e su github.io (script in `<head>` di index.html e installa.html).
+- ORDINE: prima i record DNS da Dynadot (4 A di GitHub Pages sul dominio, CNAME `www` → avicollipietro-coder.github.io), poi il file `CNAME` con `venicemaps.it` in questo repo. Mai il contrario: col `CNAME` github.io/clickvenice rimanda subito al dominio e la beta resterebbe ferma. Ultimo passo: «Enforce HTTPS» nelle impostazioni Pages (senza https niente GPS né service worker).
+- Cambiando indirizzo i dati solo sul telefono (turno del giro aperto, voci registrate di Genera Video, salvataggi senza account) restano su quello vecchio; quelli dell'account no.
+- Il `CNAME` di qui non va mai copiato negli altri repo (clickvenice.com, venicegame.com).
