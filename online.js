@@ -6,10 +6,14 @@
 // 2. canale della squadra (`gtvsq-<codice>`, sempre) e canali a quadrati di 700 m (`gtvon<partita>-<x>-<y>`), aperti solo con un avversario vero entro 500 m: posizione, colpi e conferme
 //    in un solo messaggio «p». Ogni avversario guidato dal gioco è mosso dal telefono che l'ha fatto comparire (`q` nel messaggio); gli altri lo disegnano e mandano i colpi a lui.
 // Il server conta i messaggi (`gtv_online_uso`): a 1,4 milioni nel mese i canali restano chiusi fino al mese dopo, così amici, tris e duello continuano.
-import { PT, apri } from "./partita.js?v=4";
+import { PT as PTS, apri } from "./partita.js?v=4";
+let PT = PTS;
+/* stanza libera (amici.js, 11.96): la Storia di sempre con gli amici invitati, senza partita, tempesta né danni tra di loro. Un solo canale `gtvam-<codice>`; chi c'è si scopre dai messaggi.
+   Ognuno ha i suoi passanti e la sua polizia. `z` = al chiuso (si tiene l'ultima posizione), `x` = uscito. */
+const LIB = { libera: true, m: 0, posto: 0, uccisi: 0, vivo: true, via: true, locale: false, squadra: new Set(), veri: new Map(), morti: new Set(), nuovi: [], nomi: {}, cod: "", t: 0, compagno: () => true, guerra: () => true, canale: () => "gtvam-" + LIB.cod, adesso: () => 1e9 };
 export const W = ["pistola", "pompa", "fucile", "mitra", "cecchino", "razzi", "coltello", "pugno", "veicolo"];   // veicolo = investito o speronato
 const MAXD = [58, 256, 54, 49, 303, 130, 20, 20, 100], MAXB = [200, 200, 200, 200, 200, 300, 0, 0, 200], RATE = [6.75, .7, 5.5, 7, .75, .75, 1, 1, 1], DMAX = [170, 38, 170, 170, 1300, 400, 6, 6, 20];
-export const BIT = { aria: 1, nuoto: 2, muro: 4, mira: 8, pugno: 16, barca: 32, auto: 64, ko: 128, skate: 256, protetto: 512, nave: 4096 };
+export const BIT = { aria: 1, nuoto: 2, muro: 4, mira: 8, pugno: 16, barca: 32, auto: 64, ko: 128, skate: 256, protetto: 512, nave: 4096, viaggio: 16384 };
 const KY = 111320, KX = 78060, CEL = 700, O = { lat: 45.43, lng: 12.33 }, VIA = 7000;   // VIA = ms senza messaggi: il giocatore sparisce
 const $ = s => document.querySelector(s), ora = () => performance.now(), num = v => typeof v === "number" && isFinite(v), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const angD = (a, b) => ((b - a + 540) % 360) - 180, ALFA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
@@ -48,13 +52,13 @@ const vicini = now => { let n = 0; for (const o of ON.P.values()) if (now - o.la
 let statoTx = null, fuoriT = 0;
 function invio(now, m){
   const s = ON.G.stato(); if (!CAN.size && !PT.squadra.size) return; const d = now - tx; if (d < 80) return;
-  if (!s){ if (statoTx && d > 200){ statoTx = null; manda(m, { i: ON.id, n: ++seq, t: Math.round(now), z: 1 }); tx = now; } return; }   // entrato in una casa, sul traghetto…: gli altri non lo vedono più
+  if (!s){ if (statoTx && d > 200 || PT.libera && d > 6000){ statoTx = null; manda(m, { i: ON.id, n: ++seq, t: Math.round(now), z: 1 }); tx = now; } return; }   // entrato in una casa, sul traghetto…: gli altri non lo vedono più
   const N = vicini(now) + 1; let ogni = 1500, mosso = !statoTx; if (!mosso) for (let i = 0; i < s.length; i++) if (Math.abs(s[i] - statoTx[i]) > (i < 2 ? 3 : i < 6 ? 4 : i === 8 ? 2 : i > 10 ? 6 : 0)){ mosso = true; break; }
   const Q = N > 1 ? ON.G.gente(m) : []; if (Q.length) mosso = true;
   if (N < 2) ogni = 2000; else if (mosso){ let v = 1e9; for (const o of ON.P.values()) if (o.qui) v = Math.min(v, dist(o.qui, m)); ogni = Math.max(v < 150 ? 220 : v < 500 ? 400 : 1500, N * N * 25); }   // al massimo ~40 messaggi al secondo per zona, contando chi riceve
   if ((sporco || ON.coda.length) && ogni > 160) ogni = sporco ? 80 : 160; if (d < ogni) return;
   const p = { i: ON.id, n: ++seq, t: Math.round(now), s }; const sp = ON.G.barca(); if (sp && (sp.k !== specK || now - specT > 6000)){ specK = sp.k; specT = now; p.b = sp.d; }
-  if (Q.length) p.q = Q; if (seq % 12 === 1) p.nm = ON.nome; if (ON.da && (s[6] & BIT.ko)) p.u = ON.da;
+  if (Q.length) p.q = Q; if (seq % (PT.libera ? 5 : 12) === 1) p.nm = ON.nome; if (ON.da && (s[6] & BIT.ko)) p.u = ON.da;
   if (ON.coda.length){ ON.coda = ON.coda.filter(h => now - h.t < 4000); p.h = ON.coda.slice(0, 10).map(h => h.m); }
   const k = {}; let nk = 0; for (const o of ON.P.values()) if (o.ult && now - o.ultT < 5000){ k[o.id] = o.ult; nk++; } if (nk) p.k = k;
   if (manda(m, p)){ statoTx = s; tx = now; sporco = false; } }
@@ -62,9 +66,10 @@ function manda(m, p){ let ok = false; for (const n of [PT.squadra.size ? PT.cana
 
 function ricevi(d, ev){
   if (!ON.on || ev !== "p" || !d || typeof d !== "object" || typeof d.i !== "string" || !/^[A-Z0-9]{8,12}$/.test(d.i) || d.i === ON.id || !num(d.n) || !num(d.t)) return; const now = ora(); ON.st.rx++; conta++;
-  let o = ON.P.get(d.i); if (!o){ if (ON.P.size >= 16) return; const g = ON.lista.find(x => x.id === d.i); o = { id: d.i, nm: g ? g.nm : "", n: 0, buf: [], off: null, offT: 0, jit: 0, del: 330, last: now, ult: 0, ultT: 0, colpi: {}, hp: 100, bits: 0, spec: null, sv: 0 }; ON.P.set(d.i, o); sporco = true; specT = 0; }
+  let o = ON.P.get(d.i); if (!o){ if (ON.P.size >= 16) return; const g = ON.lista.find(x => x.id === d.i); o = { id: d.i, nm: g ? g.nm : PT.libera && PT.nomi[d.i] || "", n: 0, buf: [], off: null, offT: 0, jit: 0, del: 330, last: now, ult: 0, ultT: 0, colpi: {}, hp: 100, bits: 0, spec: null, sv: 0 }; ON.P.set(d.i, o); sporco = true; specT = 0; }
   if (d.n <= o.n) return; o.n = d.n; o.last = now; if (d.nm !== undefined || !o.nm) o.nm = pulisci(d.nm) || o.nm || "Giocatore";
-  if (d.z){ o.buf = []; o.qui = null; return; }
+  if (PT.libera){ if (d.x){ ON.P.delete(d.i); if (ON.via) ON.via(o); return; } if (!o.detto){ o.detto = true; PT.squadra.add(d.i); if (ON.arriva) ON.arriva(o); } }
+  if (d.z){ if (o.qui) o.pos = o.qui; o.buf = []; o.qui = null; return; }
   if (d.b && typeof d.b === "object") barca(o, d.b);
   if (Array.isArray(d.s)) posizione(o, d.s, d.t, now, d.u); if (Array.isArray(d.q) && ON.G) ON.G.genteDi(o, d.q.slice(0, 8), now);
   if (d.k && num(d.k[ON.id])) ON.coda = ON.coda.filter(h => h.a !== d.i || h.m[1] > d.k[ON.id]);
@@ -104,12 +109,21 @@ function colpo(o, h, now){
   o.colpi[kc] = t; if (B >= 0) return void ON.G.gentePresa(B, d, o); if (ON.G.ferito(d, come, o) && come !== 3) ON.da = o.id; }
 
 /* ---------- ciclo ---------- */
-function passo(){ if (!ON.on || !ON.G || document.hidden || !PT.via || PT.locale) return; const now = ora(), m = ON.G.dove(); if (!m) return;
+function passo(){ if (!ON.on || !ON.G || document.hidden || !PT.via || PT.locale) return; if (PT.libera) return passoLibero(); const now = ora(), m = ON.G.dove(); if (!m) return;
   let q = 12000; for (const g of ON.lista) q = Math.min(q, dist(g, m) < 1500 ? 4000 : 6000); if (PT.nuovi.length || PT.adesso() < 70) q = Math.min(q, 4000); if (now - batT > (ON.rete ? q : 9000)) batti(now);
   canali(m, now); for (const [id, o] of ON.P) if (now - o.last > 25000) ON.P.delete(id); invio(now, m);
   if (CAN.size && Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
 ON.tick = passo; ON.presto = () => { batT = -1e9; }; setInterval(passo, 250);
-function via(fuori){ if (!ON.on || !ON.G || !PT.via || PT.locale) return; if (fuori) PT.vivo = false; try{ fetch(CONFIG.SUPABASE_URL + "/rest/v1/rpc/gtv_partita_batti", { method: "POST", keepalive: true, headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: "Bearer " + CONFIG.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo(0)) }).catch(() => {}); }catch(e){}
+function passoLibero(){ const now = ora(), m = ON.G.dove(); if (!m) return; if (ON.chiuso) return ON.esci("Per questo mese il gioco insieme è finito");
+  for (const [id, o] of ON.P) if (now - o.last > 25000){ ON.P.delete(id); if (ON.via) ON.via(o); } if (ON.P.size) LIB.t = now; else if (now - LIB.t > 240000) return ON.esci("Sei rimasto solo: continui la Storia da solo");
+  invio(now, m); if (Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
+// entrare in una stanza a gioco iniziato: d = { id, nome, stanza, con: [id di chi c'è già] }
+export function libera(d){ if (d.nm && d.con) LIB.nomi[d.con[0]] = pulisci(d.nm); if (ON.on && !PT.libera) return false; if (LIB.cod === d.stanza && ON.on){ for (const i of d.con || []) LIB.squadra.add(i); return true; } if (LIB.cod && ON.on) lascia();
+  PT = ON.pt = LIB; ON.id = d.id; ON.nome = pulisci(d.nome) || "Giocatore"; LIB.cod = d.stanza; LIB.squadra = new Set(d.con || []); LIB.t = ora(); ON.P.clear(); ON.lista = []; ON.coda = []; statoTx = null; tx = 0; specT = 0; specK = ""; seq = Math.max(seq, Math.floor(Date.now() / 100) % 1e9); ON.on = true; rtJoin(LIB.canale(), ricevi); return true; }
+function lascia(){ try{ manda(ON.G.dove(), { i: ON.id, n: ++seq, t: Math.round(ora()), x: 1 }); }catch(e){} const c = LIB.canale(); setTimeout(() => { if (!(ON.on && LIB.cod && LIB.canale() === c)) try{ rtLeave(c); }catch(e){} }, 300); LIB.cod = ""; }
+ON.esci = t => { if (!PT.libera || !ON.on) return; lascia(); ON.on = false; ON.P.clear(); if (ON.finita) ON.finita(t || ""); };
+ON.conta = () => { const n = Math.min(1500, conta); conta -= n; return n; };
+function via(fuori){ if (PT.libera){ if (ON.on && ON.G && fuori) try{ manda(ON.G.dove(), { i: ON.id, n: ++seq, t: Math.round(ora()), z: 1 }); }catch(e){} return; } if (!ON.on || !ON.G || !PT.via || PT.locale) return; if (fuori) PT.vivo = false; try{ fetch(CONFIG.SUPABASE_URL + "/rest/v1/rpc/gtv_partita_batti", { method: "POST", keepalive: true, headers: { apikey: CONFIG.SUPABASE_KEY, Authorization: "Bearer " + CONFIG.SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(corpo(0)) }).catch(() => {}); }catch(e){}
   try{ const m = ON.G.dove(); if (CAN.size) manda(m, { i: ON.id, n: ++seq, t: Math.round(ora()), z: 1 }); }catch(e){} }
 document.addEventListener("visibilitychange", () => { if (!ON.on || !ON.G) return; if (document.hidden){ via(false); chiudiCanali(); } else { batT = -1e9; statoTx = null; } });
 addEventListener("pagehide", () => via(true));   // chi chiude la pagina è fuori dalla partita
