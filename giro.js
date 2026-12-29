@@ -15,8 +15,8 @@
   const PROB = [["Merce o polybox non pronti", "scusa"], ["Evento non ancora finito", "scusa"], ["Annullata dal cliente", "via"], ["Tappa non raggiungibile", "via"], ["Marea troppo bassa", "nota"], ["Barca ferma o guasta", "nota"], ["Altro problema", "nota"]];
   const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', su: '<path d="M15 5l-7 7 7 7"/>', li: '<path d="M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11"/>', go: '<path d="M9 5l7 7-7 7"/>' };
   const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
-  const VAR = `--f:#f4f7f9;--b:#fff;--t:#12304a;--m:#566c80;--l:#dde5eb;--a:#087f94;--on:#fff;--ro:#c42f2a;font-family:"Exo2V",system-ui,sans-serif;font-size:16px;color:var(--t)`;
-  const VARN = `--f:#081420;--b:#0f2030;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--a:#38cbdc;--on:#081420;--ro:#ff8a7e;color-scheme:dark`;
+  const VAR = `--f:#f4f7f9;--b:#fff;--t:#12304a;--m:#566c80;--l:#dde5eb;--a:#087f94;--on:#fff;--ro:#c42f2a;--ok:#0c7d49;font-family:"Exo2V",system-ui,sans-serif;font-size:16px;color:var(--t)`;
+  const VARN = `--f:#081420;--b:#0f2030;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--a:#38cbdc;--on:#081420;--ro:#ff8a7e;--ok:#3ecf8b;color-scheme:dark`;
   const CSS = `
 :is(#giro,#giroF){${VAR}} body.night :is(#giro,#giroF){${VARN}}
 :is(#giro,#giroF) *{box-sizing:border-box} :is(#giro,#giroF) :is(button,input,select){font:inherit;color:inherit} :is(#giro,#giroF) button{border:0;background:none;cursor:pointer;touch-action:manipulation}
@@ -40,9 +40,14 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
 #giroF .rg{display:flex;align-items:center;gap:12px;min-height:60px;padding:9px 14px;text-align:left} #giroF .rg>span{flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600} #giroF .rg small{display:block;color:var(--m);font-size:14.5px;font-weight:400;line-height:1.35} #giroF .rg small.ri{color:var(--ro)} #giroF .rg>svg{flex:none;color:var(--m)} #giroF .rg time{flex:none;width:46px;font-variant-numeric:tabular-nums;color:var(--m)}
 #giroF .rg.qui{box-shadow:inset 0 0 0 2px var(--a);border-radius:14px} #giroF .rg input[type=checkbox]{flex:none;width:24px;height:24px;accent-color:var(--a)} #giroF .rg.no>span{color:var(--m);font-weight:400}
 #giroF .tm{display:grid;grid-template-columns:1fr 1fr;gap:10px} #giroF label.c{display:block;color:var(--m);font-size:14.5px} #giroF label.c :is(input,select){display:block;width:100%;min-height:48px;margin-top:5px;padding:0 12px;border:1px solid var(--l);border-radius:11px;background:var(--b);color:var(--t);font-size:17px}
+#giroF .rs{display:grid;grid-template-columns:1fr 1fr;gap:1px;margin:0 auto 16px;border:1px solid var(--l);border-radius:16px;background:var(--l);overflow:hidden} #giroF .rs div{padding:10px 14px;background:var(--b);color:var(--m);font-size:14.5px} #giroF .rs b{display:block;color:var(--t);font-size:19px;font-weight:700;font-variant-numeric:tabular-nums} #giroF .rs b.ri{color:var(--ro)}
+#giroF .pl{flex:none;align-self:flex-start;padding:3px 9px;border-radius:99px;border:1px solid var(--l);color:var(--m);font-size:13.5px;font-style:normal;font-weight:650} #giroF .pl.ok{border-color:transparent;background:var(--ok);color:var(--on)} #giroF .pl.ad{border-color:transparent;background:var(--a);color:var(--on)} #giroF .pl.no{border-color:var(--ro);color:var(--ro)}
+#giroF .sg{display:grid;grid-template-columns:1fr 1fr;gap:8px} #giroF .sg button{min-height:48px;border:1px solid var(--l);border-radius:12px;background:var(--b);font-weight:600} #giroF .sg button[aria-pressed=true]{border-color:transparent;background:var(--a);color:var(--on)}
+#giroF .bx{padding:4px 14px;border:1px solid var(--l);border-radius:16px;background:var(--b)} #giroF .due{display:flex;gap:8px} #giroF .due>*{flex:1 1 0}
+#giro .dd{min-height:44px;margin-top:4px;padding:6px 12px;border:1px solid var(--l);border-radius:10px;color:var(--m);font-size:15px;font-weight:600} #giro .dd[aria-pressed=true]{border-color:transparent;background:var(--ok);color:var(--on)}
 #giroF dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:16px 0 0} #giroF dt{color:var(--m)} #giroF dd{margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}`;
 
-  let S = store.get("ln_giro", null), box = null, foglio = null, sig = "", via = 0, wl = null, visto = false, avviso = "";
+  let S = store.get("ln_giro", null), box = null, foglio = null, sig = "", via = 0, wl = null, visto = false, avviso = "", aggiorna = null;   // aggiorna = ridisegna il foglio aperto (stato del giro)
   const salva = () => store.set("ln_giro", S);
   const giorno = t => new Date(t || Date.now()).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const ora = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
@@ -76,13 +81,13 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     return T.lat == null ? "Posizione da definire: questa tappa non ha la navigazione" : gpsOra() ? "Calcolo l'arrivo…" : "GPS non pronto: puoi segnare l'arrivo a mano"; }
   function disegna(){
     if (!S) return; monta(); const T = cur(), C = T ? cli(T) : []; let h;
-    const testa = (t, p) => `<div class="hd"><div><h2>${t}</h2>${p}</div><button data-a="lista" aria-label="Tutte le tappe">${ic(I.li)}</button></div>`;
+    const testa = (t, p) => `<div class="hd"><div><h2>${t}</h2>${p}</div><button data-a="lista" aria-label="Stato del giro">${ic(I.li)}</button></div>`;
     if (!T) h = testa("Giro finito", "<p>Controlla gli orari e chiudi il turno.</p>") + `<div class="az"><button class="go" data-a="fine">Chiudi il turno</button></div>`;
     else if (!T.arr) h = testa(esc(T.n), `<p>Prevista alle <b>${T.t}</b>${T.ind ? " (indicativa)" : T.max ? `, al massimo <b>${T.max}</b>` : ""} · tappa ${S.i + 1} di ${S.T.length}</p><p id="giP">${previsto(T)}</p>${T.nota ? `<p>${esc(T.nota)}</p>` : ""}`)
       + `<div class="az"><button class="se" data-a="prob">Problema</button><button class="se" data-a="arr">Sono arrivato</button></div>`;
     else { const m = scarto(T, T.arr);
       h = testa(esc(T.n), `<p>Arrivato alle <b>${ora(T.arr)}</b>${T.ind ? "" : ", " + parlaScarto(m)}</p>${T.nota ? `<p>${esc(T.nota)}</p>` : ""}`)
-        + (C.length ? `<div class="ls">${C.map(c => `<div class="pz"><span>${esc(c)}<small>Polybox consegnati</small></span>${passo(c, "pb", T.pb && T.pb[c])}</div>`).join("")}<div class="pz"><span>Vuoti ritirati</span>${passo("vuoti", "vuoti", T.vuoti)}</div></div>` : "")
+        + (C.length ? `<div class="ls">${C.map(c => `<div class="pz"><span>${esc(c)}<small>Polybox consegnati</small><button class="dd" data-ddt="${esc(c)}" aria-pressed="${!!(T.ddt && T.ddt[c])}">${T.ddt && T.ddt[c] ? "DDT firmato" : "Segna DDT firmato"}</button></span>${passo(c, "pb", T.pb && T.pb[c])}</div>`).join("")}<div class="pz"><span>Vuoti ritirati</span>${passo("vuoti", "vuoti", T.vuoti)}</div></div>` : "")
         + (avviso ? `<p class="gav" role="status">${avviso}</p>` : "")
         + `<div class="az"><button class="se" data-a="prob">Problema</button><button class="go" data-a="fatta">${C.length ? "Consegna fatta" : S.i === S.T.length - 1 ? "Finito" : "Riparti"}</button></div>`; }
     if (T && T.pr && T.pr.length) h += `<p class="gav">Segnato: ${T.pr.map(x => esc(x.m)).join(", ")}</p>`;
@@ -91,10 +96,11 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   }
   document.addEventListener("click", e => {
     const b = e.target.closest("#giro button"); if (!b || !S) return; haptic(); const T = cur();
+    if (b.dataset.ddt){ const c = b.dataset.ddt; firma(T, c); if (via) via = Date.now(); salva(); disegna(); const n = [...box.querySelectorAll("[data-ddt]")].find(x => x.dataset.ddt === c); if (n) n.focus({ preventScroll: true }); return; }
     if (b.dataset.m){ const d = Number(b.dataset.d), k = b.dataset.m; if (k === "vuoti") T.vuoti = Math.max(0, (T.vuoti || 0) + d); else { T.pb = T.pb || {}; T.pb[b.dataset.c] = Math.max(0, (T.pb[b.dataset.c] || 0) + d); }
       const c = b.dataset.c, dd = b.dataset.d; avviso = ""; if (via) via = Date.now();   // mentre conti, i 20 secondi ripartono: non si chiude a metà
       salva(); disegna(); const n = [...box.querySelectorAll("[data-m]")].find(x => x.dataset.c === c && x.dataset.d === dd); if (n) n.focus({ preventScroll: true }); return; }
-    ({ lista, fine, prob: problema, arr: () => arrivo(false), fatta: () => fatta() })[b.dataset.a]();
+    ({ lista: () => riepilogo(), fine: () => fine(), prob: problema, arr: () => arrivo(false), fatta: () => fatta() })[b.dataset.a]();
   });
 
   /* ---------- tappe ---------- */
@@ -102,14 +108,14 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     const T = cur(); if (NAV) stopNav(); if (!T || T.arr || T.lat == null || typeof map === "undefined" || !map) return;
     startNav({ name: T.n, lat: T.lat, lng: T.lng }, { noRec: true }).catch(() => {}); if (NAV) NAV.giro = S.i;
   }
-  function arrivo(gps){ const T = cur(); if (!T || T.arr) return; T.arr = Date.now(); T.gps = !!gps; via = 0; avviso = ""; salva(); if (NAV) stopNav(); if (gps) buzz([200, 100, 200]); disegna(); }
+  function arrivo(gps){ const T = cur(); if (!T || T.arr) return; T.arr = Date.now(); T.gps = !!gps; T.no = false; via = 0; avviso = ""; salva(); if (NAV) stopNav(); if (gps) buzz([200, 100, 200]); disegna(); }
   function avanti(){ let i = S.T.findIndex((T, k) => k > S.i && !chiuso(T)); if (i < 0) i = S.T.findIndex(T => !chiuso(T)); S.i = i < 0 ? S.T.length : i; via = 0; avviso = ""; salva(); disegna(); naviga(); }
   function fatta(t){ const T = cur(); if (!T) return; T.fatta = t || Date.now(); avanti(); }
   function vai(i){ const T = S.T[i]; S.i = i; if (chiuso(T)){ T.fatta = T.saltata = null; } via = 0; avviso = ""; salva(); chiudiF(); disegna(); naviga(); }
   function batti(){   // ogni 2 secondi: arrivo e ripartenza col GPS
-    if (!S) return; vista(); const T = cur(), p = gpsOra(); if (!T) return;
+    if (!S) return; vista(); if (aggiorna) aggiorna(); const T = cur(), p = gpsOra(); if (!T) return;
     const d = lontano(T, p);
-    if (!T.arr){ if (d != null && d <= ARR) return arrivo(true); if (!NAV && T.lat != null && !batti.nav && p && mappaVista()){ batti.nav = 1; naviga(); } }
+    if (!T.arr){ if (T.no && d != null && d > VIA){ T.no = false; salva(); } if (d != null && d <= ARR && !T.no) return arrivo(true); if (!NAV && T.lat != null && !batti.nav && p && mappaVista()){ batti.nav = 1; naviga(); } }
     else if (d != null){
       if (d <= VIA) via = 0; else if (T.gps || d > VIA){ via = via || Date.now();
         // ripartito: la tappa si chiude da sola solo se non manca niente
@@ -118,16 +124,17 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   }
 
   /* ---------- fogli a tutto schermo ---------- */
-  function apriF(titolo, indietro){ stile(); if (!foglio){ foglio = document.createElement("div"); foglio.id = "giroF"; foglio.setAttribute("role", "dialog"); document.body.appendChild(foglio); } foglio.setAttribute("aria-label", titolo);
+  function apriF(titolo, indietro){ stile(); aggiorna = null; if (!foglio){ foglio = document.createElement("div"); foglio.id = "giroF"; foglio.setAttribute("role", "dialog"); document.body.appendChild(foglio); } foglio.setAttribute("aria-label", titolo);
     foglio.innerHTML = `<header>${indietro ? `<button data-i aria-label="Indietro">${ic(I.su)}</button>` : ""}<h2 style="${indietro ? "" : "padding-left:8px"}">${titolo}</h2><button data-x aria-label="Chiudi">${ic(I.x)}</button></header><main></main><footer hidden></footer>`;
     foglio.querySelector("[data-x]").onclick = () => { haptic(); chiudiF(); }; if (indietro) foglio.querySelector("[data-i]").onclick = () => { haptic(); indietro(); }; return [foglio.querySelector("main"), foglio.querySelector("footer")]; }
-  function chiudiF(){ nSc++; if (foglio) foglio.remove(); foglio = null; }
+  function chiudiF(){ nSc++; aggiorna = null; if (foglio) foglio.remove(); foglio = null; }
   function piede(f, h){ f.hidden = false; f.innerHTML = h; }
 
   function apri(){   // da ClickBusiness → San Marco Ristorazione
     if (window.CV_PAGE || typeof map === "undefined"){ try{ sessionStorage.setItem("ln_giro_apri", "1"); }catch(e){} location.href = "./"; return; }   // servizi.html e le altre pagine non hanno la mappa
-    if (S){ allaMappa(); return; } scegli(); }
-  function allaMappa(){ chiudiF(); setMode("nautica"); disegna(); setTimeout(() => { misura(); if (cur() && !cur().arr && !NAV) naviga(); }, 250); }
+    if (S) riepilogo(); else scegli(); }
+  function allaMappa(){ chiudiF(); const smr = document.querySelector("#smr #smX"); if (smr) smr.click();   // la finestra di Ristorazione copre la mappa
+     setMode("nautica"); disegna(); setTimeout(() => { misura(); if (cur() && !cur().arr && !NAV) naviga(); }, 250); }
   function carica(h){   // sceglie il file coi giri dal telefono
     const i = document.createElement("input"); i.type = "file"; i.accept = ".json,application/json"; i.onchange = async () => { let d = null; try{ d = JSON.parse(await i.files[0].text()); }catch(e){} if (!valido(d)) return toast("Questo non è un file di giri valido"); DT = d; store.set("ln_giro_dati", d); haptic(); toast("Giri caricati"); h(); }; i.click(); }
   // i giri stanno sul server (`smr_giri`): si leggono a ogni apertura, sul telefono resta la copia per quando manca la rete
@@ -159,17 +166,73 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
       <div class="li">${L.map((T, i) => `<label class="rg${T.si ? "" : " no"}"><input type="checkbox" data-t="${i}"${T.si ? " checked" : ""}><span>${esc(T.n)}${T.nota || T.max ? `<small>${[esc(T.nota), T.max && "Al massimo " + T.max].filter(Boolean).join(" · ")}</small>` : ""}</span><time>${T.t}</time></label>`).join("")}</div>`;
     m.querySelectorAll("[data-t]").forEach(c => c.onchange = () => { L[c.dataset.t].si = c.checked; c.closest(".rg").classList.toggle("no", !c.checked); });
     piede(f, `<button class="go">Inizia il turno</button>`);
-    f.querySelector("button").onclick = () => { const T = L.filter(x => x.si).map(x => ({ t: x.t, n: x.n, nota: x.nota, ind: x.ind, max: x.max, base: x.n === DT.base, c: PL(x.n).clienti, lat: PL(x.n).lat, lng: PL(x.n).lng })); if (!T.length) return toast("Lascia almeno una tappa"); haptic();
-      S = { g: giorno(), k, nome: g.nome, b: m.querySelector("select").value, da: Date.now(), i: 0, T }; salva(); sig = ""; batti.nav = 1; sveglio(true); if (watchId === null){ try{ askCompass(); }catch(e){} startGps(); } const smr = document.querySelector("#smr #smX"); allaMappa(); if (smr) smr.click(); };
+    f.querySelector("button").onclick = () => { const T = L.filter(x => x.si).map(copia); if (!T.length) return toast("Lascia almeno una tappa"); haptic();
+      S = { g: giorno(), k, nome: g.nome, b: m.querySelector("select").value, da: Date.now(), i: 0, T }; salva(); sig = ""; batti.nav = 1; sveglio(true); if (watchId === null){ try{ askCompass(); }catch(e){} startGps(); } allaMappa(); };
   }
-  function lista(){
-    const [m, f] = apriF("Tutte le tappe"), sc = scusate(S.T);
-    m.innerHTML = `<p>${esc(S.nome)} con ${esc(S.b)}, iniziato alle ${ora(S.da)}. Tocca una tappa per andarci o per riaprirla.</p><div class="li">${S.T.map((T, i) => `<button class="rg${i === S.i ? " qui" : ""}" data-t="${i}"><time>${T.t}</time><span>${esc(T.n)}${stato(T, sc[i])}</span></button>`).join("")}</div>`;
-    m.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { haptic(); const i = Number(b.dataset.t); if (i === S.i) return chiudiF(); if (chiuso(S.T[i]) && !confirm(`Riaprire ${S.T[i].n}? L'orario di arrivo e i polybox restano.`)) return; vai(i); });
-    piede(f, `<button class="se" style="width:100%">Chiudi il turno</button>`); f.querySelector("button").onclick = () => { haptic(); fine(); };
-  }
-  function stato(T, sc){ const r = []; if (T.arr){ const m = scartoDi(T); r.push(`Arrivo ${ora(T.arr)}${T.ind ? "" : ", " + parlaScarto(m) + (m > 3 && sc ? " (non tuo)" : "")}`); } if (cli(T).length && T.pb) r.push(`${pb(T)} polybox`); if (T.vuoti) r.push(`${T.vuoti} vuoti`);
-    return (T.saltata ? `<small class="ri">Saltata</small>` : "") + (r.length ? `<small>${r.join(" · ")}</small>` : "") + (T.pr && T.pr.length ? `<small class="ri">${T.pr.map(x => esc(x.m)).join(", ")}</small>` : ""); }
+  /* ---------- stato del giro (11.6): si apre da «Giro di oggi» a turno iniziato e dal tasto elenco del riquadro ---------- */
+  const firma = (T, c) => { T.ddt = T.ddt || {}; if (T.ddt[c]) delete T.ddt[c]; else T.ddt[c] = Date.now(); };
+  const firmati = T => cli(T).filter(c => T.ddt && T.ddt[c]).length;
+  const senzaDdt = L => L.filter(T => T.fatta && !T.saltata).flatMap(T => cli(T).filter(c => !(T.ddt && T.ddt[c])));
+  const oraMin = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+  const etich = T => T.saltata ? ["Saltata", "no"] : T.fatta ? [cli(T).length ? "Consegnata" : "Fatta", "ok"] : T.arr ? ["Sul posto", "ad"] : T === cur() ? ["In viaggio", "ad"] : ["Da fare", ""];
+  // orari stimati delle tappe aperte, in minuti: il navigatore per quella in corso, per le altre programma + ritardo di adesso (mai prima del programma né di adesso)
+  function stime(){
+    const E = S.T.map(() => null); if (S.g !== giorno()) return { E, d: null };
+    const ad = minuti(ora(Date.now())), c = cur(), u = S.T.filter(T => T.arr && !T.saltata && !T.ind).sort((a, b) => b.arr - a.arr)[0]; let d = u ? scarto(u, u.arr) : 0, noto = !!u;
+    const nav = c && !c.arr && NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i ? scarto(c, NAV.arrAt) : null; if (nav != null && !c.ind){ d = nav; noto = true; }
+    const pre = i => { const T = S.T[i], p = minuti(T.t); if (T.arr || chiuso(T)) return; if (i === S.i && nav != null){ E[i] = p + nav; return; } const e = Math.max(p + Math.max(0, d), ad); if (e - p > d && !T.ind){ d = e - p; if (i === S.i) noto = true; } E[i] = e; };
+    for (let i = S.i; i < S.T.length; i++) pre(i); const fin = d; for (let i = 0; i < S.i && i < S.T.length; i++) pre(i);
+    return { E, d: noto ? fin : null }; }
+  function riepilogo(){
+    nSc++; const [m, f] = apriF("Giro di oggi"); let old = "";
+    const fa = () => { const { E, d } = stime(), sc = scusate(S.T), n = S.T.filter(chiuso).length, nd = S.T.filter(T => !T.saltata).reduce((s, T) => s + cli(T).length, 0), ul = S.T.length - 1, U = S.T[ul];
+      const h = `<p>${S.g === giorno() ? "" : `<b>Turno di ${dataBella(S.g)}, mai chiuso.</b> `}${esc(S.nome)} con ${esc(S.b)}, iniziato alle ${ora(S.da)}. L'ora a sinistra è quella prevista: tocca una tappa per vederla o correggerla.</p>
+        <div class="rs"><div>Tappe chiuse<b>${n} di ${S.T.length}</b></div><div>Adesso<b class="${d > 3 ? "ri" : ""}">${d == null ? "–" : parlaScarto(d)}</b></div><div>DDT firmati<b>${S.T.filter(T => !T.saltata).reduce((s, T) => s + firmati(T), 0)} di ${nd}</b></div><div>${U.arr ? "Fine giro" : "Fine stimata"}<b>${U.arr ? ora(U.arr) : E[ul] == null ? "–" : oraMin(E[ul])}</b></div><div>Polybox consegnati<b>${S.T.reduce((s, T) => s + pb(T), 0)}</b></div><div>Vuoti ritirati<b>${S.T.reduce((s, T) => s + (T.vuoti || 0), 0)}</b></div></div>
+        <div class="li">${S.T.map((T, i) => { const [e, k] = etich(T), x = E[i] == null ? null : E[i] - minuti(T.t), tardi = x != null && T.max && E[i] > minuti(T.max);
+          return `<button class="rg${i === S.i ? " qui" : ""}" data-t="${i}"><time>${T.t}</time><span>${esc(T.n)}${E[i] == null ? "" : `<small class="${!T.ind && (x > 3 || tardi) ? "ri" : ""}">Stimata ${oraMin(E[i])}${tardi ? `, oltre il limite delle ${T.max}` : ""}</small>`}${stato(T, sc[i])}</span><em class="pl ${k}">${e}</em></button>`; }).join("")}</div>
+        ${tolte().length ? `<button class="se" id="giAg" style="width:100%;margin-top:12px">Aggiungi una tappa</button>` : ""}<p style="margin-top:14px">Per ora questi dati stanno solo su questo telefono.</p>`;
+      if (h !== old){ const a = document.activeElement, t = a && m.contains(a) ? a.dataset.t : null; old = h; m.innerHTML = h; if (t != null){ const q = m.querySelector(`[data-t="${t}"]`); if (q) q.focus({ preventScroll: true }); } } };
+    fa(); m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.id === "giAg") aggiungi(); else tappa(Number(b.dataset.t)); };
+    piede(f, `<div class="due"><button class="se">Chiudi il turno</button><button class="go">Vai alla mappa</button></div>`);
+    f.querySelector(".se").onclick = () => { haptic(); fine(riepilogo); }; f.querySelector(".go").onclick = () => { haptic(); allaMappa(); };
+    aggiorna = fa; }
+  // tappe del programma tolte all'inizio (o a richiesta): si possono rimettere a turno iniziato
+  function tolte(){ const g = DT && DT.giri[S.k]; return g ? g.tappe.filter(x => !S.T.some(T => T.t === x.t && T.n === x.n)) : []; }
+  function aggiungi(){
+    const L = tolte(), wd = new Date(S.g + "T12:00:00Z").getUTCDay(), [m] = apriF("Aggiungi una tappa", riepilogo);
+    m.innerHTML = `<div class="li">${L.map((x, i) => `<button class="rg" data-n="${i}"><time>${x.t}</time><span>${esc(x.n)}${x.nota ? `<small>${esc(x.nota)}</small>` : ""}</span></button>`).join("")}</div>`;
+    m.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { haptic(); const y = L[b.dataset.n], T = copia({ ...y, ...((y.giorni || {})[wd] || {}) }), c = cur(); let i = S.T.findIndex(o => minuti(o.t) > minuti(T.t)); if (i < 0) i = S.T.length;
+      S.T.splice(i, 0, T); S.i = c ? S.T.indexOf(c) : i; if (NAV && c) NAV.giro = S.i; salva(); sig = ""; disegna(); if (!c) naviga(); riepilogo(); }); }
+  const copia = x => ({ t: x.t, n: x.n, nota: String(x.nota || ""), ind: !!x.ind, max: x.max, base: x.n === DT.base, c: PL(x.n).clienti, lat: PL(x.n).lat, lng: PL(x.n).lng });
+  // scheda di una tappa: tutto si corregge e si salva subito
+  function metti(i, k){
+    const T = S.T[i], c = cur(), ora0 = Date.now();
+    if (k === "da"){ T.arr = T.fatta = T.saltata = null; T.gps = false; T.no = true; if (!c) S.i = i; if (S.i === i) naviga(); }
+    else if (k === "posto"){ T.arr = T.arr || ora0; T.fatta = T.saltata = null; S.i = i; via = 0; avviso = ""; if (NAV) stopNav(); }
+    else { if (k === "fatta"){ T.arr = T.arr || ora0; T.fatta = T.fatta || ora0; T.saltata = null; } else { T.saltata = ora0; T.fatta = null; } if (T === c) avanti(); }
+    salva(); disegna(); }
+  function tappa(i){
+    const T = S.T[i], C = cli(T), [m, f] = apriF(esc(T.n), riepilogo);
+    const fa = () => { const k = T.saltata ? "salta" : T.fatta ? "fatta" : T.arr ? "posto" : "da", y = m.scrollTop;
+      m.innerHTML = `<p>Prevista alle ${T.t}${T.ind ? " (indicativa)" : ""}${T.max ? `, al massimo ${T.max}` : ""}.${T.nota ? ` ${esc(T.nota)}.` : ""}</p>
+        <div class="sg" role="group" aria-label="Stato">${[["da", "Da fare"], ["posto", "Sul posto"], ["fatta", C.length ? "Consegnata" : "Fatta"], ["salta", "Saltata"]].map(([v, n]) => `<button data-s="${v}" aria-pressed="${v === k}">${n}</button>`).join("")}</div>
+        ${T.arr ? `<div class="tm" style="margin-top:16px"><label class="c">Arrivo<input type="time" id="giA" value="${ora(T.arr)}"></label>${T.fatta ? `<label class="c">${C.length ? "Consegna" : "Ripartenza"}<input type="time" id="giB" value="${ora(T.fatta)}"></label>` : ""}</div>` : ""}
+        ${C.length ? `<h3>DDT firmati</h3><div class="li">${C.map((c, j) => `<label class="rg"><input type="checkbox" data-f="${j}"${T.ddt && T.ddt[c] ? " checked" : ""}><span>${esc(c)}${T.ddt && T.ddt[c] ? `<small>Segnato alle ${ora(T.ddt[c])}</small>` : ""}</span></label>`).join("")}</div>
+        <h3>Polybox</h3><div class="bx">${C.map(c => `<div class="pz"><span>${esc(c)}</span>${passo(c, "pb", T.pb && T.pb[c])}</div>`).join("")}<div class="pz"><span>Vuoti ritirati</span>${passo("vuoti", "vuoti", T.vuoti)}</div></div>` : ""}
+        <h3>Problemi</h3><div class="li">${PROB.map(([n], j) => `<label class="rg"><input type="checkbox" data-p="${j}"${(T.pr || []).some(x => x.m === n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div>
+        <label class="c" style="margin-top:20px">Nota<input id="giN" maxlength="200" value="${esc(T.nt || "")}"></label>`; m.scrollTop = y;
+      f.hidden = k !== "da"; };
+    fa(); piede(f, `<button class="go">Naviga verso questa tappa</button>`); f.hidden = !!(T.arr || chiuso(T)); f.querySelector("button").onclick = () => { haptic(); if (S.i !== i && NAV) stopNav(); S.i = i; via = 0; avviso = ""; salva(); allaMappa(); };
+    const rifa = q => { salva(); disegna(); fa(); const e = q && m.querySelector(q); if (e) e.focus({ preventScroll: true }); };
+    m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.dataset.s){ metti(i, b.dataset.s); return rifa(`[data-s="${b.dataset.s}"]`); }
+      const d = Number(b.dataset.d), c = b.dataset.c; if (b.dataset.m === "vuoti") T.vuoti = Math.max(0, (T.vuoti || 0) + d); else { T.pb = T.pb || {}; T.pb[c] = Math.max(0, (T.pb[c] || 0) + d); }
+      const n = [...m.querySelectorAll("[data-m]")].indexOf(b); rifa(); m.querySelectorAll("[data-m]")[n].focus({ preventScroll: true }); };
+    m.onchange = e => { const x = e.target; if (x.dataset.f){ firma(T, C[x.dataset.f]); return rifa(`[data-f="${x.dataset.f}"]`); }
+      if (x.dataset.p){ const n = PROB[x.dataset.p][0]; T.pr = (T.pr || []).filter(q => q.m !== n); if (x.checked) T.pr.push({ m: n, at: Date.now() }); return rifa(`[data-p="${x.dataset.p}"]`); }
+      if (x.id === "giN"){ T.nt = x.value.trim(); salva(); return; }
+      if (x.value){ const a = x.id === "giA" ? conOra(T.arr, x.value) : T.arr, b = x.id === "giB" ? conOra(T.fatta, x.value) : T.fatta; if (b && Math.floor(b / 60000) < Math.floor(a / 60000)) toast("La consegna non può venire prima dell'arrivo"); else { T.arr = a; T.fatta = b; } } rifa("#" + x.id); }; }
+  function stato(T, sc){ const r = []; if (T.arr){ const m = scartoDi(T); r.push(`Arrivo ${ora(T.arr)}${T.fatta && cli(T).length ? `, consegna ${ora(T.fatta)}` : ""}${T.ind ? "" : ", " + parlaScarto(m) + (m > 3 && sc ? " (non tuo)" : "")}`); } if (cli(T).length && T.pb) r.push(`${pb(T)} polybox`); if (T.vuoti) r.push(`${T.vuoti} vuoti`); const nc = cli(T).length, nf = firmati(T), dd = !nc || T.saltata || !(T.arr || nf) ? "" : nf === nc ? "DDT firmato" : nc > 1 && nf ? `DDT firmati ${nf} di ${nc}` : "DDT da firmare";
+    return (T.saltata ? `<small class="ri">Saltata</small>` : "") + (r.length ? `<small>${r.join(" · ")}</small>` : "") + (dd ? `<small class="${nf < nc ? "ri" : ""}">${dd}</small>` : "") + (T.pr && T.pr.length ? `<small class="ri">${T.pr.map(x => esc(x.m)).join(", ")}</small>` : "") + (T.nt ? `<small>${esc(T.nt)}</small>` : ""); }
   let RG = null; const scartoDi = T => { const o = S; if (RG) S = RG; const m = scarto(T, T.arr); S = o; return m; };   // nel resoconto vale il giorno di quel turno
   function problema(){
     const T = cur(), [m] = apriF("Problema a " + esc(T.n)); m.innerHTML = `<div class="li">${PROB.map(([n, k], i) => `<button class="rg" data-p="${i}"><span>${n}<small>${k === "via" ? "Salta la tappa e passa alla prossima" : k === "scusa" ? "Il ritardo dopo non conta come tuo" : "Lo segno e resti su questa tappa"}</small></span></button>`).join("")}</div>`;
@@ -178,16 +241,16 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   const durata = ms => { const m = Math.max(0, Math.round(ms / 60000)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")} min`; };
   // sposta un orario tenendo il giorno: serve per correggere inizio e fine
   const conOra = (t, h) => t + (minuti(h) - minuti(ora(t))) * 60000;
-  function fine(){
-    const [m, f] = apriF("Chiudi il turno", () => { chiudiF(); }), man = S.T.filter(T => !chiuso(T)).length; let da = S.da, a = Date.now(); const a0 = a, da0 = da;
-    m.innerHTML = `${man ? `<p>${man === 1 ? "Resta una tappa non fatta." : `Restano ${man} tappe non fatte.`} Se chiudi, il giro finisce qui.</p>` : ""}<div class="tm"><label class="c">Inizio<input type="time" id="giA" value="${ora(da)}"></label><label class="c">Fine<input type="time" id="giB" value="${ora(a)}"></label></div><dl><dt>Ore di turno</dt><dd id="giO"></dd></dl>`;
+  function fine(prima){
+    const [m, f] = apriF("Chiudi il turno", prima || chiudiF), ddt = senzaDdt(S.T), man = S.T.filter(T => !chiuso(T)).length; let da = S.da, a = Date.now(); const a0 = a, da0 = da;
+    m.innerHTML = `${man ? `<p>${man === 1 ? "Resta una tappa non fatta." : `Restano ${man} tappe non fatte.`} Se chiudi, il giro finisce qui.</p>` : ""}${ddt.length ? `<p>DDT non segnati come firmati: ${ddt.map(esc).join(", ")}.</p>` : ""}<div class="tm"><label class="c">Inizio<input type="time" id="giA" value="${ora(da)}"></label><label class="c">Fine<input type="time" id="giB" value="${ora(a)}"></label></div><dl><dt>Ore di turno</dt><dd id="giO"></dd></dl>`;
     const calc = () => { m.querySelector("#giO").textContent = a > da ? durata(a - da) : "Controlla gli orari"; }; calc();
     m.querySelector("#giA").onchange = e => { if (e.target.value) da = conOra(da0, e.target.value); calc(); }; m.querySelector("#giB").onchange = e => { if (e.target.value) a = conOra(a0, e.target.value); calc(); };
     piede(f, `<button class="go">Chiudi il turno</button>`);
     f.querySelector("button").onclick = () => { if (a <= da) return toast("La fine deve venire dopo l'inizio"); haptic(); const r = { ...S, da, a }; delete r.i; store.set("ln_giri", [r, ...store.get("ln_giri", [])].slice(0, 60)); if (NAV) stopNav(); S = null; store.set("ln_giro", null); sig = ""; avviso = ""; sveglio(false); vista(); resoconto(r); };
   }
   function testo(r){ RG = r; const sc = scusate(r.T); const s = [`${r.nome}, ${dataBella(r.g)}`, `Barca ${r.b}, turno ${ora(r.da)}-${ora(r.a)} (${durata(r.a - r.da)})`, ""].concat(r.T.map((T, i) => { const m = T.arr ? scartoDi(T) : 0;
-      return `${T.t} ${T.n}: ` + (T.saltata ? "saltata" : T.arr ? `arrivo ${ora(T.arr)}` + (T.ind ? "" : `, ${parlaScarto(m)}${m > 3 && sc[i] ? " (scusato)" : ""}`) : "non fatta") + (T.pb ? `, polybox ${Object.entries(T.pb).map(([c, n]) => `${c} ${n}`).join(", ")}` : "") + (T.vuoti ? `, vuoti ${T.vuoti}` : "") + (T.pr && T.pr.length ? `. ${T.pr.map(x => x.m).join(", ")}` : ""); })).join("\n"); RG = null; return s; }
+      return `${T.t} ${T.n}: ` + (T.saltata ? "saltata" : T.arr ? `arrivo ${ora(T.arr)}` + (T.ind ? "" : `, ${parlaScarto(m)}${m > 3 && sc[i] ? " (scusato)" : ""}`) : "non fatta") + (T.pb ? `, polybox ${Object.entries(T.pb).map(([c, n]) => `${c} ${n}`).join(", ")}` : "") + (T.vuoti ? `, vuoti ${T.vuoti}` : "") + (cli(T).length && T.arr && !T.saltata ? `, DDT firmati ${firmati(T)} di ${cli(T).length}` : "") + (T.pr && T.pr.length ? `. ${T.pr.map(x => x.m).join(", ")}` : "") + (T.nt ? `. Nota: ${T.nt}` : ""); })).join("\n"); RG = null; return s; }
   function resoconto(r, indietro){
     const [m, f] = apriF("Turno di " + dataBella(r.g), indietro), sc = scusate(r.T); RG = r; const C = r.T.filter(T => T.arr && !T.saltata && !T.ind), ok = C.filter(T => { const i = r.T.indexOf(T); return scartoDi(T) <= 3 || sc[i]; }).length;
     m.innerHTML = `<p>${esc(r.nome)} con ${esc(r.b)}, dalle ${ora(r.da)} alle ${ora(r.a)}.</p><dl style="margin:0 0 18px"><dt>Ore di turno</dt><dd>${durata(r.a - r.da)}</dd><dt>Tappe in orario</dt><dd>${ok} di ${C.length}</dd><dt>Polybox consegnati</dt><dd>${r.T.reduce((s, T) => s + pb(T), 0)}</dd><dt>Vuoti ritirati</dt><dd>${r.T.reduce((s, T) => s + (T.vuoti || 0), 0)}</dd></dl>
@@ -203,5 +266,5 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   document.addEventListener("visibilitychange", () => { if (!document.hidden && S) sveglio(true); });
   const vm = document.getElementById("v-map"); if (vm) new MutationObserver(vista).observe(vm, { attributes: true, attributeFilter: ["class"] });
   if (S){ disegna(); sveglio(true); if (watchId === null) startGps(); }   // app riaperta a turno in corso: si riprende da dove eri
-  else try{ if (sessionStorage.getItem("ln_giro_apri")){ sessionStorage.removeItem("ln_giro_apri"); scegli(); } }catch(e){}
+  try{ if (sessionStorage.getItem("ln_giro_apri")){ sessionStorage.removeItem("ln_giro_apri"); if (S) riepilogo(); else scegli(); } }catch(e){}
 })();
