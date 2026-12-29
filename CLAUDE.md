@@ -1070,3 +1070,11 @@
 ## Ricaricando si resta dov'eri (11.92; `dove.js`; richiesta di Pietro del 29/12/2026)
 - Solo per una ricarica della pagina (anche quella automatica di una versione nuova): si torna alla stessa modalità, foglio e pagina di San Marco Ristorazione o dei giri, compresa la bozza non salvata di un giro. Aprendo l'app da capo si parte da Mappe. Stato in `sessionStorage` (`cv_dove`).
 - Nuovo foglio da ricordare = voce in `FO` di dove.js; nuova pagina dei giri = scrivere `QUI`; nuova pagina di Ristorazione = voce in `PAG` e in `vai`. Se cambia alzare `dove.js?v=` in index.html. La posizione e lo zoom della mappa non si ricordano.
+
+## San Marco Ristorazione: sedi (11.93; richiesta di Pietro del 29/12/2026)
+- L'azienda è divisa in sedi (`smr_sedi`; i nomi stanno solo nel database, mai qui). Hanno una sede: persone e inviti (`sede`, null = tutte), clienti, turni e giri (`sede` nel JSON del giro).
+- Chi ha una sede vede e cambia solo quella: lo decide il server con `smr_sede(token)` (null = tutte; gli amministratori sempre tutte). Una funzione SQL nuova che legge clienti, giri, turni o polybox deve usarla. I luoghi del programma e le voci da contare sono in comune.
+- Chi vede tutte le sedi sceglie quale guardare: `SMR.sede()` (`ln_smr_sede`, null = tutte), menu `barraSede()` + `legaSede(m, rifai)` in cima alle pagine; in giro.js `vede(sede)`. È solo un filtro, non un permesso.
+- La sede di un turno è quella del giro quando è iniziato (`smr_turno_salva`). Il rientro alla base che chiude un ritardo scusato vale anche per un luogo che si chiama come la sede.
+- Le funzioni di `sql/ristorazione.sql` sono uguali a quelle nel database (confrontate con md5), tranne `smr_persona_attiva`, che manca ancora: aspetta il sì di Pietro.
+- Prova: `t6.py` con PGlite (sedi, filtri, permessi di chi è limitato).
