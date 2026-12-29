@@ -143,10 +143,11 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   }
 
   /* ---------- fogli a tutto schermo ---------- */
+  let QUI = null;   // pagina aperta, per tornarci dopo una ricarica; quelle che non la scrivono tengono quella da cui si arriva
   function apriF(titolo, indietro){ stile(); aggiorna = null; pagD = 0; if (!foglio){ foglio = document.createElement("div"); foglio.id = "giroF"; foglio.setAttribute("role", "dialog"); document.body.appendChild(foglio); } foglio.setAttribute("aria-label", titolo);
     foglio.innerHTML = `<header>${indietro ? `<button data-i aria-label="Indietro">${ic(I.su)}</button>` : ""}<h2 style="${indietro ? "" : "padding-left:8px"}">${titolo}</h2><button data-x aria-label="Chiudi">${ic(I.x)}</button></header><main></main><footer hidden></footer>`;
     foglio.querySelector("[data-x]").onclick = () => { haptic(); chiudiF(); }; if (indietro) foglio.querySelector("[data-i]").onclick = () => { haptic(); indietro(); }; return [foglio.querySelector("main"), foglio.querySelector("footer")]; }
-  function chiudiF(){ nSc++; aggiorna = null; pagD = 0; if (foglio) foglio.remove(); foglio = null; }
+  function chiudiF(){ nSc++; QUI = null; aggiorna = null; pagD = 0; if (foglio) foglio.remove(); foglio = null; }
   function piede(f, h){ f.hidden = false; f.innerHTML = h; }
 
   function apri(){   // da ClickBusiness → San Marco Ristorazione
@@ -161,6 +162,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   async function dalServer(){ const a = store.get("ln_smr", null); if (!a || !a.token) return false; let j = null; try{ j = await api("rpc/smr_giri", { method: "POST", ret: true, body: { p_token: a.token } }); }catch(e){ return false; }
     if (!j || !j.ok || !valido(j.d)) return false; const nuovo = JSON.stringify(j.d) !== JSON.stringify(DT); DT = j.d; store.set("ln_giro_dati", DT); return nuovo; }
   async function scegli(letto){
+    QUI = { p: "scegli" };
     const n = ++nSc;
     if (letto !== true){ if (!DT){ const [m] = apriF("Giro di oggi"); m.innerHTML = "<p>Leggo i giri…</p>"; } const p = dalServer(), dopo = nuovo => { if (n === nSc && foglio && (DT ? nuovo : true) && !S) scegli(true); };
       if (!DT){ dopo(await p); return; } p.then(dopo); }
@@ -210,7 +212,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   // ridisegna solo se cambia qualcosa, senza perdere il punto in cui si era
   function pittore(m, html){ let old = ""; return () => { const h = html(); if (h === old) return; const a = document.activeElement, t = a && m.contains(a) ? a.dataset.t : null, y = m.scrollTop; old = h; m.innerHTML = h; m.scrollTop = y; if (t != null){ const q = m.querySelector(`[data-t="${t}"]`); if (q) q.focus({ preventScroll: true }); } }; }
   function riepilogo(){
-    nSc++; leggiInfo(); const [m, f] = apriF("Giro di oggi");
+    nSc++; QUI = { p: "riepilogo" }; leggiInfo(); const [m, f] = apriF("Giro di oggi");
     const fa = pittore(m, () => `<p>${S.g === giorno() ? "" : `<b>Turno di ${dataBella(S.g)}, mai chiuso.</b> `}${esc(S.nome)} con ${esc(S.b)}, iniziato alle ${ora(S.da)}. L'ora a sinistra è quella prevista: tocca una tappa per vederla o correggerla.</p>${corpo()}
       ${tolte().length ? `<button class="se" id="giAg" style="width:100%;margin-top:12px">Aggiungi una tappa</button>` : ""}<p style="margin-top:14px" role="status">${parlaInvio()}</p>`);
     fa(); m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.id === "giAg") aggiungi(); else tappa(Number(b.dataset.t)); };
@@ -233,6 +235,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     else { if (k === "fatta"){ T.arr = T.arr || ora0; T.fatta = T.fatta || ora0; T.saltata = null; } else { T.saltata = ora0; T.fatta = null; } if (T === c) avanti(); }
     salva(); disegna(); }
   function tappa(i){
+    QUI = { p: "tappa", i };
     const T = S.T[i], C = cli(T), [m, f] = apriF(esc(T.n), riepilogo);
     const fa = () => { const k = T.saltata ? "salta" : T.fatta ? "fatta" : T.arr ? "posto" : "da", y = m.scrollTop;
       m.innerHTML = `<p>Prevista alle ${T.t}${T.ind ? " (indicativa)" : ""}${T.max ? `, al massimo ${T.max}` : ""}.${T.nota ? ` ${esc(T.nota)}.` : ""}</p>
@@ -345,7 +348,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   // «chi» del programma e nome della persona: uguali, oppure «chi» è solo il nome di battesimo
   const stesso = (chi, n) => { const a = String(chi || "").trim().toLowerCase(), b = String(n || "").trim().toLowerCase(); return !!a && (a === b || b.split(" ")[0] === a); }, mio = g => stesso(g.chi, (io() || {}).persona);
   function diretta(g){
-    nSc++; if (typeof g !== "string") g = giorno(); if (!DI || DI.g !== g) DI = { g, T: new Map(), foto: new Set(), ora: null, letto: false, err: "" }; const [m] = apriF("Giri in diretta"), io_ = pagD = Date.now() + Math.random();
+    nSc++; if (typeof g !== "string") g = giorno(); QUI = { p: "diretta", g }; if (!DI || DI.g !== g) DI = { g, T: new Map(), foto: new Set(), ora: null, letto: false, err: "" }; const [m] = apriF("Giri in diretta"), io_ = pagD = Date.now() + Math.random();
     const fa = pittore(m, () => { const L = [...DI.T.values()].sort((a, b) => a.da - b.da), vis = L.map(r => r.k), non = delGiorno(g).filter(k => !vis.includes(k) && !vis.includes(DT.giri[k].da));
       return `<div class="gg"><button data-g="-1" aria-label="Giorno prima">${ic(I.su)}</button><span>${g === giorno() ? "Oggi, " : ""}${dataBella(g)}</span><button data-g="1" aria-label="Giorno dopo">${ic(I.go)}</button></div>${DI.err ? `<p role="status">${DI.err}</p>` : ""}
         ${L.length ? `<div class="li">${L.map(r => conS(r, () => { const { E, d } = stime(), c = cur(), n = S.T.filter(chiuso).length, sd = senzaDdt(S.T).length, prob = S.T.filter(t => t.pr.length).length;
@@ -379,7 +382,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   const avviati = (k, g) => PR.turni.filter(t => t.k === k || (g && g.da && t.k === g.da));
   const rigaP = (k, g, extra) => `<button class="rg" data-k="${esc(k)}"><time>${g.tappe[0].t}</time><span>${esc(g.nome)}<small>${esc(g.barca)} · fino alle ${g.tappe[g.tappe.length - 1].t}${extra ? " · " + extra : ""}</small>${g.chi ? `<small>${esc(g.chi)}</small>` : `<small class="ri">Da assegnare</small>`}</span>${ic(I.go)}</button>`;
   function programma(g){
-    nSc++; if (typeof g !== "string") g = PR.g || giorno(); const n = ++nP, [m, f] = apriF("Programma");
+    nSc++; if (typeof g !== "string") g = PR.g || giorno(); QUI = { p: "programma", g }; const n = ++nP, [m, f] = apriF("Programma");
     const fa = pittore(m, () => { if (!DT) return `<p>${PR.letto === g ? PR.err || "Non riesco a leggere i giri: controlla la connessione." : "Leggo i giri…"}</p>`; const K = delGiorno(g), via_ = Object.keys(DT.giri).filter(k => DT.giri[k].data === g && DT.giri[k].annullato), N = Object.keys(DT.giri).filter(k => !DT.giri[k].data), sen = K.filter(k => !DT.giri[k].chi).length;
       return `<div class="gg"><button data-g="-1" aria-label="Giorno prima">${ic(I.su)}</button><label class="fo"><span>${g === giorno() ? "Oggi, " : ""}${dataBella(g)}</span><input type="date" id="giD" value="${g}" aria-label="Scegli il giorno"></label><button data-g="1" aria-label="Giorno dopo">${ic(I.go)}</button></div>
         ${PR.letto === g && !PR.ok ? `<p role="status">${PR.err || "Senza connessione: vedi l'ultima copia e non puoi salvare."}</p>` : ""}
@@ -398,7 +401,8 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   function perGiorno(x, g, da){ const y = clona(x), wd = wdDi(g); delete y.sett; delete y.da; delete y.annullato; y.data = g; if (da) y.da = da; y.tappe = y.tappe.map(t => { const o = { ...t, ...((t.giorni || {})[wd] || {}) }; delete o.giorni; return o; }); return y; }
   // B = bozza { k: chiave o null se nuovo, prima: com'era sul server, g: giro, da: normale da cui viene, orig: per sapere se è cambiata }
   function giroP(B, gg){
-    nP++; B.orig = B.orig || JSON.stringify(B.g); const x = B.g, torna = () => { if (JSON.stringify(x) !== B.orig && !confirm("Uscire senza salvare le modifiche?")) return; programma(gg); }, [m, f] = apriF(B.k || B.da ? "Modifica il giro" : "Nuovo giro", torna);
+    nP++; QUI = { p: "bozza", B, g: gg };   // la bozza non salvata si ritrova
+    B.orig = B.orig || JSON.stringify(B.g); const x = B.g, torna = () => { if (JSON.stringify(x) !== B.orig && !confirm("Uscire senza salvare le modifiche?")) return; programma(gg); }, [m, f] = apriF(B.k || B.da ? "Modifica il giro" : "Nuovo giro", torna);
     foglio.querySelector("[data-x]").onclick = () => { haptic(); if (JSON.stringify(x) === B.orig || confirm("Uscire senza salvare le modifiche?")) chiudiF(); };
     const fa = () => { const y = m.scrollTop, P = PR.persone, sel = P.find(p => stesso(p.n, x.chi) && p.n.toLowerCase() === String(x.chi).toLowerCase()) || P.find(p => stesso(x.chi, p.n)), t = B.k && x.data === PR.g ? avviati(B.k, x) : B.da ? avviati(B.da) : [];
       m.innerHTML = `${t.length ? `<p><b class="ri" style="color:var(--ro)">${t.map(q => esc(q.chi)).join(", ")} ha già iniziato questo giro.</b> Quello che cambi qui non arriva al turno in corso.</p>` : ""}${x.da ? `<p>Viene da un giro normale: qui cambi solo ${dataBella(x.data)}.</p>` : ""}
@@ -481,7 +485,12 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   }
 
   /* ---------- avvio ---------- */
-  window.GIRO = { apri, diretta, programma: () => programma(giorno()), aperto: () => !!S };
+  const dove = () => QUI && foglio ? { ...QUI, u: (io() || {}).nome } : null;
+  async function vai(d){ const a = io(), F = a && a.funzioni || [], g = /^\d{4}-\d\d-\d\d$/.test(d.g) ? d.g : giorno(); if (!a || a.nome !== d.u) return;
+    if (d.p === "programma" || d.p === "bozza"){ if (!F.includes("programma")) return; if (d.p === "programma" || !d.B || !d.B.g) return programma(g); programma(g); const n = nP; await leggiPr(g); if (n === nP && DT) giroP(d.B, g); return; }
+    if (d.p === "diretta") return F.includes("giri") ? diretta(g) : null;
+    if (window.CV_PAGE || !F.includes("giro")) return; mioTurno(); if (!S) return scegli(); if (d.p === "tappa" && S.T[d.i]) tappa(d.i); else riepilogo(); }
+  window.GIRO = { dove, vai, apri, diretta, programma: () => programma(giorno()), aperto: () => !!S };
   if (S){ S.T.forEach(T => { if (T.vuoti && !T.vc && cli(T).length) T.vc = { [cli(T)[0]]: T.vuoti }; delete T.vuoti; }); if (!S.id) S.id = nuovoId(); salva(); }   // turno iniziato con una versione prima della 11.7
   setInterval(() => { if (document.hidden) return; if (Object.keys(CO).length || nFoto) invia(); if (S && Date.now() - infoT > 300000) leggiInfo(); }, 20000); addEventListener("online", () => invia()); setTimeout(() => { invia(); if (S) leggiInfo(); }, 2500);
   if (window.CV_PAGE) return;

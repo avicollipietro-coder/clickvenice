@@ -257,5 +257,10 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     m.querySelector("form").onsubmit = async e => { e.preventDefault(); const v = q$("#smU").value.trim(); if (!/^\d{1,4}$/.test(v)) return toast("Scrivi solo un numero, per esempio 12"); if (await fai("smr_polybox_conta_set", { p_cliente: c.c, p_n: Number(v) })){ toast("Salvato"); polybox(); } }; }
   // link d'invito: …/#smr=CODICE (dopo il #, così il codice non finisce nei registri del sito)
   { const k = /[#&]smr=([A-Z0-9]{10})\b/i.exec(location.hash || ""); if (k){ history.replaceState(null, "", location.pathname + location.search); setTimeout(() => { apri(); invito(k[1].toUpperCase()); }, 600); } }
-  window.SMR = { apri };
+  // dopo una ricarica (dove.js): la pagina aperta, o l'elenco da cui si era partiti; solo se è lo stesso account e può ancora vederla
+  const PAG = { giorno: ["giorno"], elenchi: ["giorno"], persone: ["persone", "persone"], persona: ["persone", "persone"], codice: ["persone", "persone"], polybox: ["polybox", "polybox"], conta: ["polybox", "polybox"], contatti: ["contatti", "clienti"], contatto: ["contatti", "clienti"] };
+  const dove = () => box ? { p: (PAG[pag] || ["home"])[0], g: G, u: S && S.nome } : null;
+  function vai(d){ apri(); if (!S || S.nome !== d.u) return; const f = (Object.values(PAG).find(x => x[0] === d.p) || [])[1]; if (f && !puo(f)) return;
+    if (d.p === "giorno" && /^\d{4}-\d\d-\d\d$/.test(d.g) && (puo("quantita") || puo("vedi"))) apriGiorno(d.g); else if (d.p === "persone") persone(); else if (d.p === "polybox") polybox(); else if (d.p === "contatti") contatti(); }
+  window.SMR = { apri, dove, vai };
 })();
