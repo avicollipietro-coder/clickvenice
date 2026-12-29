@@ -1054,3 +1054,10 @@
 - Polybox dai clienti (`smr_polybox`): ultimo conteggio a mano + consegnati − ritirati dopo quel momento. «Togli questo turno» (solo admin) lo esclude dai conti.
 - Avvisi: `avvisa()` prepara il testo per WhatsApp, SMS o telefonata; lo manda la persona. Telefoni in `smr_clienti` (`tel`, `referente`); `giro` = nome del cliente nel programma dei giri, collega tappe e quantità.
 - Prove: `sql/ristorazione.sql` gira intero in PGlite (npm `@electric-sql/pglite`, con pgcrypto) con dietro due pagine Playwright: mai provare sul database vero. Se si cambia una funzione aggiornare anche quel file.
+
+## San Marco Ristorazione: Programma dei giri (11.8; richiesta di Pietro del 29/12/2026)
+- Funzione `programma` (admin e responsabile logistica: scelta di Claude) → `GIRO.programma()` in giro.js: `programma(g)` = giri di un giorno + giri normali, `giroP` = bozza di un giro, `tappaP`, `luoghi`/`luogoP`. Si manda solo con «Salva»; i luoghi si salvano subito.
+- RPC `smr_programma`, `smr_giro_set`, `smr_luogo_set` cambiano un pezzo di `smr_giri_dati`; `p_prima` = com'era all'apertura, se nel frattempo l'ha cambiato un altro → `cambiato`. Ogni cambio resta in `smr_giri_storia` (per tornare indietro si rilegge da lì). Controlli in `smr_giro_ok`: devono restare uguali a `valido()`.
+- Un giro ha `data` oppure `sett`. Un giro normale aperto da un giorno diventa una copia con la data e `da` = chiave del normale che sostituisce; `annullato` = quel giorno non si fa. `delGiorno()` è l'unico punto che dice quali giri valgono in un giorno: usarlo sempre.
+- `chi` = nome della persona o solo il nome di battesimo (`stesso`); si può assegnare anche a chi ha solo l'invito. Serve a mettere il giro in «Assegnati a te»: non è un permesso, un trasportatore può iniziare anche gli altri giri.
+- Cambiare un giro o il trasportatore NON tocca un turno già iniziato: il turno è una copia sul telefono di chi guida. La schermata lo dice.

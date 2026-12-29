@@ -4,15 +4,16 @@
    Quello che si scrive va prima in coda sul telefono (`ln_smr_coda`) e poi al server: senza rete non si perde niente. */
 (function(){
   const RUOLI = { admin: "Amministratore", segreteria: "Segreteria", logistica: "Responsabile logistica", trasportatore: "Trasportatore", cameriere: "Cameriere" };
-  const COSA = { admin: "Tutte le funzioni, comprese le persone", segreteria: "Giri in diretta, quantità, polybox, clienti", logistica: "Giri in diretta, giro di oggi, polybox, clienti, quantità da leggere", trasportatore: "Solo il giro di oggi", cameriere: "Quantità del giorno, solo da leggere" };
+  const COSA = { admin: "Tutte le funzioni, comprese le persone", segreteria: "Giri in diretta, quantità, polybox, clienti", logistica: "Giri in diretta, programma, giro di oggi, polybox, clienti, quantità da leggere", trasportatore: "Solo il giro di oggi", cameriere: "Quantità del giorno, solo da leggere" };
   const FUNZ = { quantita: ["Quantità clienti", "Da scrivere e aggiornare ogni giorno", '<path d="M8 4h8M9 2.8h6v3H9zM8 4.3H5.5v17h13v-17H16M8.5 11h7M8.5 15h7"/>', () => apriGiorno(oggi())],
     giro: ["Giro di oggi", "Le tappe del turno sulla mappa", '<path d="M3 15.5h18l-2.2 4.5H5.2zM12 15V4l6 7h-6"/>', () => GIRO.apri()],
     giri: ["Giri in diretta", "A che punto sono le consegne, orari e DDT", '<path d="M4 12a8 8 0 0 1 16 0M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.3"/><path d="M12 14v6"/>', () => GIRO.diretta()],
+    programma: ["Programma", "Crea, cambia e assegna i giri", '<path d="M4.5 6h15v14h-15zM4.5 10.5h15M8.5 3.5v4M15.5 3.5v4M8.5 15.2l2.3 2.3 4.5-4.5"/>', () => GIRO.programma()],
     vedi: ["Quantità del giorno", "Solo da leggere", '<path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>', () => apriGiorno(oggi())],
     polybox: ["Polybox dai clienti", "Quanti ne deve restituire ognuno", '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>', () => polybox()],
     clienti: ["Clienti e contatti", "Referente e telefono per gli avvisi", '<circle cx="9" cy="8" r="3.3"/><path d="M3.5 19c.6-3.5 2.7-5 5.5-5s4.9 1.5 5.5 5M16 5.2a3.3 3.3 0 0 1 0 5.6M17.5 14.4c1.7.7 2.7 2.2 3 4.6"/>', () => contatti()],
     persone: ["Persone e accessi", "Chi può entrare e cosa può fare", '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l3 3"/>', () => persone()] };
-  const ORD = ["giri", "giro", "quantita", "vedi", "polybox", "clienti", "persone"];
+  const ORD = ["giri", "programma", "giro", "quantita", "vedi", "polybox", "clienti", "persone"];
   const ERR = { credenziali: "Nome utente o PIN sbagliati.", troppi_tentativi: "Troppi tentativi: riprova tra 15 minuti.", senza_profilo: "Questo account non ha un profilo San Marco Ristorazione.",
     doppio: "Questo nome c'è già.", ultima: "Deve restare almeno una voce.", dati: "Dato non valido.", codice: "Codice sbagliato o scaduto: fattene dare uno nuovo.", preso: "Questo nome utente esiste già. Se è tuo scrivi il suo PIN, altrimenti scegline un altro.", pin_corto: "Scegli un PIN di almeno 6 cifre.", gia_profilo: "Questo account ha già un accesso: entra normalmente.",
     nome_non_valido: "Nome utente: da 3 a 20 lettere, numeri, punto o trattino basso, senza spazi.", solo_tropss: "Solo Pietro può cambiare gli amministratori.", protetto: "Questo account non si può cambiare.", telefono: "Scrivi solo il numero, per esempio 041 1234567." };
@@ -104,7 +105,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
       if (!j || !j.ok){ b.disabled = false; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || (j && j.errore === "password_corta" ? ERR.pin_corto : "Qualcosa è andato storto, riprova."); return; }
       S = sess(j, j.token); store.set("ln_smr", S); haptic(); toast("Accesso attivato"); home(); }; }
   function home(){
-    pag = "home"; D = null; const m = telaio("San Marco Ristorazione", `${esc(S.persona || S.nome)} · ${RUOLI[S.ruolo] || esc(S.ruolo)}${S.titolo ? ", " + esc(S.titolo.toLowerCase()) : ""}`, null), F = ORD.filter(f => puo(f) && FUNZ[f] && (f !== "vedi" || !puo("quantita")) && (!/^gir/.test(f) || window.GIRO));
+    pag = "home"; D = null; const m = telaio("San Marco Ristorazione", `${esc(S.persona || S.nome)} · ${RUOLI[S.ruolo] || esc(S.ruolo)}${S.titolo ? ", " + esc(S.titolo.toLowerCase()) : ""}`, null), F = ORD.filter(f => puo(f) && FUNZ[f] && (f !== "vedi" || !puo("quantita")) && (!/^(gir|programma)/.test(f) || window.GIRO));
     m.innerHTML = `<div style="padding-top:8px">${F.map(f => `<button class="fz" data-f="${f}">${ic(FUNZ[f][2])}<span><b>${FUNZ[f][0]}</b><small>${FUNZ[f][1]}</small></span></button>`).join("") || "<p>Per il tuo profilo non ci sono ancora funzioni.</p>"}
       <button class="go g" id="smE" style="margin-top:14px">Esci dall'account</button></div>`;
     m.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { haptic(); FUNZ[b.dataset.f][3](); });

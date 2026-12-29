@@ -62,9 +62,9 @@ CREATE OR REPLACE FUNCTION public.smr_funzioni(p_ruolo text)
  SET search_path TO 'public'
 AS $function$
   select case p_ruolo
-    when 'admin' then array['giro','giri','quantita','polybox','clienti','elenchi','persone']
+    when 'admin' then array['giro','giri','programma','quantita','polybox','clienti','elenchi','persone']
     when 'segreteria' then array['giri','quantita','polybox','clienti','elenchi']
-    when 'logistica' then array['giri','giro','polybox','clienti','vedi']
+    when 'logistica' then array['giri','giro','programma','polybox','clienti','vedi']
     when 'trasportatore' then array['giro']
     when 'cameriere' then array['vedi']
     else array[]::text[] end $function$;
@@ -421,3 +421,91 @@ begin
 end $function$;
 
 revoke all on function public.smr_ruoli(), public.smr_funzioni(text), public.smr_chi(uuid, text), public.smr_capo(uuid), public.smr_polybox_mov() from public, anon, authenticated;
+
+-- programma dei giri (11.8): chi ha la funzione «programma» crea, cambia, assegna; ogni cambio resta in smr_giri_storia
+create table if not exists public.smr_giri_storia (
+  id bigint generated always as identity primary key, at timestamptz not null default now(), da text not null, tipo text not null, nome text not null, prima jsonb, dopo jsonb);
+alter table public.smr_giri_storia enable row level security;
+revoke all on public.smr_giri_storia from anon, authenticated;
+-- un giro è di un giorno («data») o si ripete («sett», 0 = domenica); «da» = giro normale che sostituisce quel giorno, «annullato» = quel giorno non si fa
+CREATE OR REPLACE FUNCTION public.smr_giro_ok(g jsonb, l jsonb)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+begin
+  if jsonb_typeof(g) is distinct from 'object' or char_length(g::text) > 30000 then return false; end if;
+  if jsonb_typeof(g->'nome') is distinct from 'string' or char_length(btrim(g->>'nome')) not between 1 and 79 or jsonb_typeof(g->'barca') is distinct from 'string' or char_length(btrim(g->>'barca')) not between 1 and 40 or char_length(coalesce(g->>'chi', '')) > 60 then return false; end if;
+  if (g ? 'data') = (g ? 'sett') then return false; end if;
+  if g ? 'data' then if g->>'data' !~ '^\d{4}-\d\d-\d\d$' or (g->>'data')::date is null then return false; end if;
+  else if jsonb_typeof(g->'sett') is distinct from 'array' or exists (select 1 from jsonb_array_elements(g->'sett') x where x::text !~ '^[0-6]$') then return false; end if; end if;
+  if jsonb_typeof(g->'tappe') is distinct from 'array' or jsonb_array_length(g->'tappe') not between 1 and 60 then return false; end if;
+  return not exists (select 1 from jsonb_array_elements(g->'tappe') t where coalesce(t->>'t', '') !~ '^([01]\d|2[0-3]):[0-5]\d$' or coalesce(t->>'max', '00:00') !~ '^([01]\d|2[0-3]):[0-5]\d$' or not l ? coalesce(t->>'n', '') or char_length(coalesce(t->>'nota', '')) > 300);
+exception when others then return false;
+end $function$;
+CREATE OR REPLACE FUNCTION public.smr_programma(p_token uuid, p_g date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if smr_chi(p_token, 'programma') is null then return jsonb_build_object('errore', 'non_autorizzato'); end if;
+  return jsonb_build_object('ok', true, 'd', (select d from smr_giri_dati where id = 1),
+    'persone', coalesce((select jsonb_agg(jsonb_build_object('n', x.n, 'e', x.e) order by x.r, lower(x.n)) from (
+      select coalesce(nome, clickname) n, true e, (ruolo <> 'trasportatore')::int r from smr_profili where attivo and 'giro' = any(smr_funzioni(ruolo))
+      union all select nome, false, (ruolo <> 'trasportatore')::int from smr_inviti where 'giro' = any(smr_funzioni(ruolo))) x), '[]'),
+    'turni', coalesce((select jsonb_agg(jsonb_build_object('k', t.d->>'k', 'chi', coalesce(s.nome, t.chi), 'chiuso', t.chiuso)) from smr_turni t left join smr_profili s on s.clickname = t.chi where t.g = p_g and not t.tolto), '[]'));
+end $function$;
+-- p_prima = com'era quando si è aperto: se nel frattempo l'ha cambiato un altro non si sovrascrive
+CREATE OR REPLACE FUNCTION public.smr_giro_set(p_token uuid, p_k text, p_giro jsonb, p_prima jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare io text := smr_chi(p_token, 'programma'); v jsonb; g jsonb := nullif(p_giro, 'null'); prima jsonb := nullif(p_prima, 'null'); ora jsonb;
+begin
+  if io is null then return jsonb_build_object('errore', 'non_autorizzato'); end if;
+  select d into v from smr_giri_dati where id = 1 for update;
+  if v is null or p_k is null or p_k !~ '^[a-z0-9-]{3,60}$' or (g is not null and not smr_giro_ok(g, v->'luoghi')) then return jsonb_build_object('errore', 'dati'); end if;
+  ora := v->'giri'->p_k;
+  if ora is distinct from prima then return jsonb_build_object('errore', 'cambiato'); end if;
+  if g is null and (select count(*) from jsonb_object_keys(v->'giri')) < 2 then return jsonb_build_object('errore', 'ultimo'); end if;
+  v := case when g is null then v #- array['giri', p_k] else jsonb_set(v, array['giri', p_k], g) end;
+  update smr_giri_dati set d = v, at = now() where id = 1;
+  insert into smr_giri_storia (da, tipo, nome, prima, dopo) values (io, 'giro', p_k, ora, g);
+  return jsonb_build_object('ok', true, 'd', v);
+end $function$;
+CREATE OR REPLACE FUNCTION public.smr_luogo_set(p_token uuid, p_nome text, p_luogo jsonb, p_prima jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare io text := smr_chi(p_token, 'programma'); v jsonb; l jsonb := nullif(p_luogo, 'null'); prima jsonb := nullif(p_prima, 'null'); ora jsonb; n text := btrim(regexp_replace(coalesce(p_nome, ''), '\s+', ' ', 'g')); c jsonb;
+begin
+  if io is null then return jsonb_build_object('errore', 'non_autorizzato'); end if;
+  select d into v from smr_giri_dati where id = 1 for update;
+  if v is null or char_length(n) not between 1 and 79 then return jsonb_build_object('errore', 'dati'); end if;
+  ora := v->'luoghi'->n;
+  if prima is null and exists (select 1 from jsonb_object_keys(v->'luoghi') k where lower(k) = lower(n)) then return jsonb_build_object('errore', 'doppio'); end if;
+  if ora is distinct from prima then return jsonb_build_object('errore', 'cambiato'); end if;
+  if l is null then
+    if v->>'base' = n or exists (select 1 from jsonb_each(v->'giri') g, jsonb_array_elements(g.value->'tappe') t where t->>'n' = n) then return jsonb_build_object('errore', 'usato'); end if;
+    v := v #- array['luoghi', n];
+  else
+    select coalesce(jsonb_agg(btrim(x)), '[]') into c from jsonb_array_elements_text(l->'clienti') x where btrim(x) <> '';
+    if jsonb_array_length(c) > 20 or exists (select 1 from jsonb_array_elements_text(c) x where char_length(x) > 79) then return jsonb_build_object('errore', 'dati'); end if;
+    if l->>'lat' is null then l := jsonb_build_object('clienti', c);
+    else if (l->>'lat')::numeric not between -90 and 90 or (l->>'lng')::numeric is null or (l->>'lng')::numeric not between -180 and 180 then return jsonb_build_object('errore', 'dati'); end if;
+      l := jsonb_build_object('clienti', c, 'lat', (l->>'lat')::numeric, 'lng', (l->>'lng')::numeric); end if;
+    v := jsonb_set(v, array['luoghi', n], l);
+  end if;
+  update smr_giri_dati set d = v, at = now() where id = 1;
+  insert into smr_giri_storia (da, tipo, nome, prima, dopo) values (io, 'luogo', n, ora, l);
+  return jsonb_build_object('ok', true, 'd', v, 'nome', n);
+exception when invalid_text_representation or invalid_parameter_value then return jsonb_build_object('errore', 'dati');
+end $function$;
+revoke all on function public.smr_giro_ok(jsonb, jsonb) from public, anon, authenticated;
