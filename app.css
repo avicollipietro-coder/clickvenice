@@ -1289,8 +1289,6 @@
   #setPanel .srow.on .sw{background:var(--navy)}
   #setPanel .srow.on .sw::after{transform:translateX(16px)}
   #waterColRow input{width:34px;height:26px;padding:0;border:1px solid #d6dcdf;border-radius:6px;background:none} #waterColReset{width:26px;height:26px;border-radius:50%;background:#eef0f2;color:#555;font-size:14px}
-  #setPanel .srng{display:block;padding:6px 16px 8px;font-size:14px;color:#12304a} #setPanel .srng span{display:flex;justify-content:space-between} #setPanel .srng b{font-weight:700;color:var(--navy)}
-  #setPanel .srng input{width:100%;accent-color:var(--navy);margin:4px 0 0}
   #aeroBox{position:absolute;z-index:25;left:10px;right:10px;bottom:16px;max-height:60vh;display:flex;flex-direction:column;background:#fff;color:#12304a;border-radius:16px;box-shadow:0 6px 24px rgba(8,24,40,.45);overflow:hidden}
   body.nav #aeroBox{bottom:92px}
   #aeroBox .aeHead{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid #eee}
@@ -2829,7 +2827,6 @@ img.mz{display:block;width:100%;height:100%;object-fit:contain;-webkit-user-drag
 :root{--c-move:#22959c}
 #tabs{max-width:560px} #tabs button{min-width:0;padding-left:0;padding-right:0} #tabs button span:not(.rip){font-size:clamp(8.6px,2.75vw,11.5px)!important;letter-spacing:-.025em;white-space:nowrap}
 #tabs button[data-pm="mybarca"] .apTab img{width:36px;height:36px;margin:-19px 0 0 -18px}
-.sStile{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 12px 10px} .sStile button{padding:4px 4px 7px;border:2px solid #d5dae1;border-radius:13px;background:#fff;color:#12304a;font-family:inherit;font-weight:700;font-size:13px;line-height:1} .sStile svg{display:block;width:100%;height:auto;border-radius:8px;margin-bottom:7px} .sStile .on{border-color:#12304a;box-shadow:inset 0 0 0 1px #12304a}
 /* MeteoVenice e ClickMove: stile dei loghi (bordi blu notte, turchese, corallo, giallo) */
 .pvP{--bg:#fff3d6;--tx:#12304a;--ln:#12304a;--bi:#fffdf6;--bt:#12304a;background:var(--bg);color:var(--tx)}
 .pvP[data-theme="dark"]{--bg:#12283e;--tx:#fff3d6;--ln:#07131f;--bi:#1f4562;--bt:#fff3d6}

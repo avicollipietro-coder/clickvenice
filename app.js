@@ -3336,7 +3336,7 @@ function clipBand(P, y0, y1){
   return cut(cut(P, q => q[1] >= y0, y0), q => q[1] <= y1, y1);
 }
 // dimensioni scelte nelle impostazioni della mappa (1 = normale)
-let AV_SIZE = Object.assign({ man: .4, boat: .4 }, store.get("ln_avsize", {}));   // prima apertura: avatar e barca al 40%
+const AV_SIZE = { man: .4, boat: .4 };   // uguali per tutti: dalla 12.0 non si scelgono più
 function avSizes(){ return GM ? { man: AV_SIZE.man * GM_K, boat: AV_SIZE.boat * GM_K } : AV_SIZE; }
 // planata: sopra i 10 km/h la prua sale e scende una volta al secondo
 function planeTilt(){ if (speedMs * 3.6 <= 10 || !manWat) return 0; const a = (5 + 3 * Math.sin(Date.now() / 1000 * 2 * Math.PI)) * Math.PI / 180; return Math.tan(a); }
@@ -6012,7 +6012,10 @@ let INST = Object.assign({ speed: true, depth: false, tide: false, head: false, 
 Object.assign(INST, { speed: true, velox: true, tide: true, depth: true }); INST.bridge = false; INST.head = false;
 // cosa si vede sulla mappa in Nautica (finestrella delle impostazioni)
 // impostazioni di chi apre il sito la prima volta (poi valgono le sue scelte)
-let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: true, actv: false, alilaguna: false, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
+let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: false, actv: true, alilaguna: true, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
+// 12.0: webcam spente e battelli accesi anche per chi aveva già le sue impostazioni, una volta sola (LY.v)
+if (LY.v !== 2){ Object.assign(LY, { webcam: false, actv: true, alilaguna: true, v: 2 }); store.set("ln_layers", LY); }
+if (CV_GTV) LY.actv = LY.alilaguna = false;   // nel gioco i battelli di Naviga non servono
 if (CV_GTV) LY.d3 = true;   // GTVenice sempre in 3D: «Edifici 3D» spento in Naviga (segue l'account) toglieva nave, imbarcaderi e palazzi dal gioco
 // sempre visibili (non si tolgono più dal menu): secca, bricole, la tua barca, canali lagunari, segnalazioni, rive di sosta.
 // Tesori: solo nel videogioco. Esperienze: tolte per ora (torneranno nella modalità turista).
@@ -7189,7 +7192,7 @@ let WATER_RII = CV_GTV ? "#a3d2ec" : "#62c0cd";
 let WATER_COL = store.get("ln_water_col", null), WATER_ORIG = null;
 // terra bianca (fondamenta, campi, pavimenti) e case color mattone
 // colori dei loghi di Pietro (8.91): acqua turchese, calli crema, case corallo con qualche giallo e arancio, bordi blu notte. Nel gioco restano i colori di prima
-// Stile scelto da ognuno in Impostazioni della mappa (MSTILE): illustrata o classica
+// Stile unico della mappa (la «Illustrata» è stata tolta nella 12.0)
 const STILI_MAPPA = {
   // 8.94: i colori di sempre (case mattone, acqua azzurra) più saturi e contrastati, verso il logo VeniceMaps: corallo, turchese, blu notte
   classica: { day: { land: "#fcf7ec", far: "#e0745e", brick: "#df6e58", brickLine: "#9a3a31", canal: "#0c2a42", water: "#45b2c4", rii: "#62c0cd", barena: "#d3a644" },
@@ -7198,21 +7201,12 @@ const STILI_MAPPA = {
   // colori del gioco: quelli di prima, non si scelgono
   gioco: { day: { land: "#f4f1ea", far: "#c97a63", brick: "#c97a63", brickLine: "#b3634d", canal: "#1b365d", water: "#8ec5e5", rii: "#a3d2ec", barena: "#a8946b" },
     night: { land: "#232a36", far: "#4a3a3c", brick: "#5b3f38", brickLine: "#3a2622", canal: "#cfe0f2", water: "#0f2b46", rii: "#173a5c", barena: "#4f4532" },
-    prato: ["#78a955", "#5f8f40", "#93c26b", 260], bosco: ["#4f8540", "#3c6e31", "#649a50", 320], campo: ["#a9b86d", "#909f58", "#c2cf86", 200] },
-  illustrata: { day: { land: "#fff3d6", far: "#fb877c", brick: "#fb877c", brick2: "#ffc94a", brick3: "#f79a5b", brickLine: "#12304a", canal: "#12304a", water: "#5fbfc0", rii: "#7fcfcd", barena: "#d9b45f" },
-    night: { land: "#1d2f45", far: "#7a4350", brick: "#8a4552", brick2: "#957138", brick3: "#8a5641", brickLine: "#0a1b2b", canal: "#d6f0ee", water: "#0f4a55", rii: "#175c66", barena: "#5c5132" },
-    prato: ["#8ccf9b", "#6dbb88", "#a9dfae", 170], bosco: ["#4fae8d", "#37937a", "#6cc3a0", 210], campo: ["#dcd57f", "#c4bd62", "#ebe6a0", 130] } };
-let MSTILE = CV_GTV ? "gioco" : store.get("ln_stilemappa", "") === "illustrata" ? "illustrata" : "classica";
-function mapStile(k){ if (CV_GTV || !STILI_MAPPA[k]) return; MSTILE = k; store.set("ln_stilemappa", k); paintStile(); applyNight(true);
-  ["prato", "bosco", "campo"].forEach(n => { try{ if (map && map.hasImage("vd-" + n)) map.updateImage("vd-" + n, verdeImg(...STILI_MAPPA[k][n])); }catch(e){} });
-  try{ if (map.getLayer("cor-ed")) map.setPaintProperty("cor-ed", "fill-extrusion-color", BRICK); }catch(e){} }
-function paintStile(){ document.querySelectorAll("#setPanel [data-stile]").forEach(b => { const on = b.dataset.stile === MSTILE; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
-document.querySelectorAll("#setPanel [data-stile]").forEach(b => b.onclick = () => { haptic(); mapStile(b.dataset.stile); }); paintStile();
+    prato: ["#78a955", "#5f8f40", "#93c26b", 260], bosco: ["#4f8540", "#3c6e31", "#649a50", 320], campo: ["#a9b86d", "#909f58", "#c2cf86", 200] } };
+const MSTILE = CV_GTV ? "gioco" : "classica";
 let NIGHT = false;
 const MC = () => STILI_MAPPA[MSTILE][NIGHT ? "night" : "day"];
 let LAND_COL, LAND_FAR, BRICK, BRICK_LINE, CANAL_LBL; { const C = MC(); LAND_COL = C.land; LAND_FAR = C.far; BRICK = C.brick; BRICK_LINE = C.brickLine; CANAL_LBL = C.canal; }   // calli e campi avorio caldo, case terracotta desaturata
-// corallo le case senza altezza nota (quasi tutte), giallo e arancio alcune delle altre, scelte dall'altezza: così il colore non cambia mai sul bordo tra due tessere (col numero OpenStreetMap cambiava)
-function brickCol(){ const C = MC(); return C.brick2 ? ["match", ["round", ["to-number", ["get", "render_height"], 5]], [4, 8, 11, 14, 17, 21], C.brick2, [3, 7, 10, 13, 16, 19], C.brick3, BRICK] : BRICK; }
+function brickCol(){ return BRICK; }
 // terra da lontano (10.2, richiesta di Pietro): color case finché le case non si vedono, poi (zoom 13-14) calli e campi chiari. I rii li disegna `rii-far`
 const landZ = () => CV_GTV ? LAND_COL : ["interpolate", ["linear"], ["zoom"], 13, LAND_FAR, 14, LAND_COL];
 const riiCol = () => WATER_COL && !NIGHT ? WATER_COL : ["interpolate", ["linear"], ["zoom"], 12.7, WATER_DEFAULT, 13.2, WATER_RII];   // da vicino il colore dei canali della mappa
@@ -7308,10 +7302,6 @@ function applyMapMode(){
   paintSet();
 }
 /* ---------- impostazioni della mappa: tocca una voce per mostrarla o nasconderla ---------- */
-// dimensioni di avatar e barca (separate)
-[["szMan", "man"], ["szBoat", "boat"]].forEach(([id, k]) => { const el = $("#" + id); if (!el) return; el.value = AV_SIZE[k];
-  const show = () => { $("#" + id + "V").textContent = Math.round(AV_SIZE[k] * 100) + "%"; }; show();
-  el.oninput = () => { AV_SIZE[k] = +el.value; store.set("ln_avsize", AV_SIZE); show(); try{ manKey = ""; drawMan(true); drawFriends(); }catch(e){} }; });
 function setGet(k){ return k === "vap" ? LY.actv !== false && LY.alilaguna !== false : k === "water" ? !!INST.water : k === "sat" ? mapMode === "sat" : LY[k] !== false; }
 function paintSet(){ document.querySelectorAll("#setPanel [data-set]").forEach(b => b.classList.toggle("on", setGet(b.dataset.set))); }
 // 2D: mappa piatta, niente rilievi (edifici, bricole 3D, omino) · 3D: mappa inclinabile con i rilievi
@@ -14393,7 +14383,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=261").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=262").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -20911,7 +20901,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_stilemappa", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }

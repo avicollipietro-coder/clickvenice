@@ -1,6 +1,6 @@
 {
- "name": "ClickVenice Beta",
- "short_name": "ClickVenice Beta",
+ "name": "VeniceMaps",
+ "short_name": "VeniceMaps",
  "description": "clickVenice: navigatore per la laguna, Ordina, Socializza, Gioca e meClick.",
  "id": "./",
  "start_url": "./index.html",

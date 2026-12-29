@@ -87,9 +87,9 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
     if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add("ios-pwa"); })();
 </script>
 <title>clickVenice · Food</title>
-<script>/* Beta: solo sull'indirizzo di prova l'app si chiama «ClickVenice Beta» (su clickvenice.com non cambia niente) */
-(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="ClickVenice Beta",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=11.2">
+<script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
+(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
+<link rel="stylesheet" href="app.css?v=12.0">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -401,8 +401,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- impostazioni della mappa: tocca una voce per mostrarla o nasconderla -->
     <div id="setPanel" class="hidden">
-      <div class="sh">STILE DELLA MAPPA</div>
-      <div class="sStile"><button data-stile="classica"><svg viewBox="0 0 64 34" aria-hidden="true"><path d="M0 0h64v34H0z" fill="#fcf7ec"/><path d="M0 25C14 20 22 32 36 26s18-4 28-8v16H0z" fill="#45b2c4"/><g stroke="#9c3730" stroke-width="1.4"><path d="M5 5h13v11H5zM40 4h11v10H40z" fill="#df6e58"/><path d="M22 6h14v12H22z" fill="#df6e58"/></g></svg><span>Classica</span></button><button data-stile="illustrata"><svg viewBox="0 0 64 34" aria-hidden="true"><path d="M0 0h64v34H0z" fill="#fff3d6"/><path d="M0 25C14 20 22 32 36 26s18-4 28-8v16H0z" fill="#5fbfc0"/><g stroke="#12304a" stroke-width="1.4"><path d="M5 5h13v11H5zM40 4h11v10H40z" fill="#fb877c"/><path d="M22 6h14v12H22z" fill="#ffc94a"/></g></svg><span>Illustrata</span></button></div>
       <div class="sh">MOSTRA SULLA MAPPA</div>
       <button class="srow" data-set="vap"><svg viewBox="0 0 24 24"><path d="M3 16h18l-2.2 4H5.2z"/><rect x="6" y="9" width="12" height="7" rx="1.5"/><path d="M9.5 9V6.5h5V9M9 12.5h1.5M13.5 12.5H15"/></svg><span>ACTV / Alilaguna</span><i class="sw"></i></button>
       <button class="srow" data-set="benzinai"><svg viewBox="0 0 24 24"><path d="M5 20V5.5A1.5 1.5 0 0 1 6.5 4h6A1.5 1.5 0 0 1 14 5.5V20M3.5 20h12M7 8h5"/><path d="M14 10h1.5a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 0 3 0V8l-2.5-2.5"/></svg><span>Benzinai</span><i class="sw"></i></button>
@@ -414,9 +412,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
       <button class="srow" data-set="d3"><svg viewBox="0 0 24 24"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/></svg><span>Vista 3D</span><i class="sw"></i></button>
       <button class="srow" data-set="webcam"><svg viewBox="0 0 24 24"><rect x="3" y="7" width="13" height="10" rx="2"/><path d="M16 11l5-3v8l-5-3"/></svg><span>Webcam live</span><i class="sw"></i></button>
       <label class="srow hidden" id="waterColRow"><svg viewBox="0 0 24 24"><path d="M3 15c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M3 19c2-1.5 4-1.5 6 0s4 1.5 6 0 4-1.5 6 0"/><path d="M12 3.5c2.4 3 4 5.2 4 7a4 4 0 0 1-8 0c0-1.8 1.6-4 4-7z"/></svg><span>Colore dell'acqua</span><input type="color" id="waterCol" value="#3dc991"><button type="button" id="waterColReset" title="Colore di default">↺</button></label>
-      <div class="sh">DIMENSIONI</div>
-      <label class="srng"><span>Avatar <b id="szManV">100%</b></span><input type="range" id="szMan" min="0.4" max="3" step="0.1" value="1"></label>
-      <label class="srng"><span>Barca <b id="szBoatV">100%</b></span><input type="range" id="szBoat" min="0.4" max="3" step="0.1" value="1"></label>
       <div id="admSet" class="hidden"><div class="sh">MODIFICA MAPPA · SOLO TROPSS</div>
         <button class="srow" id="admEdit"><svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></svg><span>Modifica un luogo<small>poi tocca il luogo sulla mappa</small></span><i class="sw"></i></button>
         <button class="srow" id="admFuel"><svg viewBox="0 0 24 24"><path d="M5 20V5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v15M3.500 20h12M7.500 7h4M14 12h2a1.500 1.500 0 0 1 1.500 1.500V16a1.500 1.500 0 0 0 3 0V9l-3-3"/></svg><span>Benzinai<small>aggiungi, sposta, elimina</small></span></button>
@@ -840,7 +835,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "food";</script>
-<script src="app.js?v=11.991"></script>
+<script src="app.js?v=12.0"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="dove.js?v=1"></script>

@@ -1124,3 +1124,9 @@
 - ORDINE: prima i record DNS da Dynadot (4 A di GitHub Pages sul dominio, CNAME `www` → avicollipietro-coder.github.io), poi il file `CNAME` con `venicemaps.it` in questo repo. Mai il contrario: col `CNAME` github.io/clickvenice rimanda subito al dominio e la beta resterebbe ferma. Ultimo passo: «Enforce HTTPS» nelle impostazioni Pages (senza https niente GPS né service worker).
 - Cambiando indirizzo i dati solo sul telefono (turno del giro aperto, voci registrate di Genera Video, salvataggi senza account) restano su quello vecchio; quelli dell'account no.
 - Il `CNAME` di qui non va mai copiato negli altri repo (clickvenice.com, venicegame.com).
+
+## VeniceMaps, stile unico e impostazioni della mappa (12.0; richieste di Pietro del 30/12/2026; vale al posto di quanto scritto su «Illustrata», «ClickVenice Beta» e dimensioni di avatar e barca)
+- Su venicemaps.it e github.io la pagina e l'app installata si chiamano «VeniceMaps» (`CV_NOME`, `beta.webmanifest`); su clickvenice.com il nome resta clickVenice. Loghi e scritte dentro l'app non sono cambiati.
+- Mappa: solo lo stile «Classica» (`MSTILE` fisso, `gioco` nel gioco). Resta l'aspetto «Illustrato» di Barca e Meteo, che è un'altra cosa.
+- Di partenza webcam spente, ACTV / Alilaguna accesi; applicato una volta anche a chi aveva già le sue scelte (`LY.v` = 2), poi valgono le sue. Nel gioco i battelli di Naviga sono sempre spenti.
+- Avatar e barca sulla mappa sempre al 40% (`AV_SIZE`), i cursori non ci sono più.

@@ -20,7 +20,7 @@ s = (R / "gtvenice.html").read_text()
 s = cambia(s, "<head>", "<head>\n<script>window.CV_SOLO=1;</script>")
 s = cambia(s, 'href="gtvenice.webmanifest"', 'href="manifest.webmanifest"')
 s = re.sub(r'<script src="(giro|ristorazione|dove)\.js[^>]*></script>\n?', "", s)
-s = re.sub(r"<script>/\* Beta: solo.*?</script>\n?", "", s, flags=re.S)
+s = re.sub(r"<script>/\* Beta: .*?</script>\n?", "", s, flags=re.S)
 s = re.sub(r'<meta name="description"[^>]*>\n?', "", s)
 s = re.sub(r'(<meta name="apple-mobile-web-app-title" content=")[^"]*', r"\1Venice Game", s)
 d = "Venezia in 3D da girare a piedi, in barca e in skate. Storia, Battle Royale e partite con gli amici, dal telefono e senza installare niente."
