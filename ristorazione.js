@@ -3,24 +3,34 @@
    Nuova funzione = nome in `smr_funzioni` + voce in `FUNZ` qui sotto. Usa `api`, `store`, `esc`, `haptic`, `toast` di app.js.
    Quello che si scrive va prima in coda sul telefono (`ln_smr_coda`) e poi al server: senza rete non si perde niente. */
 (function(){
-  const RUOLI = { admin: "Amministratore", segreteria: "Segreteria" };
+  const RUOLI = { admin: "Amministratore", segreteria: "Segreteria", logistica: "Responsabile logistica", trasportatore: "Trasportatore", cameriere: "Cameriere" };
+  const COSA = { admin: "Tutte le funzioni, comprese le persone", segreteria: "Giri in diretta, quantità, polybox, clienti", logistica: "Giri in diretta, giro di oggi, polybox, clienti, quantità da leggere", trasportatore: "Solo il giro di oggi", cameriere: "Quantità del giorno, solo da leggere" };
   const FUNZ = { quantita: ["Quantità clienti", "Da scrivere e aggiornare ogni giorno", '<path d="M8 4h8M9 2.8h6v3H9zM8 4.3H5.5v17h13v-17H16M8.5 11h7M8.5 15h7"/>', () => apriGiorno(oggi())],
-    giro: ["Giro di oggi", "Le tappe del turno sulla mappa", '<path d="M3 15.5h18l-2.2 4.5H5.2zM12 15V4l6 7h-6"/>', () => GIRO.apri()] };
+    giro: ["Giro di oggi", "Le tappe del turno sulla mappa", '<path d="M3 15.5h18l-2.2 4.5H5.2zM12 15V4l6 7h-6"/>', () => GIRO.apri()],
+    giri: ["Giri in diretta", "A che punto sono le consegne, orari e DDT", '<path d="M4 12a8 8 0 0 1 16 0M7.5 12a4.5 4.5 0 0 1 9 0"/><circle cx="12" cy="12" r="1.3"/><path d="M12 14v6"/>', () => GIRO.diretta()],
+    vedi: ["Quantità del giorno", "Solo da leggere", '<path d="M3 12s3.3-6 9-6 9 6 9 6-3.3 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>', () => apriGiorno(oggi())],
+    polybox: ["Polybox dai clienti", "Quanti ne deve restituire ognuno", '<path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8"/>', () => polybox()],
+    clienti: ["Clienti e contatti", "Referente e telefono per gli avvisi", '<circle cx="9" cy="8" r="3.3"/><path d="M3.5 19c.6-3.5 2.7-5 5.5-5s4.9 1.5 5.5 5M16 5.2a3.3 3.3 0 0 1 0 5.6M17.5 14.4c1.7.7 2.7 2.2 3 4.6"/>', () => contatti()],
+    persone: ["Persone e accessi", "Chi può entrare e cosa può fare", '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l3 3"/>', () => persone()] };
+  const ORD = ["giri", "giro", "quantita", "vedi", "polybox", "clienti", "persone"];
   const ERR = { credenziali: "Nome utente o PIN sbagliati.", troppi_tentativi: "Troppi tentativi: riprova tra 15 minuti.", senza_profilo: "Questo account non ha un profilo San Marco Ristorazione.",
-    doppio: "Questo nome c'è già.", ultima: "Deve restare almeno una voce.", dati: "Dato non valido." };
+    doppio: "Questo nome c'è già.", ultima: "Deve restare almeno una voce.", dati: "Dato non valido.", codice: "Codice sbagliato o scaduto: fattene dare uno nuovo.", preso: "Questo nome utente esiste già. Se è tuo scrivi il suo PIN, altrimenti scegline un altro.", pin_corto: "Scegli un PIN di almeno 6 cifre.", gia_profilo: "Questo account ha già un accesso: entra normalmente.",
+    nome_non_valido: "Nome utente: da 3 a 20 lettere, numeri, punto o trattino basso, senza spazi.", solo_tropss: "Solo Pietro può cambiare gli amministratori.", protetto: "Questo account non si può cambiare.", telefono: "Scrivi solo il numero, per esempio 041 1234567." };
   const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', su: '<path d="M15 5l-7 7 7 7"/>', giu: '<path d="M9 5l7 7-7 7"/>' };
   const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const CSS = `
 #smr{--f:#f4f7f9;--b:#fff;--k:#edf2f5;--t:#12304a;--m:#566c80;--l:#dde5eb;--a:#087f94;--ro:#c42f2a;position:fixed;inset:0;z-index:3500;display:flex;flex-direction:column;background:var(--f);color:var(--t);font-family:"Exo2V",system-ui,sans-serif;font-size:16px}
 body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--a:#38cbdc;--ro:#ff8a7e;color-scheme:dark}
-#smr *{box-sizing:border-box} #smr :is(button,input){font:inherit;color:inherit} #smr button{border:0;background:none;cursor:pointer;touch-action:manipulation}
-#smr :is(button,input):focus-visible{outline:2px solid var(--a);outline-offset:1px}
+#smr *{box-sizing:border-box} #smr :is(button,input,select){font:inherit;color:inherit} #smr button{border:0;background:none;cursor:pointer;touch-action:manipulation}
+#smr :is(button,input,select):focus-visible{outline:2px solid var(--a);outline-offset:1px}
 #smr svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 #smr header{display:flex;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) 10px 8px} #smr header button{display:grid;place-items:center;flex:none;width:44px;height:44px;color:var(--m)}
 #smr header div{flex:1;min-width:0} #smr h2{margin:0;font-size:20px;font-weight:700;color:var(--t);line-height:1.2} #smr header small{color:var(--m);font-size:14px}
 #smr main{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:6px 16px calc(env(safe-area-inset-bottom) + 24px)} #smr main>*{max-width:760px;margin-inline:auto}
 #smr .log{max-width:380px;padding-top:7vh} #smr .log h3{margin:0 0 4px;font-size:26px;font-weight:700;line-height:1.15;color:var(--t)} #smr p{margin:0 0 18px;color:var(--m);line-height:1.45}
 #smr label{display:block;margin:0 0 14px;font-size:14.5px;color:var(--m)} #smr label input{display:block;margin-top:5px}
+#smr select{display:block;width:100%;min-height:48px;margin-top:5px;padding:0 12px;border:1px solid var(--l);border-radius:11px;background:var(--b);color:var(--t);font-size:17px}
+#smr .rg{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:9px 14px;border-top:1px solid var(--l);text-align:left} #smr .rg:first-child{border-top:0} #smr .rg>span{flex:1;min-width:0;font-weight:600;overflow-wrap:anywhere} #smr .rg small{display:block;color:var(--m);font-size:14.5px;font-weight:400;line-height:1.35} #smr .rg>b{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums} #smr .rg>svg{flex:none;color:var(--m)} #smr .cod{margin:0 0 14px;padding:16px;border:1px solid var(--l);border-radius:16px;background:var(--b);text-align:center;font-size:27px;font-weight:700;letter-spacing:.08em;user-select:all}
 #smr input{width:100%;min-height:48px;padding:0 13px;border:1px solid var(--l);border-radius:11px;background:var(--b);color:var(--t);font-size:17px;outline-offset:0}
 #smr .go{display:block;width:100%;min-height:50px;padding:10px 16px;border-radius:12px;background:var(--a);color:var(--b);font-weight:600} #smr .go:disabled{opacity:.55} #smr .go.g{border:1px solid var(--l);background:none;color:var(--a)}
 #smr .er{min-height:22px;margin:0 0 10px;color:var(--ro);font-size:15px}
@@ -64,26 +74,37 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
   function fuori(msg){ S = null; D = null; store.set("ln_smr", null); if (box) login(msg); }
   // il ruolo può essere cambiato o tolto: si ricontrolla a ogni apertura
   async function verifica(){ const t = S.token; try{ const j = await chiama("smr_io", { p_token: t }); if (!S || S.token !== t) return;
-    if (!j || !j.ok) return fuori("Accesso scaduto o profilo tolto: entra di nuovo."); const cambia = JSON.stringify(j.funzioni) !== JSON.stringify(S.funzioni) || j.ruolo !== S.ruolo;
-    S = { token: t, nome: j.nome, ruolo: j.ruolo, funzioni: j.funzioni }; store.set("ln_smr", S); if (cambia && pag === "home") home(); invia(); }catch(e){} }
+    if (!j || !j.ok) return fuori("Accesso scaduto o profilo tolto: entra di nuovo."); const cambia = JSON.stringify(j.funzioni) !== JSON.stringify(S.funzioni) || j.ruolo !== S.ruolo || j.persona !== S.persona || j.capo !== S.capo;
+    S = sess(j, t); store.set("ln_smr", S); if (cambia && pag === "home") home(); invia(); }catch(e){} }
 
+  const sess = (j, token) => ({ token, nome: j.nome, ruolo: j.ruolo, funzioni: j.funzioni, persona: j.persona, titolo: j.titolo, capo: j.capo }), puo = f => (S && S.funzioni || []).includes(f);
   function login(msg){
     pag = "login"; const m = telaio("ClickBusiness", "", null), io = typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname || "";
     m.innerHTML = `<form class="log"><h3>San Marco Ristorazione</h3><p>Entra col tuo account clickVenice.</p>
       <label>Nome utente<input id="smU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(io)}"></label>
       <label>PIN<input id="smP" type="password" inputmode="numeric" autocomplete="current-password" maxlength="72"></label>
-      <div class="er" role="alert">${msg ? esc(msg) : ""}</div><button class="go">Entra</button></form>`;
-    q$("form").onsubmit = async e => { e.preventDefault(); const u = q$("#smU").value.trim(), p = q$("#smP").value, er = q$(".er"), b = q$(".go");
+      <div class="er" role="alert">${msg ? esc(msg) : ""}</div><button class="go">Entra</button><button type="button" class="go g" id="smV" style="margin-top:10px">Ho un codice d'invito</button></form>`; q$("#smV").onclick = () => { haptic(); invito(); };
+    q$("form").onsubmit = async e => { e.preventDefault(); const u = q$("#smU").value.trim(), p = q$("#smP").value, er = q$(".er"), b = q$("form .go");
       if (!u || !p){ er.textContent = "Scrivi nome utente e PIN."; return; }
       b.disabled = true; b.textContent = "Accesso…"; er.textContent = ""; let j = null, giu = false;
       try{ j = await chiama("smr_login", { p_clickname: u, p_password: p }); }catch(x){ giu = true; }
       if (!box || pag !== "login") return;
       if (!j || !j.ok){ b.disabled = false; b.textContent = "Entra"; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || "Qualcosa è andato storto, riprova."; q$("#smP").value = ""; return; }
-      S = { token: j.token, nome: j.nome, ruolo: j.ruolo, funzioni: j.funzioni }; store.set("ln_smr", S); haptic(); home(); invia(); };
+      S = sess(j, j.token); store.set("ln_smr", S); haptic(); home(); invia(); };
   }
+  // chi ha un codice sceglie da sé nome utente e PIN (o usa il suo account clickVenice): il tipo lo decide l'invito
+  function invito(cod){
+    pag = "invito"; const m = telaio("Codice d'invito", "", () => S ? home() : login());
+    m.innerHTML = `<form class="log" style="padding-top:2vh"><p>Scegli il nome utente e il PIN con cui entrerai. Se hai già un account clickVenice, scrivi quello.</p>
+      <label>Codice<input id="smK" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" maxlength="14" value="${esc(cod || "")}"></label>
+      <label>Nome utente<input id="smU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20"></label>
+      <label>PIN, almeno 6 cifre se è nuovo<input id="smP" type="password" autocomplete="new-password" maxlength="72"></label><div class="er" role="alert"></div><button class="go">Attiva l'accesso</button></form>`;
+    q$("form").onsubmit = async e => { e.preventDefault(); const er = q$(".er"), b = q$(".go"), k = q$("#smK").value.trim(), u = q$("#smU").value.trim(), p = q$("#smP").value; if (!k || !u || !p){ er.textContent = "Scrivi codice, nome utente e PIN."; return; }
+      b.disabled = true; er.textContent = ""; let j = null, giu = false; try{ j = await chiama("smr_invito_usa", { p_codice: k, p_clickname: u, p_password: p }); }catch(x){ giu = true; } if (!box || pag !== "invito") return;
+      if (!j || !j.ok){ b.disabled = false; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || (j && j.errore === "password_corta" ? ERR.pin_corto : "Qualcosa è andato storto, riprova."); return; }
+      S = sess(j, j.token); store.set("ln_smr", S); haptic(); toast("Accesso attivato"); home(); }; }
   function home(){
-    pag = "home"; D = null; const m = telaio("San Marco Ristorazione", `${esc(S.nome)} · ${RUOLI[S.ruolo] || esc(S.ruolo)}`, null), F = (S.funzioni || []).filter(f => FUNZ[f]);
-    if (S.ruolo === "admin" && window.GIRO && !F.includes("giro")) F.unshift("giro");   // prova solo sul telefono dell'admin: quando passa al server va in smr_funzioni
+    pag = "home"; D = null; const m = telaio("San Marco Ristorazione", `${esc(S.persona || S.nome)} · ${RUOLI[S.ruolo] || esc(S.ruolo)}${S.titolo ? ", " + esc(S.titolo.toLowerCase()) : ""}`, null), F = ORD.filter(f => puo(f) && FUNZ[f] && (f !== "vedi" || !puo("quantita")) && (!/^gir/.test(f) || window.GIRO));
     m.innerHTML = `<div style="padding-top:8px">${F.map(f => `<button class="fz" data-f="${f}">${ic(FUNZ[f][2])}<span><b>${FUNZ[f][0]}</b><small>${FUNZ[f][1]}</small></span></button>`).join("") || "<p>Per il tuo profilo non ci sono ancora funzioni.</p>"}
       <button class="go g" id="smE" style="margin-top:14px">Esci dall'account</button></div>`;
     m.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { haptic(); FUNZ[b.dataset.f][3](); });
@@ -108,27 +129,27 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     const y = q$("main").scrollTop; D = leggi(j); elenco(); if (zitto) q$("main").scrollTop = y;
   }
   function disegna(){
-    const m = telaio("Quantità clienti", "", home);
+    const m = telaio(puo("quantita") ? "Quantità clienti" : "Quantità del giorno", "", home);
     m.innerHTML = `<div class="gg"><button id="smA" aria-label="Giorno prima">${ic(I.su)}</button><label><span>${dire(G)}</span><input type="date" id="smD" value="${G}" aria-label="Scegli il giorno"></label><button id="smB" aria-label="Giorno dopo">${ic(I.giu)}</button></div><div id="smC"><p>Leggo le quantità…</p></div>`;
     q$("#smA").onclick = () => { haptic(); apriGiorno(piu(G, -1)); }; q$("#smB").onclick = () => { haptic(); apriGiorno(piu(G, 1)); };
     q$("#smD").onclick = e => { try{ e.target.showPicker(); }catch(x){} }; q$("#smD").onchange = e => { if (e.target.value) apriGiorno(e.target.value); };
   }
   function elenco(){
-    const C = D.clienti, V = D.voci, el = (S.funzioni || []).includes("elenchi"), piuv = V.length > 1;
-    const vuoti = D.prec ? C.filter(c => c.on && !fatto(c) && V.some(v => v.on && D.P[c.id + "|" + v.id] != null)).length : 0;
+    const C = D.clienti, V = D.voci, el = puo("elenchi"), RO = !puo("quantita"), piuv = V.length > 1;
+    const vuoti = D.prec && !RO ? C.filter(c => c.on && !fatto(c) && V.some(v => v.on && D.P[c.id + "|" + v.id] != null)).length : 0;
     const f0 = q$("footer"); if (f0) f0.remove();
     if (!C.length){ q$("#smC").innerHTML = `<p>Non c'è ancora nessun cliente. Aggiungili una volta sola: li ritrovi ogni giorno, con la quantità da scrivere.</p>${el ? `<button class="go">Aggiungi i clienti</button>` : ""}`; if (el) q$("#smC .go").onclick = () => { haptic(); elenchi(); }; return; }
     q$("#smC").innerHTML = `<div class="st" aria-live="polite"></div>
       <div class="az">${vuoti ? `<button id="smCp">Copia i vuoti da ${dire(D.prec, 1)}</button>` : ""}${el ? `<button id="smEl">Clienti e voci</button>` : ""}</div>
       ${C.length > 8 ? `<label style="margin-bottom:10px"><input id="smS" type="search" placeholder="Cerca un cliente" aria-label="Cerca un cliente" value="${esc(cerca)}" style="margin:0"></label>` : ""}
-      <div class="li">${C.map(c => { const t = nota(c.id); return `<div class="cl" data-c="${c.id}"><div class="nm"><b>${esc(c.n)}</b><button class="${t ? "on" : ""}" data-n>${t ? esc(t) : "Aggiungi nota"}</button></div>
-        <div class="qs">${V.map(v => { const x = val(c.id, v.id), p = D.P[c.id + "|" + v.id]; return `<label>${piuv ? esc(v.n) : ""}<input data-v="${v.id}" inputmode="decimal" autocomplete="off" maxlength="10" enterkeyhint="next" aria-label="${esc(v.n)}, ${esc(c.n)}" class="${x != null ? "ok" : ""}" value="${x != null ? num(x).replace(/\./g, "") : ""}" placeholder="${p != null ? num(p) : "–"}"></label>`; }).join("")}</div></div>`; }).join("")}</div>
-      ${D.prec ? `<p style="margin-top:12px;font-size:14.5px">I numeri in grigio sono quelli di ${dire(D.prec)}: solo un promemoria, non contano finché non li scrivi o li copi.</p>` : ""}`;
+      <div class="li">${C.map(c => { const t = nota(c.id); return `<div class="cl" data-c="${c.id}"><div class="nm"><b>${esc(c.n)}</b>${RO ? (t ? `<small>${esc(t)}</small>` : "") : `<button class="${t ? "on" : ""}" data-n>${t ? esc(t) : "Aggiungi nota"}</button>`}</div>
+        <div class="qs">${V.map(v => { const x = val(c.id, v.id), p = D.P[c.id + "|" + v.id]; return `<label>${piuv ? esc(v.n) : ""}<input data-v="${v.id}"${RO ? " readonly" : ""} inputmode="decimal" autocomplete="off" maxlength="10" enterkeyhint="next" aria-label="${esc(v.n)}, ${esc(c.n)}" class="${x != null ? "ok" : ""}" value="${x != null ? num(x).replace(/\./g, "") : ""}" placeholder="${p != null && !RO ? num(p) : "–"}"></label>`; }).join("")}</div></div>`; }).join("")}</div>
+      ${D.prec && !RO ? `<p style="margin-top:12px;font-size:14.5px">I numeri in grigio sono quelli di ${dire(D.prec)}: solo un promemoria, non contano finché non li scrivi o li copi.</p>` : ""}`;
     const f = document.createElement("footer"); box.appendChild(f); riga(); filtra();
     if (vuoti) q$("#smCp").onclick = copia; if (el) q$("#smEl").onclick = () => { haptic(); elenchi(); };
     if (q$("#smS")) q$("#smS").oninput = e => { cerca = e.target.value; filtra(); };
     const li = q$(".li");
-    li.oninput = e => { const i = e.target; if (!i.dataset.v) return; const s = i.value.trim().replace(",", "."), ok = s === "" || /^\d{1,6}(\.\d{0,2})?$/.test(s); i.classList.toggle("bad", !ok); if (!ok) return;
+    li.oninput = e => { const i = e.target; if (!i.dataset.v || RO) return; const s = i.value.trim().replace(",", "."), ok = s === "" || /^\d{1,6}(\.\d{0,2})?$/.test(s); i.classList.toggle("bad", !ok); if (!ok) return;
       const x = s === "" ? null : Number(s); i.classList.toggle("ok", x != null); metti(i.closest(".cl").dataset.c, i.dataset.v, x); };
     li.addEventListener("focusin", e => { if (e.target.dataset.v) e.target.select(); });
     li.onkeydown = e => { if (e.key !== "Enter") return; if (e.target.dataset.v){ e.preventDefault(); const L = [...li.querySelectorAll(".cl:not(.hid) [data-v]")], k = L[L.indexOf(e.target) + 1]; if (k) k.focus(); else e.target.blur(); } };
@@ -182,5 +203,49 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     const rileggi = async () => { try{ const j = await chiama("smr_giorno", { p_token: S.token, p_giorno: G }); if (pag !== "elenchi" || !box || !j.ok) return; const y = m.scrollTop; D = leggi(j); pinta(); m.scrollTop = y; }catch(e){ toast("Salvato, ma non riesco a rileggere l'elenco."); } };
     pinta();
   }
+  /* ---------- persone e accessi ---------- */
+  const nega = j => { if (j && j.errore === "non_autorizzato"){ fuori("Accesso scaduto o profilo tolto: entra di nuovo."); return true; } return false; };
+  // legge dal server e disegna; senza rete spiega e offre di riprovare
+  async function pagina(nome, tit, fn, b, disegna){ pag = nome; const f = q$("footer"); if (f) f.remove(); const m = telaio(tit, "", home); m.innerHTML = "<p>Un momento…</p>"; let j = null; try{ j = await chiama(fn, { p_token: S.token, ...b }); }catch(e){} if (!box || pag !== nome || !m.isConnected || nega(j)) return;
+    if (!j || !j.ok){ m.innerHTML = `<p>Non riesco a leggere i dati: controlla la connessione.</p><button class="go">Riprova</button>`; m.querySelector("button").onclick = () => pagina(nome, tit, fn, b, disegna); return; } disegna(m, j); }
+  async function fai(fn, b){ let j = null; try{ j = await chiama(fn, { p_token: S.token, ...b }); }catch(e){} if (nega(j)) return null; if (!j || !j.ok){ toast(j ? ERR[j.errore] || "Non salvato, riprova." : "Non salvato: controlla la connessione."); return null; } haptic(); return j; }
+  function persone(){ pagina("persone", "Persone e accessi", "smr_persone", {}, (m, j) => {
+    const L = j.persone.map(p => ({ ...p, tipo: "profilo" })).concat(j.inviti.map(p => ({ ...p, tipo: "invito" }))), gr = Object.keys(RUOLI).map(k => [k, L.filter(p => p.r === k)]);
+    m.innerHTML = `<div><button class="go" id="smN">Aggiungi una persona</button>${gr.map(([k, G]) => `<h4>${RUOLI[k]}</h4><p style="margin-bottom:8px;font-size:14.5px">${COSA[k]}</p>${G.length ? `<div class="li">${G.map(p => `<button class="rg" data-i="${L.indexOf(p)}"><span>${esc(p.n)}<small>${p.tipo === "profilo" ? `Nome utente ${esc(p.id)}${p.ti ? " · " + esc(p.ti) : ""}` : p.scade ? "Invitato, non è ancora entrato" : "Da invitare: manca il codice"}</small></span>${ic(I.giu)}</button>`).join("")}</div>` : `<p style="font-size:14.5px">Nessuno per ora.</p>`}`).join("")}</div>`;
+    m.querySelector("#smN").onclick = () => { haptic(); persona(null, j.capo); }; m.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { haptic(); persona(L[b.dataset.i], j.capo); }); }); }
+  function persona(p, capo){
+    pag = "persona"; const m = telaio(p ? esc(p.n) : "Nuova persona", "", persone), chiusa = p && (p.id === "tropss" || (p.r === "admin" && !capo)), R = Object.keys(RUOLI).filter(k => capo || k !== "admin");
+    if (chiusa){ m.innerHTML = `<p>${RUOLI[p.r]}. ${p.id === "tropss" ? "Questo account ha sempre tutte le funzioni." : ERR.solo_tropss}</p>`; return; }
+    m.innerHTML = `<div><label>Nome<input id="smU" maxlength="60" autocomplete="off" value="${esc(p ? p.n : "")}"></label><label>Tipo<select id="smR">${R.map(k => `<option value="${k}"${(p ? p.r : "trasportatore") === k ? " selected" : ""}>${RUOLI[k]}</option>`).join("")}</select></label><p id="smCo"></p>
+      <button class="go" id="smOk">${p ? "Salva" : "Aggiungi e crea il codice"}</button>${p && p.tipo === "invito" ? `<button class="go g" id="smK" style="margin-top:10px">${p.scade ? "Crea un codice nuovo" : "Crea il codice d'invito"}</button>` : ""}${p ? `<button class="go g" id="smT" style="margin-top:10px;color:var(--ro)">${p.tipo === "invito" ? "Elimina l'invito" : "Togli l'accesso"}</button>` : ""}</div>`;
+    const sel = q$("#smR"), co = () => q$("#smCo").textContent = COSA[sel.value] + "."; co(); sel.onchange = co;
+    const manda = on => fai("smr_persona_set", { p_tipo: p ? p.tipo : "invito", p_id: p ? String(p.id) : null, p_nome: q$("#smU").value.trim(), p_ruolo: sel.value, p_attivo: on });
+    q$("#smOk").onclick = async e => { if (!q$("#smU").value.trim()) return q$("#smU").focus(); const b = e.target, n = q$("#smU").value.trim(), k = sel.value; b.disabled = true; const j = await manda(true); if (pag !== "persona") return; b.disabled = false; if (!j) return; if (p){ toast("Salvato"); persone(); } else codice({ id: j.id, n, r: k }); };
+    if (q$("#smK")) q$("#smK").onclick = () => { haptic(); codice(p); };
+    if (q$("#smT")) q$("#smT").onclick = async () => { haptic(); if (!confirm(p.tipo === "invito" ? `Eliminare l'invito di ${p.n}?` : `Togliere l'accesso a ${p.n}? Il suo account clickVenice resta.`)) return; q$("#smU").value = p.n; sel.value = p.r; if (await manda(false)) persone(); }; }
+  async function codice(p){
+    const j = await fai("smr_invito_codice", { p_id: Number(p.id) }); if (!j || !box) return persone(); pag = "codice"; const m = telaio(`Codice per ${esc(p.n)}`, "", persone), c = j.codice.slice(0, 5) + "-" + j.codice.slice(5), u = location.origin + location.pathname.replace(/[^/]*$/, "") + "#smr=" + j.codice;
+    const t = `Ciao ${p.n}, questo è il tuo accesso a San Marco Ristorazione su clickVenice. Apri il link e scegli nome utente e PIN: ${u}\nSe serve, il codice è ${c}. Vale una volta sola, per 7 giorni.`;
+    m.innerHTML = `<div><div class="cod">${c}</div><p>Vale una volta sola, per 7 giorni, e dà un accesso da ${RUOLI[p.r].toLowerCase()}. Mandalo solo a ${esc(p.n)}: chi lo usa per primo prende il posto. Uscendo da qui non si rivede, ma puoi crearne uno nuovo.</p><button class="go">Manda l'invito</button></div>`;
+    m.querySelector(".go").onclick = async () => { haptic(); try{ if (navigator.share) return await navigator.share({ text: t }); }catch(e){ if (e.name === "AbortError") return; } try{ await navigator.clipboard.writeText(t); toast("Invito copiato: incollalo dove vuoi"); }catch(e){ toast("Non riesco a copiarlo: scrivi il codice a mano"); } }; }
+
+  /* ---------- clienti e contatti ---------- */
+  function contatti(){ pagina("contatti", "Clienti e contatti", "smr_giro_info", { p_giorno: oggi() }, (m, j) => {
+    m.innerHTML = `<div>${j.mancano.length ? `<p>Nei giri ci sono clienti che qui mancano: ${j.mancano.map(esc).join(", ")}.</p><button class="go" id="smN" style="margin-bottom:16px">Aggiungili</button>` : ""}<p>Referente e telefono servono a chi guida per avvisare di un ritardo.</p>${j.clienti.length ? `<div class="li">${j.clienti.map((c, i) => `<button class="rg" data-i="${i}"><span>${esc(c.n)}<small>${[c.ref, c.tel].filter(Boolean).map(esc).join(" · ") || "Manca il telefono"}</small></span>${ic(I.giu)}</button>`).join("")}</div>` : "<p>Non c'è ancora nessun cliente.</p>"}</div>`;
+    if (q$("#smN")) q$("#smN").onclick = async () => { if (await fai("smr_clienti_dai_giri", {})) contatti(); }; m.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { haptic(); contatto(j.clienti[b.dataset.i]); }); }); }
+  function contatto(c){ pag = "contatto"; const m = telaio(esc(c.n), "", contatti);
+    m.innerHTML = `<div><label>Referente<input id="smU" maxlength="60" autocomplete="off" value="${esc(c.ref || "")}"></label><label>Telefono<input id="smP" type="tel" maxlength="20" autocomplete="off" value="${esc(c.tel || "")}"></label><label>Nome nei giri<input id="smK" maxlength="80" autocomplete="off" value="${esc(c.g || "")}"></label><p style="font-size:14.5px">Il nome nei giri collega questo cliente alle tappe e alle quantità: cambialo solo se nel programma è scritto in un altro modo.</p><button class="go">Salva</button></div>`;
+    m.querySelector(".go").onclick = async () => { if (await fai("smr_contatto_set", { p_id: c.id, p_referente: q$("#smU").value, p_tel: q$("#smP").value, p_giro: q$("#smK").value })){ toast("Salvato"); contatti(); } }; }
+
+  /* ---------- polybox dai clienti ---------- */
+  function polybox(){ pagina("polybox", "Polybox dai clienti", "smr_polybox", {}, (m, j) => {
+    const L = j.clienti.sort((a, b) => b.saldo - a.saldo || a.c.localeCompare(b.c)), tot = L.reduce((s, c) => s + Math.max(0, c.saldo), 0), G = [...new Set(j.giorni.map(x => x.g))];
+    m.innerHTML = `<div><p><b style="color:var(--t)">${num(tot)} polybox dai clienti.</b> Consegnati meno ritirati, partendo dall'ultimo conteggio. Tocca un cliente per scrivere quanti ne ha davvero.</p><div class="li">${L.map((c, i) => `<button class="rg" data-i="${i}"><span>${esc(c.c)}<small>${c.saldo < 0 ? "Ne ha resi più di quelli segnati: conta i suoi e correggi" : c.conta == null ? "Mai contati" : `Contati ${num(c.conta)} il ${new Date(c.conta_at).toLocaleDateString("it-IT", { day: "numeric", month: "long", timeZone: "Europe/Rome" })}`}</small></span><b${c.saldo < 0 ? ` style="color:var(--ro)"` : ""}>${num(c.saldo)}</b></button>`).join("")}</div>
+      ${G.length ? G.map(g => `<h4>${dire(g)}</h4><div class="li">${j.giorni.filter(x => x.g === g).map(x => `<div class="rg"><span>${esc(x.c)}<small>${num(x.d)} consegnati, ${num(x.r)} ritirati</small></span></div>`).join("")}</div>`).join("") : ""}</div>`;
+    m.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { haptic(); contaBox(L[b.dataset.i]); }); }); }
+  function contaBox(c){ pag = "conta"; const m = telaio(esc(c.c), "", polybox); m.innerHTML = `<form><p>Quanti polybox ha adesso questo cliente? Da qui in poi si contano le consegne e i ritiri.</p><label>Polybox<input id="smU" inputmode="numeric" maxlength="4" autocomplete="off" value="${Math.max(0, Math.round(c.saldo))}"></label><button class="go">Salva il conteggio</button></form>`;
+    m.querySelector("form").onsubmit = async e => { e.preventDefault(); const v = q$("#smU").value.trim(); if (!/^\d{1,4}$/.test(v)) return toast("Scrivi solo un numero, per esempio 12"); if (await fai("smr_polybox_conta_set", { p_cliente: c.c, p_n: Number(v) })){ toast("Salvato"); polybox(); } }; }
+  // link d'invito: …/#smr=CODICE (dopo il #, così il codice non finisce nei registri del sito)
+  { const k = /[#&]smr=([A-Z0-9]{10})\b/i.exec(location.hash || ""); if (k){ history.replaceState(null, "", location.pathname + location.search); setTimeout(() => { apri(); invito(k[1].toUpperCase()); }, 600); } }
   window.SMR = { apri };
 })();

@@ -1,5 +1,6 @@
 /* ================= GIRO DI OGGI (San Marco Ristorazione, dentro ClickBusiness) =================
-   Prima versione (11.4): il turno sta solo su questo telefono (`ln_giro` = turno aperto, `ln_giri` = turni chiusi), niente server.
+   Il turno si scrive prima sul telefono (`ln_giro` = turno aperto, `ln_giri` = turni chiusi) e poi va all'ufficio (`smr_turno_salva`, coda `ln_giro_coda`, foto dei DDT in IndexedDB `cv-giro`): senza rete non si perde niente.
+   La posizione di chi guida NON si manda mai: all'ufficio arrivano solo le tappe, gli orari e l'ora di arrivo stimata.
    Il riquadro `#giro` sta tra la mappa e la barra in basso; naviga con `startNav` di app.js (con `noRec`: i tragitti di lavoro non insegnano le rotte del pubblico).
    Arrivo = GPS entro ARR metri dalla tappa. Usa `store`, `esc`, `hav`, `haptic`, `toast`, `startNav`, `stopNav`, `lastPos` di app.js. */
 (function(){
@@ -45,10 +46,13 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
 #giroF .sg{display:grid;grid-template-columns:1fr 1fr;gap:8px} #giroF .sg button{min-height:48px;border:1px solid var(--l);border-radius:12px;background:var(--b);font-weight:600} #giroF .sg button[aria-pressed=true]{border-color:transparent;background:var(--a);color:var(--on)}
 #giroF .bx{padding:4px 14px;border:1px solid var(--l);border-radius:16px;background:var(--b)} #giroF .due{display:flex;gap:8px} #giroF .due>*{flex:1 1 0}
 #giro .dd{min-height:44px;margin-top:4px;padding:6px 12px;border:1px solid var(--l);border-radius:10px;color:var(--m);font-size:15px;font-weight:600} #giro .dd[aria-pressed=true]{border-color:transparent;background:var(--ok);color:var(--on)}
+#giroF .cl{margin-top:14px;padding:12px 14px 4px;border:1px solid var(--l);border-radius:16px;background:var(--b)} #giroF .cl>b{display:block;font-size:18px;font-weight:700;overflow-wrap:anywhere} #giroF .cl>p{margin:2px 0 6px;font-size:15px} #giroF .cl .ri{color:var(--ro)} #giroF .cl label.k{display:flex;align-items:center;gap:12px;min-height:48px;font-weight:600} #giroF .cl label.k input{flex:none;width:24px;height:24px;accent-color:var(--a)} #giroF .cl .pz input{width:96px;min-height:48px;padding:0 8px;border:1px solid var(--l);border-radius:11px;background:var(--f);color:var(--t);font-size:19px;font-weight:600;text-align:center} #giroF .cl label.c input{background:var(--f)} #giroF .cl .rr{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 12px} #giroF .cl .rr>*{flex:1 1 130px}
+#giroF .fo{position:relative;display:grid;place-items:center;text-align:center} #giroF .fo input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer} #giroF .fo:focus-within{outline:2px solid var(--a)} #giroF img.dt{display:block;width:100%;border-radius:12px;background:#fff} #giroF textarea{display:block;width:100%;min-height:120px;margin-top:5px;padding:11px 12px;border:1px solid var(--l);border-radius:11px;background:var(--b);color:var(--t);font:inherit;line-height:1.4}
+#giroF a.se{display:grid;place-items:center;text-decoration:none;text-align:center} #giroF .gg{display:grid;grid-template-columns:48px 1fr 48px;align-items:center;text-align:center;font-weight:650;margin-bottom:12px} #giroF .gg button{display:grid;place-items:center;height:48px;border:1px solid var(--l);border-radius:12px;background:var(--b);color:var(--a)}
 #giroF dl{display:grid;grid-template-columns:1fr auto;gap:8px 14px;margin:16px 0 0} #giroF dt{color:var(--m)} #giroF dd{margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}`;
 
   let S = store.get("ln_giro", null), box = null, foglio = null, sig = "", via = 0, wl = null, visto = false, avviso = "", aggiorna = null;   // aggiorna = ridisegna il foglio aperto (stato del giro)
-  const salva = () => store.set("ln_giro", S);
+  const salva = () => { store.set("ln_giro", S); segna(S); };
   const giorno = t => new Date(t || Date.now()).toLocaleDateString("sv-SE", { timeZone: "Europe/Rome" });
   const ora = t => new Date(t).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
   const minuti = h => { const [a, b] = h.split(":").map(Number); return a * 60 + b; };
@@ -61,6 +65,16 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   // ritardo scusato: merce non pronta o evento non finito, dal problema fino al rientro alla base
   function scusate(L){ let on = false; return L.map(T => { if (T.base && on) on = false; const r = on; if (T.pr && T.pr.some(x => (PROB.find(p => p[0] === x.m) || [])[1] === "scusa")) on = true; return r; }); }
   const parlaScarto = m => m > 3 ? `${m} min di ritardo` : m < -3 ? `${-m} min in anticipo` : "in orario";
+  const X = () => RG || S;   // turno che si sta disegnando: resoconto o quello aperto
+  const vt = T => T.vc ? Object.values(T.vc).reduce((s, n) => s + n, 0) : T.vuoti || 0;   // vuoti ritirati, per cliente dalla 11.7
+  const conta = (T, k, c, d) => { T[k] = T[k] || {}; T[k][c] = Math.max(0, (T[k][c] || 0) + d); };
+  const idT = T => `${T.t}|${T.n}`.slice(0, 100);
+  // quantità scritte dall'ufficio per oggi (`A` = { cliente: { voce: n } }, `V` = voci) meno quelle già lasciate in altre tappe dello stesso giro
+  const attesa = (T, c, v) => { const a = X().A && X().A[c] && X().A[c][v]; return a == null ? null : a - X().T.reduce((s, o) => s + (o !== T && !o.saltata && o.q && o.q[c] && o.q[c][v] || 0), 0); };
+  const dato = (T, c, v) => T.q && T.q[c] && T.q[c][v] != null ? T.q[c][v] : null;
+  const manca = (T, c, v) => { const a = attesa(T, c, v), d = dato(T, c, v); return a == null || d == null ? 0 : a - d; };
+  const num = n => Number(n).toLocaleString("it-IT", { maximumFractionDigits: 2 });
+  const TEMP = { c: ["Caldo", n => n < 60, "sotto i 60°"], f: ["Freddo", n => n > 10, "sopra i 10°"] };   // limiti del DPR 327/1980, art. 31: da adattare al manuale HACCP dell'azienda
   const pb = T => cli(T).reduce((s, c) => s + ((T.pb && T.pb[c]) || 0), 0);
   const gpsOra = () => { const p = lastPos; return p && Date.now() - p.t < GPS_S * 1000 && !(p.acc > ACC) ? p : null; };
   const lontano = (T, p) => p && T.lat != null ? hav(p.lat, p.lng, T.lat, T.lng) : null;
@@ -84,10 +98,10 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     const testa = (t, p) => `<div class="hd"><div><h2>${t}</h2>${p}</div><button data-a="lista" aria-label="Stato del giro">${ic(I.li)}</button></div>`;
     if (!T) h = testa("Giro finito", "<p>Controlla gli orari e chiudi il turno.</p>") + `<div class="az"><button class="go" data-a="fine">Chiudi il turno</button></div>`;
     else if (!T.arr) h = testa(esc(T.n), `<p>Prevista alle <b>${T.t}</b>${T.ind ? " (indicativa)" : T.max ? `, al massimo <b>${T.max}</b>` : ""} · tappa ${S.i + 1} di ${S.T.length}</p><p id="giP">${previsto(T)}</p>${T.nota ? `<p>${esc(T.nota)}</p>` : ""}`)
-      + `<div class="az"><button class="se" data-a="prob">Problema</button><button class="se" data-a="arr">Sono arrivato</button></div>`;
+      + `<div class="az"><button class="se" data-a="prob">Problema</button>${C.length ? `<button class="se" data-a="avv">Avvisa</button>` : ""}<button class="se" data-a="arr">Sono arrivato</button></div>`;
     else { const m = scarto(T, T.arr);
       h = testa(esc(T.n), `<p>Arrivato alle <b>${ora(T.arr)}</b>${T.ind ? "" : ", " + parlaScarto(m)}</p>${T.nota ? `<p>${esc(T.nota)}</p>` : ""}`)
-        + (C.length ? `<div class="ls">${C.map(c => `<div class="pz"><span>${esc(c)}<small>Polybox consegnati</small><button class="dd" data-ddt="${esc(c)}" aria-pressed="${!!(T.ddt && T.ddt[c])}">${T.ddt && T.ddt[c] ? "DDT firmato" : "Segna DDT firmato"}</button></span>${passo(c, "pb", T.pb && T.pb[c])}</div>`).join("")}<div class="pz"><span>Vuoti ritirati</span>${passo("vuoti", "vuoti", T.vuoti)}</div></div>` : "")
+        + (C.length ? `<div class="ls">${C.map(c => `<div class="pz"><span>${esc(c)}<small>Polybox consegnati</small><button class="dd" data-ddt="${esc(c)}" aria-pressed="${!!(T.ddt && T.ddt[c])}">${T.ddt && T.ddt[c] ? "DDT firmato" : "Segna DDT firmato"}</button></span>${passo(c, "pb", T.pb && T.pb[c])}</div><div class="pz"><span>Vuoti ritirati${C.length > 1 ? `<small>${esc(c)}</small>` : ""}</span>${passo(c, "vc", T.vc && T.vc[c])}</div>`).join("")}</div><button class="se" data-a="scheda" style="width:100%;margin-top:6px">Foto del DDT, quantità e temperatura</button>` : "")
         + (avviso ? `<p class="gav" role="status">${avviso}</p>` : "")
         + `<div class="az"><button class="se" data-a="prob">Problema</button><button class="go" data-a="fatta">${C.length ? "Consegna fatta" : S.i === S.T.length - 1 ? "Finito" : "Riparti"}</button></div>`; }
     if (T && T.pr && T.pr.length) h += `<p class="gav">Segnato: ${T.pr.map(x => esc(x.m)).join(", ")}</p>`;
@@ -97,10 +111,10 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   document.addEventListener("click", e => {
     const b = e.target.closest("#giro button"); if (!b || !S) return; haptic(); const T = cur();
     if (b.dataset.ddt){ const c = b.dataset.ddt; firma(T, c); if (via) via = Date.now(); salva(); disegna(); const n = [...box.querySelectorAll("[data-ddt]")].find(x => x.dataset.ddt === c); if (n) n.focus({ preventScroll: true }); return; }
-    if (b.dataset.m){ const d = Number(b.dataset.d), k = b.dataset.m; if (k === "vuoti") T.vuoti = Math.max(0, (T.vuoti || 0) + d); else { T.pb = T.pb || {}; T.pb[b.dataset.c] = Math.max(0, (T.pb[b.dataset.c] || 0) + d); }
+    if (b.dataset.m){ const d = Number(b.dataset.d), k = b.dataset.m; conta(T, k, b.dataset.c, d);
       const c = b.dataset.c, dd = b.dataset.d; avviso = ""; if (via) via = Date.now();   // mentre conti, i 20 secondi ripartono: non si chiude a metà
-      salva(); disegna(); const n = [...box.querySelectorAll("[data-m]")].find(x => x.dataset.c === c && x.dataset.d === dd); if (n) n.focus({ preventScroll: true }); return; }
-    ({ lista: () => riepilogo(), fine: () => fine(), prob: problema, arr: () => arrivo(false), fatta: () => fatta() })[b.dataset.a]();
+      salva(); disegna(); const n = [...box.querySelectorAll("[data-m]")].find(x => x.dataset.c === c && x.dataset.d === dd && x.dataset.m === k); if (n) n.focus({ preventScroll: true }); return; }
+    ({ lista: () => riepilogo(), fine: () => fine(), prob: problema, avv: () => avvisa(S.i, chiudiF), scheda: () => tappa(S.i), arr: () => arrivo(false), fatta: () => fatta() })[b.dataset.a]();
   });
 
   /* ---------- tappe ---------- */
@@ -113,7 +127,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   function fatta(t){ const T = cur(); if (!T) return; T.fatta = t || Date.now(); avanti(); }
   function vai(i){ const T = S.T[i]; S.i = i; if (chiuso(T)){ T.fatta = T.saltata = null; } via = 0; avviso = ""; salva(); chiudiF(); disegna(); naviga(); }
   function batti(){   // ogni 2 secondi: arrivo e ripartenza col GPS
-    if (!S) return; vista(); if (aggiorna) aggiorna(); const T = cur(), p = gpsOra(); if (!T) return;
+    if (!S) return; if (NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i && (!S.eta || S.eta.i !== S.i || Math.abs(NAV.arrAt - S.eta.t) > 180000)){ S.eta = { i: S.i, t: NAV.arrAt }; salva(); } vista(); if (aggiorna) aggiorna(); const T = cur(), p = gpsOra(); if (!T) return;
     const d = lontano(T, p);
     if (!T.arr){ if (T.no && d != null && d > VIA){ T.no = false; salva(); } if (d != null && d <= ARR && !T.no) return arrivo(true); if (!NAV && T.lat != null && !batti.nav && p && mappaVista()){ batti.nav = 1; naviga(); } }
     else if (d != null){
@@ -124,10 +138,10 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   }
 
   /* ---------- fogli a tutto schermo ---------- */
-  function apriF(titolo, indietro){ stile(); aggiorna = null; if (!foglio){ foglio = document.createElement("div"); foglio.id = "giroF"; foglio.setAttribute("role", "dialog"); document.body.appendChild(foglio); } foglio.setAttribute("aria-label", titolo);
+  function apriF(titolo, indietro){ stile(); aggiorna = null; pagD = 0; if (!foglio){ foglio = document.createElement("div"); foglio.id = "giroF"; foglio.setAttribute("role", "dialog"); document.body.appendChild(foglio); } foglio.setAttribute("aria-label", titolo);
     foglio.innerHTML = `<header>${indietro ? `<button data-i aria-label="Indietro">${ic(I.su)}</button>` : ""}<h2 style="${indietro ? "" : "padding-left:8px"}">${titolo}</h2><button data-x aria-label="Chiudi">${ic(I.x)}</button></header><main></main><footer hidden></footer>`;
     foglio.querySelector("[data-x]").onclick = () => { haptic(); chiudiF(); }; if (indietro) foglio.querySelector("[data-i]").onclick = () => { haptic(); indietro(); }; return [foglio.querySelector("main"), foglio.querySelector("footer")]; }
-  function chiudiF(){ nSc++; aggiorna = null; if (foglio) foglio.remove(); foglio = null; }
+  function chiudiF(){ nSc++; aggiorna = null; pagD = 0; if (foglio) foglio.remove(); foglio = null; }
   function piede(f, h){ f.hidden = false; f.innerHTML = h; }
 
   function apri(){   // da ClickBusiness → San Marco Ristorazione
@@ -153,7 +167,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     m.innerHTML = `<p>${dataBella(giorno()).replace(/^./, c => c.toUpperCase())}. Scegli il giro: la mappa ti porta da una tappa all'altra.</p>
       ${primi.length ? `<div class="li">${primi.map(riga).join("")}</div>` : "<p>Oggi non c'è nessun giro in programma.</p>"}
       ${altri.length ? `<h3>${oggi.length || dentro ? "Giri normali" : "Altri giri"}</h3><div class="li">${altri.map(riga).join("")}</div>` : ""}
-      <p style="margin-top:14px">Prova: turno e orari restano su questo telefono e non arrivano ancora all'ufficio.</p><button class="se" id="giC">Cambia il file dei giri</button>
+      <p style="margin-top:14px">L'ufficio vede in diretta le tappe e gli orari, non la tua posizione.</p><button class="se" id="giC">Usa un file di giri</button>
       ${H.length ? `<h3>Turni fatti</h3><div class="li">${H.map((r, i) => `<button class="rg" data-h="${i}"><span>${dataBella(r.g)}<small>${esc(r.nome)} · ${ora(r.da)}-${ora(r.a)} · ${durata(r.a - r.da)}</small></span>${ic(I.go)}</button>`).join("")}</div>` : ""}`;
     m.querySelector("#giC").onclick = () => carica(() => scegli(true));
     m.querySelectorAll("[data-g]").forEach(b => b.onclick = () => { haptic(); prepara(b.dataset.g); }); m.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { haptic(); nSc++; resoconto(H[b.dataset.h], () => scegli()); });
@@ -167,31 +181,33 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     m.querySelectorAll("[data-t]").forEach(c => c.onchange = () => { L[c.dataset.t].si = c.checked; c.closest(".rg").classList.toggle("no", !c.checked); });
     piede(f, `<button class="go">Inizia il turno</button>`);
     f.querySelector("button").onclick = () => { const T = L.filter(x => x.si).map(copia); if (!T.length) return toast("Lascia almeno una tappa"); haptic();
-      S = { g: giorno(), k, nome: g.nome, b: m.querySelector("select").value, da: Date.now(), i: 0, T }; salva(); sig = ""; batti.nav = 1; sveglio(true); if (watchId === null){ try{ askCompass(); }catch(e){} startGps(); } allaMappa(); };
+      S = { id: nuovoId(), u: (io() || {}).nome || "", g: giorno(), k, nome: g.nome, b: m.querySelector("select").value, da: Date.now(), i: 0, T }; prendiInfo(); salva(); leggiInfo(); sig = ""; batti.nav = 1; sveglio(true); if (watchId === null){ try{ askCompass(); }catch(e){} startGps(); } allaMappa(); };
   }
   /* ---------- stato del giro (11.6): si apre da «Giro di oggi» a turno iniziato e dal tasto elenco del riquadro ---------- */
   const firma = (T, c) => { T.ddt = T.ddt || {}; if (T.ddt[c]) delete T.ddt[c]; else T.ddt[c] = Date.now(); };
   const firmati = T => cli(T).filter(c => T.ddt && T.ddt[c]).length;
   const senzaDdt = L => L.filter(T => T.fatta && !T.saltata).flatMap(T => cli(T).filter(c => !(T.ddt && T.ddt[c])));
   const oraMin = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
-  const etich = T => T.saltata ? ["Saltata", "no"] : T.fatta ? [cli(T).length ? "Consegnata" : "Fatta", "ok"] : T.arr ? ["Sul posto", "ad"] : T === cur() ? ["In viaggio", "ad"] : ["Da fare", ""];
+  const etich = T => T.saltata ? ["Saltata", "no"] : T.fatta ? [cli(T).length ? "Consegnata" : "Fatta", "ok"] : T.arr ? ["Sul posto", "ad"] : X().a ? ["Non fatta", "no"] : T === cur() ? ["In viaggio", "ad"] : ["Da fare", ""];
   // orari stimati delle tappe aperte, in minuti: il navigatore per quella in corso, per le altre programma + ritardo di adesso (mai prima del programma né di adesso)
   function stime(){
-    const E = S.T.map(() => null); if (S.g !== giorno()) return { E, d: null };
+    const E = S.T.map(() => null); if (S.g !== giorno() || S.a) return { E, d: null };
     const ad = minuti(ora(Date.now())), c = cur(), u = S.T.filter(T => T.arr && !T.saltata && !T.ind).sort((a, b) => b.arr - a.arr)[0]; let d = u ? scarto(u, u.arr) : 0, noto = !!u;
-    const nav = c && !c.arr && NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i ? scarto(c, NAV.arrAt) : null; if (nav != null && !c.ind){ d = nav; noto = true; }
+    const nav = !c || c.arr ? null : ALT ? (S.eta && S.eta.i === S.i ? scarto(c, S.eta.t) : null) : NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i ? scarto(c, NAV.arrAt) : null; if (nav != null && !c.ind){ d = nav; noto = true; }
     const pre = i => { const T = S.T[i], p = minuti(T.t); if (T.arr || chiuso(T)) return; if (i === S.i && nav != null){ E[i] = p + nav; return; } const e = Math.max(p + Math.max(0, d), ad); if (e - p > d && !T.ind){ d = e - p; if (i === S.i) noto = true; } E[i] = e; };
     for (let i = S.i; i < S.T.length; i++) pre(i); const fin = d; for (let i = 0; i < S.i && i < S.T.length; i++) pre(i);
     return { E, d: noto ? fin : null }; }
+  function corpo(){
+    const { E, d } = stime(), sc = scusate(S.T), n = S.T.filter(chiuso).length, K = S.T.filter(T => !T.saltata), nd = K.reduce((s, T) => s + cli(T).length, 0), ul = S.T.length - 1, U = S.T[ul] || {};
+    return `<div class="rs"><div>Tappe chiuse<b>${n} di ${S.T.length}</b></div><div>Adesso<b class="${d > 3 ? "ri" : ""}">${S.a ? "Turno chiuso" : d == null ? "–" : parlaScarto(d)}</b></div><div>DDT firmati<b>${K.reduce((s, T) => s + firmati(T), 0)} di ${nd}</b></div><div>${S.a || U.arr ? "Fine giro" : "Fine stimata"}<b>${S.a ? ora(S.a) : U.arr ? ora(U.arr) : E[ul] == null ? "–" : oraMin(E[ul])}</b></div><div>Polybox consegnati<b>${S.T.reduce((s, T) => s + pb(T), 0)}</b></div><div>Vuoti ritirati<b>${S.T.reduce((s, T) => s + vt(T), 0)}</b></div></div>
+      <div class="li">${S.T.map((T, i) => { const [e, k] = etich(T), x = E[i] == null ? null : E[i] - minuti(T.t), tardi = x != null && T.max && E[i] > minuti(T.max);
+        return `<button class="rg${i === S.i && !S.a ? " qui" : ""}" data-t="${i}"><time>${T.t}</time><span>${esc(T.n)}${E[i] == null ? "" : `<small class="${!T.ind && (x > 3 || tardi) ? "ri" : ""}">Stimata ${oraMin(E[i])}${tardi ? `, oltre il limite delle ${T.max}` : ""}</small>`}${stato(T, sc[i])}</span><em class="pl ${k}">${e}</em></button>`; }).join("")}</div>`; }
+  // ridisegna solo se cambia qualcosa, senza perdere il punto in cui si era
+  function pittore(m, html){ let old = ""; return () => { const h = html(); if (h === old) return; const a = document.activeElement, t = a && m.contains(a) ? a.dataset.t : null, y = m.scrollTop; old = h; m.innerHTML = h; m.scrollTop = y; if (t != null){ const q = m.querySelector(`[data-t="${t}"]`); if (q) q.focus({ preventScroll: true }); } }; }
   function riepilogo(){
-    nSc++; const [m, f] = apriF("Giro di oggi"); let old = "";
-    const fa = () => { const { E, d } = stime(), sc = scusate(S.T), n = S.T.filter(chiuso).length, nd = S.T.filter(T => !T.saltata).reduce((s, T) => s + cli(T).length, 0), ul = S.T.length - 1, U = S.T[ul];
-      const h = `<p>${S.g === giorno() ? "" : `<b>Turno di ${dataBella(S.g)}, mai chiuso.</b> `}${esc(S.nome)} con ${esc(S.b)}, iniziato alle ${ora(S.da)}. L'ora a sinistra è quella prevista: tocca una tappa per vederla o correggerla.</p>
-        <div class="rs"><div>Tappe chiuse<b>${n} di ${S.T.length}</b></div><div>Adesso<b class="${d > 3 ? "ri" : ""}">${d == null ? "–" : parlaScarto(d)}</b></div><div>DDT firmati<b>${S.T.filter(T => !T.saltata).reduce((s, T) => s + firmati(T), 0)} di ${nd}</b></div><div>${U.arr ? "Fine giro" : "Fine stimata"}<b>${U.arr ? ora(U.arr) : E[ul] == null ? "–" : oraMin(E[ul])}</b></div><div>Polybox consegnati<b>${S.T.reduce((s, T) => s + pb(T), 0)}</b></div><div>Vuoti ritirati<b>${S.T.reduce((s, T) => s + (T.vuoti || 0), 0)}</b></div></div>
-        <div class="li">${S.T.map((T, i) => { const [e, k] = etich(T), x = E[i] == null ? null : E[i] - minuti(T.t), tardi = x != null && T.max && E[i] > minuti(T.max);
-          return `<button class="rg${i === S.i ? " qui" : ""}" data-t="${i}"><time>${T.t}</time><span>${esc(T.n)}${E[i] == null ? "" : `<small class="${!T.ind && (x > 3 || tardi) ? "ri" : ""}">Stimata ${oraMin(E[i])}${tardi ? `, oltre il limite delle ${T.max}` : ""}</small>`}${stato(T, sc[i])}</span><em class="pl ${k}">${e}</em></button>`; }).join("")}</div>
-        ${tolte().length ? `<button class="se" id="giAg" style="width:100%;margin-top:12px">Aggiungi una tappa</button>` : ""}<p style="margin-top:14px">Per ora questi dati stanno solo su questo telefono.</p>`;
-      if (h !== old){ const a = document.activeElement, t = a && m.contains(a) ? a.dataset.t : null; old = h; m.innerHTML = h; if (t != null){ const q = m.querySelector(`[data-t="${t}"]`); if (q) q.focus({ preventScroll: true }); } } };
+    nSc++; leggiInfo(); const [m, f] = apriF("Giro di oggi");
+    const fa = pittore(m, () => `<p>${S.g === giorno() ? "" : `<b>Turno di ${dataBella(S.g)}, mai chiuso.</b> `}${esc(S.nome)} con ${esc(S.b)}, iniziato alle ${ora(S.da)}. L'ora a sinistra è quella prevista: tocca una tappa per vederla o correggerla.</p>${corpo()}
+      ${tolte().length ? `<button class="se" id="giAg" style="width:100%;margin-top:12px">Aggiungi una tappa</button>` : ""}<p style="margin-top:14px" role="status">${parlaInvio()}</p>`);
     fa(); m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.id === "giAg") aggiungi(); else tappa(Number(b.dataset.t)); };
     piede(f, `<div class="due"><button class="se">Chiudi il turno</button><button class="go">Vai alla mappa</button></div>`);
     f.querySelector(".se").onclick = () => { haptic(); fine(riepilogo); }; f.querySelector(".go").onclick = () => { haptic(); allaMappa(); };
@@ -217,22 +233,133 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
       m.innerHTML = `<p>Prevista alle ${T.t}${T.ind ? " (indicativa)" : ""}${T.max ? `, al massimo ${T.max}` : ""}.${T.nota ? ` ${esc(T.nota)}.` : ""}</p>
         <div class="sg" role="group" aria-label="Stato">${[["da", "Da fare"], ["posto", "Sul posto"], ["fatta", C.length ? "Consegnata" : "Fatta"], ["salta", "Saltata"]].map(([v, n]) => `<button data-s="${v}" aria-pressed="${v === k}">${n}</button>`).join("")}</div>
         ${T.arr ? `<div class="tm" style="margin-top:16px"><label class="c">Arrivo<input type="time" id="giA" value="${ora(T.arr)}"></label>${T.fatta ? `<label class="c">${C.length ? "Consegna" : "Ripartenza"}<input type="time" id="giB" value="${ora(T.fatta)}"></label>` : ""}</div>` : ""}
-        ${C.length ? `<h3>DDT firmati</h3><div class="li">${C.map((c, j) => `<label class="rg"><input type="checkbox" data-f="${j}"${T.ddt && T.ddt[c] ? " checked" : ""}><span>${esc(c)}${T.ddt && T.ddt[c] ? `<small>Segnato alle ${ora(T.ddt[c])}</small>` : ""}</span></label>`).join("")}</div>
-        <h3>Polybox</h3><div class="bx">${C.map(c => `<div class="pz"><span>${esc(c)}</span>${passo(c, "pb", T.pb && T.pb[c])}</div>`).join("")}<div class="pz"><span>Vuoti ritirati</span>${passo("vuoti", "vuoti", T.vuoti)}</div></div>` : ""}
+        ${C.map((c, j) => blocco(T, c, j)).join("")}
         <h3>Problemi</h3><div class="li">${PROB.map(([n], j) => `<label class="rg"><input type="checkbox" data-p="${j}"${(T.pr || []).some(x => x.m === n) ? " checked" : ""}><span>${n}</span></label>`).join("")}</div>
-        <label class="c" style="margin-top:20px">Nota<input id="giN" maxlength="200" value="${esc(T.nt || "")}"></label>`; m.scrollTop = y;
+        <label class="c" style="margin-top:20px">Nota<input id="giN" maxlength="200" value="${esc(T.nt || "")}"></label>`; m.scrollTop = y; miniature(T, m);
       f.hidden = k !== "da"; };
     fa(); piede(f, `<button class="go">Naviga verso questa tappa</button>`); f.hidden = !!(T.arr || chiuso(T)); f.querySelector("button").onclick = () => { haptic(); if (S.i !== i && NAV) stopNav(); S.i = i; via = 0; avviso = ""; salva(); allaMappa(); };
     const rifa = q => { salva(); disegna(); fa(); const e = q && m.querySelector(q); if (e) e.focus({ preventScroll: true }); };
     m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.dataset.s){ metti(i, b.dataset.s); return rifa(`[data-s="${b.dataset.s}"]`); }
-      const d = Number(b.dataset.d), c = b.dataset.c; if (b.dataset.m === "vuoti") T.vuoti = Math.max(0, (T.vuoti || 0) + d); else { T.pb = T.pb || {}; T.pb[c] = Math.max(0, (T.pb[c] || 0) + d); }
+      const j = b.dataset.j, c = C[j];
+      if (b.dataset.tutto){ T.q = T.q || {}; T.q[c] = T.q[c] || {}; S.V.forEach(v => { const x = attesa(T, c, v.id); if (x != null) T.q[c][v.id] = Math.max(0, x); }); return rifa(`[data-tutto][data-j="${j}"]`); }
+      if (b.dataset.avv) return avvisa(i, () => tappa(i)); if (b.dataset.vedi) return vediFoto(T, c, () => tappa(i));
+      if (!b.dataset.m) return; conta(T, b.dataset.m, b.dataset.c, Number(b.dataset.d));
       const n = [...m.querySelectorAll("[data-m]")].indexOf(b); rifa(); m.querySelectorAll("[data-m]")[n].focus({ preventScroll: true }); };
-    m.onchange = e => { const x = e.target; if (x.dataset.f){ firma(T, C[x.dataset.f]); return rifa(`[data-f="${x.dataset.f}"]`); }
+    // numeri e nomi si salvano mentre si scrivono, senza ridisegnare: la tastiera resta aperta
+    m.oninput = e => { const x = e.target, c = C[x.dataset.j]; if (x.dataset.r){ T.ri = T.ri || {}; T.ri[c] = x.value.trim().slice(0, 60); return salva(); }
+      const q = x.dataset.q, t = x.dataset.g; if (!q && !t) return; const z = x.value.trim().replace(",", "."), ok = z === "" || (t ? /^-?\d{1,3}(\.\d?)?$/ : /^\d{1,6}(\.\d{0,2})?$/).test(z); x.style.borderColor = ok ? "" : "var(--ro)"; if (!ok) return;
+      const n = z === "" ? null : Number(z), K = q ? "q" : "tc"; T[K] = T[K] || {}; T[K][c] = T[K][c] || {}; if (n == null) delete T[K][c][q || t]; else T[K][c][q || t] = n; salva();
+      const h = m.querySelector(`[data-h="${x.dataset.j}${q || t}"]`); if (h) h.outerHTML = q ? spiegaQ(T, c, x.dataset.j, q) : spiegaT(T, c, x.dataset.j, t); };
+    m.onchange = async e => { const x = e.target; if (x.dataset.foto){ const c = C[x.dataset.foto], im = x.files[0] && await comprimi(x.files[0]).catch(() => null); if (!im) return toast("Non riesco a leggere la foto"); if (!(await dbMetti({ k: chiaveF(S.id, T, c), turno: S.id, tappa: idT(T), c, foto: im, u: S.u, at: Date.now() }))) return toast("Il telefono non riesce a salvare la foto"); T.ft = T.ft || {}; T.ft[c] = Date.now(); if (!(T.ddt && T.ddt[c])) firma(T, c); haptic(); return foglio && m.isConnected ? rifa() : salva(); }
+      if (x.dataset.f){ firma(T, C[x.dataset.f]); return rifa(`[data-f="${x.dataset.f}"]`); }
       if (x.dataset.p){ const n = PROB[x.dataset.p][0]; T.pr = (T.pr || []).filter(q => q.m !== n); if (x.checked) T.pr.push({ m: n, at: Date.now() }); return rifa(`[data-p="${x.dataset.p}"]`); }
       if (x.id === "giN"){ T.nt = x.value.trim(); salva(); return; }
-      if (x.value){ const a = x.id === "giA" ? conOra(T.arr, x.value) : T.arr, b = x.id === "giB" ? conOra(T.fatta, x.value) : T.fatta; if (b && Math.floor(b / 60000) < Math.floor(a / 60000)) toast("La consegna non può venire prima dell'arrivo"); else { T.arr = a; T.fatta = b; } } rifa("#" + x.id); }; }
-  function stato(T, sc){ const r = []; if (T.arr){ const m = scartoDi(T); r.push(`Arrivo ${ora(T.arr)}${T.fatta && cli(T).length ? `, consegna ${ora(T.fatta)}` : ""}${T.ind ? "" : ", " + parlaScarto(m) + (m > 3 && sc ? " (non tuo)" : "")}`); } if (cli(T).length && T.pb) r.push(`${pb(T)} polybox`); if (T.vuoti) r.push(`${T.vuoti} vuoti`); const nc = cli(T).length, nf = firmati(T), dd = !nc || T.saltata || !(T.arr || nf) ? "" : nf === nc ? "DDT firmato" : nc > 1 && nf ? `DDT firmati ${nf} di ${nc}` : "DDT da firmare";
-    return (T.saltata ? `<small class="ri">Saltata</small>` : "") + (r.length ? `<small>${r.join(" · ")}</small>` : "") + (dd ? `<small class="${nf < nc ? "ri" : ""}">${dd}</small>` : "") + (T.pr && T.pr.length ? `<small class="ri">${T.pr.map(x => esc(x.m)).join(", ")}</small>` : "") + (T.nt ? `<small>${esc(T.nt)}</small>` : ""); }
+      if (x.value && (x.id === "giA" || x.id === "giB")){ const a = x.id === "giA" ? conOra(T.arr, x.value) : T.arr, b = x.id === "giB" ? conOra(T.fatta, x.value) : T.fatta; if (b && Math.floor(b / 60000) < Math.floor(a / 60000)) toast("La consegna non può venire prima dell'arrivo"); else { T.arr = a; T.fatta = b; } rifa("#" + x.id); } }; }
+  const spiegaQ = (T, c, j, v) => { const a = attesa(T, c, v), x = manca(T, c, v); return `<small data-h="${j}${v}" class="${x > 0 ? "ri" : ""}">${a == null ? "Quantità non scritta dall'ufficio" : x > 0 ? `Mancano ${num(x)} su ${num(a)}` : x < 0 ? `${num(-x)} in più dei ${num(a)} previsti` : `Da consegnare ${num(a)}`}</small>`; };
+  const spiegaT = (T, c, j, k) => { const n = T.tc && T.tc[c] && T.tc[c][k], no = n != null && TEMP[k][1](n); return `<small data-h="${j}${k}" class="${no ? "ri" : ""}">${no ? TEMP[k][2] : "Alla consegna, °C"}</small>`; };
+  // un cliente nella scheda della tappa: quantità, polybox, temperatura, DDT
+  function blocco(T, c, j){
+    const V = X().V || [], K = contatto(c), nota = X().N && X().N[c], v2 = n => n == null ? "" : String(n).replace(".", ","), dq = V.some(v => attesa(T, c, v.id) != null);
+    return `<div class="cl"><b>${esc(c)}</b>${K && (K.ref || K.tel) ? `<p>${[esc(K.ref || ""), esc(K.tel || "")].filter(Boolean).join(" · ")}</p>` : ""}${nota ? `<p>Nota dell'ufficio: ${esc(nota)}</p>` : ""}
+      ${V.map(v => `<div class="pz"><span>${esc(v.n)}${spiegaQ(T, c, j, v.id)}</span><input data-j="${j}" data-q="${v.id}" inputmode="decimal" autocomplete="off" maxlength="9" aria-label="${esc(v.n)} consegnati, ${esc(c)}" value="${v2(dato(T, c, v.id))}" placeholder="–"></div>`).join("")}
+      <div class="pz"><span>Polybox consegnati</span>${passo(c, "pb", T.pb && T.pb[c])}</div><div class="pz"><span>Vuoti ritirati</span>${passo(c, "vc", T.vc && T.vc[c])}</div>
+      ${Object.keys(TEMP).map(k => `<div class="pz"><span>${TEMP[k][0]}${spiegaT(T, c, j, k)}</span><input data-j="${j}" data-g="${k}" inputmode="decimal" autocomplete="off" maxlength="5" aria-label="Temperatura ${TEMP[k][0].toLowerCase()}, ${esc(c)}" value="${v2(T.tc && T.tc[c] ? T.tc[c][k] : null)}" placeholder="–"></div>`).join("")}
+      <label class="k"><input type="checkbox" data-f="${j}"${T.ddt && T.ddt[c] ? " checked" : ""}>DDT firmato${T.ddt && T.ddt[c] ? ` alle ${ora(T.ddt[c])}` : ""}</label>
+      <label class="c">Ritirato da<input data-j="${j}" data-r="1" maxlength="60" autocomplete="off" value="${esc(T.ri && T.ri[c] || "")}"></label>
+      ${T.ft && T.ft[c] ? `<button data-vedi="1" data-j="${j}" style="width:100%;padding:10px 0 0" aria-label="Apri la foto del DDT"><img class="dt" data-fi="${j}" alt="Foto del DDT" style="max-height:150px;object-fit:cover"></button>` : ""}
+      <div class="rr"><label class="se fo">${T.ft && T.ft[c] ? "Rifai la foto" : "Fotografa il DDT"}<input type="file" accept="image/*" capture="environment" data-foto="${j}"></label>${dq ? `<button class="se" data-tutto="1" data-j="${j}">Tutto consegnato</button>` : ""}${T.arr || chiuso(T) ? "" : `<button class="se" data-avv="1" data-j="${j}">Avvisa del ritardo</button>`}</div></div>`; }
+
+  /* ---------- avviso al cliente: si prepara il messaggio, lo manda chi guida ---------- */
+  function avvisa(i, indietro){
+    const T = S.T[i], e = stime().E[i], [m] = apriF("Avvisa " + esc(T.n), indietro), L = cli(T).map(c => ({ c, k: contatto(c) || {} }));
+    m.innerHTML = `<label class="c">Messaggio<textarea id="giM" maxlength="500"></textarea></label>${L.map(({ c, k }, j) => { const t = String(k.tel || "").replace(/[^\d+]/g, "");
+      return `<div class="cl"><b>${esc(c)}</b>${t ? `<p>${[esc(k.ref || ""), esc(k.tel)].filter(Boolean).join(" · ")}</p><div class="rr"><a class="se" href="tel:${t}">Chiama</a><a class="se" data-w="${t}" data-j="${j}" target="_blank" rel="noopener">WhatsApp</a><a class="se" data-s="${t}" data-j="${j}">SMS</a></div>` : `<p>Manca il numero: lo scrive l'ufficio in «Clienti e contatti».</p>`}</div>`; }).join("")}<p style="margin-top:14px">Il messaggio si apre già scritto: lo mandi tu.</p>`;
+    const M = m.querySelector("#giM"); M.value = `Buongiorno, la consegna di San Marco Ristorazione prevista alle ${T.t}${e != null && e > minuti(T.t) + 3 ? ` arriverà verso le ${oraMin(e)}. Ci scusiamo per il ritardo.` : " è in arrivo."}`;
+    // WhatsApp vuole il prefisso internazionale: senza + si intende un numero italiano
+    const lega = () => { const t = encodeURIComponent(M.value); m.querySelectorAll("[data-w]").forEach(a => { const n = a.dataset.w; a.href = `https://wa.me/${n[0] === "+" ? n.slice(1) : n.startsWith("00") ? n.slice(2) : "39" + n}?text=${t}`; }); m.querySelectorAll("[data-s]").forEach(a => a.href = `sms:${a.dataset.s}?&body=${t}`); };
+    lega(); M.oninput = lega; m.onclick = e => { const a = e.target.closest("a"); if (!a) return; haptic(); const j = [...m.querySelectorAll(".cl")].indexOf(a.closest(".cl")); T.av = T.av || {}; T.av[L[j].c] = Date.now(); salva(); };
+  }
+
+  /* ---------- foto dei DDT: restano sul telefono finché non sono arrivate all'ufficio ---------- */
+  let DB = null, nFoto = 0; const chiaveF = (id, T, c) => `${id}§${idT(T)}§${c}`;
+  const apriDb = () => DB || (DB = new Promise((ok, no) => { const q = indexedDB.open("cv-giro", 1); q.onupgradeneeded = () => q.result.createObjectStore("foto", { keyPath: "k" }); q.onsuccess = () => ok(q.result); q.onerror = () => { DB = null; no(q.error); }; }));
+  const conDb = async (modo, f) => { try{ const d = await apriDb(); return await new Promise((ok, no) => { const t = d.transaction("foto", modo), q = f(t.objectStore("foto")); t.oncomplete = () => ok(q.result === undefined ? true : q.result); t.onerror = t.onabort = () => no(t.error); }); }catch(e){ return null; } };
+  const dbMetti = r => conDb("readwrite", o => o.put(r)), dbTutte = async () => { const L = await conDb("readonly", o => o.getAll()); return Array.isArray(L) ? L : []; };
+  async function dbPrendi(k){ const x = await conDb("readonly", o => o.get(k)); return x && x.foto ? x : null; }
+  async function comprimi(file){
+    const u = URL.createObjectURL(file); try{ const im = new Image(); im.src = u; await im.decode(); let k = Math.min(1, 1500 / Math.max(im.naturalWidth, im.naturalHeight)), q = .72;
+      for (let g = 0; g < 8; g++){ const c = document.createElement("canvas"); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); const d = c.toDataURL("image/jpeg", q); if (d.length < 420000) return d; if (q > .5) q -= .12; else k *= .8; }
+      return null; }finally{ URL.revokeObjectURL(u); } }
+  const fotoOk = f => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(f || "") ? f : null;
+  async function prendiFoto(id, T, c){ const x = await dbPrendi(chiaveF(id, T, c)); if (x) return x.foto; const a = io(); if (!a) return null; try{ const j = await api("rpc/smr_ddt_foto", { method: "POST", ret: true, body: { p_token: a.token, p_turno: id, p_tappa: idT(T), p_cliente: c } }); return j && j.ok ? fotoOk(j.foto) : null; }catch(e){ return null; } }
+  function miniature(T, m){ m.querySelectorAll("[data-fi]").forEach(async im => { const x = await dbPrendi(chiaveF(S.id, T, cli(T)[im.dataset.fi])); if (x) im.src = x.foto; }); }
+  async function vediFoto(T, c, indietro, id){ const [m] = apriF("DDT di " + esc(c), indietro); m.innerHTML = "<p>Apro la foto…</p>"; const f = await prendiFoto(id || S.id, T, c); if (!m.isConnected) return; if (!f){ m.innerHTML = "<p>Non riesco ad aprire la foto: controlla la connessione.</p>"; return; } m.innerHTML = `<img class="dt" alt="Foto del DDT">`; m.firstChild.src = f; }
+
+  /* ---------- dati del giorno e invio all'ufficio ---------- */
+  const io = () => store.get("ln_smr", null), nuovoId = () => crypto.randomUUID ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, c => (c ^ crypto.getRandomValues(new Uint8Array(1))[0] & 15 >> c / 4).toString(16));
+  let INFO = store.get("ln_giro_info", null), infoT = 0;
+  const contatto = c => INFO && INFO.clienti.find(x => String(x.g).toLowerCase() === c.toLowerCase());
+  function prendiInfo(){   // copia nel turno le quantità di quel giorno: le vede anche l'ufficio e restano nel resoconto
+    if (!S || !INFO || INFO.giorno !== S.g) return false; const A = {}, N = {}; S.T.flatMap(cli).forEach(c => { const k = contatto(c); if (!k) return; INFO.q.filter(r => r.c === k.id).forEach(r => { (A[c] = A[c] || {})[r.v] = Number(r.q); }); const n = INFO.note.find(r => r.c === k.id); if (n) N[c] = n.t; });
+    const V = INFO.voci.map(v => ({ id: v.id, n: v.n })), nuovo = JSON.stringify([V, A, N]) !== JSON.stringify([S.V, S.A, S.N]); S.V = V; S.A = A; S.N = N; return nuovo; }
+  async function leggiInfo(){ const a = io(); if (!a || Date.now() - infoT < 20000) return; infoT = Date.now(); let j = null; try{ j = await api("rpc/smr_giro_info", { method: "POST", ret: true, body: { p_token: a.token, p_giorno: S ? S.g : giorno() } }); }catch(e){ return; } if (!j || !j.ok) return; INFO = j; store.set("ln_giro_info", j); if (prendiInfo()) salva(); if (S && aggiorna) aggiorna(); }
+  let CO = store.get("ln_giro_coda", {}), tIn = 0, inv = false, rete = true, quando = 0, rifiuto = "";
+  function segna(r){ if (!r || !r.id) return; const u = r.u || (io() || {}).nome; if (!u) return; r.u = u; CO[r.id] = { n: Math.max(Date.now(), (CO[r.id] ? CO[r.id].n : 0) + 1), u }; store.set("ln_giro_coda", CO); clearTimeout(tIn); tIn = setTimeout(invia, 1500); }
+  const pulito = r => { const { id, u, g, T, ...o } = r; return { ...o, T: T.map(({ lat, lng, no, gps, ...x }) => x) }; };
+  async function invia(){
+    const a = io(); clearTimeout(tIn); if (inv || !a || !a.token) return; inv = true;
+    const chiama = (f, b) => api("rpc/" + f, { method: "POST", ret: true, body: { p_token: a.token, ...b } });
+    try{ rifiuto = "";
+      for (const [id, x] of Object.entries(CO)){ if (x.u !== a.nome) continue; const r = S && S.id === id ? S : store.get("ln_giri", []).find(o => o.id === id); if (!r){ delete CO[id]; continue; }
+        const n = x.n, j = await chiama("smr_turno_salva", { p_id: id, p_g: r.g, p_d: pulito(r), p_chiuso: r !== S, p_n: n }); rete = true;
+        if (j && j.ok){ quando = Date.now(); if (CO[id] && CO[id].n === n) delete CO[id]; } else rifiuto = j && j.errore === "non_autorizzato" ? "Il tuo account non può più inviare i giri: chiedi a un amministratore." : "L'ufficio non ha accettato questo turno: segnalalo a un amministratore."; }
+      store.set("ln_giro_coda", CO);
+      const F = await dbTutte(), da = F.filter(f => !f.ok && f.u === a.nome); nFoto = da.length;
+      for (const f of da){ if (CO[f.turno]) continue; const j = await chiama("smr_ddt_salva", { p_turno: f.turno, p_tappa: f.tappa, p_cliente: f.c, p_foto: f.foto }); if (j && j.ok){ const y = await dbPrendi(f.k); if (y && y.at === f.at) await dbMetti({ ...f, ok: 1 }); nFoto--; } }
+      for (const f of F) if (f.ok && Date.now() - f.at > 10 * 864e5) await conDb("readwrite", o => o.delete(f.k));
+    }catch(e){ rete = false; } inv = false; if (S && aggiorna) aggiorna(); if (!rifiuto && rete && Object.values(CO).some(x => x.u === a.nome)){ clearTimeout(tIn); tIn = setTimeout(invia, 3000); } }
+  function parlaInvio(){ const a = io(); if (!a) return "Entra in San Marco Ristorazione per inviare il giro all'ufficio."; if (S && S.u && S.u !== a.nome) return `Questo turno è di ${esc(S.u)}: si invia solo da quell'account.`;
+    const n = Object.values(CO).filter(x => x.u === a.nome).length, fo = nFoto ? ` ${nFoto === 1 ? "Una foto" : nFoto + " foto"} da inviare.` : ""; if (rifiuto) return rifiuto; if ((n || nFoto) && !rete) return `Senza rete: parte da solo appena torna.${fo}`; if (n) return "Invio all'ufficio…"; return quando ? `L'ufficio vede il giro aggiornato alle ${ora(quando)}.${fo}` : `L'ufficio vede il giro in diretta.${fo}`; }
+
+  /* ---------- vista dell'ufficio: i giri di tutti ---------- */
+  let ALT = false, pagD = 0, DI = null;
+  const conS = (r, f) => { const o = S, a = ALT; S = r; ALT = true; try{ return f(); }finally{ S = o; ALT = a; } };
+  // quello che arriva dagli altri telefoni si ripulisce prima di disegnarlo
+  function sano(x){ const d = x.d || {}, H = v => /^\d\d:\d\d$/.test(v) ? v : "", ts = v => Number(v) > 1e12 && Number(v) < 1e13 ? Number(v) : null, tx = (v, n) => typeof v === "string" ? v.slice(0, n || 300) : "", og = (o, f) => { const r = {}; if (o && typeof o === "object") Object.entries(o).slice(0, 40).forEach(([k, v]) => { const y = f(v); if (y != null && y !== "") r[k] = y; }); return r; }, nu = v => typeof v === "number" && isFinite(v) ? v : null;
+    const T = (Array.isArray(d.T) ? d.T : []).slice(0, 80).map(t => ({ t: H(t.t) || "00:00", n: tx(t.n, 80), nota: tx(t.nota), ind: !!t.ind, max: H(t.max), base: !!t.base, c: (Array.isArray(t.c) ? t.c : []).map(c => tx(c, 80)).filter(Boolean), arr: ts(t.arr), fatta: ts(t.fatta), saltata: ts(t.saltata), pb: og(t.pb, nu), vc: t.vc ? og(t.vc, nu) : { "": nu(t.vuoti) || 0 }, q: og(t.q, o => og(o, nu)), tc: og(t.tc, o => og(o, nu)), ddt: og(t.ddt, ts), ri: og(t.ri, v => tx(v, 60)), ft: og(t.ft, ts), av: og(t.av, ts), pr: (Array.isArray(t.pr) ? t.pr : []).map(p => ({ m: tx(p && p.m, 60) })), nt: tx(t.nt) }));
+    return { id: x.id, chi: tx(x.chi, 60), at: Date.parse(x.at) || Date.now(), g: DI.g, nome: tx(d.nome, 80), k: tx(d.k, 80), b: tx(d.b, 80), da: ts(d.da) || Date.now(), a: x.chiuso ? ts(d.a) || Date.parse(x.at) : null, i: Number(d.i) >= 0 && !x.chiuso ? Number(d.i) : T.length, eta: d.eta && ts(d.eta.t) ? { i: Number(d.eta.i), t: ts(d.eta.t) } : null, V: (Array.isArray(d.V) ? d.V : []).map(v => ({ id: Number(v.id), n: tx(v.n, 40) })), A: og(d.A, o => og(o, nu)), N: og(d.N, v => tx(v)), T }; }
+  async function leggiDi(tutto){
+    const a = io(), D = DI; if (!a) return; if (tutto) D.ora = null; let j = null; try{ j = await api("rpc/smr_turni_lista", { method: "POST", ret: true, body: { p_token: a.token, p_g: D.g, p_dopo: D.ora } }); }catch(e){}
+    if (DI !== D) return; if (!j || !j.ok){ D.err = j && j.errore === "non_autorizzato" ? "Il tuo account non può vedere i giri." : "Senza connessione: vedi l'ultimo aggiornamento."; D.letto = true; return; }
+    D.err = ""; D.letto = true; D.ora = j.ora; j.turni.forEach(x => D.T.set(x.id, sano(x))); [...D.T.keys()].forEach(k => { if (!j.ids.includes(k)) D.T.delete(k); }); D.foto = new Set(j.foto.map(f => f.join("§"))); }
+  const piuG = (g, n) => { const d = new Date(g + "T12:00:00Z"); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+  function delGiorno(g){ if (!DT) return []; const wd = new Date(g + "T12:00:00Z").getUTCDay(), K = Object.keys(DT.giri), o = K.filter(k => DT.giri[k].data === g), R = DT.periodo; return o.length || (R && g >= R.da && g <= R.a) ? o : K.filter(k => !DT.giri[k].data && (DT.giri[k].sett || []).includes(wd)); }
+  function diretta(g){
+    nSc++; if (typeof g !== "string") g = giorno(); if (!DI || DI.g !== g) DI = { g, T: new Map(), foto: new Set(), ora: null, letto: false, err: "" }; const [m] = apriF("Giri in diretta"), io_ = pagD = Date.now() + Math.random();
+    const fa = pittore(m, () => { const L = [...DI.T.values()].sort((a, b) => a.da - b.da), vis = L.map(r => r.k), non = delGiorno(g).filter(k => !vis.includes(k));
+      return `<div class="gg"><button data-g="-1" aria-label="Giorno prima">${ic(I.su)}</button><span>${g === giorno() ? "Oggi, " : ""}${dataBella(g)}</span><button data-g="1" aria-label="Giorno dopo">${ic(I.go)}</button></div>${DI.err ? `<p role="status">${DI.err}</p>` : ""}
+        ${L.length ? `<div class="li">${L.map(r => conS(r, () => { const { E, d } = stime(), c = cur(), n = S.T.filter(chiuso).length, sd = senzaDdt(S.T).length, prob = S.T.filter(t => t.pr.length).length;
+          return `<button class="rg" data-t="${esc(r.id)}"><span>${esc(r.chi)}, ${esc(r.nome)}<small>${esc(r.b)} · ${n} di ${S.T.length} tappe</small>${r.a ? "" : c ? `<small class="${d > 3 ? "ri" : ""}">${c.arr ? `A ${esc(c.n)} dalle ${ora(c.arr)}` : `Verso ${esc(c.n)}${E[S.i] == null ? "" : `, arrivo ${oraMin(E[S.i])}`}`}${d > 3 ? `, ${parlaScarto(d)}` : ""}</small>` : ""}${sd ? `<small class="ri">${sd === 1 ? "Un DDT non segnato" : sd + " DDT non segnati"}</small>` : ""}${prob ? `<small class="ri">${prob === 1 ? "Un problema segnalato" : prob + " tappe con problemi"}</small>` : ""}<small>Aggiornato alle ${ora(r.at)}</small></span><em class="pl ${r.a ? "ok" : "ad"}">${r.a ? "Finito" : "In corso"}</em></button>`; })).join("")}</div>` : `<p>${DI.letto ? (g > giorno() ? "Nessun turno iniziato." : "Nessuno ha iniziato un giro in questo giorno.") : "Leggo i giri…"}</p>`}
+        ${non.length ? `<h3>${g < giorno() ? "In programma, non registrati" : "Non ancora iniziati"}</h3><div class="li">${non.map(k => { const G = DT.giri[k]; return `<div class="rg"><span>${esc(G.nome)}<small>${esc(G.barca)}${G.chi ? " · " + esc(G.chi) : ""} · dalle ${G.tappe[0].t}</small></span></div>`; }).join("")}</div>` : ""}`; });
+    const leggi = async t => { await leggiDi(t); if (pagD === io_) fa(); };
+    fa(); leggi(!DI.letto); dalServer().then(() => { if (pagD === io_) fa(); }); DI.leggi = leggi;
+    m.onclick = e => { const b = e.target.closest("button"); if (!b) return; haptic(); if (b.dataset.g) diretta(piuG(g, Number(b.dataset.g))); else turnoDi(b.dataset.t); }; }
+  function turnoDi(id){
+    const r0 = DI.T.get(id); if (!r0) return diretta(DI.g); const [m, f] = apriF(`Giro di ${esc(r0.chi)}`, () => diretta(DI.g)), io_ = pagD = Date.now() + Math.random();
+    const fa = pittore(m, () => { const r = DI.T.get(id); return r ? conS(r, () => `<p>${esc(r.nome)} con ${esc(r.b)}, iniziato alle ${ora(r.da)}. Aggiornato alle ${ora(r.at)}.</p>${corpo()}`) : "<p>Questo turno è stato tolto.</p>"; });
+    fa(); DI.leggi = async () => { await leggiDi(); if (pagD === io_) fa(); };
+    m.onclick = e => { const b = e.target.closest("[data-t]"); if (b){ haptic(); tappaDi(id, Number(b.dataset.t)); } };
+    if (((io() || {}).funzioni || []).includes("persone")){ piede(f, `<button class="se" style="width:100%">Togli questo turno</button>`); f.querySelector("button").onclick = async () => { haptic(); if (!confirm("Togliere questo turno? Sparisce dall'elenco e i suoi polybox non contano più.")) return; let j = null; try{ j = await api("rpc/smr_turno_via", { method: "POST", ret: true, body: { p_token: io().token, p_id: id } }); }catch(e){} if (!j || !j.ok) return toast("Non riesco a toglierlo: riprova"); DI.T.delete(id); diretta(DI.g); }; } }
+  function tappaDi(id, i){
+    const r = DI.T.get(id), T = r && r.T[i]; if (!T) return turnoDi(id); const [m] = apriF(esc(T.n), () => turnoDi(id)), sc = scusate(r.T)[i];
+    m.innerHTML = conS(r, () => { const [e, k] = etich(T), x = stime().E[i], riga = (n, v, no) => v == null || v === "" ? "" : `<dt>${n}</dt><dd class="${no ? "ri" : ""}"${no ? ` style="color:var(--ro)"` : ""}>${v}</dd>`;
+      return `<p><em class="pl ${k}">${e}</em></p><dl style="margin:0">${riga("Prevista", T.t + (T.ind ? " (indicativa)" : ""))}${riga("Al massimo", T.max)}${riga("Stimata", x == null ? "" : oraMin(x))}${riga("Arrivo", T.arr && ora(T.arr) + (T.ind ? "" : `, ${parlaScarto(scarto(T, T.arr))}${sc && scarto(T, T.arr) > 3 ? " (scusato)" : ""}`))}${riga(cli(T).length ? "Consegna" : "Ripartenza", T.fatta && ora(T.fatta))}${riga("Problemi", T.pr.map(p => esc(p.m)).join(", "), true)}${riga("Nota", esc(T.nt))}</dl>
+        ${cli(T).map((c, j) => `<div class="cl"><b>${esc(c)}</b><dl style="margin:8px 0 12px">${S.V.map(v => { const a = attesa(T, c, v.id), d = dato(T, c, v.id); return a == null && d == null ? "" : riga(esc(v.n), `${d == null ? "–" : num(d)}${a == null ? "" : ` di ${num(a)}`}`, manca(T, c, v.id) > 0); }).join("")}${riga("Polybox consegnati", T.pb[c])}${riga("Vuoti ritirati", T.vc[c])}${Object.keys(TEMP).map(q => { const n = T.tc[c] && T.tc[c][q]; return n == null ? "" : riga(TEMP[q][0], `${num(n)} °C`, TEMP[q][1](n)); }).join("")}${riga("DDT", T.ddt[c] ? `firmato alle ${ora(T.ddt[c])}` : T.fatta ? "non segnato" : "", !T.ddt[c])}${riga("Ritirato da", esc(T.ri[c] || ""))}${riga("Avviso preparato", T.av[c] && ora(T.av[c]))}</dl>${T.ft[c] ? DI.foto.has(`${id}§${idT(T)}§${c}`) ? `<div class="rr"><button class="se" data-vedi="${j}">Vedi la foto del DDT</button></div>` : "<p>La foto del DDT non è ancora arrivata.</p>" : ""}</div>`).join("")}`; });
+    m.onclick = e => { const b = e.target.closest("[data-vedi]"); if (b){ haptic(); vediFoto(T, cli(T)[b.dataset.vedi], () => tappaDi(id, i), id); } }; }
+  setInterval(() => { if (pagD && DI && DI.leggi && foglio && !document.hidden) DI.leggi(); }, 30000);
+
+  function stato(T, sc){ const r = []; if (T.arr){ const m = scartoDi(T); r.push(`Arrivo ${ora(T.arr)}${T.fatta && cli(T).length ? `, consegna ${ora(T.fatta)}` : ""}${T.ind ? "" : ", " + parlaScarto(m) + (m > 3 && sc ? " (non tuo)" : "")}`); } if (cli(T).length && T.pb && Object.keys(T.pb).length) r.push(`${pb(T)} polybox`); if (vt(T)) r.push(vt(T) === 1 ? "1 vuoto" : `${vt(T)} vuoti`); const no = []; if (!T.saltata) cli(T).forEach(c => { const chi = cli(T).length > 1 ? " " + esc(c) : ""; (X().V || []).forEach(v => { const d = dato(T, c, v.id), a = attesa(T, c, v.id); if (d == null) return; const y = `${esc(v.n)}${chi} ${num(d)}${a == null ? "" : ` di ${num(a)}`}`; (d < a ? no : r).push(y); }); Object.keys(TEMP).forEach(k => { const n = T.tc && T.tc[c] && T.tc[c][k]; if (n != null) (TEMP[k][1](n) ? no : r).push(`${TEMP[k][0]}${chi} ${num(n)}°`); }); }); const nc = cli(T).length, nf = firmati(T), dd = !nc || T.saltata || !(T.arr || nf) ? "" : nf === nc ? "DDT firmato" : nc > 1 && nf ? `DDT firmati ${nf} di ${nc}` : "DDT da firmare";
+    return (T.saltata ? `<small class="ri">Saltata</small>` : "") + (r.length ? `<small>${r.join(" · ")}</small>` : "") + (no.length ? `<small class="ri">${no.join(" · ")}</small>` : "") + (dd ? `<small class="${nf < nc ? "ri" : ""}">${dd}</small>` : "") + (T.pr && T.pr.length ? `<small class="ri">${T.pr.map(x => esc(x.m)).join(", ")}</small>` : "") + (T.nt ? `<small>${esc(T.nt)}</small>` : ""); }
   let RG = null; const scartoDi = T => { const o = S; if (RG) S = RG; const m = scarto(T, T.arr); S = o; return m; };   // nel resoconto vale il giorno di quel turno
   function problema(){
     const T = cur(), [m] = apriF("Problema a " + esc(T.n)); m.innerHTML = `<div class="li">${PROB.map(([n, k], i) => `<button class="rg" data-p="${i}"><span>${n}<small>${k === "via" ? "Salta la tappa e passa alla prossima" : k === "scusa" ? "Il ritardo dopo non conta come tuo" : "Lo segno e resti su questa tappa"}</small></span></button>`).join("")}</div>`;
@@ -247,23 +374,25 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
     const calc = () => { m.querySelector("#giO").textContent = a > da ? durata(a - da) : "Controlla gli orari"; }; calc();
     m.querySelector("#giA").onchange = e => { if (e.target.value) da = conOra(da0, e.target.value); calc(); }; m.querySelector("#giB").onchange = e => { if (e.target.value) a = conOra(a0, e.target.value); calc(); };
     piede(f, `<button class="go">Chiudi il turno</button>`);
-    f.querySelector("button").onclick = () => { if (a <= da) return toast("La fine deve venire dopo l'inizio"); haptic(); const r = { ...S, da, a }; delete r.i; store.set("ln_giri", [r, ...store.get("ln_giri", [])].slice(0, 60)); if (NAV) stopNav(); S = null; store.set("ln_giro", null); sig = ""; avviso = ""; sveglio(false); vista(); resoconto(r); };
+    f.querySelector("button").onclick = () => { if (a <= da) return toast("La fine deve venire dopo l'inizio"); haptic(); const r = { ...S, da, a }; delete r.i; store.set("ln_giri", [r, ...store.get("ln_giri", [])].slice(0, 60)); segna(r); if (NAV) stopNav(); S = null; store.set("ln_giro", null); invia(); sig = ""; avviso = ""; sveglio(false); vista(); resoconto(r); };
   }
   function testo(r){ RG = r; const sc = scusate(r.T); const s = [`${r.nome}, ${dataBella(r.g)}`, `Barca ${r.b}, turno ${ora(r.da)}-${ora(r.a)} (${durata(r.a - r.da)})`, ""].concat(r.T.map((T, i) => { const m = T.arr ? scartoDi(T) : 0;
-      return `${T.t} ${T.n}: ` + (T.saltata ? "saltata" : T.arr ? `arrivo ${ora(T.arr)}` + (T.ind ? "" : `, ${parlaScarto(m)}${m > 3 && sc[i] ? " (scusato)" : ""}`) : "non fatta") + (T.pb ? `, polybox ${Object.entries(T.pb).map(([c, n]) => `${c} ${n}`).join(", ")}` : "") + (T.vuoti ? `, vuoti ${T.vuoti}` : "") + (cli(T).length && T.arr && !T.saltata ? `, DDT firmati ${firmati(T)} di ${cli(T).length}` : "") + (T.pr && T.pr.length ? `. ${T.pr.map(x => x.m).join(", ")}` : "") + (T.nt ? `. Nota: ${T.nt}` : ""); })).join("\n"); RG = null; return s; }
+      return `${T.t} ${T.n}: ` + (T.saltata ? "saltata" : T.arr ? `arrivo ${ora(T.arr)}` + (T.ind ? "" : `, ${parlaScarto(m)}${m > 3 && sc[i] ? " (scusato)" : ""}`) : "non fatta") + (T.pb ? `, polybox ${Object.entries(T.pb).map(([c, n]) => `${c} ${n}`).join(", ")}` : "") + (vt(T) ? `, vuoti ${vt(T)}` : "") + (cli(T).length && T.arr && !T.saltata ? `, DDT firmati ${firmati(T)} di ${cli(T).length}` : "") + (T.pr && T.pr.length ? `. ${T.pr.map(x => x.m).join(", ")}` : "") + (T.nt ? `. Nota: ${T.nt}` : ""); })).join("\n"); RG = null; return s; }
   function resoconto(r, indietro){
     const [m, f] = apriF("Turno di " + dataBella(r.g), indietro), sc = scusate(r.T); RG = r; const C = r.T.filter(T => T.arr && !T.saltata && !T.ind), ok = C.filter(T => { const i = r.T.indexOf(T); return scartoDi(T) <= 3 || sc[i]; }).length;
-    m.innerHTML = `<p>${esc(r.nome)} con ${esc(r.b)}, dalle ${ora(r.da)} alle ${ora(r.a)}.</p><dl style="margin:0 0 18px"><dt>Ore di turno</dt><dd>${durata(r.a - r.da)}</dd><dt>Tappe in orario</dt><dd>${ok} di ${C.length}</dd><dt>Polybox consegnati</dt><dd>${r.T.reduce((s, T) => s + pb(T), 0)}</dd><dt>Vuoti ritirati</dt><dd>${r.T.reduce((s, T) => s + (T.vuoti || 0), 0)}</dd></dl>
+    m.innerHTML = `<p>${esc(r.nome)} con ${esc(r.b)}, dalle ${ora(r.da)} alle ${ora(r.a)}.</p><dl style="margin:0 0 18px"><dt>Ore di turno</dt><dd>${durata(r.a - r.da)}</dd><dt>Tappe in orario</dt><dd>${ok} di ${C.length}</dd><dt>Polybox consegnati</dt><dd>${r.T.reduce((s, T) => s + pb(T), 0)}</dd><dt>Vuoti ritirati</dt><dd>${r.T.reduce((s, T) => s + vt(T), 0)}</dd></dl>
       <div class="li">${r.T.map((T, i) => `<div class="rg"><time>${T.t}</time><span>${esc(T.n)}${stato(T, sc[i]) || "<small>Non fatta</small>"}</span></div>`).join("")}</div>`; RG = null;
     piede(f, `<button class="go">Invia il resoconto</button>`);
     f.querySelector("button").onclick = async () => { haptic(); const t = testo(r); try{ if (navigator.share) return await navigator.share({ text: t }); }catch(e){ if (e.name === "AbortError") return; } try{ await navigator.clipboard.writeText(t); toast("Resoconto copiato: incollalo dove vuoi"); }catch(e){ toast("Non riesco a copiarlo"); } };
   }
 
   /* ---------- avvio ---------- */
-  window.GIRO = { apri, aperto: () => !!S };
+  window.GIRO = { apri, diretta, aperto: () => !!S };
+  if (S){ S.T.forEach(T => { if (T.vuoti && !T.vc && cli(T).length) T.vc = { [cli(T)[0]]: T.vuoti }; delete T.vuoti; }); if (!S.id) S.id = nuovoId(); salva(); }   // turno iniziato con una versione prima della 11.7
+  setInterval(() => { if (document.hidden) return; if (Object.keys(CO).length || nFoto) invia(); if (S && Date.now() - infoT > 300000) leggiInfo(); }, 20000); addEventListener("online", () => invia()); setTimeout(() => { invia(); if (S) leggiInfo(); }, 2500);
   if (window.CV_PAGE) return;
   setInterval(batti, 2000);
-  document.addEventListener("visibilitychange", () => { if (!document.hidden && S) sveglio(true); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) invia(); else if (S) sveglio(true); });
   const vm = document.getElementById("v-map"); if (vm) new MutationObserver(vista).observe(vm, { attributes: true, attributeFilter: ["class"] });
   if (S){ disegna(); sveglio(true); if (watchId === null) startGps(); }   // app riaperta a turno in corso: si riprende da dove eri
   try{ if (sessionStorage.getItem("ln_giro_apri")){ sessionStorage.removeItem("ln_giro_apri"); if (S) riepilogo(); else scegli(); } }catch(e){}
