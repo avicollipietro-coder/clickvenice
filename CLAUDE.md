@@ -1100,3 +1100,11 @@
 - Gondole coi gondolieri: solo Canal Grande (34 m dalla linea di mezzo in carta.json) e Bacino San Marco (`GZ.B`); tolte anche le due nella Darsena. Restano quelle ferme agli stazi e quelle comprate.
 - Radar piccolo: tolte le linee dei canali (restano nella mappa grande).
 - Prove: `lavoro/am2.py` (due schede, WebSocket finto con BroadcastChannel, server PGlite in /tmp/pgl), `am3.py`. Mai provato con due telefoni veri.
+
+## Benzinai del gioco, nome dell'acqua, armi a sinistra, spari da soli (11.97; richieste di Pietro del 29/12/2026; vale al posto di quanto scritto prima su `pumpList`, `EURO_SCHEO`, prezzi del Ministero nel gioco, tasto delle armi al centro e «tocco sulla levetta = sparo»)
+- Distributori: `gtvenice/benzinai.json` (107, laguna, Mestre, Jesolo, Chioggia; OpenStreetMap ODbL + Ministero; `strumenti/carta/benzinai.py`), mai dal server. Valgono spostamenti, eliminazioni (chiave `i<id Ministero>`) e aggiunte di tropss fatti in Naviga. Naviga usa ancora il suo elenco coi prezzi veri.
+- Segno `benIco()` (pompa verde senza prezzo) sul radar e sulla mappa grande a ogni zoom (`mappaBenz`, livello `mp-ben`); sul bordo del radar solo quelli sull'acqua. Quelli a terra si vedono ma per ora non servono: le macchine non consumano.
+- Prezzo unico in schei al litro, benzina e gasolio: regola `ben_prezzo` (2,1) in Strumenti tropss.
+- `#acqN` sotto il radar, in barca o a nuoto: `acquaNome` (canali di carta.json, `ACQN.lim` = mezza larghezza per tipo, sacche e bocche di porto, poi Laguna nord / centrale / sud, Mare Adriatico). Confini a occhio.
+- `#wbar` in basso a sinistra: arma in uso in basso, le altre verso l'alto, seconda colonna se non bastano in altezza.
+- Spari da soli: un tocco dalla parte della levetta non spara più né dà pugni; la raffica parte dopo 0,3 s con il dito fermo (< 6 px, prima 0,18 s e 12 px); un dito perso dal telefono si toglie dopo 5 s senza segni o quando il suo numero torna (Android lo riusa); niente click finti del mouse sui telefoni.

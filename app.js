@@ -9591,6 +9591,7 @@ const REG_DEF = [{ t: "Polizia: limite di velocità in barca", s: "Più ti avvic
     { k: "gio_prezzi", n: "Prezzi delle collane", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Monopattini e bici elettrici", s: "", r: [{ k: "vel_mono", n: "Velocità del monopattino", u: "km/h", d: 45, min: 6, max: 150, p: 5 }, { k: "vel_bici", n: "Velocità della bici", u: "km/h", d: 55, min: 6, max: 150, p: 5 }] },
   { t: "Alberghi e souvenir", s: "", r: [{ k: "hot_prezzo", n: "Una notte in albergo", u: "schei", d: 40, min: 0, max: 2000, p: 5 }, { k: "sou_prezzi", n: "Prezzi dei souvenir", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
+  { t: "Benzinai", s: "Prezzo uguale in tutti i distributori del gioco, per benzina e gasolio.", r: [{ k: "ben_prezzo", n: "Prezzo al litro", u: "schei", d: 2.1, min: 0, max: 100, p: .1 }] },
   { t: "Musei", s: "", r: [{ k: "mus_prezzo", n: "Biglietto", u: "schei", d: 5, min: 0, max: 500, p: 1 }, { k: "mus_premio", n: "Premio per ogni collezione vista tutta", u: "schei", d: 50, min: 0, max: 2000, p: 10 }] },
   { t: "Maschere e abbigliamento", s: "", r: [{ k: "ves_prezzi", n: "Prezzi", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
   { t: "Ristoranti e bar", s: "", r: [{ k: "loc_prezzi", n: "Prezzi dei menu", u: "%", d: 100, min: 10, max: 1000, p: 10 }] },
@@ -9617,7 +9618,7 @@ function regSet(k, v){ REG[k] = REG_T.w[k] = v; store.set("ln_regole", REG); cle
 function strMsg(t){ const e = $("#strMsg"); if (e) e.textContent = t; }
 // limite di velocità in barca a d metri dalla polizia (null = nessuno)
 function polLimite(d){ const a = regV("pol_d0"), b = Math.max(a + 1, regV("pol_d1")), v0 = regV("pol_vicino"), v1 = Math.max(v0, regV("pol_lontano")); return d >= b ? null : v0 + (v1 - v0) * Math.max(0, (d - a) / (b - a)); }
-function strPaint(){ const P = $("#strP"); if (!P) return; P.querySelectorAll("[data-reg]").forEach(e => { const r = REG_ALL[e.dataset.reg], v = regV(r.k); if (r.kg){ const i = e.querySelector("input"); if (i !== document.activeElement) i.value = v; return; } e.querySelector("b").textContent = v + (r.u ? " " + r.u : ""); e.querySelector("[data-m]").disabled = v <= r.min; e.querySelector("[data-p]").disabled = v >= r.max; });
+function strPaint(){ const P = $("#strP"); if (!P) return; P.querySelectorAll("[data-reg]").forEach(e => { const r = REG_ALL[e.dataset.reg], v = regV(r.k); if (r.kg){ const i = e.querySelector("input"); if (i !== document.activeElement) i.value = v; return; } e.querySelector("b").textContent = String(v).replace(".", ",") + (r.u ? " " + r.u : ""); e.querySelector("[data-m]").disabled = v <= r.min; e.querySelector("[data-p]").disabled = v >= r.max; });
   const s = P.querySelector(".strS"); if (s){ const b = regV("pol_d1"); s.innerHTML = [0, .25, .5, .75, 1].map(f => { const d = Math.round(b * f), l = polLimite(d); return `<span><b>${l == null ? "∞" : Math.round(l)}</b><small>${d} m</small></span>`; }).join(""); } }
 /* Registro delle chiusure (solo tropss): RPC `gtv_chiusure` sulle righe di scatola.js in gtv_log */
 async function chiusure(E){ E.innerHTML = "<p>Carico…</p>"; let d = null; try{ d = await rpc("gtv_chiusure", {}); }catch(e){} if (!d || d.errore){ E.innerHTML = "<p>Il registro non si carica adesso.</p>"; return; }
@@ -12998,7 +12999,6 @@ async function offStart(manuale){
   try{ if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); }catch(e){}
   OFF = { fatte: 0, tot: 0, attivo: true }; offPaint();
   reg.active.postMessage({ t: "precache-data", urls: OFF_DATA, force: true });   // dati che non cambiano: riscaricati solo qui, una volta al mese insieme alla mappa
-  if (CV_GTV) try{ loadFuel(true); }catch(e){}   // nel gioco i prezzi dei distributori si aggiornano insieme alla mappa
   reg.active.postMessage({ t: "precache", style: STYLE_VECTOR });
   if (manuale) toast("Scarico la mappa di Venezia e della laguna sul telefono…");
 }
@@ -14337,7 +14337,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/fondali.png?v=1", "gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/rotte-actv.json?v=1", "gtvenice/vaporetto.glb?v=1", "gtvenice/battello.glb?v=1", "gtvenice/motonave.glb?v=1", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/carta.json?v=1", "gtvenice/secca.png?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/fondali.png?v=1", "gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=5", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/rotte-actv.json?v=1", "gtvenice/vaporetto.glb?v=1", "gtvenice/battello.glb?v=1", "gtvenice/motonave.glb?v=1", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/carta.json?v=1", "gtvenice/benzinai.json?v=1", "gtvenice/secca.png?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -14391,7 +14391,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=259").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=260").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
