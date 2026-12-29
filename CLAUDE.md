@@ -1108,3 +1108,6 @@
 - `#acqN` sotto il radar, in barca o a nuoto: `acquaNome` (canali di carta.json, `ACQN.lim` = mezza larghezza per tipo, sacche e bocche di porto, poi Laguna nord / centrale / sud, Mare Adriatico). Confini a occhio.
 - `#wbar` in basso a sinistra: arma in uso in basso, le altre verso l'alto, seconda colonna se non bastano in altezza.
 - Spari da soli: un tocco dalla parte della levetta non spara più né dà pugni; la raffica parte dopo 0,3 s con il dito fermo (< 6 px, prima 0,18 s e 12 px); un dito perso dal telefono si toglie dopo 5 s senza segni o quando il suo numero torna (Android lo riusa); niente click finti del mouse sui telefoni.
+
+## Calli e campi sulle mappe del gioco di notte (11.98, segnalazione di Pietro del 29/12/2026)
+- `mapPal()`: di notte la terra di radar e mappa grande è chiara (`#b3a78f`), non quella di Naviga (`#142232`, uguale all'acqua a colpo d'occhio). Nel radar anche le strade della mappa (bit 8) contano come terra: le calli strette non si chiudono più tra due case.
