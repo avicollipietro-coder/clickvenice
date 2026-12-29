@@ -699,6 +699,7 @@ function apHub(titolo, L){
 }
 function apBusiness(){ const NO = ["barca", "facchino", "fattorino"]; apHub("ClickBusiness", [
   ["az", "brief", "ClickVenice per aziende", "Flotte, consegne e personale", aziendeOpen],
+  ["smr", "brief", "San Marco Ristorazione", "Accesso riservato al personale", () => SMR.apri()],
   ["pro", "tools", "Professionisti di Venezia", "Chiedi un preventivo", () => sxScegli("Professionisti di Venezia", Object.keys(SRV).filter(k => !NO.includes(k)))]]); }
 function paintSrv(){
   const GO = { maps: () => setMode("nautica"), game: () => { location.href = "./?modo=gtv"; }, market: () => setMode("shop"), meteo: () => setMode("meteo"),

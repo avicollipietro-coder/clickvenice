@@ -1017,3 +1017,10 @@
 ## Arrampicata di fronte al muro e mai incastrati (11.1; `muroDavanti`, `fuoriMuro`, `siEsce`, `INC` in gtvenice.js; segnalazioni di Pietro del 28/12/2026)
 - Con `S.cl` la levetta non gira più il personaggio: `S.hdg` è sempre il contrario della normale del muro (`S.cl.o.nb`). Il muro è quello che si ha davanti (`muroDavanti`: raggi nella direzione di marcia), non il più vicino; le coste corte di traverso non contano nemmeno spostandosi di lato.
 - `fuoriMuro` a ogni fotogramma a piedi: dentro un muro si va subito nel posto libero più vicino da cui si può uscire (`siEsce`, almeno 1 m di strada); fermi 0,7 s spingendo la levetta in una fessura senza uscita, uguale. Su un tetto rifatto più alto dalla mappa si torna sulle tegole. `INC.n` conta le volte. Non al chiuso, in Online vale. Prove: `lavoro/mu1.py`, `mu3.py`.
+
+## San Marco Ristorazione in ClickBusiness (11.2; `ristorazione.js` = `SMR`, `sql/ristorazione.sql`; richiesta di Pietro del 29/12/2026)
+- ClickBusiness → «San Marco Ristorazione» → accesso con nome utente e PIN dell'account clickVenice (`smr_login`), separato da quello dell'app (`ln_smr`). Ogni profilo ha un ruolo in `smr_profili` e vede solo le funzioni del ruolo: `smr_funzioni` sul server, `FUNZ` in ristorazione.js. Funzione o ruolo nuovo = aggiungerlo in tutti e due (e in `RUOLI`). tropss è `admin` con le funzioni di segreteria.
+- «Quantità clienti»: una quantità per cliente, voce e giorno (`smr_quantita`), nota del giorno (`smr_note`), totali in basso, «Copia i vuoti» dall'ultimo giorno scritto. Vuoto = non scritto, 0 = zero. La voce iniziale «Pasti» l'ha scelta Claude: clienti e voci si cambiano da «Clienti e voci»; tolti = `attivo` false, i giorni scritti restano.
+- Si salva da solo: prima in `ln_smr_coda` sul telefono, poi `smr_salva`; senza rete riprova. Ogni 20 s legge le modifiche degli altri.
+- Tabelle chiuse, solo RPC `smr_*`. Stanno solo sul server della beta: lanciare `sql/ristorazione.sql` su LAGUNA NAV prima di portarle su clickvenice.com.
+- Se cambia ristorazione.js alzare il suo `?v=` in index.html e rilanciare pagine.py.
