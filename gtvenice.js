@@ -17,7 +17,7 @@ import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
 import { flotta as atvFlotta, posa as atvPosa, accosta as atvAccosta, vesti as atvVesti } from "./mezzi-actv.js?v=1";
-import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=10";
+import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaSegno, mappaInit } from "./mappa.js?v=11";
 
 const $ = s => document.querySelector(s);
 const STYLE_VECTOR = "https://tiles.openfreemap.org/styles/liberty";
@@ -1279,7 +1279,7 @@ function taxiTick(dt, now){
 /* gondola contro una barca a motore: affonda sempre la gondola (più fragile di tutte, dopo le patanelle che arriveranno: `B.patanella` la salverà) */
 /* affondando una barca più piccola (richiesta di Pietro) si perde velocità secondo il peso: contro una quasi uguale ~25%, contro una molto più leggera pochi punti; e la visuale trema, di più se è pesante e si va forte */
 const SHK = { t0: -1e9, a: 0 };
-function trema(a){ const now = performance.now(); if (now - SHK.t0 < 200 && SHK.a > a) return; SHK.t0 = now; SHK.a = Math.min(1, a); }
+function trema(a){ if (MPV.camMov === false) a *= .3; const now = performance.now(); if (now - SHK.t0 < 200 && SHK.a > a) return; SHK.t0 = now; SHK.a = Math.min(1, a); }
 function affondaUrto(B, o){ if (!B || B !== S.boat) return; const kb = Math.max(1, scafoKg(B) || 1), ko = Math.max(1, scafoKg(o) || 1), q = Math.min(.5, ko / (kb + ko)); trema((.45 + q) * (.55 + Math.min(1, Math.abs(B.v) / 20) * .6)); B.v *= 1 - q * .55; }
 // scossa della telecamera: gradi di rotta e inclinazione, si spegne in mezzo secondo
 function tremaCam(o, now){ const t = (now - SHK.t0) / 1000; if (t < 0 || t > .55) return o; const a = SHK.a * Math.pow(1 - t / .55, 2); return Object.assign({}, o, { bearing: o.bearing + (Math.sin(t * 71) + Math.sin(t * 113 + 1) * .6) * a * 1.5, pitch: Math.max(0, o.pitch - (1 + Math.sin(t * 89 + 2)) * a * .9) }); }
@@ -7200,20 +7200,55 @@ const CAM_P0 = { top: 0, bottom: 0, left: 0, right: 0 }, TP = { yS: .5 };
    La telecamera gira attorno a un punto sopra il personaggio (th m) a R m di distanza, inclinata di S.pitch (trascinando in su/giù si cambia).
    La mappa non va oltre zoom 21: la distanza vera si ottiene col campo visivo (fov 40-75°); se servirebbe più stretto si scende di zoom,
    se servirebbe più largo di ~84° in orizzontale (max 95° in verticale) si allontana un po' tutto. Il centro della mappa è dove lo sguardo tocca terra, davanti al personaggio. */
+/* ---------- telecamera viva in barca (richiesta di Pietro del 29/12/2026) ----------
+   Solo numeri per la telecamera, nessun disegno in più. `bcTick` legge la barca e muove tutto con molle: k = velocità sentita (0-1), lag = ritardo in accelerazione (m), pl = planata,
+   kick = scatto entrando in planata, look/side = sguardo e spostamento verso l'interno della curva, air/su = salto, vib = vibrazione. Mirando o girando la visuale `f` va a zero: la mira non si sposta.
+   Impostazioni → «Telecamera in movimento» (`MPV.camMov`) spenta: resta solo metà dell'allargamento. */
+const BC = { k: 0, lag: 0, pl: 0, kick: 0, kT: 0, look: 0, side: 0, w: 0, a: 0, air: 0, su: 0, vib: 0, f: 1, v0: 0, h0: 0, B: null, aT: 0, vy: 0, wasA: false, wasP: false, key: null, oldKey: null, last: null, mx: null, q: 1 };
+const BC_MIX = 550;   // ms per scivolare da una visuale all'altra
+function bcTick(dt, now){ const B0 = S.boat || OSP.B, B = B0 && !B0.bel && !B0.croL && !B0.cap && !B0.sink ? B0 : null, m = MPV.camMov === false ? 0 : 1, va = (n, t, r) => { BC[n] += (t - BC[n]) * Math.min(1, dt * r); };
+  if (B !== BC.B){ BC.B = B; if (B){ BC.v0 = Math.abs(B.v || 0); BC.h0 = B.h; BC.wasP = !!B.planed; } BC.a = BC.w = 0; BC.wasA = false; }
+  const mira = T.look || now - (S.camT || 0) < 900 || (S.drv && now - GUN.last < 2000); va("f", mira ? 0 : 1, mira ? 9 : 3);
+  if (!B){ for (const n of ["k", "lag", "pl", "kT", "kick", "look", "side", "air", "su", "vib"]) va(n, 0, 4); return; }
+  const v = Math.abs(B.v || 0), vm = Math.max(6, B.vmax || 6), D = Math.max(dt, .008);
+  va("a", Math.max(-9, Math.min(9, (v - BC.v0) / D)), 6); BC.v0 = v;
+  const w = angDiff(BC.h0, B.h) / D; BC.h0 = B.h; va("w", Math.max(-70, Math.min(70, w)), 5);
+  va("k", Math.min(1, v / 5) * (.6 * Math.min(1, v / 21) + .4 * Math.min(1, v / vm)) * (m ? 1 : .5), 2.4);
+  va("lag", Math.max(-1.1, Math.min(2.2, BC.a * .5)) * m, 3.5);
+  if (B.planed && !BC.wasP && v > 4) BC.kT = m; BC.wasP = !!B.planed; va("pl", B.planed ? 1 : 0, 2); va("kT", 0, 2.4); va("kick", BC.kT, 11);
+  const g = m * BC.f * Math.min(1, v / 5); va("look", Math.max(-24, Math.min(24, BC.w * .7)) * g, 5); va("side", Math.max(-1.1, Math.min(1.1, BC.w * .03)) * g, 4);
+  const air = !!B.air; if (air){ BC.aT += dt; BC.vy = Math.min(BC.wasA ? BC.vy : 0, B.wvy || 0); } else { if (BC.wasA && BC.aT > .22 && m) trema(.2 + .55 * Math.min(1, -BC.vy / 7)); BC.aT = 0; } BC.wasA = air;
+  va("air", air ? m : 0, air ? 7 : 3); va("su", Math.max(0, Math.min(5, B.wy || 0)) * .6, 4);
+  va("vib", m * (Math.max(0, Math.min(1, (v / vm - .8) / .2)) * Math.min(1, v / 14) + (air ? 0 : Math.min(1, Math.abs(B.wvy || 0)) * .6 * Math.min(1, v / 9))), 5); }
+function bcVibra(o, now){ const a = BC.vib; if (a < .02) return o; const t = now / 1000; return Object.assign({}, o, { bearing: o.bearing + (Math.sin(t * 83) + Math.sin(t * 131 + 2) * .7) * a * .05, pitch: Math.max(0, o.pitch - (1 + Math.sin(t * 97 + 1) * .6 + Math.sin(t * 151) * .4) * a * .08) }); }
+// passaggio morbido tra le visuali (vicina, lontana, prima persona, a piedi): si mescola la posizione vera della telecamera, non lo zoom
+const bcPpm = z => 512 * 2 ** z / (40075016.7 * Math.cos(S.lat * Math.PI / 180));
+function bcPosa(o){ const tr = map.transform, H = tr.height || innerHeight, F = tr._fov, p = Math.min(o.pitch, map.getMaxPitch()) * Math.PI / 180, D = H / 2 / Math.tan(F / 2) / bcPpm(Math.min(o.zoom, map.getMaxZoom())), c = gmOff({ lat: o.center[1], lng: o.center[0] }, o.bearing, -D * Math.sin(p)), P = o.padding;
+  return { lat: c.lat, lng: c.lng, h: D * Math.cos(p), b: o.bearing, p, F, off: P ? (P.top || 0) - (P.bottom || 0) : 0 }; }
+function bcMix(o, now){ const key = BC.key; BC.key = null; if (!key){ BC.last = BC.oldKey = BC.mx = null; BC.q = 1; return o; }
+  const P = bcPosa(o), L = BC.last;
+  if (key !== BC.oldKey){ if (L && BC.oldKey && now - L.t < 300 && Math.hypot((P.lat - L.lat) * 111320, (P.lng - L.lng) * 78100) < 60) BC.mx = { t0: now, P: L, lat: S.lat, lng: S.lng }; BC.oldKey = key; }
+  let R = o, U = P; BC.q = 1;
+  if (BC.mx){ const M = BC.mx, t = (now - M.t0) / BC_MIX; if (t >= 1) BC.mx = null;
+    else { const k = BC.q = t * t * (3 - 2 * t), A = M.P, l = (a, b) => a + (b - a) * k; U = { lat: l(A.lat + S.lat - M.lat, P.lat), lng: l(A.lng + S.lng - M.lng, P.lng), h: l(A.h, P.h), b: (A.b + angDiff(A.b, P.b) * k + 360) % 360, p: l(A.p, P.p), F: l(A.F, P.F), off: l(A.off, P.off) };
+      const tr = map.transform, H = tr.height || innerHeight, D = U.h / Math.cos(U.p), z = Math.log2(H / 2 / Math.tan(U.F / 2) / D / bcPpm(0)), c = gmOff(U, U.b, D * Math.sin(U.p));
+      if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){} tr._fov = U.F; tr._calcMatrices(); S.chF = U.F * 180 / Math.PI;
+      R = { center: [c.lng, c.lat], bearing: U.b, pitch: U.p * 180 / Math.PI, zoom: Math.min(24, z) }; if (Math.abs(U.off) > .5) R.padding = { top: Math.max(0, U.off), bottom: Math.max(0, -U.off), left: 0, right: 0 }; } }
+  U.t = now; BC.last = U; return R; }
 const CHASE = { foot: { th: 1.25, R: () => 2.8, p: 81 },   // a piedi come lo screenshot di Fortnite: testa a ~40% dall'alto, piedi al bordo in basso (in orizzontale)
   near: { th: 1.4, R: L => 3.4 + 1.1 * L, p: 78 }, far: { th: 2.4, R: L => 8 + 2.1 * L, p: 72 }, occhi: { th: 1, R: () => 0, p: 86 } };
 /* terza visuale in barca (richiesta di Pietro): gli occhi di chi guida. La testa del personaggio si rimpicciolisce a zero (mani e corpo si vedono), la visuale gira con la barca e segue un po' la prua che sale */
 const bFp = () => S.bview === 2 && (OSP.B ? true : !!S.boat && !S.boat.bel && !(S.boat.croL) && !S.pass) && !BEL.gru, BFP = { b: null, v: new THREE.Vector3(), y: null, on: false };
-function bFpTesta(){ const on = bFp(); if (!on && !BFP.on) return; if (!BFP.b) BFP.b = skBones().hd; if (!BFP.b) return; BFP.on = on; BFP.b.scale.setScalar(on ? .001 : 1); if (!on) BFP.y = null; }
+function bFpTesta(){ let on = bFp(); if (on !== BFP.on && BC.mx && (on ? BC.q < .6 : BC.q < .25)) on = BFP.on; if (!on && !BFP.on) return; if (!BFP.b) BFP.b = skBones().hd; if (!BFP.b) return; BFP.on = on; BFP.b.scale.setScalar(on ? .001 : 1); if (!on) BFP.y = null; }
 function bFpCam(H, cl){ const d2r = Math.PI / 180, B = S.boat || OSP.B; B.g.updateWorldMatrix(true, false); if (BFP.b){ BFP.b.updateWorldMatrix(true, false); BFP.b.getWorldPosition(BFP.v); } else BFP.v.set(0, 1, 0);
-  const y = Math.max(.35, BFP.v.y + .12), h = BFP.y = BFP.y === null ? y : BFP.y + (y - BFP.y) * .35, fov = 62, tf = Math.tan(fov / 2 * d2r), eA = 10 * d2r, z = Math.min(24, Math.log2(H / 2 / (tf * h / Math.sin(eA)) * 40075016.7 * cl / 512));
+  const y = Math.max(.35, BFP.v.y + .12), h = BFP.y = BFP.y === null ? y : BFP.y + (y - BFP.y) * .35, fov = 62 + 11 * BC.k + 4 * BC.air, tf = Math.tan(fov / 2 * d2r), eA = 10 * d2r, z = Math.min(24, Math.log2(H / 2 / (tf * h / Math.sin(eA)) * 40075016.7 * cl / 512));
   if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * d2r; tr._calcMatrices(); }catch(e){} } if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
   const o = { lat: S.lat - BFP.v.z / 111320, lng: S.lng + BFP.v.x / gmM(S.lat).x }, q = gmOff(o, S.yaw, h / Math.tan(eA) + .1), a = Math.max(-34, Math.min(22, S.pitch - 90 + (B.pitch || 0) / d2r * .4)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, t)), yS = (H / 2 + off - t) / H;
   if (Math.abs(yS - (TP.yS ?? -1)) > .001){ TP.yS = yS; $("#xhair").style.top = (yS * 100).toFixed(2) + "%"; }
   return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 80, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
 function chaseCam(){
   const veh = S.boat || S.car || OSP.B, mode = bFp() ? "occhi" : veh || S.pass ? (S.bview ? "far" : "near") : "foot", C = CHASE[mode];
-  if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
+  BC.key = mode; if (S.chMode !== mode){ S.chMode = mode; S.pitch = C.p; S.zoom = 21; }
   if (mode === "occhi") return bFpCam(map.transform.height || innerHeight, Math.cos(S.lat * Math.PI / 180));
   const L = Math.max(3, Math.min(12, (veh && veh.L) || (S.pass ? 6 : 5)));
   let R = C.R(L) * 2 ** Math.max(-.6, Math.min(1.6, 21 - S.zoom)) * 2 ** (-S.cam.z), th = C.th + (veh ? (S.boat && S.boat.croY) || (S.car && S.car.z) || 0 : S.camE || 0);
@@ -7226,23 +7261,29 @@ function chaseCam(){
   const ppm = zz => 512 * 2 ** zz / (40075016.7 * cl);
   let hc = th + R * Math.sin(e), Dc = hc / Math.sin(e), z = 21, fov = 2 * Math.atan(H / 2 / (Dc * ppm(21))) * 180 / Math.PI;
   const W = map.transform.width || innerWidth, fMax = Math.min(95, Math.max(60, 2 * Math.atan(Math.tan(42 * Math.PI / 180) * H / W) * 180 / Math.PI));   // in verticale si allarga di più (campo orizzontale ≤ ~84°)
-  if (fov > fMax){ const Dn = H / 2 / (Math.tan(fMax / 2 * Math.PI / 180) * ppm(21)), k = Dn / Dc; R *= k; th *= k; hc *= k; Dc = Dn; fov = fMax; }
+  let Y = S.yaw, side = 0; const bt = S.boat || OSP.B;
+  if (bt){   // in barca: il campo visivo si allarga con la velocità e la telecamera si avvicina, così la barca resta grande e le rive scorrono più in fretta (prima, allontanandosi, il campo si stringeva)
+    const d2r = Math.PI / 180, F0 = Math.max(40, Math.min(fMax, fov)), k0 = fov > fMax ? H / 2 / (Math.tan(fMax / 2 * d2r) * ppm(21)) / Dc : 1, e1 = e > 10 * d2r ? Math.max(10 * d2r, e - 2.2 * d2r * BC.pl) : e;
+    fov = Math.min(fMax + 5, F0 + 17 * BC.k + 4 * BC.kick + 5 * BC.air); th = th * k0 * (1 - .3 * BC.pl) + BC.su;
+    R = cavR(Math.max(L * .5 + 2.4, R * k0 * Math.tan(F0 / 2 * d2r) / Math.tan(fov / 2 * d2r) / (1 - .18 * BC.k) - Math.abs(bt.v || 0) / 15 + BC.lag - .7 * BC.kick));
+    hc = th + R * Math.sin(e1); Dc = hc / Math.sin(e1); z = Math.min(24, Math.log2(H / 2 / (Math.tan(fov / 2 * d2r) * Dc) * 40075016.7 * cl / 512)); if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e2){} Y = (S.yaw + BC.look + 360) % 360; side = BC.side; BC.e = e1; }
+  else if (fov > fMax){ const Dn = H / 2 / (Math.tan(fMax / 2 * Math.PI / 180) * ppm(21)), k = Dn / Dc; R *= k; th *= k; hc *= k; Dc = Dn; fov = fMax; }
   else if (fov < 40){ fov = 40; z = Math.log2(H / 2 / (Math.tan(20 * Math.PI / 180) * Dc) * 40075016.7 * cl / 512); }
   if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * Math.PI / 180; tr._calcMatrices(); }catch(e2){} }   // MapLibre ferma `fov` a 60°: si scrive quello interno
-  if (S.drv && S.pitch > 80) return driveCam(R, th, S.pitch - 90, fov, H, cl);
+  if (S.drv && S.pitch > 80) return driveCam(R, th, S.pitch - 90, fov, H, cl, Y);
   if (S.drv && TP.yS !== .5){ TP.yS = .5; $("#xhair").style.top = "50%"; }
-  const q = gmOff(S.cam, S.yaw, hc / Math.tan(e) - R * Math.cos(e));
-  const o = { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e * 180 / Math.PI, zoom: z };
+  const eF = bt ? BC.e : e; let q = gmOff(S.cam, Y, hc / Math.tan(eF) - R * Math.cos(eF)); if (side) q = gmOff(q, (Y + 90) % 360, side);
+  const o = { center: [q.lng, q.lat], bearing: Y, pitch: 90 - eF * 180 / Math.PI, zoom: z };
   return o;
 }
 /* alla guida con un'arma, mirando sopra i −10°: la mappa resta inclinata a 80° (il massimo di Naviga) e il resto della mira si fa spostando
    il centro prospettico, come a piedi; la telecamera scende piano dietro la barca. Sotto i −10° è la visuale di guida normale (stesso punto a −10°). */
-function driveCam(R, th, a, fov, H, cl){ const d2r = Math.PI / 180, eC = (10 - .6 * (a + 10)) * d2r, base = (S.boat && S.boat.croY) || (S.car && S.car.z) || 0;
+function driveCam(R, th, a, fov, H, cl, Y = S.yaw){ const d2r = Math.PI / 180, eC = (10 - .6 * (a + 10)) * d2r, base = (S.boat && S.boat.croY) || (S.car && S.car.z) || 0;
   const camH = Math.max(base + 1.2, th + R * Math.sin(eC)), eA = 10 * d2r, tf = Math.tan(fov / 2 * d2r), z = Math.min(24, Math.log2(H / 2 / (tf * camH / Math.sin(eA)) * 40075016.7 * cl / 512));
   if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
-  const q = gmOff(S.cam, S.yaw, camH / Math.tan(eA) - R * Math.cos(eC)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(0, Math.min(H / 2 - 1, t)), y = (H / 2 + off - t) / H;
+  const q = gmOff(S.cam, Y, camH / Math.tan(eA) - R * Math.cos(eC)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(0, Math.min(H / 2 - 1, t)), y = (H / 2 + off - t) / H;
   if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
-  return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 80, zoom: z, padding: { top: 2 * off, bottom: 0, left: 0, right: 0 } }; }
+  return { center: [q.lng, q.lat], bearing: Y, pitch: 80, zoom: z, padding: { top: 2 * off, bottom: 0, left: 0, right: 0 } }; }
 /* a piedi come Fortnite (richiesta di Pietro): la telecamera resta sempre alla stessa distanza dal personaggio. Prima, col campo visivo fermo a fMax,
    mirando in basso la distanza dal centro della mappa restava fissa e la telecamera si allontanava e saliva. Ora:
    - posizione: orbita attorno al punto sopra il personaggio a distanza fissa (R, th presi com'erano a mira −2°); mirando in basso sale solo un po' (40% della mira);
@@ -7275,7 +7316,7 @@ function footCam(R, th, tpA){
   const y = (H / 2 + off - f * Math.tan(tp)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
   return o;
 }
-function camSet(o, now){ o = tremaCam(o, now);
+function camSet(o, now){ try{ o = bcMix(o, now); }catch(e){ BC.mx = BC.last = null; if (!BC.er){ BC.er = 1; console.warn('telecamera', e); } } o = tremaCam(bcVibra(o, now), now);
   const tr = map.transform;
   try{ window.GTV_UP = !SKY.on && (FP.on || bFp() || (S.camE || 0) > 3 || CRO.on || ELI.on || MIC.in || TAB.in || CAS.in || (PON.in && !PON.trip) || !!(S.boat && S.boat.croY > 3));
     // in quota serve l'inclinazione vera (85°): con gli 80° di Naviga la telecamera finiva al doppio dell'altezza e il personaggio spariva. A terra resta com'è
@@ -7479,7 +7520,8 @@ function step(now){
   // telecamera a molla: segue con un filo di ritardo e si allarga quando corri
   if (!S.cam) S.cam = { lat: S.lat, lng: S.lng, z: 0 };
   const kc = Math.min(1, dt * 9); S.cam.lat += (S.lat - S.cam.lat) * kc; S.cam.lng += (S.lng - S.cam.lng) * kc;
-  S.cam.z += ((S.boat ? -.4 - .3 * Math.min(1, Math.abs(S.boat.v) / S.boat.vmax) : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : SK.on ? -.5 * Math.min(1, S.v / 12) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
+  bcTick(dt, now);
+  S.cam.z += ((S.boat || OSP.B ? -.4 : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : SK.on ? -.5 * Math.min(1, S.v / 12) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat ? 0 : S.car ? S.car.z || 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
   { const tp = !SKY.on && !ELI.on && !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && (!S.pass || OSP.B) && !S.cl && (S.drv || (!S.boat && !S.car)); { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
@@ -9469,7 +9511,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { STR, FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { BC, STR, FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
