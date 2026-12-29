@@ -69,6 +69,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     if (!document.getElementById("smrCss")){ const s = document.createElement("style"); s.id = "smrCss"; s.textContent = CSS; document.head.appendChild(s); }
     if (!box){ box = document.createElement("div"); box.id = "smr"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "San Marco Ristorazione"); document.body.appendChild(box); }
     clearInterval(tGiro); tGiro = setInterval(giro, 20000);
+    if (S && !stesso()){ S = null; store.set("ln_smr", null); }
     if (S) { home(); verifica(); } else entra();
   }
   function chiudi(){ haptic(); invia(); clearInterval(tGiro); if (box) box.remove(); box = null; pag = ""; D = null; }
@@ -76,8 +77,11 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
   // il ruolo può essere cambiato o tolto: si ricontrolla a ogni apertura
   async function verifica(){ const t = S.token; try{ const j = await chiama("smr_io", { p_token: t }); if (!S || S.token !== t) return;
     if (!j || !j.ok) return fuori("Accesso scaduto o profilo tolto: entra di nuovo."); const cambia = JSON.stringify(j.funzioni) !== JSON.stringify(S.funzioni) || j.ruolo !== S.ruolo || j.persona !== S.persona || j.capo !== S.capo;
-    S = sess(j, t); store.set("ln_smr", S); if (cambia && pag === "home") home(); invia(); }catch(e){} }
+    S = { ...sess(j, t), ...(S.altro != null ? { altro: S.altro } : {}) }; store.set("ln_smr", S); if (cambia && pag === "home") home(); invia(); }catch(e){} }
 
+  // l'accesso segue l'account di clickVenice: cambiato quello, cambia anche questo. `altro` = scelto apposta un account diverso («Entra con un altro account»), vale finché quello di clickVenice non cambia
+  const appIo = () => String(typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname || "").toLowerCase();
+  const stesso = () => { const a = appIo(); return S.altro != null ? S.altro === a : a ? String(S.nome).toLowerCase() === a : true; };
   // chi è già dentro clickVenice col suo account non rifà l'accesso
   async function entra(){
     const io = typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname; if (!io) return login();
@@ -99,7 +103,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
       try{ j = await chiama("smr_login", { p_clickname: u, p_password: p }); }catch(x){ giu = true; }
       if (!box || pag !== "login") return;
       if (!j || !j.ok){ b.disabled = false; b.textContent = "Entra"; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || "Qualcosa è andato storto, riprova."; q$("#smP").value = ""; return; }
-      S = sess(j, j.token); store.set("ln_smr", S); haptic(); home(); invia(); };
+      S = sess(j, j.token); if (altro || (appIo() && appIo() !== String(j.nome).toLowerCase())) S.altro = appIo(); store.set("ln_smr", S); haptic(); home(); invia(); };
   }
   // (inviti col codice mandati prima della 11.9: il link vale ancora) chi ha un codice sceglie da sé nome utente e PIN (o usa il suo account clickVenice): il tipo lo decide l'invito
   function invito(cod){
@@ -111,7 +115,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     q$("form").onsubmit = async e => { e.preventDefault(); const er = q$(".er"), b = q$(".go"), k = q$("#smK").value.trim(), u = q$("#smU").value.trim(), p = q$("#smP").value; if (!k || !u || !p){ er.textContent = "Scrivi codice, nome utente e PIN."; return; }
       b.disabled = true; er.textContent = ""; let j = null, giu = false; try{ j = await chiama("smr_invito_usa", { p_codice: k, p_clickname: u, p_password: p }); }catch(x){ giu = true; } if (!box || pag !== "invito") return;
       if (!j || !j.ok){ b.disabled = false; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || (j && j.errore === "password_corta" ? ERR.pin_corto : "Qualcosa è andato storto, riprova."); return; }
-      S = sess(j, j.token); store.set("ln_smr", S); haptic(); toast("Accesso attivato"); home(); }; }
+      S = sess(j, j.token); S.altro = appIo(); store.set("ln_smr", S); haptic(); toast("Accesso attivato"); home(); }; }
   function home(){
     pag = "home"; D = null; const m = telaio("San Marco Ristorazione", `${esc(S.persona || S.nome)} · ${RUOLI[S.ruolo] || esc(S.ruolo)}${S.titolo ? ", " + esc(S.titolo.toLowerCase()) : ""}`, null), F = ORD.filter(f => puo(f) && FUNZ[f] && (f !== "vedi" || !puo("quantita")) && (!/^(gir|programma)/.test(f) || window.GIRO));
     m.innerHTML = `<div style="padding-top:8px">${F.map(f => `<button class="fz" data-f="${f}">${ic(FUNZ[f][2])}<span><b>${FUNZ[f][0]}</b><small>${FUNZ[f][1]}</small></span></button>`).join("") || "<p>Per il tuo profilo non ci sono ancora funzioni.</p>"}

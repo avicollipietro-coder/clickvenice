@@ -84,6 +84,10 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   function stile(){ if (document.getElementById("giroCss")) return; const s = document.createElement("style"); s.id = "giroCss"; s.textContent = CSS; document.head.appendChild(s); }
   async function sveglio(on){ try{ if (on && !wl && !document.hidden && navigator.wakeLock){ wl = await navigator.wakeLock.request("screen"); wl.addEventListener("release", () => { wl = null; }); } else if (!on && wl){ wl.release(); wl = null; } }catch(e){} }
 
+  // ogni account ha il suo turno: cambiando persona quello dell'altra si mette da parte (`ln_giro_altri`) e torna quando rientra
+  function mioTurno(){ const a = store.get("ln_smr", null), n = a && a.nome; if (!n || (S && (!S.u || S.u === n))) return; const L = store.get("ln_giro_altri", {}); if (!S && !L[n]) return;
+    if (S) L[S.u] = S; S = L[n] || null; delete L[n]; store.set("ln_giro_altri", L); store.set("ln_giro", S); if (typeof NAV !== "undefined" && NAV && NAV.giro != null) stopNav(); via = 0; avviso = ""; sig = ""; batti.nav = 0; if (S) disegna(); else sveglio(false); vista(); }
+
   /* ---------- riquadro sotto la mappa ---------- */
   function monta(){ stile(); if (!box){ box = document.createElement("section"); box.id = "giro"; box.setAttribute("aria-label", "Giro in corso"); const d = document.getElementById("dock"); d.parentNode.insertBefore(box, d); } }
   function vista(){
@@ -128,7 +132,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   function fatta(t){ const T = cur(); if (!T) return; T.fatta = t || Date.now(); avanti(); }
   function vai(i){ const T = S.T[i]; S.i = i; if (chiuso(T)){ T.fatta = T.saltata = null; } via = 0; avviso = ""; salva(); chiudiF(); disegna(); naviga(); }
   function batti(){   // ogni 2 secondi: arrivo e ripartenza col GPS
-    if (!S) return; if (NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i && (!S.eta || S.eta.i !== S.i || Math.abs(NAV.arrAt - S.eta.t) > 180000)){ S.eta = { i: S.i, t: NAV.arrAt }; salva(); } vista(); if (aggiorna) aggiorna(); const T = cur(), p = gpsOra(); if (!T) return;
+    mioTurno(); if (!S) return; if (NAV && !NAV.arrived && NAV.arrAt && NAV.giro === S.i && (!S.eta || S.eta.i !== S.i || Math.abs(NAV.arrAt - S.eta.t) > 180000)){ S.eta = { i: S.i, t: NAV.arrAt }; salva(); } vista(); if (aggiorna) aggiorna(); const T = cur(), p = gpsOra(); if (!T) return;
     const d = lontano(T, p);
     if (!T.arr){ if (T.no && d != null && d > VIA){ T.no = false; salva(); } if (d != null && d <= ARR && !T.no) return arrivo(true); if (!NAV && T.lat != null && !batti.nav && p && mappaVista()){ batti.nav = 1; naviga(); } }
     else if (d != null){
@@ -147,7 +151,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
 
   function apri(){   // da ClickBusiness → San Marco Ristorazione
     if (window.CV_PAGE || typeof map === "undefined"){ try{ sessionStorage.setItem("ln_giro_apri", "1"); }catch(e){} location.href = "./"; return; }   // servizi.html e le altre pagine non hanno la mappa
-    if (S) riepilogo(); else scegli(); }
+    mioTurno(); if (S) riepilogo(); else scegli(); }
   function allaMappa(){ chiudiF(); const smr = document.querySelector("#smr #smX"); if (smr) smr.click();   // la finestra di Ristorazione copre la mappa
      setMode("nautica"); disegna(); setTimeout(() => { misura(); if (cur() && !cur().arr && !NAV) naviga(); }, 250); }
   function carica(h){   // sceglie il file coi giri dal telefono
@@ -162,7 +166,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
       if (!DT){ dopo(await p); return; } p.then(dopo); }
     if (!DT){ const [m, f] = apriF("Giro di oggi"); m.innerHTML = "<p>Non trovo i giri: controlla la connessione e riapri. Se hai il file dei giri puoi caricarlo a mano.</p>"; piede(f, `<button class="go">Carica il file dei giri</button>`); f.querySelector("button").onclick = () => carica(() => scegli(true)); return; }
     // «data» = giro di quel giorno (programma mandato); «sett» = giro normale, coi giorni della settimana in cui si fa
-    const g0 = giorno(), [m] = apriF("Giro di oggi"), primi = delGiorno(g0), miei = primi.filter(k => mio(DT.giri[k])), resto = primi.filter(k => !miei.includes(k)), sost = sostituiti(g0), altri = Object.keys(DT.giri).filter(k => !DT.giri[k].data && !primi.includes(k) && !sost.includes(k)), H = store.get("ln_giri", []);
+    const g0 = giorno(), [m] = apriF("Giro di oggi"), primi = delGiorno(g0), miei = primi.filter(k => mio(DT.giri[k])), resto = primi.filter(k => !miei.includes(k)), sost = sostituiti(g0), altri = Object.keys(DT.giri).filter(k => !DT.giri[k].data && !primi.includes(k) && !sost.includes(k)), H = store.get("ln_giri", []).filter(r => !r.u || r.u === (io() || {}).nome);
     const riga = k => { const g = DT.giri[k]; return `<button class="rg" data-g="${esc(k)}"><span>${esc(g.nome)}<small>${esc(g.barca)}${g.chi ? " · " + esc(g.chi) : ""} · dalle ${g.tappe[0].t} alle ${g.tappe[g.tappe.length - 1].t}</small></span>${ic(I.go)}</button>`; };
     m.innerHTML = `<p>${dataBella(giorno()).replace(/^./, c => c.toUpperCase())}. Scegli il giro: la mappa ti porta da una tappa all'altra.</p>
       ${miei.length ? `<h3>Assegnati a te</h3><div class="li">${miei.map(riga).join("")}</div>` : `<p>${primi.length ? "Oggi non hai giri assegnati." : "Oggi non c'è nessun giro in programma."}</p>`}
@@ -308,7 +312,7 @@ body.giro :is(#navBar,#ospBtn){display:none!important} body.giro.nav :is(.speedw
   function segna(r){ if (!r || !r.id) return; const u = r.u || (io() || {}).nome; if (!u) return; r.u = u; CO[r.id] = { n: Math.max(Date.now(), (CO[r.id] ? CO[r.id].n : 0) + 1), u }; store.set("ln_giro_coda", CO); clearTimeout(tIn); tIn = setTimeout(invia, 1500); }
   const pulito = r => { const { id, u, g, T, ...o } = r; return { ...o, T: T.map(({ lat, lng, no, gps, ...x }) => x) }; };
   async function invia(){
-    const a = io(); clearTimeout(tIn); if (inv || !a || !a.token) return; inv = true;
+    const a = io(); clearTimeout(tIn); if (inv || !a || !a.token) return; mioTurno(); inv = true;
     const chiama = (f, b) => api("rpc/" + f, { method: "POST", ret: true, body: { p_token: a.token, ...b } });
     try{ rifiuto = "";
       for (const [id, x] of Object.entries(CO)){ if (x.u !== a.nome) continue; const r = S && S.id === id ? S : store.get("ln_giri", []).find(o => o.id === id); if (!r){ delete CO[id]; continue; }
