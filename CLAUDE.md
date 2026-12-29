@@ -1111,3 +1111,9 @@
 
 ## Calli e campi sulle mappe del gioco di notte (11.98, segnalazione di Pietro del 29/12/2026)
 - `mapPal()`: di notte la terra di radar e mappa grande è chiara (`#b3a78f`), non quella di Naviga (`#142232`, uguale all'acqua a colpo d'occhio). Nel radar anche le strade della mappa (bit 8) contano come terra: le calli strette non si chiudono più tra due case.
+
+## venicegame.com: solo il gioco (11.99; `strumenti/venicegame.py`; richiesta di Pietro del 29/12/2026)
+- Dominio comprato su Squarespace: `venicegame.com`. Ci va solo il gioco, non la mappa né le altre app. Serve un repo suo (un dominio per repo su GitHub Pages); il file `CNAME` lo scrive lo script nella cartella di uscita, mai qui.
+- `python3 strumenti/pagine.py`, poi `python3 strumenti/venicegame.py <cartella>` rifà tutta la cartella da pubblicare: là non si modifica mai niente a mano. Pagina = gtvenice.html con `window.CV_SOLO` = 1: in app.js «Accedi» / «@nome» al posto di «clickVenice» e niente notifiche.
+- Stesso server e stessi account. I salvataggi senza account restano divisi: sono del singolo indirizzo.
+- Un file nuovo che non serve al gioco va aggiunto a `VIA` nello script. Prova: `lavoro/vg1.py` (apre il menu, l'accesso e la Storia, elenca i file mancanti).

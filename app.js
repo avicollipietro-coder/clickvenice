@@ -291,7 +291,7 @@ const VAPID_PUBLIC = "BJitl13ygZXeTDuNQxnrYyMcRukhIPHs-exVowJsflnYNFsUcbbXUhG8xk
 function _b64ToU8(b){ const pad = "=".repeat((4 - b.length % 4) % 4); const s = (b + pad).replace(/-/g, "+").replace(/_/g, "/"); const raw = atob(s); const a = new Uint8Array(raw.length); for (let i = 0; i < raw.length; i++) a[i] = raw.charCodeAt(i); return a; }
 let _pushDone = false;
 async function enablePush(){
-  if (_pushDone || !PROFILE) return;
+  if (_pushDone || !PROFILE || window.CV_SOLO) return;
   if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
   try{
     const perm = Notification.permission === "granted" ? "granted" : await Notification.requestPermission();
@@ -14362,6 +14362,8 @@ function gtvBoot(){
     $("#gmPos").onclick = () => { haptic(); try{ askCompass(); }catch(e){} posizioneVia(() => pick()); };   // la bussola su iPhone si può chiedere solo dentro al tocco
     $("#gmDu").onclick = () => { haptic(); duelloVia(m => m.menu(() => { gtvLand(); M.classList.add("wait"); gtvStart(); }, () => {})); };
     $("#gmEsci").onclick = () => { location.href = "./"; };
+    if (window.CV_SOLO){ const b = $("#gmEsci");   // venicegame.com: solo il gioco (strumenti/venicegame.py); al posto di «clickVenice» c'è l'account
+      b.textContent = PROFILE ? "@" + PROFILE.clickname : "Accedi"; b.onclick = () => { haptic(); if (PROFILE) return $("#pfLogout").onclick(); regOpen("login", { over: true, done: () => { b.textContent = "@" + PROFILE.clickname; } }); }; }
     $("#gmCred").onclick = () => { haptic(); $("#gtvMenu").classList.toggle("cred"); };
     return;
   }
