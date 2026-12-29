@@ -14,9 +14,9 @@
     clienti: ["Clienti e contatti", "Referente e telefono per gli avvisi", '<circle cx="9" cy="8" r="3.3"/><path d="M3.5 19c.6-3.5 2.7-5 5.5-5s4.9 1.5 5.5 5M16 5.2a3.3 3.3 0 0 1 0 5.6M17.5 14.4c1.7.7 2.7 2.2 3 4.6"/>', () => contatti()],
     persone: ["Persone e accessi", "Chi può entrare e cosa può fare", '<circle cx="8" cy="15" r="4"/><path d="M11 12l8.5-8.5M16 7l3 3"/>', () => persone()] };
   const ORD = ["giri", "programma", "giro", "quantita", "vedi", "polybox", "clienti", "persone"];
-  const ERR = { credenziali: "Nome utente o PIN sbagliati.", troppi_tentativi: "Troppi tentativi: riprova tra 15 minuti.", senza_profilo: "Questo account non ha un profilo San Marco Ristorazione.",
+  const ERR = { credenziali: "Nome utente o PIN sbagliati.", troppi_tentativi: "Troppi tentativi: riprova tra 15 minuti.", senza_profilo: "Questo account non è ancora attivo: dai il tuo nome utente a Pietro.",
     doppio: "Questo nome c'è già.", ultima: "Deve restare almeno una voce.", dati: "Dato non valido.", codice: "Codice sbagliato o scaduto: fattene dare uno nuovo.", preso: "Questo nome utente esiste già. Se è tuo scrivi il suo PIN, altrimenti scegline un altro.", pin_corto: "Scegli un PIN di almeno 6 cifre.", gia_profilo: "Questo account ha già un accesso: entra normalmente.",
-    nome_non_valido: "Nome utente: da 3 a 20 lettere, numeri, punto o trattino basso, senza spazi.", solo_tropss: "Solo Pietro può cambiare gli amministratori.", protetto: "Questo account non si può cambiare.", telefono: "Scrivi solo il numero, per esempio 041 1234567." };
+    nome_non_valido: "Nome utente: da 3 a 20 lettere, numeri, punto o trattino basso, senza spazi.", solo_tropss: "Solo Pietro può cambiare gli amministratori.", protetto: "Questo account non si può cambiare.", manca_account: "Non c'è nessun account clickVenice con questo nome utente: controlla come è scritto.", gia_usato: "Questo account è già nell'elenco delle persone.", telefono: "Scrivi solo il numero, per esempio 041 1234567." };
   const I = { x: '<path d="M6 6l12 12M18 6L6 18"/>', su: '<path d="M15 5l-7 7 7 7"/>', giu: '<path d="M9 5l7 7-7 7"/>' };
   const ic = p => `<svg viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
   const CSS = `
@@ -69,7 +69,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     if (!document.getElementById("smrCss")){ const s = document.createElement("style"); s.id = "smrCss"; s.textContent = CSS; document.head.appendChild(s); }
     if (!box){ box = document.createElement("div"); box.id = "smr"; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "San Marco Ristorazione"); document.body.appendChild(box); }
     clearInterval(tGiro); tGiro = setInterval(giro, 20000);
-    if (S) { home(); verifica(); } else login();
+    if (S) { home(); verifica(); } else entra();
   }
   function chiudi(){ haptic(); invia(); clearInterval(tGiro); if (box) box.remove(); box = null; pag = ""; D = null; }
   function fuori(msg){ S = null; D = null; store.set("ln_smr", null); if (box) login(msg); }
@@ -78,13 +78,21 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
     if (!j || !j.ok) return fuori("Accesso scaduto o profilo tolto: entra di nuovo."); const cambia = JSON.stringify(j.funzioni) !== JSON.stringify(S.funzioni) || j.ruolo !== S.ruolo || j.persona !== S.persona || j.capo !== S.capo;
     S = sess(j, t); store.set("ln_smr", S); if (cambia && pag === "home") home(); invia(); }catch(e){} }
 
+  // chi è già dentro clickVenice col suo account non rifà l'accesso
+  async function entra(){
+    const io = typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname; if (!io) return login();
+    pag = "entra"; const m = telaio("ClickBusiness", "", null); m.innerHTML = "<p>Accesso…</p>"; let j = null; try{ j = await chiama("smr_io", { p_token: TOKEN }); }catch(e){} if (!box || pag !== "entra") return;
+    if (j && j.ok){ S = sess(j, TOKEN); store.set("ln_smr", S); home(); invia(); return; }
+    m.innerHTML = `<div class="log"><h3>San Marco Ristorazione</h3><p>${j ? `Il tuo account <b style="color:var(--t)">@${esc(io)}</b> non è ancora attivo. Dai questo nome utente a Pietro: appena ti attiva, entri da qui.` : "Non riesco a collegarmi: controlla la connessione."}</p><button class="go" id="smR">Riprova</button><button class="go g" id="smA" style="margin-top:10px">Entra con un altro account</button></div>`;
+    q$("#smR").onclick = () => { haptic(); entra(); }; q$("#smA").onclick = () => { haptic(); login("", 1); }; }
   const sess = (j, token) => ({ token, nome: j.nome, ruolo: j.ruolo, funzioni: j.funzioni, persona: j.persona, titolo: j.titolo, capo: j.capo }), puo = f => (S && S.funzioni || []).includes(f);
-  function login(msg){
-    pag = "login"; const m = telaio("ClickBusiness", "", null), io = typeof PROFILE !== "undefined" && PROFILE && PROFILE.clickname || "";
-    m.innerHTML = `<form class="log"><h3>San Marco Ristorazione</h3><p>Entra col tuo account clickVenice.</p>
+  function login(msg, altro){
+    pag = "login"; const m = telaio("ClickBusiness", "", null), io = typeof PROFILE !== "undefined" && !altro && PROFILE && PROFILE.clickname || "";
+    m.innerHTML = `<form class="log"><h3>San Marco Ristorazione</h3><p>Entra col tuo account clickVenice. Se è nuovo, dai il nome utente a Pietro: ti attiva lui.</p>
       <label>Nome utente<input id="smU" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="20" value="${esc(io)}"></label>
       <label>PIN<input id="smP" type="password" inputmode="numeric" autocomplete="current-password" maxlength="72"></label>
-      <div class="er" role="alert">${msg ? esc(msg) : ""}</div><button class="go">Entra</button><button type="button" class="go g" id="smV" style="margin-top:10px">Ho un codice d'invito</button></form>`; q$("#smV").onclick = () => { haptic(); invito(); };
+      <div class="er" role="alert">${msg ? esc(msg) : ""}</div><button class="go">Entra</button>${io || typeof regOpen !== "function" || !document.getElementById("regPop") ? "" : `<button type="button" class="go g" id="smC" style="margin-top:10px">Crea un account clickVenice</button>`}</form>`;
+    if (q$("#smC")) q$("#smC").onclick = () => { haptic(); regOpen("reg", { over: true, done: () => setTimeout(() => { if (box) entra(); }, 400) }); };
     q$("form").onsubmit = async e => { e.preventDefault(); const u = q$("#smU").value.trim(), p = q$("#smP").value, er = q$(".er"), b = q$("form .go");
       if (!u || !p){ er.textContent = "Scrivi nome utente e PIN."; return; }
       b.disabled = true; b.textContent = "Accesso…"; er.textContent = ""; let j = null, giu = false;
@@ -93,7 +101,7 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
       if (!j || !j.ok){ b.disabled = false; b.textContent = "Entra"; er.textContent = giu ? "Non riesco a collegarmi: controlla la connessione." : ERR[j && j.errore] || "Qualcosa è andato storto, riprova."; q$("#smP").value = ""; return; }
       S = sess(j, j.token); store.set("ln_smr", S); haptic(); home(); invia(); };
   }
-  // chi ha un codice sceglie da sé nome utente e PIN (o usa il suo account clickVenice): il tipo lo decide l'invito
+  // (inviti col codice mandati prima della 11.9: il link vale ancora) chi ha un codice sceglie da sé nome utente e PIN (o usa il suo account clickVenice): il tipo lo decide l'invito
   function invito(cod){
     pag = "invito"; const m = telaio("Codice d'invito", "", () => S ? home() : login());
     m.innerHTML = `<form class="log" style="padding-top:2vh"><p>Scegli il nome utente e il PIN con cui entrerai. Se hai già un account clickVenice, scrivi quello.</p>
@@ -212,23 +220,20 @@ body.night #smr{--f:#081420;--b:#0f2030;--k:#1a2f44;--t:#eaf2f7;--m:#93a9bb;--l:
   async function fai(fn, b){ let j = null; try{ j = await chiama(fn, { p_token: S.token, ...b }); }catch(e){} if (nega(j)) return null; if (!j || !j.ok){ toast(j ? ERR[j.errore] || "Non salvato, riprova." : "Non salvato: controlla la connessione."); return null; } haptic(); return j; }
   function persone(){ pagina("persone", "Persone e accessi", "smr_persone", {}, (m, j) => {
     const L = j.persone.map(p => ({ ...p, tipo: "profilo" })).concat(j.inviti.map(p => ({ ...p, tipo: "invito" }))), gr = Object.keys(RUOLI).map(k => [k, L.filter(p => p.r === k)]);
-    m.innerHTML = `<div><button class="go" id="smN">Aggiungi una persona</button>${gr.map(([k, G]) => `<h4>${RUOLI[k]}</h4><p style="margin-bottom:8px;font-size:14.5px">${COSA[k]}</p>${G.length ? `<div class="li">${G.map(p => `<button class="rg" data-i="${L.indexOf(p)}"><span>${esc(p.n)}<small>${p.tipo === "profilo" ? `Nome utente ${esc(p.id)}${p.ti ? " · " + esc(p.ti) : ""}` : p.scade ? "Invitato, non è ancora entrato" : "Da invitare: manca il codice"}</small></span>${ic(I.giu)}</button>`).join("")}</div>` : `<p style="font-size:14.5px">Nessuno per ora.</p>`}`).join("")}</div>`;
+    m.innerHTML = `<div><button class="go" id="smN">Aggiungi una persona</button>${gr.map(([k, G]) => `<h4>${RUOLI[k]}</h4><p style="margin-bottom:8px;font-size:14.5px">${COSA[k]}</p>${G.length ? `<div class="li">${G.map(p => `<button class="rg" data-i="${L.indexOf(p)}"><span>${esc(p.n)}<small>${p.tipo === "profilo" ? `@${esc(p.id)}${p.ti ? " · " + esc(p.ti) : ""}` : "Da attivare: manca il nome utente"}</small></span>${ic(I.giu)}</button>`).join("")}</div>` : `<p style="font-size:14.5px">Nessuno per ora.</p>`}`).join("")}</div>`;
     m.querySelector("#smN").onclick = () => { haptic(); persona(null, j.capo); }; m.querySelectorAll("[data-i]").forEach(b => b.onclick = () => { haptic(); persona(L[b.dataset.i], j.capo); }); }); }
   function persona(p, capo){
     pag = "persona"; const m = telaio(p ? esc(p.n) : "Nuova persona", "", persone), chiusa = p && (p.id === "tropss" || (p.r === "admin" && !capo)), R = Object.keys(RUOLI).filter(k => capo || k !== "admin");
     if (chiusa){ m.innerHTML = `<p>${RUOLI[p.r]}. ${p.id === "tropss" ? "Questo account ha sempre tutte le funzioni." : ERR.solo_tropss}</p>`; return; }
+    const att = !p || p.tipo === "invito";   // non ancora attiva: si attiva scrivendo il suo nome utente clickVenice
     m.innerHTML = `<div><label>Nome<input id="smU" maxlength="60" autocomplete="off" value="${esc(p ? p.n : "")}"></label><label>Tipo<select id="smR">${R.map(k => `<option value="${k}"${(p ? p.r : "trasportatore") === k ? " selected" : ""}>${RUOLI[k]}</option>`).join("")}</select></label><p id="smCo"></p>
-      <button class="go" id="smOk">${p ? "Salva" : "Aggiungi e crea il codice"}</button>${p && p.tipo === "invito" ? `<button class="go g" id="smK" style="margin-top:10px">${p.scade ? "Crea un codice nuovo" : "Crea il codice d'invito"}</button>` : ""}${p ? `<button class="go g" id="smT" style="margin-top:10px;color:var(--ro)">${p.tipo === "invito" ? "Elimina l'invito" : "Togli l'accesso"}</button>` : ""}</div>`;
-    const sel = q$("#smR"), co = () => q$("#smCo").textContent = COSA[sel.value] + "."; co(); sel.onchange = co;
+      ${att ? `<label>Nome utente clickVenice<input id="smK" maxlength="21" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="@nomeutente"></label><p style="font-size:14.5px">La persona crea il suo account su clickVenice e ti dice il nome utente. Se non ce l'hai ancora lascia vuoto: resta in elenco, da attivare.</p>` : `<p>Entra con l'account clickVenice @${esc(p.id)}.</p>`}
+      <button class="go" id="smOk"></button>${p ? `<button class="go g" id="smT" style="margin-top:10px;color:var(--ro)">${att ? "Togli dall'elenco" : "Togli l'accesso"}</button>` : ""}</div>`;
+    const sel = q$("#smR"), k = q$("#smK"), ok = q$("#smOk"), nomeU = () => k ? k.value.trim().replace(/^@+/, "") : "", co = () => { q$("#smCo").textContent = COSA[sel.value] + "."; ok.textContent = nomeU() ? "Attiva" : p ? "Salva" : "Aggiungi"; }; co(); sel.onchange = co; if (k) k.oninput = co;
     const manda = on => fai("smr_persona_set", { p_tipo: p ? p.tipo : "invito", p_id: p ? String(p.id) : null, p_nome: q$("#smU").value.trim(), p_ruolo: sel.value, p_attivo: on });
-    q$("#smOk").onclick = async e => { if (!q$("#smU").value.trim()) return q$("#smU").focus(); const b = e.target, n = q$("#smU").value.trim(), k = sel.value; b.disabled = true; const j = await manda(true); if (pag !== "persona") return; b.disabled = false; if (!j) return; if (p){ toast("Salvato"); persone(); } else codice({ id: j.id, n, r: k }); };
-    if (q$("#smK")) q$("#smK").onclick = () => { haptic(); codice(p); };
-    if (q$("#smT")) q$("#smT").onclick = async () => { haptic(); if (!confirm(p.tipo === "invito" ? `Eliminare l'invito di ${p.n}?` : `Togliere l'accesso a ${p.n}? Il suo account clickVenice resta.`)) return; q$("#smU").value = p.n; sel.value = p.r; if (await manda(false)) persone(); }; }
-  async function codice(p){
-    const j = await fai("smr_invito_codice", { p_id: Number(p.id) }); if (!j || !box) return persone(); pag = "codice"; const m = telaio(`Codice per ${esc(p.n)}`, "", persone), c = j.codice.slice(0, 5) + "-" + j.codice.slice(5), u = location.origin + location.pathname.replace(/[^/]*$/, "") + "#smr=" + j.codice;
-    const t = `Ciao ${p.n}, questo è il tuo accesso a San Marco Ristorazione su clickVenice. Apri il link e scegli nome utente e PIN: ${u}\nSe serve, il codice è ${c}. Vale una volta sola, per 7 giorni.`;
-    m.innerHTML = `<div><div class="cod">${c}</div><p>Vale una volta sola, per 7 giorni, e dà un accesso da ${RUOLI[p.r].toLowerCase()}. Mandalo solo a ${esc(p.n)}: chi lo usa per primo prende il posto. Uscendo da qui non si rivede, ma puoi crearne uno nuovo.</p><button class="go">Manda l'invito</button></div>`;
-    m.querySelector(".go").onclick = async () => { haptic(); try{ if (navigator.share) return await navigator.share({ text: t }); }catch(e){ if (e.name === "AbortError") return; } try{ await navigator.clipboard.writeText(t); toast("Invito copiato: incollalo dove vuoi"); }catch(e){ toast("Non riesco a copiarlo: scrivi il codice a mano"); } }; }
+    ok.onclick = async () => { const n = q$("#smU").value.trim(), u = nomeU(); if (!n) return q$("#smU").focus(); if (u && !confirm(`Attivare @${u} per ${n}, ${RUOLI[sel.value].toLowerCase()}? Chi usa quell'account potrà entrare.`)) return;
+      ok.disabled = true; const j = u ? await fai("smr_persona_attiva", { p_invito: p ? Number(p.id) : null, p_nome: n, p_ruolo: sel.value, p_clickname: u }) : await manda(true); if (pag !== "persona") return; ok.disabled = false; if (j){ toast(u ? `${n} è attivo` : "Salvato"); persone(); } };
+    if (q$("#smT")) q$("#smT").onclick = async () => { haptic(); if (!confirm(att ? `Togliere ${p.n} dall'elenco?` : `Togliere l'accesso a ${p.n}? Il suo account clickVenice resta.`)) return; q$("#smU").value = p.n; sel.value = p.r; if (await manda(false)) persone(); }; }
 
   /* ---------- clienti e contatti ---------- */
   function contatti(){ pagina("contatti", "Clienti e contatti", "smr_giro_info", { p_giorno: oggi() }, (m, j) => {

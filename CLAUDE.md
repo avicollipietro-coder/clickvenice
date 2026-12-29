@@ -1061,3 +1061,7 @@
 - Un giro ha `data` oppure `sett`. Un giro normale aperto da un giorno diventa una copia con la data e `da` = chiave del normale che sostituisce; `annullato` = quel giorno non si fa. `delGiorno()` è l'unico punto che dice quali giri valgono in un giorno: usarlo sempre.
 - `chi` = nome della persona o solo il nome di battesimo (`stesso`); si può assegnare anche a chi ha solo l'invito. Serve a mettere il giro in «Assegnati a te»: non è un permesso, un trasportatore può iniziare anche gli altri giri.
 - Cambiare un giro o il trasportatore NON tocca un turno già iniziato: il turno è una copia sul telefono di chi guida. La schermata lo dice.
+
+## San Marco Ristorazione: accesso con l'account clickVenice (11.9; richiesta di Pietro del 29/12/2026; vale al posto di quanto scritto nella 11.7 sugli inviti col codice)
+- Niente più codici: la persona crea il suo account su clickVenice, dice il nome utente e in «Persone e accessi» si attiva scrivendolo (`smr_persona_attiva`; l'account deve esistere già e si lega per id). `smr_inviti` = persone in elenco non ancora attive. I link `#smr=CODICE` già mandati valgono fino a scadenza (`invito`, `smr_invito_usa`).
+- Chi è già dentro clickVenice entra da solo (`entra()`: `smr_io` col `TOKEN` dell'app); se non è attivo vede il proprio nome utente da dare a Pietro. Il modulo con nome utente e PIN resta per chi non è dentro o vuole usare un altro account.

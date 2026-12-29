@@ -509,3 +509,25 @@ begin
 exception when invalid_text_representation or invalid_parameter_value then return jsonb_build_object('errore', 'dati');
 end $function$;
 revoke all on function public.smr_giro_ok(jsonb, jsonb) from public, anon, authenticated;
+
+-- attiva una persona col nome utente clickVenice che ha già (11.9): p_invito = riga in attesa da sostituire, null = persona nuova
+CREATE OR REPLACE FUNCTION public.smr_persona_attiva(p_token uuid, p_invito bigint, p_nome text, p_ruolo text, p_clickname text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare io text := smr_chi(p_token, 'persone'); capo boolean := smr_capo(p_token); n text := btrim(regexp_replace(coalesce(p_nome, ''), '\s+', ' ', 'g')); c text := lower(btrim(coalesce(p_clickname, ''), ' @')); vecchio text; m profiles%rowtype;
+begin
+  if io is null then return jsonb_build_object('errore', 'non_autorizzato'); end if;
+  if n = '' or char_length(n) > 60 or c = '' or p_ruolo is null or p_ruolo <> all(smr_ruoli()) then return jsonb_build_object('errore', 'dati'); end if;
+  if p_invito is not null then select ruolo into vecchio from smr_inviti where id = p_invito for update; if not found then return jsonb_build_object('errore', 'dati'); end if; end if;
+  if not capo and (p_ruolo = 'admin' or vecchio = 'admin') then return jsonb_build_object('errore', 'solo_tropss'); end if;
+  select * into m from profiles where lower(clickname) = c and pass_hash is not null;
+  if not found then return jsonb_build_object('errore', 'manca_account'); end if;
+  if exists (select 1 from smr_profili where attivo and (profilo = m.id or clickname = c)) then return jsonb_build_object('errore', 'gia_usato'); end if;
+  insert into smr_profili (clickname, ruolo, attivo, nome, profilo) values (c, p_ruolo, true, n, m.id)
+    on conflict (clickname) do update set ruolo = excluded.ruolo, attivo = true, nome = excluded.nome, profilo = excluded.profilo, titolo = null;
+  delete from smr_inviti where id = p_invito;
+  return jsonb_build_object('ok', true, 'nome', m.clickname);
+end $function$;
