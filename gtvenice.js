@@ -10,7 +10,7 @@ import { MeshoptSimplifier } from "./vendor/meshopt_simplifier.js";
 import { vecClip } from "./acqua-poligoni.js?v=1";
 import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=3";
 import { YA, yFloor, yBlocked, yacSalto, yWall, yLevel, yDentro } from "./yacht.js?v=2";
-import { PS, personeLoad, personaMake, personaPose, gondoliereGeo, motociclistaGeo } from "./persone.js?v=8";
+import { PS, personeLoad, personaMake, personaPose, gondoliereGeo, motociclistaGeo, pilotaGeo } from "./persone.js?v=9";
 import { prepara as x3Prepara } from "./barche3d.js?v=1";
 import { negozio } from "./negozio.js?v=12";
 import { copie } from "./copie.js?v=2";
@@ -814,11 +814,10 @@ new GLTFLoader().load("gtvenice/marinaio.glb?v=2", async g => {
   else if (EMB){ $("#lt").textContent = "Preparo le barche della darsena…"; await new Promise(r => setTimeout(r, 30)); try{ PRE_BOATS = FLEET.map(boatModel); }catch(e){ PRE_BOATS = null; } try{ PRE_TAXI = boatModel(TAXI_SPEC); }catch(e){ PRE_TAXI = null; }
     try{ await MeshoptSimplifier.ready; LOD.geo = (PRE_BOATS || []).map(t => t ? lodGeo(t) : null); }catch(e){ console.warn(e); }
     $("#lt").textContent = "Preparo barche e persone in giro per Venezia…"; await new Promise(r => setTimeout(r, 30));
-    try{ NPC.preBoats = npcBoatDefs().map((d, i) => LEGG && i % 2 ? null : boatModel(d)); npcBoatsBuild(); }catch(e){ console.warn(e); }
-    if (Q.l) for (const B of NPC.boats) farMake(B); }
+    try{ NPC.preBoats = npcBoatDefs().map((d, i) => LEGG && i % 2 ? null : boatModel(d)); }catch(e){ console.warn(e); } }
   // le persone in giro usano una copia leggera del personaggio (gtvenice/npc.glb: ~1/6 dei triangoli, texture piccole), stesso scheletro e stesse animazioni
   try{ $("#lt").textContent = "Preparo le persone…"; const lo = await new Promise(ok => new GLTFLoader().load("gtvenice/npc.glb?v=1", ok, undefined, () => ok(null)));
-    NPC.src = { scene: lo ? lo.scene : model, idle: (lo && lo.animations[0]) || g.animations[0], A }; if (DU) duAvv(); else { if (!/[?&]nopers=1/.test(location.search)) try{ await personeLoad("gtvenice/persone.glb?v=1"); }catch(e){ console.warn("persone", e); } if (EMB && !NOST) try{ gondNpcBuild(); motoNpcBuild(); }catch(e){ console.warn("gondole", e); } npcBuildAll(); } }catch(e){ console.warn("npc", e); }
+    NPC.src = { scene: lo ? lo.scene : model, idle: (lo && lo.animations[0]) || g.animations[0], A }; if (DU) duAvv(); else { if (!/[?&]nopers=1/.test(location.search)) try{ await personeLoad("gtvenice/persone.glb?v=1"); }catch(e){ console.warn("persone", e); } if (NPC.preBoats) try{ const D = NPC.defs || (NPC.defs = npcBoatDefs()); NPC.preBoats.forEach((m, i) => m && pilotaMetti(m, D[i], i)); npcBoatsBuild(); if (Q.l) for (const B of NPC.boats) farMake(B); }catch(e){ console.warn("barche", e); } if (EMB && !NOST) try{ gondNpcBuild(); motoNpcBuild(); }catch(e){ console.warn("gondole", e); } npcBuildAll(); } }catch(e){ console.warn("npc", e); }
   if (EMB && !NOST){ $("#lt").textContent = "Lo yacht entra in laguna…"; try{ await croLoad(); }catch(e){ console.warn("yacht", e); } }
   bar.style.width = "100%"; $("#lt").textContent = "Pronto. Benvenuto a Venezia.";
   if (!DU) try{ wakeInit(); rooInit(); waveInit(); }catch(e){ console.warn("schiuma", e); }
@@ -4995,13 +4994,23 @@ function takeGun(){ if (wlTake()) return; const G = NPC.gunDrop; if (!G || !NPC.
   if (S.pist){ armTake("pistola", 1); return; } armLiv("pistola", 1);
   G.from.gun = pistolMesh(); armPistol(G.gun); armSalva(); if (navigator.vibrate) try{ navigator.vibrate([15, 40, 15]); }catch(e){}
 }
+/* chi guida le barche in giro (richiesta di Pietro: persone vere come quelle a terra, tutte diverse): si toglie l'omino a blocchi di meBarca e si mette una persona di persone.js in posa
+   al posto di guida (`helm` del modello): seduta con la mano sulla manetta o al volante, in piedi su mototopi, spazzatura e pattuglie. `seme` = numero fisso, sceglie corpo, vestiti e tipo. */
+function pilotaMetti(m, spec, seme, H0){ const O = m.getObjectByName("pilot"), H = H0 || m.userData.helm; if (!PS.ok || !H || !H.hand || (!O && !spec.cop)) return; const nm = (spec.name || "") + " " + (spec.model || ""), cop = !!spec.cop || /polizia/i.test(nm);
+  const ruolo = cop ? "vigile" : /finanza/i.test(nm) ? "finanza" : /mototopo/i.test(nm) ? "topo" : /spazzatura/i.test(nm) ? "rifiuti" : /taxi|vizianello/i.test(nm) ? "taxista" : "barca", tipo = ruolo === "barca" && seme % 5 === 3 ? "maranza" : "veneziano", su = cop || ruolo === "topo" || ruolo === "rifiuti", w = H.wheel;
+  try{ const P = new THREE.Group(); P.name = "pilot";
+    const uno = (q, sem, guida) => { const f = (x, y, z) => [-(z - q.z), y - q.y, x - q.x], ap = .16, M = { su, mL: !guida ? null : w ? f(w.x - .02, w.y + .03, w.z - ap) : f(H.hand.x, H.hand.y + .02, H.hand.z), mR: guida && w ? f(w.x - .02, w.y + .03, w.z + ap) : null, pL: null, pR: null };
+      if (!su){ const fl = H.floor + .09; M.pL = f(q.x + .5, fl, q.z - .13); M.pR = f(q.x + .4 + sem % 3 * .05, fl, q.z + .14); } const o = new THREE.Mesh(pilotaGeo(tipo, ruolo, sem, M), FAR_M); o.position.copy(q); P.add(o); return o; };
+    let q; if (su){ const b = O && O.userData.box; q = new THREE.Vector3((w || H.hand).x - .43, b ? b.min.y : H.floor, (w || H.hand).z); } else { q = seatPosto({ m }); q.y += .1; }
+    const o = uno(q, seme, true); if (ruolo === "finanza" && w && Math.abs(w.z) > .2) uno(q.clone().setZ(-q.z), seme + 9, false);
+    o.geometry.computeBoundingBox(); P.userData.box = o.geometry.boundingBox.clone().translate(q); if (O){ P.visible = O.visible; O.parent.remove(O); } m.add(P); }catch(e){ console.warn("pilota", e); } }
 /* barche NPC: girano da sole dove c'è acqua (sonde davanti a ventaglio), rallentano in curva, evitano rive, bricole e altre barche */
 function npcBoatsBuild(){ NPC.boats = []; if (/[?&]nonpc=1/.test(location.search)) return; (NPC.preBoats || []).forEach((m, i) => { if (!m) return;
   const g = new THREE.Group(); m.scale.setScalar(BOAT_K); g.add(m); g.visible = false; WGRP.add(g);
   NPC.boats.push({ spec: (NPC.defs || (NPC.defs = npcBoatDefs()))[i], g, m, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 4, cruise: 3.5 + (i % 4) * 1.6, ph: i * 2.1, placed: false, dec: 0, want: 0, npc: true }); });
   // nella Storia il triplo (richiesta di Pietro): copie che usano le stesse forme (niente memoria in più), leggere da lontano; `x` = giro della copia, i livelli Android bassi ne mettono meno
   if (window.CV_ON) return; for (const B of NPC.boats.slice()){ const geo = lodGeo(B.m, Q.l ? undefined : .1), lon = q => { if (!geo) return; q.far = new THREE.Mesh(geo, FAR_M); q.far.scale.setScalar(BOAT_K); q.far.visible = false; if (!Q.l) q.farR = 110; q.g.add(q.far); };
-    for (let x = 1; x < 3; x++){ const m = npcCopia(B.m), g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g); const N = Object.assign({}, B, { g, m, ph: B.ph + x * 1.3, cruise: B.cruise * (x > 1 ? .85 : 1.12), x }); lon(N); NPC.boats.push(N); } lon(B); } }
+    for (let x = 1; x < 3; x++){ const m = npcCopia(B.m), g = new THREE.Group(); pilotaMetti(m, B.spec, NPC.boats.indexOf(B) + x * 37); g.add(m); g.visible = false; WGRP.add(g); const N = Object.assign({}, B, { g, m, ph: B.ph + x * 1.3, cruise: B.cruise * (x > 1 ? .85 : 1.12), x }); lon(N); NPC.boats.push(N); } lon(B); } }
 // copia di un modello di barca: `clone` di three.js passa userData da JSON (lento, e perde i riferimenti a motore e pilota), quindi si toglie prima e si rimette
 function npcCopia(m){ const A = [], U = []; m.traverse(o => { A.push(o); U.push(o.userData); o.userData = {}; }); const c = m.clone(true); A.forEach((o, i) => { o.userData = U[i]; }); let i = 0; const C = []; c.traverse(o => { C.push(o); o.userData = U[i++]; });
   const e = A.indexOf(U[0].eng); c.userData = Object.assign({}, U[0], { eng: e >= 0 ? C[e] : null }); return c; }
@@ -5540,12 +5549,14 @@ function copMake(i){
   return { g, m, L, Bw, lights, lat: 0, lng: 0, h: 0, v: 0, vmax: (50 + Math.random() * 20) / 3.6, i, spec: COP_SPEC(), placed: false, npc: true, cop: true, ph: i * 2.1 };
 }
 // il vigile al timone (la barca Selva è un modello senza avatar): pezzo a parte «pilot», così gli si può sparare
-function copVigile(m){ if (m.getObjectByName("pilot") || typeof mbKit !== "function") return;
+function copVigile(m){ const V = H => { if (PS.ok && H) pilotaMetti(m, { cop: true, name: "Polizia Locale" }, 3 + (copVigile.n = (copVigile.n || 0) + 1) * 7, H); return m.getObjectByName("pilot"); };
+  if (V(m.userData.helm) || typeof mbKit !== "function") return;
   const h = m.userData.helm, x = h && h.hand ? h.hand.x - .42 : -m.userData.len * .165, z = h && h.hand ? h.hand.z : 0;
   // il pagliolo: la superficie più alta sotto il ginocchio, mai più su del bordo
   const rc = new THREE.Raycaster(); m.updateWorldMatrix(true, true);
   rc.set(m.localToWorld(new THREE.Vector3(x, 5, z)), new THREE.Vector3(0, -1, 0)); const ys = rcHits(rc, m).map(q => m.worldToLocal(q.point.clone()).y);
   const y = h && h.floor !== undefined ? h.floor : ys.length ? Math.min(ys[0], m.userData.hy) : m.userData.hy * .3;
+  if (V({ hand: new THREE.Vector3(x + .42, y + 1.1, z), floor: y })) return;
   const K = mbKit(THREE); K.uomo(x, y, z, { shirt: "#1c2b55", legs: "#161d33", hat: "#f4f5f2", peak: true, vest: "#22366e" }); K.G.traverse(o => { if (o.material) o.material.envMap = null; }); K.G.updateMatrixWorld(true);
   const b = new THREE.Box3().setFromObject(K.G), P = bake(K.G); P.name = "pilot"; P.userData.box = b; m.add(P); }
 // barra coi lampeggianti e scritta POLIZIA LOCALE (anche sulla barca rubata)
@@ -5693,7 +5704,7 @@ function copGo(C, tgt, me, dt, now, segue){ const k = gmM(S.lat);
     if (ur){ C.v = Math.min(C.v, ur === S.boat ? Math.abs(ur.v || 0) * .9 : .5); if (ur !== S.boat){ C.dev = angDiff(C.h, bearOf(C, ur)) > 0 ? -70 : 70; C.devT = now + 900; } }
     else if (waterOk(tip)){ C.lat = nx.lat; C.lng = nx.lng; } else if (Math.abs(C.v) > .5 && Math.abs(C.v) < BTZ_M && now - (C.rmT || 0) > 700 && urtoRiva(C, C.L / 2 * (C.v < 0 ? -1 : 1))) C.rmT = now; else { C.v *= .25; C.h = (C.h + (r.want >= 0 ? 25 : -25) + 360) % 360; }
     // mai uno scafo dentro l'altro: se succede (girando, o arriva un'altra barca) si scosta
-    for (const o of copVicini(C, now)){ const b = scafi(C, C, o); if (b.s >= 0) continue; const m = Math.min(-b.s, (3 + (o.dir ? ALI.V : Math.abs(o.v || 0))) * dt), q = { lat: C.lat + b.n * m / k.y, lng: C.lng + b.e * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } }
+    for (const o of copVicini(C, now)){ const b = scafi(C, C, o); if (b.s >= 0) continue; const m = Math.min(-b.s, (3 + Math.abs(o.v || 0)) * dt), q = { lat: C.lat + b.n * m / k.y, lng: C.lng + b.e * m / k.x }; if (waterOk(q)){ C.lat = q.lat; C.lng = q.lng; } }
     // incastrata (o fuori dall'acqua) per 6 s: ricompare in acqua 150-250 m dietro di te
     if ((C.v > 1.5 && waterOk(C)) || !segue || d < 15) C.okT = now; else if (now - (C.okT || (C.okT = now)) > 6000){ C.okT = now;
       for (let t = 0; t < 40; t++){ const p = gmOff(me, (S.boat ? S.boat.h + 180 : 0) + (Math.random() - .5) * 160, 150 + Math.random() * 100); if (waterOk(p) && [0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ C.lat = p.lat; C.lng = p.lng; C.v = C.vmax * .5; break; } } }
@@ -5815,63 +5826,8 @@ function motoVel(B, lim){ let f = 0; while (f < 150 && waterOk(gmOff(B, B.h, f +
 function motoNpcBuild(){ if (/[?&]nonpc=1/.test(location.search) || !MOTO.N) return;
   for (const pl of [false, true]){ const sp = Object.assign(MOTO_SPEC(pl), { noAvatar: false, crew: true, raro: true, zona: { R: 170, p: POLIZIA } }), m = boatModel(sp); if (!m || !m.getObjectByName("pilot")) continue; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
     const B = { spec: sp, name: sp.name, g, m, L: m.userData.len * BOAT_K, Bw: m.userData.beam * BOAT_K, lat: 0, lng: 0, h: 0, v: 0, vt: 4, cruise: 33.4, ph: pl ? 2.7 : .9, placed: false, dec: 0, want: 0, npc: true, moto: true }; motoFar(B, true); NPC.boats.push(B); } }
-/* Alilaguna: 10 battelli bianchi con le fasce blu e la scritta, su un giro attorno a Venezia in acqua aperta (Fondamente Nove, Sant'Elena,
-   Bacino di San Marco, canale della Giudecca, Marittima, Tronchetto, San Giobbe, Sacca della Misericordia); il giro si calcola una volta
-   con la rete dei canali (`ROUTE_QUICK`, un tratto per fotogramma) e si ricorda sul telefono (`ln_gtv_ali`). Vanno a 50 km/h, metà in un
-   senso e metà nell'altro, distanziati; si disegnano entro 600 m. Se ti prendono in barca la tua barca affonda; a nuoto ti fanno male. */
-const ALI_WP = [[45.4458, 12.3442], [45.4378, 12.3618], [45.4292, 12.3690], [45.4316, 12.3440], [45.4286, 12.3290], [45.4302, 12.3160], [45.4400, 12.3075], [45.4478, 12.3150], [45.4478, 12.3330]];
-const ALI = { path: null, legs: null, i: 0, list: [], V: 50 / 3.6, tried: false };
-function aliModel(){
-  const G = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c });
-  const L = 16, Bw = 3.6;
-  const hull = new THREE.Shape([[-L / 2, -Bw / 2], [L * .22, -Bw / 2], [L / 2, 0], [L * .22, Bw / 2], [-L / 2, Bw / 2]].map(([x, y]) => new THREE.Vector2(x, y)));
-  const hg = new THREE.ExtrudeGeometry(hull, { depth: 1.3, bevelEnabled: false }); hg.rotateX(-Math.PI / 2); hg.translate(0, -.3, 0); G.add(new THREE.Mesh(hg, M(0xf4f4f2)));
-  const st = new THREE.ExtrudeGeometry(hull, { depth: .22, bevelEnabled: false }); st.rotateX(-Math.PI / 2); st.scale(1.01, 1, 1.01); st.translate(0, .55, 0); G.add(new THREE.Mesh(st, M(0x1d4fa3)));
-  const cab = new THREE.Mesh(new THREE.BoxGeometry(L * .62, 1.7, Bw * .84), M(0xf7f7f5)); cab.position.set(-L * .06, 1.85, 0); G.add(cab);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(L * .6, .6, Bw * .86), M(0x1b2836)); win.position.set(-L * .06, 2.05, 0); G.add(win);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(L * .66, .14, Bw * .9), M(0xe9e9e6)); roof.position.set(-L * .06, 2.77, 0); G.add(roof);
-  const band = new THREE.Mesh(new THREE.BoxGeometry(L * .62, .16, Bw * .855), M(0xf29a1d)); band.position.set(-L * .06, 1.2, 0); G.add(band);
-  const ph = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.0, 1.8), M(0xf7f7f5)); ph.position.set(L * .27, 2.0, 0); G.add(ph);   // plancia di comando
-  const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x = c.getContext("2d"); x.fillStyle = "#f7f7f5"; x.fillRect(0, 0, 512, 96);
-  x.fillStyle = "#1d4fa3"; x.font = "italic 900 64px system-ui"; x.textAlign = "center"; x.fillText("Alilaguna", 256, 70);
-  const tm = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c) });
-  [-1, 1].forEach(s => { const p = new THREE.Mesh(new THREE.PlaneGeometry(5.2, .95), tm); p.position.set(-L * .06, 1.0, s * (Bw * .43)); if (s < 0) p.rotation.y = Math.PI; G.add(p); });
-  try{ mbVie(THREE, G); }catch(e){} const via = viaTake(G), out = bake(G); out.add(via); out.scale.setScalar(BOAT_K); return out;
-}
-function aliPrepare(now){
-  if (ALI.path || /[?&]nonpc=1/.test(location.search)) return;
-  if (!ALI.legs){ const c = store.get("ln_gtv_ali", null); if (c && c.v === 1 && c.P && c.P.length > 10){ aliStart(c.P); return; }
-    if (typeof computeRoute !== "function" || typeof G === "undefined" || !G) return;
-    if (!G.done){ if (!ALI.gl && typeof loadGraph === "function"){ ALI.gl = true; loadGraph().catch(() => {}); } return; }
-    ALI.legs = []; ALI.i = 0; }
-  if (now - (ALI.t || 0) < 400) return; ALI.t = now;   // un tratto alla volta, per non bloccare il gioco
-  const a = ALI_WP[ALI.i], b = ALI_WP[(ALI.i + 1) % ALI_WP.length]; let R = null;
-  try{ ROUTE_QUICK = true; R = computeRoute({ lat: a[0], lng: a[1] }, { lat: b[0], lng: b[1] }); }catch(e){} finally{ try{ ROUTE_QUICK = false; }catch(e){} }
-  const pts = (R && R.pts || []).map(q => Array.isArray(q) ? [q[0], q[1]] : [q.lat, q.lng]); ALI.legs.push(pts.length > 1 ? pts : [a, b]);
-  if (++ALI.i >= ALI_WP.length){ const P = [].concat(...ALI.legs).map(q => [+(+q[0]).toFixed(6), +(+q[1]).toFixed(6)]); store.set("ln_gtv_ali", { v: 1, P }); aliStart(P); }
-}
-function aliStart(P){
-  if (ALI.list.some(F => !F.atv)) return; ALI.path = misPath({ pts: P }); if (!ALI.path) return; const tpl = aliModel();
-  for (let i = 0; i < 10; i++){ const m = i ? tpl.clone(true) : tpl, g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
-    ALI.list.push({ g, off: ALI.path.len * i / 10, dir: i % 2 ? -1 : 1, L: 16 * BOAT_K, Bw: 3.6 * BOAT_K, lat: 0, lng: 0, h: 0 }); }
-}
-function aliTick(dt, now){
-  if (NOST) return;
-  aliPrepare(now); atvTick(dt, now); if (!ALI.path) return; const P = ALI.path, k = gmM(S.lat), t = now / 1000;
-  for (const F of ALI.list){ if (F.atv) continue;
-    let s = ((F.off + F.dir * t * ALI.V) % P.len + P.len) % P.len; const a = misAt(P, s); F.lat = a.lat; F.lng = a.lng; F.h = F.dir > 0 ? a.h : (a.h + 180) % 360;
-    { let g = 0; for (const Z of SIR.F){ const e = (F.lng - Z.lng) * k.x, n = (F.lat - Z.lat) * k.y, r = Z.h * Math.PI / 180, av = e * Math.sin(r) + n * Math.cos(r), la = e * Math.cos(r) - n * Math.sin(r); if (av < -12 || av > 130 || Math.abs(la) > 10) continue; for (const s of la >= 0 ? [1, -1] : [-1, 1]) if (waterOk(gmOff(F, Z.h + 90, s * 11))){ const q = angDiff(F.h, Z.h + 90); g = s * 9 * (Math.abs(q) < 90 ? 1 : -1); break; } }   // si sposta dalla rotta della sirena
-      if (!g) for (const Z of ALI.list){ if (!Z.atv) continue; const e = (Z.lng - F.lng) * k.x, n = (Z.lat - F.lat) * k.y; if (Math.abs(e) > 95 || Math.abs(n) > 95) continue; const r = F.h * Math.PI / 180, av = e * Math.sin(r) + n * Math.cos(r), la = e * Math.cos(r) - n * Math.sin(r) + (F.sc || 0);   // e supera largo i mezzi ACTV
-        if (av < -25 || av > 90 || Math.abs(la) > 9) continue; for (const s of la >= 0 ? [-1, 1] : [1, -1]) if (waterOk(gmOff(F, F.h + 90, s * 13))){ g = s * 10; break; } if (g) break; }
-      F.sc = (F.sc || 0) + Math.max(-4 * dt, Math.min(4 * dt, g - (F.sc || 0))); if (Math.abs(F.sc) > .05){ const q = gmOff(F, F.h + 90, F.sc); F.lat = q.lat; F.lng = q.lng; } }
-    const e = (F.lng - S.lng) * k.x, n = (F.lat - S.lat) * k.y, d = Math.hypot(e, n); F.g.visible = d < 600;
-    if (!F.g.visible) continue;
-    F.g.position.set(e, Math.sin(now / 600 + F.off) * .03 + .12, -n); F.g.rotation.set(0, (90 - F.h) * Math.PI / 180, .02, "YXZ");
-    if (d < 25){ const B = S.boat;
-      if (B && !B.sink && boatDistP(F, B) < Math.max(.4, B.Bw * .45)){ B.sink = { t0: performance.now() }; B.v = 0; try{ hurt(.35); }catch(e){} hint("Ti ha preso in pieno un Alilaguna!", 2600); if (navigator.vibrate) try{ navigator.vibrate([90, 40, 140]); }catch(e){} }
-      else if (S.swim && boatDistP(F, S) < .3 && now - (F.hitT || 0) > 1500){ F.hitT = now; try{ hurt(.25); }catch(e){} } }
-  }
-}
+const ALI = { list: [] };   // elenco dei mezzi ACTV (`atv`); i battelli Alilaguna sono stati tolti dal gioco (richiesta di Pietro del 30/12/2026)
+function aliTick(dt, now){ if (!NOST) atvTick(dt, now); }
 /* ---------- mezzi ACTV (`mezzi-actv.js`; richiesta di Pietro, 28/12/2026) ---------- vaporetti solo in Canal Grande, bacino e canale della Giudecca; battelli e motonavi in laguna.
    Stanno in `ALI.list` (campo `atv` = tipo) per avere motore, onde e traffico come gli Alilaguna. Sopra 18 km/h di differenza la tua barca affonda, piano ti spostano e basta. */
 const ATV = { on: 0, n: 0 };
@@ -9350,7 +9306,7 @@ function waveEmit(dt, now){
   for (const B of NPC.boats) if (B.placed && !B.sink && waveMaker(B)) list.push(B);
   for (const B of boats) if (!B.sink && !B.gone && waveMaker(B) && Math.abs(B.v || 0) > .1) list.push(B);
   for (const B of ONG.boats) if (B.placed && waveMaker(B)) list.push(B);
-  for (const A of ALI.list) if (A.lat){ if (!A.atv){ A.v = ALI.V; A.wk = 1; } list.push(A); }
+  for (const A of ALI.list) if (A.lat){ list.push(A); }
   const k = gmM(S.lat);
   for (const B of list){ const v = Math.abs(B.v || 0), d = Math.hypot((B.lat - S.lat) * k.y, (B.lng - S.lng) * k.x);
     let W = WAVE.src.get(B); if (!W){ if (v < 1.5 || d > 600) continue; W = { pts: [], acc: 0 }; WAVE.src.set(B, W); }
@@ -9590,7 +9546,7 @@ setInterval(() => { if (playing) saveGame(); }, 30000);
 addEventListener("pagehide", () => { try{ saveGame(); }catch(e){} });
 document.addEventListener("visibilitychange", () => { if (document.hidden) try{ saveGame(); }catch(e){} });
 
-if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { COPIE, renderer: () => renderer, acquaNome, calleNome, CALN, ACQN, pumpList, benPrezzo, pumpOpen, T, GUN, wpnSet, armTake, BC, STR, FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, aliStart, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
+if (/[?&]dbg=1/.test(location.search)) window.GTV_DBG = { COPIE, copMake, renderer: () => renderer, acquaNome, calleNome, CALN, ACQN, pumpList, benPrezzo, pumpOpen, T, GUN, wpnSet, armTake, BC, STR, FON, fonZ, caseHide, BLO, cam, guarda, ALI, ATV, S, waterOk, PAL, OSP, ORM, NPC, ospSali, ospTrova, ospRuba, ospScendi, ospPosto, legaTocca, legaTrova, legaFai, PIERS, bigMap, openBig, POS, POSG, posTerra, bits, bldFind, MEMO, MT, memStima, SNELLA, FACV, scene, MUS, MUSA, SOU, SOUV, HOT, hotDormi, VST, MSK, MSK_T, mskMetti, VES, vesMetti, vstApri, BICI, biciMake, biciPosa, limbs, negLoad, CINE, FILM, cineSiedi, servApri, CURE, CURA, curaUsa, ZAI, negTocca, X3, x3Spec, RIC, ricStart, ricOffesa, polUrto, polAffonda, polScende, scafoKg, bottino, lootMetti, takeLoot, pilotKill, isPol, ROAD, CAR_POSTI, CARS, AUTO, GARG, garOpen, garIn, carEnter, carExit, carUrta, carDrive, garR, PLAT, LOC, LOC_T, locOrdina, locSiedi, locAlzati, SOL, RAP, GIO, NEG, solTick, rapAllarme, gioApri, gioMetti, negEnter, VITA, gunScreenRay, TP, rapMira, bones: npcBone, get manM(){ return model; }, INT, intApri, CHC, Q, NEG_P, zonaTogli, shopOpen, shopClose, SHOPS, BIA_SHOP, SELVA, squOpen, tabOpen, supRep, supCassa, bInfoOpen, pumpOpen, addSchei, INV, ARMI, armTake, armLiv, armSalva, armCarica, WLOOT, wlSpec, WL_FISSI, NEG, negEnter, negExit, negLocal, negWorld, negApri, PES, pesTocca, pesTick, wbApri, cmpEnter, cmpPut, wpnSet, SUP, supEnter, supExit, supTot, supPaga, supRep, supCassa, zaiOpen, ciboMangia, ciboV, ZAI, tabWorld, tabLocal, tabBlocked, YM, ymGo, passaTrova, casSalva, casSistema, casTutte, casLibera, casDentro, hullLaunch, casEnter, MOTO, npcBoatSpawn, belVe, belPosto, belOrm, casDock, AFF, inWater, waterOk, BEL, CASB, belGate, belComm, belDati, belPosa, belFuoriBarca, belDentro, belSali, belCan, belAffitta, belCompra, belMese, belBuco, casAffitta, casDisdici, casTick, bldFind, bldEdge, casOpen, casPut, casExit, casTipo, hullBoat, invSave, seatMan, casMese, magOpen, buyHull, ON, ONG, BUCO, VITA, WATER, BRI, SLABS, ponPasso, ponPas, ponLL, FP, WAKE, ROO, SC, LUCE, WAVE, scReset, QS, V3: THREE.Vector3, T3: THREE, copMake, TES, TESG, TESP, CHI, chiPut, chiEnter, chiExit, chiLocal, chiBlocked, scafi, copAttive, hitTarget, gunTrace, boatShot, pilotKill, pilotOf, NPCB: NPC, ALI, RIC, polDist, ricStart, ricEnd, boardToggle, addBoat, casC, casCompra, casMia, casMuroVicino, casDock, casPri, SHOP: () => SHOP_NEAR, SK, skSet, skNo, jump, PARK, mtPosto, CAS, CAS_L, CAS_S, CAS_PT, AFF, HOME, HOMEM, casW, casUV, casEnter, casExit, casOpen, casAffitta, casDisdici, casMese, casBlocked, casH, magOpen, engItem, SQS, squLocal, squLLp, squOpen, squBuy, squBits, INV, boats, TAB, tabFace, tabTick, ZAI, tabLocal, tabWorld, tabEnter, tabExit, tabOpen, tabBuy, tabBlocked, tabPut, PON, ponEnter, ponOpen, MIC, micLocal, micWorld, micEnter, micExit, micBlocked, micPut, croLeave, SIR, seatMan, LAVORO, COP_SPEC, copLivrea, npcSteal, sirSet, sirBoat, sirCede, VITA, rispondi, colpito, CMP, cmpLocal, cmpWorld, cmpEnter, cmpExit, cmpLift, cmpBlocked, cmpFloor, cmpPut, CHI, CHI_W, CHI_S, chiLocal, chiWorld, chiEnter, chiExit, chiBlocked, IMP, presa, dita, impugna, model: () => model, rig: () => rig, DU, DUG, bldReady, blockedAt, inWater, floorAt, duRound, duStato, BLD, SLABS, shoot, TM, hitTarget, gunTrace, vecMove, bldEdge, CASH, man, PER, PS, perMix, perTarget, perSpawn, perDrop, npcPunch, npcDamage, brSlabY, landOk, gmOff, aperto, renderer: () => renderer, targaOf, driveC, shopOpen, BIA_SHOP, TX, tapWorld, boatRect, bInfoOpen, INV, liftOf, eliOf, boatOpt, addSchei, PON, ponGo, ponLand, ponPos, ponDist, PARK, POLIZIA, npcBoatSpawn, DRV, GUN, drvLimb, tapAction, CARS, carEnter, carExit, WLOOT, wlTake, wlCell, SNIPE, wslot, BRX: () => BR, CRO, croTop, croLocal, croDown, croTick, ARMI, curW, owns, armTake, armModel, dmgNum, DNUM, RKT, gunTrace, dmgAt, SKY, skyStart, skyLand, CRO, ELI, YA, croLocal, croWorld, croDown, croLeave, croAt, yacSali, yacMetti, yacTalk, eliSali, eliGiu, eliTop, eliSotto, eliCam, boardToggle, floorAt, blockedAt, man, cam, step, fpSet, BIA, biaEnter, biaExit, biaLocal, biaWorld, biaBlocked, ALI, gondModel, TAXI, taxiShore, RESC, rescStart, rescDest, rescPunch, rescSkip, CASE, caseBuild, BLDL: () => BLD, npcDamage, FP, shoot, fpCam, gunScreenRay, gunTrace, GUN, HOUSE, houseEnter, houseExit, houseLocal, houseBlocked, buyHull, hullLaunch, INV, HOME, magOpen, buyEngine, sinkMine, hullKg, hullKgOf, boatKey, rebuildBoat, homeStart, PUMP, pumpList, pumpOpen, isDiesel, board: b => { boardNear = b; boardToggle(); }, RADIO, radioNext, radioLoad, addBoat, selvaTick, isPlaying: () => playing, SELVA, SELVA_ENG, SELVA_BOATS, selvaEnter, buyBoatAt, LOD, lodGeo, SHOPS, shopOpen, installEngine, myBoat, MERC, addSchei, TAXI, boatCrash, takeLoot, TM, NPC, npcPunch, takeGun, hurt, gmOff, bits, jump, S, boats, SND, BLD, SLABS, CRANE, bldScan, obstacle, tryGrab, floorAt, blockedAt, bldH, save: () => saveGame(), setDest: p => setDest(p), board: B => { boardNear = B; boardToggle(); } };
 function boatsTick(t){
   if (!boats.length) return;
   const k = gmM(S.lat);
