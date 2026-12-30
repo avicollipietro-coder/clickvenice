@@ -1130,3 +1130,7 @@
 - Mappa: solo lo stile «Classica» (`MSTILE` fisso, `gioco` nel gioco). Resta l'aspetto «Illustrato» di Barca e Meteo, che è un'altra cosa.
 - Di partenza webcam spente, ACTV / Alilaguna accesi; applicato una volta anche a chi aveva già le sue scelte (`LY.v` = 2), poi valgono le sue. Nel gioco i battelli di Naviga sono sempre spenti.
 - Avatar e barca sulla mappa sempre al 40% (`AV_SIZE`), i cursori non ci sono più.
+
+## Logo VeniceMaps e benzinai senza prezzo (12.1; richieste di Pietro del 30/12/2026; vale al posto di quanto scritto prima sulle icone dei benzinai)
+- Su venicemaps.it (dove c'è `CV_NOME`) icona dell'app, favicon, schermata di apertura, accesso, notifiche e pagina installa usano `vm-*` (da `loghi.py maps=…`). Su clickvenice.com resta il logo clickVenice. La sezione «clickVenice» (le app) tiene il suo logo.
+- Benzinai: un'icona sola per tutti (`fuelImg()`, pompa verde), anche per quelli a terra. Prezzi e «a terra» solo nella scheda (`openFuel`); senza prezzo le righe non compaiono.

@@ -62,6 +62,7 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const $ = s => document.querySelector(s);
+if (window.CV_NOME) document.querySelectorAll(".obLogo, .rpLogo").forEach(i => { i.src = "vm-logo.webp"; i.alt = window.CV_NOME; });   // venicemaps.it: logo di VeniceMaps in apertura e all'accesso
 const eur = n => n.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -7437,7 +7438,7 @@ function drawCantieri(){
   map.getSource("cantieri").setData({ type: "FeatureCollection", features: CANT.map((c, i) => ({ type: "Feature", properties: { i, n: c.n }, geometry: { type: "Point", coordinates: [c.lng, c.lat] } })) });
 }
 /* ---------- Benzinai in acqua: prezzi del Ministero (aggiornati ogni mattina).
-   Sull'icona il prezzo del carburante della barca attiva: gasolio se è diesel, altrimenti benzina. ---------- */
+   I prezzi si vedono solo aprendo la scheda (openFuel). ---------- */
 let FUEL = store.get("ln_fuel2", { at: 0, s: [] }).s || [];
 function fuelKind(){ const b = (typeof BOATS !== "undefined" && BOATS.find(x => x.id === boatId)) || {}; return b.fuel === "Diesel" ? "d" : "b"; }
 // prezzi corretti a mano da tropss: valgono finché il distributore non comunica al Ministero un prezzo più nuovo
@@ -7445,17 +7446,13 @@ let FUEL_OVR = store.get("ln_fuel_ovr", []);
 const fuelDt = s => { const m = String(s.dt || "").match(/^(\d\d)\/(\d\d)\/(\d{4})\s+(\d\d):(\d\d)/); return m ? Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4] - 1, +m[5]) : 0; };
 const fuelOvr = s => { const o = (FUEL_OVR || []).find(x => x.hk === s._hk); return o && Date.parse(o.at) > fuelDt(s) ? o : null; };
 function fuelPrice(s, k){ const o = fuelOvr(s); if (o && o[k] != null) return +o[k]; const p = s.p || {}; return p[k] || p[k + "s"] || p[k + "2"] || p[k + "2s"] || null; }
-function fuelImg(txt, k, terra){
-  const id = "fz-" + k + txt + (terra ? "t" : ""); if (map.hasImage(id)) return id;
-  const R = 2, w = txt ? 74 : terra ? 62 : 30, x0 = txt ? 0 : (w - 30) / 2, h = terra ? 52 : 40, c = document.createElement("canvas"); c.width = w * R; c.height = h * R; const g = c.getContext("2d"); g.scale(R, R);
-  const col = txt && k === "d" ? "#f2b738" : "#2e9e4f";
-  g.fillStyle = "#12304a"; g.beginPath(); g.roundRect(x0 + 2, 2, w - 2 * x0 - 4, 28, 9); g.fill();
-  g.beginPath(); g.moveTo(w / 2 - 7, 29); g.lineTo(w / 2, 38); g.lineTo(w / 2 + 7, 29); g.fill();
-  g.fillStyle = col; g.beginPath(); g.roundRect(x0 + 6, 7, 18, 18, 5); g.fill();
-  g.fillStyle = "#12304a"; g.font = "bold 12px system-ui,sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; if (txt) g.fillText(k === "d" ? "D" : "B", 15, 16.5);
-  else { g.fillStyle = "#fff"; g.beginPath(); g.roundRect(x0 + 9.5, 9.5, 7.5, 13, 1.5); g.fill(); g.fillStyle = col; g.fillRect(x0 + 11, 11.5, 4.5, 3.5); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0 + 17, 15.5); g.lineTo(x0 + 19, 15.5); g.lineTo(x0 + 19, 20.5); g.arcTo(x0 + 21.5, 23, x0 + 21.5, 19, 1.2); g.lineTo(x0 + 21.5, 13.5); g.lineTo(x0 + 19.5, 11); g.stroke(); }
-  g.fillStyle = "#fff"; g.font = "bold 14px system-ui,sans-serif"; g.fillText(txt, 48, 16.5);
-  if (terra){ g.font = "bold 10px system-ui,sans-serif"; g.lineWidth = 3; g.strokeStyle = "#fff"; g.strokeText("🚶 a terra", w / 2, 45); g.fillStyle = "#12304a"; g.fillText("🚶 a terra", w / 2, 45); }
+function fuelImg(){   // 12.1: un segno solo per tutti (pompa bianca su verde); prezzi e «a terra» solo nella scheda
+  const id = "fz-pompa"; if (map.hasImage(id)) return id;
+  const R = 2, w = 30, h = 40, c = document.createElement("canvas"); c.width = w * R; c.height = h * R; const g = c.getContext("2d"); g.scale(R, R);
+  g.fillStyle = "#12304a"; g.beginPath(); g.roundRect(2, 2, 26, 28, 9); g.fill();
+  g.beginPath(); g.moveTo(8, 29); g.lineTo(15, 38); g.lineTo(22, 29); g.fill();
+  g.fillStyle = "#2e9e4f"; g.beginPath(); g.roundRect(6, 7, 18, 18, 5); g.fill();
+  g.fillStyle = "#fff"; g.beginPath(); g.roundRect(9.5, 9.5, 7.5, 13, 1.5); g.fill(); g.fillStyle = "#2e9e4f"; g.fillRect(11, 11.5, 4.5, 3.5); g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(17, 15.5); g.lineTo(19, 15.5); g.lineTo(19, 20.5); g.arcTo(21.5, 23, 21.5, 19, 1.2); g.lineTo(21.5, 13.5); g.lineTo(19.5, 11); g.stroke();
   map.addImage(id, g.getImageData(0, 0, w * R, h * R), { pixelRatio: R }); return id;
 }
 let FUEL_ALL = [], FUEL_VIA = [];
@@ -7470,10 +7467,9 @@ function fuelLista(){
   FUEL_VIA = via; return F.concat(ex, sg);
 }
 function drawFuel(){ if (CV_GTV) return; /* in GTVenice non serve */
-  if (!map || !map.getSource("benzinai")) return; const k = fuelKind();
+  if (!map || !map.getSource("benzinai")) return;
   FUEL_ALL = fuelLista();
-  map.getSource("benzinai").setData({ type: "FeatureCollection", features: FUEL_ALL.map((s, i) => { const pr = fuelPrice(s, k);
-    return { type: "Feature", properties: { i, hk: s._hk, nome: s.nome || s.marca || "Distributore", img: fuelImg(pr ? pr.toFixed(3).replace(".", ",") : "", k, s.terra) }, geometry: { type: "Point", coordinates: [+s.lng, +s.lat] } }; }) });
+  map.getSource("benzinai").setData({ type: "FeatureCollection", features: FUEL_ALL.map((s, i) => { return { type: "Feature", properties: { i, hk: s._hk, nome: s.nome || s.marca || "Distributore", img: fuelImg() }, geometry: { type: "Point", coordinates: [+s.lng, +s.lat] } }; }) });
   fuelSP();
 }
 /* ---------- gestione dei benzinai, solo tropss (9.7): elenco, aggiungi, sposta, nome, prezzi, elimina, rimetti ---------- */
