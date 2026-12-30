@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
+<script>if(location.protocol==="http:"&&!/^(localhost|127\.|\[)/.test(location.hostname))location.replace("https:"+location.href.slice(5))</script>
 <script>/* Invito a installare (12.3): chi apre il sito dal browser senza l'app vede installa.html. Mai coi link che portano a qualcosa di preciso (?modo=, #...), mai ricaricando */
 (function(){try{var l=location,s=sessionStorage,p=localStorage;if(!/(^|\.)(venicemaps\.it|clickvenice\.com|github\.io)$/.test(l.hostname)||!/\/(index\.html)?$/.test(l.pathname))return;
 if(navigator.standalone||matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches){p.setItem("cv_installata","1");return}
@@ -841,7 +842,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "barketplace";</script>
-<script src="app.js?v=12.4"></script>
+<script src="app.js?v=12.5"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="dove.js?v=1"></script>

@@ -2513,7 +2513,7 @@ function initMap(){
   window._mapReady = true;
   if (CV_PAGE !== "naviga") return;   // le pagine senza mappa
   if (location.protocol !== "https:" && location.hostname !== "localhost"){
-    mapError("L'app va aperta dal suo indirizzo internet (https://…github.io/…). Aperta come file sul telefono, mappa e GPS sono bloccati.");
+    mapError("Apri il sito con https:// davanti all'indirizzo: senza, il telefono blocca mappa e GPS.");
     return;
   }
   if (!window.maplibregl){ mapError("Controlla la connessione internet e ricarica la pagina."); return; }
@@ -8661,7 +8661,7 @@ function trkStop(keepBox){
 }
 function actvStart(){
   if (typeof loadGraph === "function") loadGraph();
-  if (!map) return; addBoatsLayer(); if (!actvFetchT){ vpSync(); if (!actvStart.vp){ actvStart.vp = 1; setTimeout(vpLoadAll, 8000); setInterval(() => { if (!document.hidden && actvFetchT) vpSync(); }, 5 * 60000); } actvFetch(); actvFetchT = setInterval(() => { if (!document.hidden) actvFetch(); }, 60000); }
+  if (!map) return; try{ addBoatsLayer(); }catch(e){}   /* con la rete lenta la mappa non è ancora pronta: il livello lo aggiunge addLayers */ if (!actvFetchT){ vpSync(); if (!actvStart.vp){ actvStart.vp = 1; setTimeout(vpLoadAll, 8000); setInterval(() => { if (!document.hidden && actvFetchT) vpSync(); }, 5 * 60000); } actvFetch(); actvFetchT = setInterval(() => { if (!document.hidden) actvFetch(); }, 60000); }
   if (!actvAnimT) actvAnimT = setInterval(() => { if (!document.hidden) actvPaint(); }, 2000);
   if (!actvLiveT){ actvLive(); actvLiveT = setInterval(() => { if (!document.hidden) actvLive(); }, 10000); }
 }

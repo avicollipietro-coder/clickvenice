@@ -1145,3 +1145,7 @@
 - Tasto in alto (`#taImpB` → `taImpost`): sfondo Minimal o Carbonio (`ln_ta_sf`, classe `carb`, scritte bianche su riquadri scuri), colore (`ln_ta_col`, turchese se non scelto), ordine dei tasti. `taColore` ricava `--ta` (colore leggibile sul fondo) e `--ti`: per scritte e bordi usare `--ta`, mai `--tc`. Sulle tele `taCol("--…")`.
 - Icone degli interruttori: stessi disegni `SW_P`, ricolorati in due tinte dal CSS secondo i loro attributi.
 - `manutenzione.html` (Officina, gialla) non è cambiata.
+
+## Sempre https (12.5; segnalazione di Pietro del 30/12/2026)
+- Aprendo `http://venicemaps.it` la mappa non partiva (avviso di `mapError`): uno script in cima a index.html, installa.html, manutenzione.html e alle pagine generate passa da solo a https. Un dominio nuovo va anche messo su «Enforce HTTPS» in GitHub Pages.
+- `actvStart` non si ferma più se la mappa non è ancora pronta (rete lenta): il livello dei battelli lo aggiunge `addLayers`.
