@@ -1173,3 +1173,7 @@
 - Vero dal registro (iPad, 12.9): da 45.473/12.277 a 45.498/12.237 in macchina 246 → 366 MB in 6 minuti, poi fermo e non scende. Nel simulatore lo stesso percorso (tessere vere di Venezia messe a Mestre, stile Liberty vero, `lavoro/dz7-dz11.py`) cresce solo di ~20 MB: causa NON ancora trovata. Esclusi: ricostruzioni di strade/case/acqua (40 volte lo stesso posto = uguale), oggetti dimenticati (~5 MB).
 - `memDove()` = campo `m` del «riassunto 10 s» in `gtv_log`: dice di chi è la memoria (significato nel commento). Per la risposta confrontare `m` all'inizio e alla fine di un giro a Mestre.
 - Intanto: in modalità leggera i riquadri della mappa messi da parte sono 2 (erano 8) e sopra il tetto si buttano; caserme (`pol_`) lontane tolte come le altre zone.
+
+## Nome di calli, campi e fondamente sotto il radar (13.1; `CALN`, `calleNome`, `acqnTick` in gtvenice.js; richiesta di Pietro del 30/12/2026)
+- A terra `#acqN` scrive la via, in barca o a nuoto il canale come prima. `gtvenice/calli.json` (OpenStreetMap, ODbL; Venezia, isole, Lido, Pellestrina, Chioggia, Mestre; non Jesolo) fatto da `strumenti/carta/calli.py`; se si rifà alzare `?v=` in gtvenice.js e `GTV_ASSETS`. Mai dal server.
+- Ordine: ponte sotto i piedi, campo che contiene il punto, via più vicina (`calLim` = distanza massima). Nei negozi resta l'ultimo nome.
