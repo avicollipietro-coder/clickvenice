@@ -1205,3 +1205,5 @@
 - Regola: un osso girato dal codice va prima registrato con `ossoRec`; `ossaIndietro` lo rimette com'era prima di `mixer.update`, altrimenti le rotazioni si sommano.
 - La quota di ogni piede va riletta per TUTTI E DUE i piedi: con un solo contatore restava ferma quella del sinistro e il personaggio sprofondava nei gradini. Dopo ogni modifica provare sempre una scalinata (Rialto).
 - Passi di lato e all'indietro: ancora l'animazione normale girata (proposte animazioni apposta). Foto di prova: `strumenti/prove/passi.py`.
+- (13.6, Pietro: «la corsa con le armi è goffissima») Passo da corsa leggera: falcata più corta con l'arma (`ap`), fucile basso di traverso al petto, ritmo ~4 passi al secondo correndo e ~6 in scatto (`rig.fal` allunga il passo di `makeRig`): non riallungare la falcata. Di lato il bacino gira al massimo di 42°, i piedi vanno nella direzione vera (`O.tv`, `ve`) e il busto resta dritto; di lato e all'indietro si va fino al 28% più piano (scelta di Claude). Vale al posto di «falcata più lunga».
+- `#bMir` (mirino) sta a destra del riquadro dell'arma, in verticale sopra: se cambia la misura di `.ws` spostarlo. Prova `lavoro/mr1.py`.

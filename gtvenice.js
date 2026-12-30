@@ -115,8 +115,8 @@ const UI_CSS = `
   html:is(.gtvScope,.gtvMir) #bSk{display:none} html.gtvScope #snZ{right:calc(104px + var(--safe-r))}
   #mir{position:fixed;inset:0;z-index:2;display:none;pointer-events:none} html.gtvMir #mir{display:block} #mir svg{position:absolute;inset:0;width:100%;height:100%} html.gtvMir #xhair{display:none!important}
   html.gtvNott .maplibregl-canvas{filter:grayscale(1) brightness(1.15) contrast(1.15) sepia(1) hue-rotate(62deg) saturate(1.9)} html.gtvNottB .maplibregl-canvas{filter:grayscale(1) brightness(2.6) contrast(1.05) sepia(1) hue-rotate(62deg) saturate(1.9)}
-  #bMir{position:fixed;z-index:4;left:calc(78px + var(--safe-l));bottom:calc(46px + var(--safe-b));height:32px;padding:0 11px 0 7px;display:none;align-items:center;gap:6px;border:1.5px solid rgba(55,224,255,.7);border-radius:16px;background:rgba(5,7,6,.55);color:#fff;font:700 12px/1 system-ui;white-space:nowrap;touch-action:manipulation} #bMir svg{width:18px;height:18px;fill:none;stroke:#37e0ff;stroke-width:2;stroke-linecap:round}
-  html.gtvArmed #bMir.on{display:flex} html:is(.gtvBoat,.gtvCar,.gtvPass,.gtvBig,.gtvSky,.gtvEli,.gtvSwim,.gtvMelee,.gtvScope,.gtvDrv,.wbOpen) #bMir{display:none!important}
+  #bMir{position:fixed;z-index:4;left:calc(96px + var(--safe-l));bottom:calc(26px + var(--safe-b));height:32px;padding:0 11px 0 7px;display:none;align-items:center;gap:6px;border:1.5px solid rgba(55,224,255,.7);border-radius:16px;background:rgba(5,7,6,.55);color:#fff;font:700 12px/1 system-ui;white-space:nowrap;touch-action:manipulation} #bMir svg{width:18px;height:18px;fill:none;stroke:#37e0ff;stroke-width:2;stroke-linecap:round}
+  html.gtvArmed #bMir.on{display:flex} html:is(.gtvBoat,.gtvCar,.gtvPass,.gtvBig,.gtvSky,.gtvEli,.gtvSwim,.gtvMelee,.gtvScope,.gtvDrv,.wbOpen) #bMir{display:none!important} @media (orientation:portrait){ #bMir{left:calc(12px + var(--safe-l));bottom:calc(78px + var(--safe-b))} }
   #snZ{position:fixed;z-index:5;right:calc(18px + var(--safe-r));top:22%;height:46%;width:46px;display:none;flex-direction:column;align-items:center;gap:6px;color:#e9f0c8;font:900 12px/1 system-ui;text-shadow:0 1px 2px #000;touch-action:none}
   html.gtvScope #snZ{display:flex}
   #snZ button{width:40px;height:40px;border-radius:50%;border:2px solid rgba(233,240,200,.85);background:rgba(0,0,0,.45);color:#e9f0c8;font:900 22px/1 system-ui;padding:0}
@@ -750,7 +750,7 @@ function makeRig(model, idleClip, A){
     else if (v < R.VJ){ tt = (v - R.VW) / (R.VJ - R.VW); w[0] = 1 - tt; w[1] = tt; stride = LOC[0].st + (LOC[1].st - LOC[0].st) * tt; }
     else if (v < R.VS){ tt = (v - R.VJ) / (R.VS - R.VJ); w[1] = 1 - tt; w[2] = tt; stride = LOC[1].st + (LOC[2].st - LOC[1].st) * tt; }
     else { w[2] = 1; stride = LOC[2].st; }
-    stride *= 1 + .36 * Math.min(1, Math.max(0, (v - R.VJ * .7) / (R.VS * 1.5)));   // correndo il passo si allunga (le gambe le apre `corpoVivo`): prima erano fino a 9 passi al secondo
+    stride *= (R.fal || 1) * (1 + .2 * Math.min(1, Math.max(0, (v - R.VJ * .7) / (R.VS * 1.5))));   // correndo il passo si allunga (le gambe le apre `corpoVivo`): prima erano fino a 9 passi al secondo
     R.jogW = w[1]; R.sprintW = w[2];
     R.ph = (R.ph + (R.dir || 1) * dt * Math.max(vg, (1 - wi) * .5) / stride + 1) % 1;   // il passo segue la velocità
     LOC.forEach(x => { x.a.time = R.ph * x.c.d; });
@@ -6139,29 +6139,29 @@ function corpoVivo(dt){ if (VIVO.no || !rig) return corpoMira(dt); const O = oss
   // peso sulle gambe: quanto si è davvero a piedi per terra
   const sk = SK.on || SK.w > .03; O.k = ez(O.k, terra && !sk ? 1 : 0, terra ? 7 : 16); const a0 = dt > 0 ? (S.v - O.v0) / dt : 0; O.v0 = S.v; O.acc = ez(O.acc, terra && S.y <= .02 ? Math.max(-14, Math.min(14, a0)) : 0, 9);
   { const d = O.fl === null ? 0 : S.fl - O.fl; O.fl = S.fl; if (terra && !sk && S.y <= .02 && Math.abs(d) < .5 && !FP.on) O.dy = Math.max(-.5, Math.min(.5, O.dy - d)); O.dy *= Math.exp(-dt * (7 + S.v * 1.5)); if (Math.abs(O.dy) < .002) O.dy = 0; }   // gradini: il corpo sale morbido
-  if (sk || O.k < .02){ if (O.fuori !== true){ O.fuori = true; model.rotation.x = 0; } O.dy = 0; if (!terra && STR.w && !sk){ STR.off = STR.w = 0; model.rotation.y = 0; } if (sk) corpoMira(dt); return; } O.fuori = false; const k = O.k * (1 - rig.mortW), aria = 1 - rig.air;
+  if (sk || O.k < .02){ rig.fal = 1; if (O.fuori !== true){ O.fuori = true; model.rotation.x = 0; } O.dy = 0; if (!terra && STR.w && !sk){ STR.off = STR.w = 0; model.rotation.y = 0; } if (sk) corpoMira(dt); return; } O.fuori = false; const k = O.k * (1 - rig.mortW), aria = 1 - rig.air;
   // partenze e frenate: il corpo si sbilancia e torna, come una molla
   { const to = Math.max(-.15, Math.min(.17, O.acc * .021 * (rig.dir < 0 ? -1 : 1))); O.vx += ((to - O.rx) * 95 - O.vx * 13) * dt; O.rx += O.vx * dt; model.rotation.x = O.rx * k; }
   // gambe dalla parte del movimento (come faceva `corpoMira`)
-  let t = 0; rig.dir = 1; if (STR.on && STR.m && S.v > .15){ const q = angDiff(S.hdg, STR.h), a = Math.abs(q); STR.back = a > (STR.back ? 82 : 100); if (STR.back){ rig.dir = -1; t = q - 180 * Math.sign(q); } else t = q; t = Math.max(-85, Math.min(85, t)); } else STR.back = false;
+  let t = 0, tv = 0; rig.dir = 1; if (STR.on && STR.m && S.v > .15){ const q = angDiff(S.hdg, STR.h), a = Math.abs(q); STR.back = a > (STR.back ? 82 : 100); if (STR.back){ rig.dir = -1; t = q - 180 * Math.sign(q); } else t = q; tv = t; t = Math.max(-42, Math.min(42, t)); } else STR.back = false; O.tv = (O.tv || 0) + (tv - (O.tv || 0)) * Math.min(1, dt * 11);
   STR.off += (t - STR.off) * Math.min(1, dt * 11); if (Math.abs(STR.off) < .4 && !t) STR.off = 0; const o = STR.off * Math.PI / 180; STR.w = o !== 0; model.rotation.y = -o; model.position.y += O.dy;
   const vn = S.v / SPD, wc = Math.min(1, vn / rig.VW) * (1 - rig.jogW - rig.sprintW), co = rig.jogW * .8 + rig.sprintW, mo = Math.min(1, wc + co), ph = rig.ph * Math.PI * 2, s1 = Math.sin(ph), s2 = Math.cos(ph * 2 - .9);
   model.updateWorldMatrix(true, true); const Q = man.getWorldQuaternion(new THREE.Quaternion()), su = VV[0].set(0, 1, 0), av = VV[1].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -o)));   // av = dove vanno le gambe
   // --- gambe: bacino più alto, falcata più aperta, piedi sul terreno vero
-  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, ap = 1 + (.05 * wc + .09 * co) * kk; let alza = (.075 * wc + .045 * co) * MAN_K * kk, giu = 0;
+  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, lat = Math.abs(Math.sin(O.tv * Math.PI / 180)), ap = (1 + (.05 * wc - (.1 + .2 * (O.l || 0)) * co) * kk) * (1 - .25 * lat) * (rig.dir < 0 ? .85 : 1), ve = VV[12].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -O.tv * Math.PI / 180))); rig.fal = (1 - .14 * lat - (rig.dir < 0 ? .08 : 0)) * (1 + .1 * rig.jogW + .27 * rig.sprintW); let alza = (.075 * wc + .1 * co) * MAN_K * kk, giu = 0;
     const km = gmM(S.lat), scal = S.fl > .03 || O.dy || Math.abs(O.tL) + Math.abs(O.tR) > .004;
-    for (let i = 0; i < 2; i++){ G[i].u.getWorldPosition(P[i]); G[i].h.getWorldPosition(A[i]); G[i].h.getWorldQuaternion(R[i]); const f = VV[6].copy(A[i]).sub(P[i]).dot(av); A[i].addScaledVector(av, f * (ap - 1));
+    for (let i = 0; i < 2; i++){ G[i].u.getWorldPosition(P[i]); G[i].h.getWorldPosition(A[i]); G[i].h.getWorldQuaternion(R[i]); const f = VV[6].copy(A[i]).sub(P[i]).dot(av); A[i].addScaledVector(av, -f).addScaledVector(ve, f * ap);
       if (scal && !VIVO.prova){ const c = VV[7].copy(A[i]).sub(man.position), g = j => { const q = { lat: S.lat + (-(c.z + av.z * j)) / km.y, lng: S.lng + (c.x + av.x * j) / km.x }, h = floorAt(q, S.fl); return h === undefined || Math.abs(h - S.fl) > .42 ? S.fl : h; }; if (!i) O.n = (O.n || 0) + 1; if ((O.n + i) % 2 || O["f" + i] !== S.fl){ O["f" + i] = S.fl; O["h" + i] = (g(-.22) + g(0) + g(.22)) / 3; } const h = Math.max(-.42, Math.min(.42, O["h" + i] - S.fl)), n = i ? "tR" : "tL"; O[n] = ez(O[n], S.y > .05 ? 0 : h, 16); A[i].y += (O[n] - O.dy) * kk; giu = Math.min(giu, (O[n] - O.dy) * kk); }
       else if (!scal) O.h0 = O.h1 = 0; }
     // quanto si può alzare il bacino senza stendere del tutto la gamba d'appoggio
     for (let i = 0; i < 2; i++){ const L = O["L" + i] || (O["L" + i] = G[i].u.getWorldPosition(VV[8]).distanceTo(G[i].f.getWorldPosition(VV[9])) + VV[9].distanceTo(G[i].h.getWorldPosition(VV[10]))), dx = A[i].x - P[i].x, dz = A[i].z - P[i].z, m = Math.sqrt(Math.max(.01, (L * .988) ** 2 - dx * dx - dz * dz)), lib = m - (P[i].y - A[i].y); if (A[i].y - Math.min(A[0].y, A[1].y) < .09) alza = Math.min(alza, Math.max(giu, lib)); }
     O.su = ez(O.su, alza + Math.max(0, Math.sin(ph * 2 + 1.1)) * .035 * co * kk, 14); model.position.y += O.su; model.updateMatrixWorld(true); const gin = VV[11].copy(av).addScaledVector(su, .15);
     for (let i = 0; i < 2; i++){ ossoRec(O, G[i].u); ossoRec(O, G[i].f); ossoRec(O, G[i].h); limbIK(G[i], A[i], gin, 1); G[i].h.parent.getWorldQuaternion(VQ[1]).invert(); G[i].h.quaternion.copy(VQ[1].multiply(R[i])); G[i].h.updateMatrixWorld(true); } }
-  else { O.su = 0; model.updateMatrixWorld(true); }
+  else { O.su = 0; rig.fal = 1; model.updateMatrixWorld(true); }
   // --- busto e testa
   const w = S.gun && !FP.on ? curW() : "", lun = w && w !== "pistola" && !ARMI[w].melee ? 1 : 0, mi = rig.aiming ? 1 : 0; O.m = ez(O.m, mi, mi ? 20 : 6); O.l = ez(O.l || 0, lun, 9); O.c = ez(O.c, lun && !mi ? Math.min(1, Math.max(0, (vn - rig.VW * 1.5) / (rig.VJ * .55))) : 0, 7);
   const re = Math.sin(performance.now() / 1000 * 1.7), fe = 1 - mo, mira = (S.tpA ?? -2) * Math.PI / 180, pia = O.l * (.6 * O.m + .22 * (1 - O.m) * (1 - O.c));   // pia = spalla destra indietro col fucile
-  const px = (-.2 * wc - .38 * rig.jogW - .52 * rig.sprintW) * aria * (rig.dir < 0 ? .5 : 1) + .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia + s1 * (.05 * wc + .07 * co) * (1 - .6 * O.m) * (O.l ? 1.3 : .5), pz = -s1 * (.018 * wc + .03 * co) - (S.lean || 0) * .25, n = O.sp.length;
+  const drz = (-.2 * wc - .38 * rig.jogW - .52 * rig.sprintW) * aria * (rig.dir < 0 ? .8 : 1) * (1 + .5 * Math.abs(Math.sin(o))), px = drz * Math.cos(o) + .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia + s1 * (.05 * wc + .07 * co) * (1 - .6 * O.m) * (O.l ? 1.3 : .5), pz = drz * Math.sin(o) - s1 * (.018 * wc + .03 * co) - (S.lean || 0) * .25, n = O.sp.length;
   for (const b of O.sp) ossoGira(O, b, Q, px * k / n, py * k / n, pz * k / n);
   const gu = playing && !S.gun && terra ? Math.max(-55, Math.min(55, angDiff(S.hdg, S.yaw))) * -Math.PI / 180 * .7 : 0; O.look = ez(O.look, Math.abs(angDiff(S.hdg, S.yaw)) > 115 ? 0 : gu, 5);
   ossoGira(O, O.nk, Q, (.06 * O.m * O.l + .1 * wc - .02 * co) * k, (pia * .55 + O.look * .4 - s1 * .03 * co) * k, 0); ossoGira(O, O.hd, Q, (.05 * O.m * O.l - mira * .5 * O.m) * k, (pia * .45 + O.look * .6) * k, (.16 * O.m * O.l + s1 * .012 * co) * k); }
@@ -6173,8 +6173,8 @@ function armaLunga(root, base, H, w, dt, X){ const L = LUN[w], O = ossa(root), M
   const dir = (a, b) => { a *= Math.PI / 180; b *= Math.PI / 180; return av.clone().multiplyScalar(Math.cos(b) * Math.cos(a)).addScaledVector(sx, Math.cos(b) * Math.sin(a)).addScaledVector(su, Math.sin(b)); };
   const quat = (d, ro) => { const x = new THREE.Vector3().crossVectors(d, su).normalize(), y = new THREE.Vector3().crossVectors(x, d); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, d.clone().negate())).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), ro || 0)); };
   O.lag += ((Math.max(-1, Math.min(1, (X.gira || 0) / 260))) * 9 - O.lag) * Math.min(1, dt * 8); const lag = -O.lag, U = O.aR.u.getWorldPosition(new THREE.Vector3()), pu = (p, x, y, z) => p.clone().addScaledVector(sx, x * K).addScaledVector(su, y * K).addScaledVector(av, z * K), rin = Math.exp(-(X.sparo ?? 9e9) / 75);
-  const dM = dir(lag * .35, X.mira + rin * 3.5 + s2 * .5 * vk), dP = L.spalla ? dir(6 + lag, 14 + s2 * 2 * vk) : dir(26 + lag + s1 * 4 * vk, -34 + s2 * 3 * vk + X.re * .6), dC = dir(L.spalla ? 48 : 60 + s1 * 7, (L.spalla ? 30 : 38) + s2 * 4);
-  const gM = L.spalla ? pu(U, .01, .045, .17) : pu(U, .045, -.03, .035).addScaledVector(dM, L.b * K), gP = L.spalla ? pu(U, .01, .04, .15) : pu(U, .0, -.11, .17).addScaledVector(dP, L.b * K * .8), gC = pu(U, .05 + s1 * .02, -.31 + s2 * .018, .16);
+  const dM = dir(lag * .35, X.mira + rin * 3.5 + s2 * .5 * vk), dP = L.spalla ? dir(6 + lag, 14 + s2 * 2 * vk) : dir(26 + lag + s1 * 4 * vk, -34 + s2 * 3 * vk + X.re * .6), dC = dir((L.spalla ? 48 : 62) + s1 * 3, (L.spalla ? 22 : 16) + s2 * 2);
+  const gM = L.spalla ? pu(U, .01, .045, .17) : pu(U, .045, -.03, .035).addScaledVector(dM, L.b * K), gP = L.spalla ? pu(U, .01, .04, .15) : pu(U, .0, -.11, .17).addScaledVector(dP, L.b * K * .8), gC = pu(U, .045 + s1 * .012, -.33 + s2 * .012, .2);
   const Qw = quat(dP, 0).slerp(quat(dC, .25), c).slerp(quat(dM, 0), m), g = gP.lerp(gC, c).lerp(gM, m).addScaledVector(su, s2 * -.011 * vk * K * (1 - m * .6)).addScaledVector(sx, s1 * .01 * vk * K * (1 - m * .6)), d = new THREE.Vector3(0, 0, -1).applyQuaternion(Qw), u = new THREE.Vector3(0, 1, 0).applyQuaternion(Qw), rt = new THREE.Vector3().crossVectors(d, u); g.addScaledVector(d, -rin * .035 * K);
   const sc = MR.h.getWorldScale(new THREE.Vector3()).x, rec = A => { ossoRec(O, A.u); ossoRec(O, A.f); ossoRec(O, A.h); };
   // destra sull'impugnatura
@@ -7487,6 +7487,7 @@ function step(now){
   if (want > rig.VW) want *= ciboV("corsa");
   want *= SPD * (1 - .4 * Math.min(1, (S.folla || 0) * 1.4));   // tra la gente si va più piano, mai fermi
   if (S.swim) want = mag < .12 ? 0 : (running ? SWIM_FAST : SWIM_V * Math.max(.45, Math.min(1, mag / .8))) * ciboV("nuoto");   // a nuoto: levetta = bracciata, Corri = crawl veloce
+  if (STR.on && STR.m && !S.swim){ const a = Math.abs(angDiff(S.hdg, STR.h)); want *= 1 - .28 * Math.min(1, Math.max(0, (a - 30) / 110)); }   // di lato e all'indietro il passo è più corto
   if (rig.punchT < .8) want = Math.min(want, rig.VW * .6);
   const acc = want > S.v ? (S.v < rig.VW * SPD ? 16 : 10) : 18;   // partenza decisa, frenata ancora più decisa
   S.v = want > S.v ? Math.min(want, S.v + acc * dt) : Math.max(want, S.v - acc * dt);
