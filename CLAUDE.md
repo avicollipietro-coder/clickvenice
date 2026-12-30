@@ -1134,3 +1134,8 @@
 ## Logo di venicemaps.it e benzinai senza prezzo (12.1-12.2; richieste di Pietro del 30/12/2026; vale al posto di quanto scritto prima sulle icone dei benzinai)
 - (12.2, richiesta di Pietro: vale questo) Su venicemaps.it il nome è VeniceMaps ma il logo è quello di clickVenice colorato (campanile e freccia) SENZA sfondo: `v-*.png` (da `loghi.py venice=…`) per icona dell'app, scheda del browser, notifiche e pagina installa. Su iPhone resta `apple-touch-icon.png` col fondo bianco: iOS mette nero al posto del trasparente. Niente icona maskable nel manifest: vuole il fondo pieno.
 - Benzinai: un'icona sola per tutti (`fuelImg()`, pompa verde), anche per quelli a terra. Prezzi e «a terra» solo nella scheda (`openFuel`); senza prezzo le righe non compaiono.
+
+## Pagina d'installazione minimal, mostrata da sola (12.3; richiesta di Pietro del 30/12/2026; vale al posto di «Pagina d'installazione» scritta più su)
+- `installa.html`: Exo 2 e colori del sito, blu di notte (`ln_night` come il resto). Solo logo, nome, una riga, tasto «Installa» (dove il browser lo permette) oppure i passi di quel telefono, «Continua nel browser», «Ho già l'app». Tolti promo, etichette e store: non rimetterli.
+- Uno script in cima a index.html ci manda chi apre l'indirizzo principale dal browser senza l'app. Mai dall'app installata, ricaricando, coi link che portano a qualcosa (`?modo=`, `?azione=`, `#…`), per i motori di ricerca e nelle prove automatiche (`navigator.webdriver`).
+- `cv_sito` (sessionStorage) = «Continua nel browser», vale per quella scheda; `cv_installata` (localStorage) = app installata, si toglie da sola se il browser dice che si può installare di nuovo. iPhone non dice mai se l'app c'è: per quello serve «Ho già l'app».

@@ -55,5 +55,11 @@
     }
    ]
   }
+ ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://venicemaps.it/beta.webmanifest"
+  }
  ]
 }

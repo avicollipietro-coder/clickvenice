@@ -324,8 +324,8 @@ if ("serviceWorker" in navigator) window.addEventListener("load", () => {
     r.addEventListener("updatefound", () => { const w = r.installing; if (w && had) w.addEventListener("statechange", () => { if (w.state === "installed" && !window.GTV_GIOCA) try{ toast("Aggiorno clickVenice…"); }catch(e){} }); });
   }).catch(() => {});
 });
-window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instEvt = e; });
-window.addEventListener("appinstalled", () => { instEvt = null; toast("clickVenice è sulla schermata Home ✓"); });
+window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instEvt = e; try{ localStorage.removeItem("cv_installata"); }catch(x){} });
+window.addEventListener("appinstalled", () => { instEvt = null; try{ localStorage.setItem("cv_installata", "1"); }catch(x){} toast((window.CV_NOME || "clickVenice") + " è sulla schermata Home ✓"); });
 document.addEventListener("click", async e => {
   if (e.target.closest("#instBtn")){
     if (window.matchMedia("(display-mode: standalone)").matches){ $("#instTxt").textContent = "Stai già usando l'app installata ✓"; return; }

@@ -59,5 +59,11 @@
     }
    ]
   }
+ ],
+ "related_applications": [
+  {
+   "platform": "webapp",
+   "url": "https://clickvenice.com/manifest.webmanifest"
+  }
  ]
 }
