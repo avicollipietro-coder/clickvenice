@@ -1207,3 +1207,10 @@
 - Passi di lato e all'indietro: ancora l'animazione normale girata (proposte animazioni apposta). Foto di prova: `strumenti/prove/passi.py`.
 - (13.6, Pietro: «la corsa con le armi è goffissima») Passo da corsa leggera: falcata più corta con l'arma (`ap`), fucile basso di traverso al petto, ritmo ~4 passi al secondo correndo e ~6 in scatto (`rig.fal` allunga il passo di `makeRig`): non riallungare la falcata. Di lato il bacino gira al massimo di 42°, i piedi vanno nella direzione vera (`O.tv`, `ve`) e il busto resta dritto; di lato e all'indietro si va fino al 28% più piano (scelta di Claude). Vale al posto di «falcata più lunga».
 - `#bMir` (mirino) sta a destra del riquadro dell'arma, in verticale sopra: se cambia la misura di `.ws` spostarlo. Prova `lavoro/mr1.py`.
+
+## Via i palazzi automatici semplici, negozi davanti al muro (13.7; richieste di Pietro del 30/12/2026)
+- Nel gioco (`CV_GTV`) `zoneBuild`, `smkBuild`, `polBuild` e `milBuild` rifanno solo gli edifici riconosciuti (chiese, logge, Procuratie, campanili, autorimessa, stadio): i palazzi qualunque, che avevano la facciata liscia con le finestre nere, prendono le facciate veneziane di `caseGen`. In Naviga restano quelli semplici. Le case comuni di `stili-case.js` gli vanno bene: non cambiarle.
+- Una zona 3D che non rifà tutto il suo riquadro va in `ZPARZ` e in `zoneSig`. Una pianta che contiene il punto nascosto di un'altra (chiesa intera e sue parti) perde la facciata: va rifatta anche lei, se no resta un buco (`q.den`, `gen`).
+- Caserme: insegna sul muro e bandiera, l'edificio è una casa come le altre.
+- `vetMuro(f)`: la vetrina di un negozio sta sempre davanti al muro che si vede (piante sovrapposte e palazzi sporgono 11-40 cm e coprivano il vetro). Chi disegna facciate con `tabFace` deve chiamarla prima di usare `f.C` (`vetCop` lo fa già).
+- `strumenti/case/`: quattro facciate nuove in rilievo già pronte, non usate.

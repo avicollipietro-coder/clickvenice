@@ -1,0 +1,613 @@
+diff --git a/esplora.js b/esplora.js
+index c215d46..e89aae6 100644
+--- a/esplora.js
++++ b/esplora.js
+@@ -13,7 +13,7 @@ const CSS = `#espB{position:fixed;left:0;top:calc(240px + var(--safe-t,env(safe-
+ #espP .co{width:34px;min-height:34px!important;padding:0!important;border-radius:50%!important}#espP .co.on{outline:3px solid #ffc531;outline-offset:2px}#espP .aiu{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom,0px));text-align:center;text-shadow:0 1px 4px #000}#espP .aiu.via{display:none}
+ html.espNav #app > *:not(#v-map),html.espNav #v-map > *:not(#map),html.espNav #map .maplibregl-marker{visibility:hidden!important}#espB.nav{top:calc(50% - 96px)}
+ @media (orientation:portrait){#espP .eSch{left:10px;right:10px;width:auto;max-height:46vh}#espP .aiu{bottom:26px}}`;
+-const STILI = [["", "Automatico"], ["casaSemplice", "Semplice"], ["casaStretta", "Stretta"], ["rioStretto", "Sul rio"], ["palazzettoCanale", "Palazzetto"], ["mattoniGotico", "Gotico a mattoni"], ["casaSempliceMattoni", "Mattoni a vista"], ["palFiorito", "Palazzo gotico"], ["palMattoni", "Palazzo gotico a mattoni"], ["palMarmo", "Palazzo di marmo"], ["palBianco", "Palazzo bianco"]];
++const STILI = [["", "Automatico"], ["vClassica", "Casa classica"], ["vArchi", "Casa ad archi"], ["vGotica", "Casa gotica"], ["vMattoni", "Casa a mattoni"], ["palFiorito", "Palazzo gotico"], ["palMattoni", "Palazzo gotico a mattoni"], ["palMarmo", "Palazzo di marmo"], ["palBianco", "Palazzo bianco"]];
+ const COL = ["#e6c15f", "#ead7a6", "#ece6d8", "#b65c43", "#a94a38", "#d9a08b", "#e8b79a", "#dfa15c", "#df8a48", "#c9785a", "#d6cdbb", "#c98d86"];
+ const ZN = { sal: "Salute e Punta della Dogana", smk: "Piazza San Marco", basilica: "Basilica di San Marco", rialto: "Ponte di Rialto", accademia: "Ponte dell'Accademia", calatrava: "Ponte della Costituzione", scalzi: "Ponte degli Scalzi", stazione: "Stazione", casino: "Casinò", gesuiti: "Gesuiti", foscari: "Ca' Foscari", pompieri: "Vigili del Fuoco", squero: "Squero", simeon: "San Simeon Piccolo", arsenale: "Passerella dell'Arsenale", campoars: "Campo dell'Arsenale", sgiorgio: "San Giorgio", carcere: "Carcere", garage: "Autorimessa", nicelli2: "Aeroporto Nicelli", sanpietro: "San Pietro di Castello", penzo: "Stadio Penzo", mercato: "Mercato di Rialto", pzroma: "Piazzale Roma", sanpolo: "Campo San Polo", smarg: "Campo Santa Margherita" };
+ const NT = { ed: "Edificio", ponte: "Ponte", imb: "Imbarcadero", rampa: "Rampa da skate", neg: "Facciata di negozio", zona: "Modello 3D" };
+diff --git a/gtvenice.js b/gtvenice.js
+index 05709b9..be7a47d 100644
+--- a/gtvenice.js
++++ b/gtvenice.js
+@@ -8,7 +8,7 @@ import { GLTFLoader } from "./vendor/GLTFLoader.js";
+ import { mergeGeometries, mergeVertices } from "./vendor/BufferGeometryUtils.js";
+ import { MeshoptSimplifier } from "./vendor/meshopt_simplifier.js";
+ import { vecClip } from "./acqua-poligoni.js?v=1";
+-import { caseAtlante, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=3";
++import { CASA_ATL, CASA_VECCHI, coppiCanvas, CASA_STILE, CASA_BAY, CASA_FL, CASA_PAL, CASA_NEUTRO } from "./stili-case.js?v=4";
+ import { YA, yFloor, yBlocked, yacSalto, yWall, yLevel, yDentro } from "./yacht.js?v=2";
+ import { PS, personeLoad, personaMake, personaPose, gondoliereGeo, motociclistaGeo, pilotaGeo } from "./persone.js?v=9";
+ import { prepara as x3Prepara } from "./barche3d.js?v=1";
+@@ -2096,7 +2096,12 @@ function tabFace(t, W0 = 1.85, LM = 2, via, dB = 1.7, M = 26){ if (!bldReady(t)
+       let nx = -ey / L, ny = ex / L; if (pip(b.R, cx + nx * .2, cy + ny * .2)){ nx = -nx; ny = -ny; }
+       const at = d => ({ lat: BLD.O.lat + (cy + ny * d) / BLD.k.y, lng: BLD.O.lng + (cx + nx * d) / BLD.k.x }), A = at(1.1), B = at(dB); if (!landOk(A) || !landOk(B) || inWater(A) || bldFind(A) || bldFind(B) || blockedAt(A, 0) || (via && via(at(0)))) continue;
+       best = { c, C: at(0), out: (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, s: Math.min(1, L / (2 * W0)) }; } }
+-  return best; }
++  if (best) vetMuro(best); return best; }
++/* La facciata del negozio sta davanti al muro che si vede (13.7, segnalazione di Pietro: restava solo la cornice con dentro la finestra della casa). Il muro sporge di 6 cm, di 18 sui palazzi e di altri 5 per ogni
++   pianta sovrapposta (`caseStrato`), o c'è un corpo che esce di qualche decimetro: il vetro sta a 10 cm. Si ricalcola quando gli edifici si rileggono */
++function vetMuro(f){ if (f.vt === BLD.t) return; if (!f.C0) f.C0 = f.C; if (!bldReady(f.C0)) return; f.vt = BLD.t; const [x, y] = bldLoc(f.C0), a = f.out * Math.PI / 180, nx = Math.sin(a), ny = Math.cos(a), tx = ny, ty = -nx; let p = 0;
++  for (const t of [-1.2, 0, 1.2]) for (const d of [-.2, .06, .16, .26, .36, .46, .56, .66]){ const X = x + nx * d + tx * t, Y = y + ny * d + ty * t; for (const i of BLD.grid.get(Math.floor(X / BG) + "," + Math.floor(Y / BG)) || []){ const b = BLD.list[i]; if (b.h > 1 && pip(b.R, X, Y)) p = Math.max(p, (d > 0 ? d + .05 : 0) + (b.pal != null ? .18 : .06) + .05 * caseStrato(b) - .055); } }
++  f.C = p > .01 ? { lat: f.C0.lat + ny * p / BLD.k.y, lng: f.C0.lng + nx * p / BLD.k.x } : f.C0; }
+ function tabLoad(){ if (TAB.L || TAB.ask) return; TAB.ask = 1; fetch("gtvenice/tabacchi.json?v=1").then(r => r.json()).then(j => { TAB.L = j.p.map(q => ({ lat: q[0], lng: q[1], n: q[2], f: null, bt: 0 })); }).catch(() => setTimeout(() => { TAB.ask = 0; }, 20000));
+   new GLTFLoader().load("gtvenice/tabacchi-fuori.glb?v=1", g => { g.scene.traverse(o => { if (!o.isMesh) return; const m0 = o.material, lit = /^(T|scritta)$/.test(m0.name); o.material = new THREE.MeshLambertMaterial({ color: m0.color, map: m0.map || null, vertexColors: true, side: THREE.DoubleSide }); if (lit){ o.material.emissive.set(0xffffff); o.material.emissiveMap = m0.map; o.material.emissiveIntensity = .6; } else if (/^(vetrin|porta)/.test(m0.name)){ o.material.emissive.set(0xffe8c0); o.material.emissiveMap = m0.map; o.material.emissiveIntensity = .28; } }); TAB.F = g.scene; }, undefined, e => console.warn("tabacchi", e)); }
+ function tabIn(){ if (TAB.g || TAB.ing) return; TAB.ing = 1; new GLTFLoader().load("gtvenice/tabacchi-dentro.glb?v=1", g => { const G = new THREE.Group(); g.scene.traverse(o => { if (o.isMesh){ o.material.fog = false; o.material.toneMapped = false; o.frustumCulled = false; if (o.material.map) o.material.map.anisotropy = 4; } }); G.add(g.scene); g.scene.userData.int = 1; G.visible = false; scene.add(G); TAB.g = G; try{ renderer.compile(G, cam); }catch(e){} }, undefined, () => setTimeout(() => { TAB.ing = 0; }, 15000)); }
+@@ -2115,7 +2120,7 @@ function tabTick(dt, now){ const C = TAB; if (NOST || !playing) return null; tab
+   if (!C.near || CRO.on || SKY.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || S.fl > 1.2 || RESC.st || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in) return null;
+   return C.oI = C.oI || { tab: "in", lab: "Entra in tabaccheria" }; }
+ // uscendo la telecamera sta dietro la vetrina: finché ci sta non si disegna
+-const vetCop = f => { const k = gmM(S.lat), a = f.out * Math.PI / 180, b = S.yaw * Math.PI / 180, x = (S.lng - f.C.lng) * k.x, y = (S.lat - f.C.lat) * k.y; if (x * x + y * y > 30) return false; return (x - Math.sin(b) * 3) * Math.sin(a) + (y - Math.cos(b) * 3) * Math.cos(a) < .35; };
++const vetCop = f => { if (f.vt !== BLD.t) vetMuro(f); const k = gmM(S.lat), a = f.out * Math.PI / 180, b = S.yaw * Math.PI / 180, x = (S.lng - f.C.lng) * k.x, y = (S.lat - f.C.lat) * k.y; if (x * x + y * y > 30) return false; return (x - Math.sin(b) * 3) * Math.sin(a) + (y - Math.cos(b) * 3) * Math.cos(a) < .35; };
+ function tabPut(p, h){ S.lat = p.lat; S.lng = p.lng; S.fl = 0; S.y = S.vy = 0; S.fallTop = null; S.v = 0; S.cruise = null; S.camE = 0; S.hdg = S.yaw = (h + 360) % 360; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } }
+ function tabEnter(t){ if (!t || !t.f) return; if (!TAB.g){ intApri("tab", () => tabEnter(t)); hint("Apro la tabaccheria…", 1600); return; } TAB.cur = t; TAB.o = t.f.C; TAB.h = (t.f.out + 180) % 360; TAB.in = true; TAB.R = 1; TAB.near = null; document.documentElement.classList.add("gtvCmp"); tabPut(tabWorld(0, 1.5), TAB.h); hint("Tabaccheria" + (t.n ? " · " + t.n : ""), 2400); }
+ function tabExit(){ if (TAB.neg) return negExit(); if (TAB.sup) return supExit(); const f = TAB.cur.f; TAB.in = false; TAB.g.visible = false; if (TAB.N) TAB.N.root.visible = false; document.documentElement.classList.remove("gtvCmp"); shopClose(); tabPut(gmOff(f.C, f.out, 1.1), f.out); TAB.t = 0; try{ saveGame(); }catch(e){} }
+@@ -2531,7 +2536,7 @@ function locFuori(dt, now){ if (NOST || !playing || !EMB) return null; locLoad()
+     const T0 = performance.now(), A = [[TAB.L, 2], [SUP.L, 3.3]]; if (SOL.L && TAB.L && SUP.L && !BLD.riT) for (const t of vicini){ if (performance.now() - T0 > 4) break; if (t.f || t.no || now < t.bt || !bldReady(t)) continue; if (locVic(SOL.L, t, 28) || locVic(TAB.L, t, 28) || locVic(SUP.L, t, 28)) continue;
+       const w = LOC_W[t.k], st = (t.n0 || 0) % 2 ? .74 : 1, f = tabFace(t, w[0] * st, w[1] * st, q => vicini.some(u => u !== t && u.f && distOf(u.f.C, q) < (w[2] * st + LOC_W[u.k][2] * u.f.s) / 2 + .15) || SOL.L.some(u => u.f && Math.abs(u.f.C.lat - q.lat) < 1e-4 && distOf(u.f.C, q) < (w[2] * st + SOL_W[u.k][2] * u.f.s) / 2 + .15) || A.some(([L, r]) => L.some(u => u.f && Math.abs(u.f.C.lat - q.lat) < 1e-4 && distOf(u.f.C, q) < w[2] * st / 2 + r)), st < 1 ? 1.35 : 1.7);
+       if (f && f.c < 15){ f.s *= st; t.f = f; } else { t.n0 = (t.n0 || 0) + 1; t.bt = now + Math.min(12000, 1500 * t.n0); if (t.n0 > 5) t.no = 1; } }
+-    for (const t of vicini){ if (!t.f || t.d > D || V[t.k].length >= 26) continue; locFac(t.k); V[t.k].push(t); const q = gmOff(t.f.C, t.f.out, .9), e = Math.hypot((q.lng - S.lng) * k.x, (q.lat - S.lat) * k.y); if (e < nd){ nd = e; LOC.near = t; } } }
++    for (const t of vicini){ if (!t.f || t.d > D || V[t.k].length >= 26) continue; vetMuro(t.f); locFac(t.k); V[t.k].push(t); const q = gmOff(t.f.C, t.f.out, .9), e = Math.hypot((q.lng - S.lng) * k.x, (q.lat - S.lat) * k.y); if (e < nd){ nd = e; LOC.near = t; } } }
+   if (rifai) platTick(vicini0()); if (PLAT.G && PLAT.O) PLAT.G.position.set((PLAT.O.lng - S.lng) * k.x, .02, -(PLAT.O.lat - S.lat) * k.y);
+   // la vetrina attaccata alla telecamera non si disegna
+   const cop = LOC.near && vetCop(LOC.near.f) ? LOC.near : null; if (cop !== LOC.cop){ LOC.cop = cop; rifai = true; }
+@@ -2867,14 +2872,14 @@ function belLoad(){ if (CAS.B || CAS.Bl) return; CAS.Bl = true;
+     g.scene.traverse(o => { if (!o.isMesh) return; o.material.fog = false; o.material.toneMapped = false; o.frustumCulled = false; if (o.material.map) o.material.map.anisotropy = 4; });
+     ["terra", "primo", "scala", "vista", "vetro"].forEach(n => { M.N[n] = g.scene.getObjectByName(n); }); M.N.vetro.traverse(o => { if (o.isMesh){ o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = .55; o.material.depthWrite = false; o.material.side = THREE.DoubleSide; o.renderOrder = 3; } });
+     g.scene.traverse(o => { if (o.isMesh && !M.mat.some(q => q[0] === o.material)) M.mat.push([o.material, o.material.color.clone(), o.parent === M.N.vista || o === M.N.vista ? 1 : o.renderOrder === 3 ? 2 : 0]); });
+-    M.mg = new THREE.Group(); M.bar = new THREE.Group(); M.sca = new THREE.Group(); M.N.vetroG = M.N.vetro; G.add(M.mg, M.bar, M.sca, g.scene); g.scene.userData.int = 1; G.visible = false; scene.add(G); CAS.B = M; const p = belPorta("casaSemplice", true); p.position.set(BEL.UG - 7.5, 0, -12.5); p.rotation.y = Math.PI; G.add(p); M.porta = p; try{ renderer.compile(G, cam); }catch(e){} }, undefined, () => setTimeout(() => { CAS.Bl = false; }, 15000)); }
++    M.mg = new THREE.Group(); M.bar = new THREE.Group(); M.sca = new THREE.Group(); M.N.vetroG = M.N.vetro; G.add(M.mg, M.bar, M.sca, g.scene); g.scene.userData.int = 1; G.visible = false; scene.add(G); CAS.B = M; const p = belPorta("vClassica", true); p.position.set(BEL.UG - 7.5, 0, -12.5); p.rotation.y = Math.PI; G.add(p); M.porta = p; try{ renderer.compile(G, cam); }catch(e){} }, undefined, () => setTimeout(() => { CAS.Bl = false; }, 15000)); }
+ // ---- pezzi in un disegno solo, colori nei vertici
+ function belK(){ const L = [], K = { L, add(geo, c, x, y, z, rx, ry, rz){ let g = geo.index ? geo.toNonIndexed() : geo; g.deleteAttribute("uv"); if (rx || ry || rz) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx || 0, ry || 0, rz || 0))); g.translate(x, y, z); const q = new THREE.Color(c), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++){ a[i * 3] = q.r; a[i * 3 + 1] = q.g; a[i * 3 + 2] = q.b; } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); L.push(g); return K; },
+     box: (w, h, d, c, x, y, z, rx, ry, rz) => K.add(new THREE.BoxGeometry(w, h, d), c, x, y, z, rx, ry, rz), cyl: (r0, r1, h, c, x, y, z, n, rx, ry, rz) => K.add(new THREE.CylinderGeometry(r1, r0, h, n || 10), c, x, y, z, rx, ry, rz), ball: (r, c, x, y, z, sy) => K.add(new THREE.SphereGeometry(r, 9, 7).scale(1, sy || 1, 1), c, x, y, z),
+     fine: () => new THREE.Mesh(mergeGeometries(L, false), BEL.mv || (BEL.mv = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }))) }; return K; }
+ /* portone sull'acqua: due ante di legno a doghe tra stipiti di pietra; x lungo il muro, y dal pavimento, z verso l'acqua. Le ante girano verso l'interno (`apri` 0-1) */
+-const BEL_LEGNO = { casaStretta: ["#35604a", "#2a4c3b"], rioStretto: ["#6b4226", "#54331d"], palazzettoCanale: ["#3a2b22", "#2b2019"], mattoniGotico: ["#5a3a24", "#46301e"], casaSemplice: ["#4a5d49", "#3a4b3a"], casaSempliceMattoni: ["#5a3a24", "#46301e"] };
+-function belPorta(st, solo){ const G = new THREE.Group(), [a, b] = BEL_LEGNO[st] || BEL_LEGNO.casaSemplice, W = BEL.GW, H = BEL.GH, w = W / 2, pie = "#e2dccf", arco = /palazzetto|gotico/i.test(st), A = G.userData.ante = [];
++const BEL_LEGNO = { vArchi: ["#35604a", "#2a4c3b"], vGotica: ["#4b3022", "#38241a"], vMattoni: ["#5a3a24", "#46301e"], vClassica: ["#5a3825", "#452b1c"] };
++function belPorta(st, solo){ const G = new THREE.Group(), [a, b] = BEL_LEGNO[st] || BEL_LEGNO.vClassica, W = BEL.GW, H = BEL.GH, w = W / 2, pie = "#e2dccf", arco = /vGotica|vArchi/.test(st), A = G.userData.ante = [];
+   if (!solo){ const K = belK(); for (const s of [-1, 1]){ K.box(.3, H + .5, .16, pie, s * (w + .15), H / 2 - .25, .12); K.box(.36, .16, .22, "#d6cfbf", s * (w + .15), H + .02, .14); } K.box(W + .72, .3, .18, pie, 0, H + .24, .12); K.box(W + .84, .08, .26, "#d6cfbf", 0, H + .42, .14); K.box(.34, .4, .24, "#d6cfbf", 0, H + .22, .15); K.box(W + .6, .5, .34, "#cfc8b8", 0, -.25, .16); K.box(W + .64, .1, .42, pie, 0, -.03, .19); K.box(W + .6, .12, .36, "#5f6f4e", 0, -.44, .17);
+     if (arco) for (const s of [-1, 1]) K.ball(.12, "#d6cfbf", s * (w + .15), H + .58, .14, 1.2); G.add(K.fine()); }
+   for (const s of [-1, 1]){ const P = new THREE.Group(), K = belK(), L = w - .015; P.position.set(s * w, 0, .05);   // cardine sullo stipite, anta verso il centro
+@@ -2912,7 +2917,7 @@ function belFuori(k){ const pt = belPt(k); if (!bldReady(pt)) return null; const
+     const filo = (x0, z0, x1, z1) => { const N = Math.max(5, Math.round(Math.hypot(x1 - x0, z1 - z0) / .42)); let q = null; for (let i = 0; i <= N; i++){ const t = i / N, X = x0 + (x1 - x0) * t, Z = z0 + (z1 - z0) * t, y = Y + 2.24 - Math.sin(t * Math.PI) * .22; if (q){ const l = Math.hypot(X - q[0], y - q[1], Z - q[2]); K.box(l, .012, .012, "#26262a", (X + q[0]) / 2, (y + q[1]) / 2, (Z + q[2]) / 2, 0, Math.atan2(-(Z - q[2]), X - q[0]), Math.asin((y - q[1]) / l)); } if (i && i < N) bu.ball(.045, "#ffffff", X, y - .07, Z, 1.25); q = [X, y, Z]; } };
+     const e = .04; filo(-w + e, -d + e, w - e, -d + e); filo(w - e, -d + e, w - e, d - e); filo(w - e, d - e, -w + e, d - e); filo(-w + e, d - e, -w + e, -d + e); filo(-w + e, -d + e, w - e, d - e);
+     const B = bu.fine(); B.material = BEL.ml = BEL.ml || new THREE.MeshBasicMaterial({ color: 0xece6d6 }); const al = new THREE.Mesh(new THREE.PlaneGeometry(aw * 1.25, ad * 1.25).rotateX(-Math.PI / 2), BEL.ma = BEL.ma || new THREE.MeshBasicMaterial({ map: belAlone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: .55 })); al.position.y = Y + .03; F.al = al; G.add(K.fine(), B, al); F.g.add(G); F.alt = A; F.Y = Y; }
+-  const Gt = AFF.d[k].gate; if (Gt && !Gt.no){ const p = belPorta(b.stile || "casaSemplice"), [x, y] = bldLoc(Gt); p.position.set(x, 0, -y); p.rotation.y = Math.PI - Gt.out * Math.PI / 180; p.translateZ(.08); F.g.add(p); F.porta = p; }
++  const Gt = AFF.d[k].gate; if (Gt && !Gt.no){ const p = belPorta(b.stile || "vClassica"), [x, y] = bldLoc(Gt); p.position.set(x, 0, -y); p.rotation.y = Math.PI - Gt.out * Math.PI / 180; p.translateZ(.08); F.g.add(p); F.porta = p; }
+   scene.add(F.g); F.sl.forEach(s => SLABS.push(s)); return F; }
+ function belAlone(){ const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, "rgba(255,190,100,.75)"); g.addColorStop(1, "rgba(255,170,80,0)"); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+ function belVia(k){ const F = BEL.f[k]; if (!F) return; scene.remove(F.g); F.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); for (let i = SLABS.length - 1; i >= 0; i--) if (SLABS[i].bel === k) SLABS.splice(i, 1); delete BEL.f[k]; }
+@@ -5158,15 +5163,10 @@ function bldEdge(p, rmax, only, dir){ if (!bldReady(p)) return null; const [x, y
+   return { C: { lat: BLD.O.lat + best.cy / BLD.k.y, lng: BLD.O.lng + best.cx / BLD.k.x }, nb: (Math.atan2(nx, ny) * 180 / Math.PI + 360) % 360, b: best.b, d: best.d };
+ }
+ // altezza dell'edificio in un punto della mappa delle collisioni (undefined = edifici non ancora letti)
+-/* ---------- case comuni in 3D con gli STILI_CASE (stili-case.js, dalle foto di Pietro) ----------
+-   Gli edifici della mappa attorno al personaggio (piante di `BLD`, 160 m) si rivestono senza cambiarne pianta, posizione e altezza
+-   (piani veri da `bldFloors`): muri 6 cm fuori da quelli della mappa, a arcate di 2,6 m per piano di 3,2 m dell'atlante (`caseAtlante`),
+-   centrate su ogni lato con l'avanzo ai capi in muro liscio (niente finestre stirate). Lo stile si sceglie dal fronte: lato che tocca
+-   l'acqua (campioni a 2 m fuori dal muro) largo su canale (acqua ≥ 16 m) → palazzettoCanale o mattoniGotico; stretto o su rio →
+-   casaStretta (fronte < 6,5 m) o rioStretto; niente acqua → casaSemplice. Porta d'acqua solo a metà del lato più lungo sull'acqua,
+-   porte di terra sui lati lunghi senz'acqua. Seme fisso dalla posizione: tinta dell'intonaco e dei coppi (colori nei vertici), colore
+-   delle persiane, alcune chiuse, altana su ~1 casa su 3. Tetto a due falde in coppi sulle piante quasi rettangolari, piano altrove;
+-   balconi in pietra con balaustri sul fronte, cornicione, camino veneziano. 3 disegni in tutto: muri, tetti, dettagli.
++/* ---------- case comuni in 3D (stili-case.js, `gtvenice/case.webp`) ----------
++   Gli edifici della mappa attorno al personaggio (piante di `BLD`) si rivestono senza cambiarne pianta, posizione e altezza (piani veri da `bldFloors`): muri 6 cm fuori da quelli
++   della mappa, arcate di 2,6 m per piano di 3,2 m centrate su ogni lato, l'avanzo ai capi in muro liscio. Stile, colore, ante, bifora o balcone, altana dal seme fisso della posizione.
++   Porta d'acqua a metà del lato più lungo sull'acqua, porte di terra sui lati lunghi senz'acqua. Tetto a due falde sulle piante quasi rettangolari, piano altrove.
+    Esclusi: zone 3D di Naviga (`salAll()`), Cantiere Selva e casa (`GTVH`). Gli edifici nascosti dalla visuale (`OCC`) spariscono anche qui. */
+ /* ---------- palazzi del Canal Grande (richiesta di Pietro, dalle sue 4 foto) ----------
+    Facciate in `gtvenice/palazzi.webp` (4 stili, 2048 × 2048; `-s` = 1024 per modalità leggera e Android; `-n` = rilievo), fatte da `strumenti/palazzi/palazzi.py`: tavola di 17,4 m con 4 ordini (PAL.Y)
+@@ -5225,6 +5225,10 @@ function bldGab(b){ if (b.gab !== undefined) return b.gab; b.gab = null; b.gabH
+ const GAB_T = Math.tan(22 * Math.PI / 180);
+ // quota del tetto in un punto (metri dal centro di BLD): sulle falde sale verso il colmo
+ function bldTop(b, p){ const g = bldGab(b); if (!g) return b.h; const [x, y] = bldLoc(p), q = -x * g.uy + y * g.ux; const m = Math.max(0, (g.q1 - g.q0) / 2 - Math.abs(q - (g.q0 + g.q1) / 2)), t = x * g.ux + y * g.uy; return b.h + (b.pal != null ? Math.max(0, Math.min(m, t - g.s0, g.s1 - t)) : m) * GAB_T; }   // i palazzi hanno il tetto a padiglione
++// foglio delle facciate (stili-case.js): finché non è arrivato restano le case di prima
++function casaCarica(){ if (CASE.st) return CASE.st === 2; CASE.st = 1; const picc = ANDR || !!LEGG, l = new THREE.TextureLoader(), an = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4;
++  Promise.all([l.loadAsync("gtvenice/case" + (picc ? "-s" : "") + ".webp?v=1"), picc ? null : l.loadAsync("gtvenice/case-n.webp?v=1")]).then(([t, n]) => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; if (n) n.anisotropy = an; CASE.tex = t; CASE.nrm = n; CASE.st = 2; CASE.bldT = null; }).catch(e => { console.warn("case", e); setTimeout(() => { CASE.st = 0; }, 5000); }); return false; }
++const CASA_OF = { value: new THREE.Vector2() };   // posizione vera dei muri (periodo 40 m) per le sfumature larghe dell'intonaco
+ function caseBuild(){ CASE.job = null; for (const _ of caseGen()); }
+ // a pezzi: qualche millisecondo per fotogramma, intanto restano le case di prima. `BLD` può cambiare nel frattempo: si rimette quello di partenza mentre si lavora
+ function caseStep(ms){ const J = CASE.job, keep = { O: BLD.O, k: BLD.k, list: BLD.list, grid: BLD.grid, t: BLD.t }, t0 = performance.now(); Object.assign(BLD, J.B);
+@@ -5243,12 +5247,11 @@ class Fila { constructor(T, n){ this.T = T; this.a = new T(n); this.length = 0;
+ const CASV = { P: 0, D: 0, R: 0, X: 0 };   // quanto serviva l'ultima volta: gli elenchi nascono già della misura giusta
+ function* caseGen(){
+   if (!BLD.O || !BLD.list.length) return; const t0 = performance.now();
+-  if (!CASE.tex){ const A = caseAtlante(), t = new THREE.CanvasTexture(A.canvas); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer ? Math.min(8, renderer.capabilities.getMaxAnisotropy()) : 4; CASE.tex = t; CASE.A = A;
+-    const mt = new THREE.CanvasTexture(A.mask); mt.anisotropy = t.anisotropy; CASE.mtex = mt;
++  if (!casaCarica()) return;
++  if (!CASE.rtex){ const t = CASE.tex;
+     const r = new THREE.CanvasTexture(coppiCanvas()); r.colorSpace = THREE.SRGBColorSpace; r.wrapS = r.wrapT = THREE.RepeatWrapping; r.anisotropy = t.anisotropy; CASE.rtex = r;
+-    if (SNELLA) for (const x of [t, mt]) x.onUpdate = () => { x.onUpdate = null; const c = x.source.data; x.source.data = { width: c.width, height: c.height, via: 1 }; c.width = c.height = 1; };   // la tela dopo il passaggio alla scheda grafica non serve più
+-    if (!CASE.ctx && EMB){ CASE.ctx = 1; map.getCanvas().addEventListener("webglcontextrestored", () => { CASE.tex = CASE.wmat = CASE.rmat = null; CASE.bldT = null; }); } }
+-  const A = CASE.A, AW = A.cols * A.cw, AH = A.rows * A.ch, PAD = 2;
++    if (!CASE.ctx && EMB){ CASE.ctx = 1; map.getCanvas().addEventListener("webglcontextrestored", () => { CASE.tex = CASE.wmat = CASE.rmat = CASE.rtex = null; CASE.st = 0; CASE.bldT = null; }); } }
++  const A = CASA_ATL, AW = A.W, AH = A.H, PAD = A.pad;
+   const fl32 = n => new Fila(Float32Array, n), ui = n => new Fila(Uint32Array, n), nP = Math.ceil((CASV.P || 20000) * 1.06), nD = Math.ceil((CASV.D || 40000) * 1.06), nR = Math.ceil((CASV.R || 8000) * 1.06), nX = Math.ceil(CASV.X * 1.06) + 60;
+   // punti a quattro per rettangolo con l'indice (PI, DI, XI); normali in un byte a numero
+   const P = fl32(nP * 3), N = new Fila(Int8Array, nP * 4), U = fl32(nP * 2), C = fl32(nP * 3), LU = fl32(nP), PI = ui(nP * 1.5), RP = fl32(nR * 3), RU = fl32(nR * 2), RC = fl32(nR * 3), RI = ui(nR), DP = fl32(nD * 3), DC = fl32(nD * 3), DI = ui(nD * 1.5), rng = [], LN = [], XP = fl32(nX * 3), XN = new Fila(Int8Array, nX * 4), XU = fl32(nX * 2), XC = fl32(nX * 3), XA = fl32(nX), XI = ui(nX * 1.5), palOk = BLD.list.some(b => b.pal != null) && palCarica();
+@@ -5324,17 +5327,16 @@ function* caseGen(){
+           if (w >= 2){ e.wet = true; const mx = (Ax + Bx) / 2, my = (Ay + By) / 2; let d = 2; while (d < 60 && caseWet(mx + nx * (d + 2), my + ny * (d + 2))) d += 2; e.wid = d; } }
+         E.push(e); } }
+     const wetE = E.filter(e => e.wet).sort((a, c) => c.L - a.L), front = wetE[0] || E.filter(e => !e.inner).sort((a, c) => c.L - a.L)[0];
+-    let st = "casaSemplice";
+-    if (wetE.length){ const f = wetE[0]; st = f.wid >= 16 && f.L >= 8 ? (R() < .55 ? "palazzettoCanale" : "mattoniGotico") : f.L < 6.5 ? "casaStretta" : "rioStretto"; }
+-    b.stile = st;
++    const rs = R(), w0f = wetE[0], largo = w0f && w0f.wid >= 16 && w0f.L >= 8, piccola = front && front.L < 6.5;
++    let st = largo ? (rs < .45 ? "vGotica" : rs < .7 ? "vMattoni" : "vArchi") : piccola ? (rs < .55 ? "vClassica" : rs < .85 ? "vArchi" : "vMattoni") : rs < .38 ? "vClassica" : rs < .63 ? "vArchi" : rs < .85 ? "vGotica" : "vMattoni";
+     // colore dell'intonaco: uno dei colori veneziani dello stile (seme fisso della casa), le case semplici a volte a mattoni a vista
+-    if (st === "casaSemplice" && R() < .2) st = "casaSempliceMattoni"; if (b.cor && CASA_STILE[b.cor.st]) st = b.cor.st;
++    const sc = b.cor && (CASA_VECCHI[b.cor.st] || b.cor.st); if (CASA_STILE[sc]) st = sc; b.stile = st;
+     const sp = CASA_STILE[st], cid = A.idx[st], shV = R() < .5 ? 0 : 1, brick = !!sp.brick;
+     const pal = CASA_PAL[st], pcol0 = pal ? pal[Math.floor(R() * pal.length) % pal.length] : null, pcol = b.cor && b.cor.col && !CASA_STILE[st].brick ? b.cor.col : pcol0, lum = .95 + R() * .1;
+     b.rgb = pcol || (brick ? "#a95c3e" : null);   // colore per il riflesso nell'acqua (`acqCase`)
+     if (pcol){ const t = hexRGB(pcol); tint = t.map((v, i) => v / CASA_NEU[i] * lum); } else tint = [1, 1, 1];
+     const rl = .84 + R() * .26; rtint = [rl, rl * (.94 + R() * .1), rl * (.9 + R() * .14)];
+-    const balFl = sp.noBal || fl < 3 ? [] : (st === "palazzettoCanale" || st === "mattoniGotico") && fl >= 4 ? [1, 2] : [1];
++    const balFl = sp.noBal || fl < 3 ? [] : (st === "vGotica" || st === "vMattoni") && fl >= 4 ? [1, 2] : [1], bif = R() < .45;   // al centro del fronte la bifora o la porta-finestra col balcone
+     if (isP) palazzo(b, E, H, R, far); else for (const e of E){
+       const nb = Math.floor(e.L / CASA_BAY), m = (e.L - nb * CASA_BAY) / 2, mid = Math.floor((nb - 1) / 2);
+       const door = e.wet ? (e === wetE[0] && nb >= 1 ? "W" : null) : (!e.inner && e.L > 5 && nb >= 2 ? "D" : null);
+@@ -5345,7 +5347,7 @@ function* caseGen(){
+           quad(a1, a2, b1, b2, y0, y1, e.nx, e.ny, plain, 1 - fr, 1); quad(c1, c2, d1, d2, y0, y1, e.nx, e.ny, plain, 0, fr); }
+         for (let q = 0; q < nb; q++){ const s0 = m + q * CASA_BAY, [a1, a2] = at(q || m > .03 ? s0 : -e.x0), [b1, b2] = at(q < nb - 1 || m > .03 ? s0 + CASA_BAY : e.L + e.x1); let ci;
+           if (f === 0) ci = door && q === mid ? cid[door] : cid.G;
+-          else if (e === front && q === mid && balFl.includes(f)) ci = cid.B;
++          else if (e === front && q === mid && balFl.includes(f)) ci = bif ? cid.X : cid.B;
+           else if (f === fl - 1 && fl >= 2) ci = cid.T;
+           else ci = R() < .18 ? (shV ? cid.FC2 : cid.FC) : (shV ? cid.F2 : cid.F);
+           quad(a1, a2, b1, b2, y0, y1, e.nx, e.ny, ci);
+@@ -5405,17 +5407,18 @@ function* caseGen(){
+     const m = new THREE.Mesh(g, [mat]); m.frustumCulled = false; const n = idx.length; m.userData.blo = BLK.map((q, j) => { const a = q[qi], z = j + 1 < BLK.length ? BLK[j + 1][qi] : n, B = new THREE.Box3(); B.makeEmpty();
+       const mn = B.min, mx = B.max; for (let i = a; i < z; i++){ const v = idx[i] * 3, x = pos[v], y = pos[v + 1], w = pos[v + 2]; if (x < mn.x) mn.x = x; if (x > mx.x) mx.x = x; if (y < mn.y) mn.y = y; if (y > mx.y) mx.y = y; if (w < mn.z) mn.z = w; if (w > mx.z) mx.z = w; } return { a, n: z - a, B }; }).filter(q => q.n);
+     g.addGroup(0, n, 0); return m; }, at = (g, k, F, z, no) => g.setAttribute(k, new THREE.BufferAttribute(F.fine(), z, !!no));
+-  // muri: l'intonaco (maschera CASE.mtex) prende il colore della casa dai vertici, il resto del disegno resta com'è
+-  const muro = pz => { const m = new THREE.MeshLambertMaterial(pz ? { map: PAL.t, vertexColors: true } : { map: CASE.tex, vertexColors: true }); if (pz && PAL.n){ m.normalMap = PAL.n; m.normalScale.set(.9, .9); }
+-    m.onBeforeCompile = (sh, R) => { ombShader(sh, R); if (!pz) sh.uniforms.plMask = { value: CASE.mtex }; riflU(sh); const lucidi = lucOn();
+-      sh.vertexShader = "attribute float acc;\nvarying float vAcc; varying vec3 vPw, vNw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvAcc = acc; vPw = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = objectNormal;");
+-      sh.fragmentShader = RIFL + LUM_GLSL.replace("uniform float uNo;", "").replace("uniform vec3 uLq; uniform float uNo;", "uniform vec3 uLq;") + "varying float vAcc; varying vec3 vPw, vNw;\n" + (pz ? "" : "uniform sampler2D plMask;\n") + sh.fragmentShader.replace("#include <opaque_fragment>", `{ ${pz ? "float vt = 1. - smoothstep(.54, .68, texture2D(map, vMapUv).a);" : "vec3 tx = texture2D(map, vMapUv).rgb; float vt = smoothstep(1.02, 1.3, tx.b / max(tx.r, .002)) * (1. - smoothstep(.10, .22, tx.g));"}
++  // muri: l'intonaco (alfa 0,75) prende il colore della casa dai vertici, il resto del disegno resta com'è
++  const muro = pz => { const m = new THREE.MeshLambertMaterial({ map: pz ? PAL.t : CASE.tex, vertexColors: true }), nn = pz ? PAL.n : CASE.nrm; if (nn){ m.normalMap = nn; m.normalScale.set(.9, .9); }
++    m.onBeforeCompile = (sh, R) => { ombShader(sh, R); sh.uniforms.uOf = CASA_OF; riflU(sh); const lucidi = lucOn();
++      sh.vertexShader = "attribute float acc;\nuniform vec2 uOf; varying vec3 vPl; varying float vAcc; varying vec3 vPw, vNw;\n" + sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\nvAcc = acc; vPl = position + vec3(uOf.x, 0., uOf.y); vPw = (modelMatrix * vec4(transformed, 1.)).xyz; vNw = objectNormal;");
++      sh.fragmentShader = RIFL + LUM_GLSL.replace("uniform float uNo;", "").replace("uniform vec3 uLq; uniform float uNo;", "uniform vec3 uLq;") + "varying float vAcc; varying vec3 vPw, vNw, vPl;\n" + sh.fragmentShader.replace("#include <opaque_fragment>", `{ float vt = 1. - smoothstep(.54, .68, texture2D(map, vMapUv).a);
+           ${lucidi ? `if (vt > .02){ vec3 V = normalize(vPw - uLc), n = normalize(vNw), R = reflect(V, normalize(n + vec3(sin(vPw.y * 1.9 + vPw.x) * .012, sin(vPw.x * 2.3 + vPw.z * 2.1) * .014, 0.))); float f = .16 + .84 * pow(1. - max(0., dot(-V, n)), 4.); outgoingLight = mix(outgoingLight, rifl(R), vt * f * .85 * (1. - uNo * step(.01, vAcc))) + uSo * omb * solR(R, 500.) * vt * 6.; }   // il vetro riflette cielo e case di fronte` : ""}
+           if (uNo > .01){   // il vetro è l'unica parte scura e bluastra del disegno
+           outgoingLight += uNo * vt * (vAcc > 0. ? mix(vec3(1., .52, .17), vec3(1., .72, .42), fract(vAcc * 7.)) * vAcc * .95 : vec3(.004, .008, .016));
+           float dy = (vPw.y - 2.5) / 2.3; outgoingLight += diffuseColor.rgb * ${LUM_C} * lume(vPw.xz + vNw.xz * .7) * exp(-dy * dy) * 1.35; } }
+-        #include <opaque_fragment>`).replace("#include <color_fragment>", pz ? "{ float pa = texture2D(map, vMapUv).a; diffuseColor.rgb *= mix(vec3(1.0), vColor, smoothstep(.60, .72, pa) * (1. - smoothstep(.80, .94, pa))); }" : "#ifdef USE_COLOR\n  diffuseColor.rgb *= mix(vec3(1.0), vColor, texture2D(plMask, vMapUv).r);\n#endif"); };
+-    m.customProgramCacheKey = () => (pz ? "palazzi1" : "casePlaster3") + lucOn(); LUC.L.push(m); return m; };
++        #include <opaque_fragment>`).replace("#include <color_fragment>", `{ float pa = texture2D(map, vMapUv).a, k = smoothstep(.60, .72, pa) * (1. - smoothstep(.80, .94, pa)), w = ${2 * Math.PI / 40}, a = (vPl.x + vPl.z) * w, c = (vPl.x - vPl.z) * w;
++          diffuseColor.rgb *= mix(vec3(1.), vColor, k) * (1. + ${pz ? "0." : ".055"} * (sin(a * 3. + sin(vPl.y * .6) * 1.3) + sin(c * 7. + vPl.y * .9) + sin(a * 13. - vPl.y * 1.7) * .5)); }`); };
++    m.customProgramCacheKey = () => (pz ? "palazzi2" : "caseVe1") + (nn ? "n" : "") + lucOn(); LUC.L.push(m); return m; };
+   if (!CASE.wmat) CASE.wmat = muro(false); if (palOk && !PAL.m) PAL.m = muro(true);
+   CASE.rmat = CASE.rmat || new THREE.MeshLambertMaterial({ map: CASE.rtex, vertexColors: true, side: THREE.DoubleSide });
+   if (!CASE.dmat){ const m = CASE.dmat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }); m.customProgramCacheKey = () => "caseDet2";   // colore oltre 1,5 = vetro di una lanterna
+@@ -5425,7 +5428,7 @@ function* caseGen(){
+   const nd = mk(DP, DI, g => { at(g, "color", DC, 3); g.computeVertexNormals(); }, CASE.dmat, 2); yield;
+   const np = XP.length ? mk(XP, XI, g => { at(g, "normal", XN, 4, true); at(g, "uv", XU, 2); at(g, "color", XC, 3); at(g, "acc", XA, 1); }, PAL.m, 3) : null; if (!np && CASE.pal && PAL.t){ PAL.t.dispose(); if (PAL.n) PAL.n.dispose(); }   // lontano dai palazzi le immagini lasciano la scheda grafica
+   olds.forEach(o => { if (o){ scene.remove(o); o.geometry.dispose(); } }); CASE.walls = nw; CASE.roofs = nr; CASE.dets = nd; CASE.pal = np; scene.add(nw, nr, nd); if (np) scene.add(np);
+-  CASE.lum = LN; CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
++  CASE.lum = LN; CASE.rng = rng; CASE.O = BLD.O; CASA_OF.value.set(((BLD.O.lng - 12.3) * 78110) % 40, -((BLD.O.lat - 45.4) * 111320) % 40); CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
+   // i materiali e le geometrie nati qui dentro tengono in vita tutte le variabili di questo giro: i fogli di lavoro si svuotano, altrimenti ~20 MB per ogni giro restavano per sempre (12.9)
+   for (const F of [P, N, U, C, LU, PI, RP, RU, RC, RI, DP, DC, DI, XP, XN, XU, XC, XA, XI]){ F.a = new F.T(0); F.length = 0; }
+ }
+diff --git a/stili-case.js b/stili-case.js
+index d306940..7df9840 100644
+--- a/stili-case.js
++++ b/stili-case.js
+@@ -1,214 +1,35 @@
+-/* STILI_CASE: 5 stili di casa veneziana per GTVenice (dalle foto di Pietro).
+-   Solo la libreria: non è ancora usata dalla mappa. Si prova con prova-stili-case.html.
+-   Ogni casa = 3 disegni: muri (facciata e fianchi disegnati su canvas), tetto in coppi (texture),
+-   dettagli in pietra/legno/mattoni fusi in una geometria con i colori nei vertici.
+-   Coordinate in metri: facciata sul piano z = 0 rivolta verso +z (verso l'acqua), x da -w/2 a +w/2,
+-   casa da z = 0 a z = -d, y = 0 piano della fondamenta, muro fino a 12 m (gronda), sotto fino a WL (acqua). */
++/* Case comuni di The Venice Game: quattro stili veneziani al posto dei sei semplici di prima (13.7, richiesta di Pietro del 30/12/2026).
++   Il disegno è `gtvenice/case.webp` (2048; `case-s` 1536 per modalità leggera e Android; `case-n` = rilievo), fatto da `strumenti/case/case.py`:
++   riquadri da un'arcata di 2,6 m (`CASA_BAY`) × un piano di 3,2 m (`CASA_FL`), 12 per stile, in `CELLE`: G finestra bassa con l'inferriata, D porta di terra, W porta d'acqua,
++   F/F2 finestra con le ante nei due colori, FC/FC2 ante chiuse, B porta-finestra del balcone, X bifora, T ultimo piano col cornicione, P muro liscio, PG muro liscio del piano terra.
++   Alfa del disegno: 1 pietra, legno e mattoni, 0,75 intonaco da tingere, 0,5 vetro (come i palazzi). */
+ import * as THREE from "./vendor/three.module.min.js";
+-import { mergeGeometries } from "./vendor/BufferGeometryUtils.js";
+-
+-const PX = 48;                 // pixel per metro delle facciate
+-export const CASA_H = 12;      // altezza alla gronda
+-export const CASA_WL = -.5;    // pelo dell'acqua
+-const H = CASA_H, WL = CASA_WL, PITCH = 22 * Math.PI / 180;
+ 
+ function rng(seed){ let a = seed >>> 0 || 1; return () => { a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+ function tone(hex, k, r){ const c = new THREE.Color(hex); if (r) k *= 1 + (r() - .5) * .14; c.r = Math.min(1, c.r * k); c.g = Math.min(1, c.g * k); c.b = Math.min(1, c.b * k); return "#" + c.getHexString(); }
+ 
+-/* ---------- disegno delle facciate (in metri, y verso l'alto) ---------- */
+-function painter(W, R, top = H, bot = WL, px = PX){
+-  const c = document.createElement("canvas");
+-  c.width = Math.ceil(W * px); c.height = Math.ceil((top - bot) * px);
+-  const x = c.getContext("2d");
+-  x.setTransform(px, 0, 0, -px, W / 2 * px, top * px);
+-  const L = -W / 2, Rr = W / 2;
+-  const D = { c, x, W, R, L, Rr };
+-  D.rect = (x0, y0, w, h, col) => { x.fillStyle = col; x.fillRect(x0, y0, w, h); };
+-  D.blob = (cx, cy, rx, ry) => { x.beginPath(); const n = 9, ph = R() * 6; for (let i = 0; i <= n; i++){ const t = i / n * Math.PI * 2, k = .7 + .3 * Math.sin(t * 3 + ph) + R() * .15; const px = cx + Math.cos(t) * rx * k, py = cy + Math.sin(t) * ry * k; i ? x.lineTo(px, py) : x.moveTo(px, py); } x.closePath(); };
+-  D.bricks = (x0, y0, x1, y1, base = "#a65a3e") => {
+-    x.save(); x.beginPath(); x.rect(x0, y0, x1 - x0, y1 - y0); x.clip();
+-    D.rect(x0, y0, x1 - x0, y1 - y0, "#bfae96");
+-    const bh = .072, bl = .25;
+-    for (let y = Math.floor(y0 / bh) * bh, row = 0; y < y1; y += bh, row++){
+-      const off = row % 2 ? bl / 2 : 0;
+-      for (let xx = Math.floor((x0 - off) / bl) * bl + off; xx < x1; xx += bl){ x.fillStyle = tone(base, 1, R); x.fillRect(xx + .012, y + .012, bl - .024, bh - .022); }
+-    }
+-    x.restore();
+-  };
+-  D.stone = (x0, y0, x1, y1, col = "#ddd6c8", bh = .45) => {
+-    D.rect(x0, y0, x1 - x0, y1 - y0, col);
+-    x.save(); x.beginPath(); x.rect(x0, y0, x1 - x0, y1 - y0); x.clip();
+-    for (let y = y0, row = 0; y < y1; y += bh, row++){
+-      for (let xx = x0 - (row % 2) * .45; xx < x1; xx += .9){ x.fillStyle = tone(col, 1, R); x.fillRect(xx + .01, y + .01, .88, bh - .02); }
+-      D.rect(x0, y, x1 - x0, .015, tone(col, .78));
+-    }
+-    x.restore();
+-  };
+-  D.algae = () => {
+-    const g = x.createLinearGradient(0, bot, 0, bot + .95); g.addColorStop(0, "rgba(38,52,32,.95)"); g.addColorStop(.55, "rgba(60,72,46,.6)"); g.addColorStop(1, "rgba(60,72,46,0)");
+-    x.fillStyle = g; x.fillRect(L, bot, W, .95);
+-  };
+-  // intonaco consumato: macchie, colature dall'alto, sporco in basso, buchi che lasciano vedere i mattoni
+-  D.plaster = (col, wear = .5, y0 = bot, y1 = top, dirt = true) => {
+-    D.rect(L, y0, W, y1 - y0, col);
+-    for (let i = 0; i < W * (y1 - y0) * 6; i++){ x.fillStyle = R() < .5 ? "rgba(255,250,240,.06)" : "rgba(60,40,30,.06)"; D.blob(L + R() * W, y0 + R() * (y1 - y0), .1 + R() * .5, .1 + R() * .4); x.fill(); }
+-    for (let i = 0; i < W * 1.6; i++){ const sx = L + R() * W, len = 1 + R() * 5 * (.4 + wear), sw = .08 + R() * .35;
+-      const g = x.createLinearGradient(0, y1, 0, y1 - len); g.addColorStop(0, `rgba(70,55,45,${.08 + wear * .1})`); g.addColorStop(1, "rgba(70,55,45,0)"); x.fillStyle = g; x.fillRect(sx, y1 - len, sw, len); }
+-    const g = x.createLinearGradient(0, 0, 0, 1.6); g.addColorStop(0, `rgba(55,60,45,${.25 + wear * .25})`); g.addColorStop(1, "rgba(55,60,45,0)"); if (dirt){ x.fillStyle = g; x.fillRect(L, Math.max(y0, -0.1), W, 1.7); }
+-    const n = Math.round(wear * W * 1.4);
+-    for (let i = 0; i < n; i++){
+-      const low = R() < .6, cx = L + R() * W, cy = low ? y0 + .2 + R() * 1.8 : y0 + R() * (y1 - y0), rx = .25 + R() * .8 * wear + .1, ry = .2 + R() * .5;
+-      x.save(); D.blob(cx, cy, rx, ry); x.clip(); D.bricks(cx - rx * 1.2, cy - ry * 1.2, cx + rx * 1.2, cy + ry * 1.2); x.restore();
+-      D.blob(cx, cy, rx, ry); x.lineWidth = .03; x.strokeStyle = tone(col, 1.08); x.stroke();
+-    }
+-  };
+-  D.plasterPatches = (col, n) => { for (let i = 0; i < n; i++){ x.fillStyle = col; x.globalAlpha = .75 + R() * .25; D.blob(L + R() * W, bot + R() * (top - bot), .3 + R() * 1.2, .2 + R() * .8); x.fill(); } x.globalAlpha = 1; };
+-  D.shape = (type, cx, y, w, h) => {
+-    const xl = cx - w / 2, xr = cx + w / 2; x.beginPath(); x.moveTo(xl, y);
+-    if (type === "arch"){ const ys = y + h - w / 2; x.lineTo(xl, ys); x.arc(cx, ys, w / 2, Math.PI, 0, true); }
+-    else if (type === "ogee"){ const ha = w * .8, ys = y + h - ha; x.lineTo(xl, ys); x.bezierCurveTo(xl, ys + ha * .55, cx, ys + ha * .45, cx, y + h); x.bezierCurveTo(cx, ys + ha * .45, xr, ys + ha * .55, xr, ys); }
+-    else x.lineTo(xl, y + h), x.lineTo(xr, y + h);
+-    x.lineTo(xr, y); x.closePath();
+-  };
+-  D.band = (y, h = .16, col = "#ece6da", dent = false) => {
+-    D.rect(L, y, W, h, col); D.rect(L, y, W, .025, tone(col, .7));
+-    if (dent) for (let xx = L; xx < Rr; xx += .12) D.rect(xx, y + h * .2, .06, h * .45, tone(col, .72));
+-  };
+-  D.pipe = (px, col = "#6b4a36") => { D.rect(px, 0, .09, top - .3, col); D.rect(px + .06, 0, .02, top - .3, "rgba(255,255,255,.18)"); for (let y = 1; y < top; y += 2.2) D.rect(px - .02, y, .13, .05, tone(col, .7)); };
+-  // finestra: tipo rect/arch/ogee, cornice, vetro, montanti, scuri aperti o chiusi, inferriata
+-  D.win = (o) => {
+-    const { cx, y, w, h, type = "rect", frame = "#eeeae2", fw = .12, shut = null, closed = false, grate = false, mull = "#4a3c30", dent = false, sill = true } = o;
+-    D.shape(type, cx, y - fw, w + fw * 2, h + fw * 2); x.fillStyle = frame; x.fill();
+-    if (dent){ x.save(); D.shape(type, cx, y - fw, w + fw * 2, h + fw * 2); x.lineWidth = .05; x.setLineDash([.05, .05]); x.strokeStyle = tone(frame, .72); x.stroke(); x.restore(); }
+-    if (sill) D.rect(cx - w / 2 - fw - .08, y - fw - .08, w + fw * 2 + .16, .1, tone(frame, .9));
+-    if (shut && !closed){ const sh = type === "rect" ? h : h - w / 2; for (const s of [-1, 1]){ const sx = cx + s * (w / 2 + fw) + (s < 0 ? -w / 2 : 0); D.rect(sx, y, w / 2, sh, shut); for (let yy = y + .1; yy < y + sh - .05; yy += .09) D.rect(sx + .05, yy, w / 2 - .1, .025, tone(shut, .72)); D.rect(sx, y, w / 2, .03, tone(shut, .6)); } }
+-    x.save(); D.shape(type, cx, y, w, h); x.clip();
+-    const g = x.createLinearGradient(cx - w / 2, y, cx + w / 2, y + h); g.addColorStop(0, "#1d2a33"); g.addColorStop(.55, "#3d5566"); g.addColorStop(1, "#24313a"); x.fillStyle = g; x.fillRect(cx - w, y, w * 2, h + 1);
+-    x.fillStyle = "rgba(230,240,245,.35)"; x.fillRect(cx - w / 2, y + h * .55, w * .5, h * .12);
+-    if (shut && closed){ x.fillStyle = shut; x.fillRect(cx - w, y, w * 2, h + 1); for (let yy = y + .1; yy < y + h; yy += .09) D.rect(cx - w / 2, yy, w, .025, tone(shut, .72)); D.rect(cx - .015, y, .03, h, tone(shut, .55)); }
+-    else { D.rect(cx - .025, y, .05, h, mull); D.rect(cx - w / 2, y + h * .62, w, .045, mull); }
+-    if (grate){ for (let xx = cx - w / 2 + .1; xx < cx + w / 2; xx += .14) D.rect(xx, y, .025, h, "#1a1a1a"); for (let yy = y + .15; yy < y + h; yy += .3) D.rect(cx - w / 2, yy, w, .025, "#1a1a1a"); }
+-    x.restore();
+-  };
+-  D.door = (o) => {
+-    const { cx, y = 0, w, h, type = "rect", col = "#3f6f5a", frame = "#e9e4da", fw = .16 } = o;
+-    D.shape(type, cx, y, w + fw * 2, h + fw); x.fillStyle = frame; x.fill();
+-    x.save(); D.shape(type, cx, y, w, h); x.clip(); D.rect(cx - w, y, w * 2, h + 1, col);
+-    for (let xx = cx - w / 2; xx < cx + w / 2; xx += .14) D.rect(xx, y, .02, h, tone(col, .7));
+-    D.rect(cx - .015, y, .03, h, tone(col, .5)); for (let yy = y + .4; yy < y + h; yy += .6) D.rect(cx - w / 2, yy, w, .04, tone(col, .8));
+-    const g = x.createLinearGradient(0, y, 0, y + .9); g.addColorStop(0, "rgba(30,40,25,.75)"); g.addColorStop(1, "rgba(30,40,25,0)"); x.fillStyle = g; x.fillRect(cx - w, y, w * 2, .9);
+-    x.restore();
+-  };
+-  D.cornice = (col = "#ece6da", corbels = true) => { D.rect(L, top - .35, W, .35, col); D.rect(L, top - .36, W, .03, tone(col, .7)); if (corbels) for (let xx = L + .2; xx < Rr; xx += .55) D.rect(xx, top - .6, .14, .26, tone(col, .85)); };
+-  return D;
+-}
+-
+-// fianco generico: finestre semplici ogni ~3 m, niente porte
+-function sideFacade(D, o){
+-  const { L, W, R } = D;
+-  if (o.brick) { D.bricks(L, WL, -L, H, o.brick); D.plasterPatches(o.patch || "#d8b590", W * .6); }
+-  else D.plaster(o.col, o.wear);
+-  if (o.base) D.stone(L, WL, -L, o.base, "#ddd6c8");
+-  D.algae();
+-  const n = Math.max(1, Math.round(W / 3.2));
+-  for (const y of [.9, 3.7, 6.8, 9.7]) for (let i = 0; i < n; i++){
+-    const cx = L + (i + .5) * W / n + (R() - .5) * .4;
+-    if (y < 1) D.win({ cx, y, w: .7, h: .9, grate: true, frame: o.frame });
+-    else D.win({ cx, y, w: .75, h: y > 9 ? 1.2 : 1.4, type: o.side === "arch" && y < 7 ? "arch" : "rect", shut: o.shut, closed: R() < .3, frame: o.frame });
+-  }
+-  D.cornice(o.frame || "#ece6da", false);
+-}
+-
+-/* ---------- i 5 stili ---------- */
+-export const STILI_CASE = {
+-  casaStretta: {
+-    nome: "Casa stretta", w: 5.5, d: 8, intonaco: "#c98d86",
+-    front(D){ const R = D.R;
+-      D.plaster("#c98d86", .95); D.algae();
+-      D.rect(-1.25, 2.72, 2.7, .3, "#6f7f74");
+-      D.win({ cx: -1.75, y: .75, w: .75, h: 1, grate: true, frame: "#d9d4cb" }); D.win({ cx: 1.85, y: .75, w: .75, h: 1, grate: true, frame: "#d9d4cb" });
+-      D.door({ cx: .1, w: 1.25, h: 2.4, col: "#3f7a63" });
+-      D.win({ cx: .1, y: 3.7, w: 1.05, h: 2.1, type: "arch", frame: "#f0ece4", fw: .14, mull: "#3d8a84" });
+-      D.win({ cx: -2.25, y: 4.0, w: .7, h: 1.35, shut: "#3d6e57", frame: "#efe9df" });
+-      for (const y of [6.9, 9.7]){ D.win({ cx: -1.4, y, w: .78, h: 1.35, shut: "#3d6e57", closed: R() < .4 }); D.win({ cx: 1.5, y, w: .78, h: 1.35, shut: "#3d6e57", closed: R() < .4 }); }
+-      D.pipe(-.95); D.cornice("#e6e0d6", true);
+-    },
+-    side(D){ sideFacade(D, { col: "#c48780", wear: .8, shut: "#3d6e57" }); },
+-    balconi: [{ x: .1, y: 3.65, w: 1.6, dep: .45 }],
+-    scalini: { x: .1, w: 1.9 },
+-  },
+-  palazzettoCanale: {
+-    nome: "Palazzetto sul canale", w: 10, d: 12, intonaco: "#e8b79a",
+-    front(D){
+-      D.plaster("#e8b79a", .3, 3); D.stone(D.L, WL, D.Rr, 3.05, "#e1dbcf"); D.algae();
+-      D.door({ cx: 0, w: 1.9, h: 2.75, type: "arch", col: "#5a3a2a", frame: "#f3f0ea", fw: .2 });
+-      for (const cx of [-3.2, 3.2]) D.win({ cx, y: .9, w: .8, h: 1.5, type: "arch", grate: true, frame: "#f3f0ea" });
+-      D.band(3.05, .22, "#f1ede5"); D.band(6.2, .18, "#f1ede5"); D.band(9.1, .16, "#f1ede5");
+-      for (const cx of [-3.6, -1.2, 1.2, 3.6]){
+-        D.win({ cx, y: 3.65, w: .95, h: 2.2, type: "arch", fw: .16, frame: "#f5f2ec", shut: "#8a3326" });
+-        D.win({ cx, y: 6.75, w: .9, h: 1.85, type: "arch", fw: .14, frame: "#f5f2ec", shut: "#8a3326", closed: cx === 1.2 });
+-        D.win({ cx, y: 9.65, w: .8, h: 1.3, fw: .12, frame: "#f5f2ec", shut: "#8a3326" });
+-      }
+-      D.cornice("#f1ede5", true);
+-    },
+-    side(D){ sideFacade(D, { col: "#e3b296", wear: .3, shut: "#8a3326", base: 3.05, side: "arch", frame: "#f3f0ea" }); },
+-    balconi: [{ x: 0, y: 3.6, w: 3.9, dep: .6 }, { x: -3.6, y: 3.6, w: 1.35 }, { x: 3.6, y: 3.6, w: 1.35 }, { x: -3.6, y: 6.7, w: 1.25 }, { x: 3.6, y: 6.7, w: 1.25 }],
+-  },
+-  mattoniGotico: {
+-    nome: "Mattoni gotico", w: 9, d: 11, intonaco: "#b8835d", brick: "#b8835d",
+-    front(D){
+-      D.bricks(D.L, WL, D.Rr, H, "#b8835d"); D.plasterPatches("#d8b590", 14); D.algae();
+-      for (const y of [3.0, 6.35, 9.35]) D.band(y, .15, "#ece6da", true);
+-      D.door({ cx: 0, w: 1.6, h: 2.4, col: "#4a3a2c" });
+-      for (const cx of [-2.9, 2.9]) D.win({ cx, y: .8, w: .8, h: 1.1, grate: true });
+-      for (const [y, hb, ho] of [[3.5, 2.4, 2.25], [6.8, 2.1, 2.0]]){
+-        D.rect(-1.55, y - .14, 3.1, hb + .28, "#eee8dc");                                  // bifora con colonnina
+-        for (const cx of [-.72, .72]) D.win({ cx, y, w: 1.2, h: hb, fw: 0, sill: false, shut: "#36574a", closed: true });
+-        D.rect(-.09, y, .18, hb, "#f3efe6");
+-        for (const cx of [-3.0, 3.0]) D.win({ cx, y: y + .1, w: 1.0, h: ho, type: "ogee", fw: .15, dent: true, frame: "#eee8dc", shut: "#36574a" });
+-      }
+-      for (const cx of [-3, -1, 1, 3]) D.win({ cx, y: 9.95, w: .6, h: .65, fw: .1 });
+-      D.cornice("#e8e1d4", false);
+-    },
+-    side(D){ sideFacade(D, { brick: "#b8835d", patch: "#d8b590", shut: "#36574a" }); },
+-    balconi: [{ x: 0, y: 3.5, w: 3.2, dep: .45 }, { x: -3, y: 3.6, w: 1.35, dep: .42 }, { x: 3, y: 3.6, w: 1.35, dep: .42 },
+-              { x: 0, y: 6.8, w: 3.2, dep: .45 }, { x: -3, y: 6.9, w: 1.35, dep: .42 }, { x: 3, y: 6.9, w: 1.35, dep: .42 }],
+-    colonne: [{ x: 0, y: 3.5, h: 2.4 }, { x: 0, y: 6.8, h: 2.1 }],
+-  },
+-  rioStretto: {
+-    nome: "Rio stretto", w: 7, d: 10, intonaco: "#df8a48",
+-    front(D){ const R = D.R;
+-      D.plaster("#df8a48", .55); D.plasterPatches("rgba(226,166,72,.6)", 6); D.bricks(D.L, WL, D.Rr, .9, "#a3573c"); D.algae();
+-      D.door({ cx: -2.2, w: 1.0, h: 2.2, col: "#5b4a38", frame: "#d9d2c4", fw: .12 });
+-      for (const cx of [.2, 2.2]) D.win({ cx, y: 1.0, w: .8, h: 1.1, grate: true, frame: "#d9d2c4" });
+-      for (const y of [3.7, 6.8, 9.7]) for (const cx of [-2.2, 0, 2.2]) D.win({ cx, y, w: .85, h: y > 9 ? 1.3 : 1.5, fw: .07, frame: "#e7dfd0", shut: "#3d6a4c", closed: R() < .35 });
+-      D.pipe(3.05); D.cornice("#d9cdb8", false);
+-    },
+-    side(D){ sideFacade(D, { col: "#d9853f", wear: .5, shut: "#3d6a4c" }); },
+-    balconi: [],
+-  },
+-  casaSemplice: {
+-    nome: "Casa semplice", w: 8, d: 10, intonaco: "#ebc45f",
+-    front(D){
+-      D.plaster("#ebc45f", .15, .75); D.stone(D.L, WL, D.Rr, .75, "#e3ddd0"); D.algae();
+-      D.door({ cx: 0, w: 1.3, h: 2.5, col: "#5b4636" });
+-      for (const cx of [-2.4, 2.4]) D.win({ cx, y: .95, w: .9, h: 1.3, grate: true, frame: "#f2eee6" });
+-      for (const y of [3.6, 6.7, 9.7]) for (const cx of [-2.4, 0, 2.4]) D.win({ cx, y, w: .9, h: y > 9 ? 1.3 : 1.65, fw: .13, frame: "#f4f1ea", shut: "#7a2f24" });
+-      D.band(3.15, .12, "#f1ede5"); D.cornice("#f1ede5", true);
+-    },
+-    side(D){ sideFacade(D, { col: "#e6be59", wear: .15, shut: "#7a2f24", base: .75, frame: "#f2eee6" }); },
+-    balconi: [{ x: 0, y: 3.55, w: 1.7 }, { x: -2.4, y: 6.65, w: 1.25 }, { x: 2.4, y: 6.65, w: 1.25 }],
+-  },
++export const CASA_BAY = 2.6, CASA_FL = 3.2;
++export const CELLE = ["G", "D", "W", "F", "F2", "FC", "FC2", "B", "X", "T", "P", "PG"];
++export const STILI_IDS = ["vGotica", "vArchi", "vClassica", "vMattoni"];
++export const CASA_STILE = {
++  vGotica: { col: "#d9a27c", balW: 1.6, balD: .5 },
++  vArchi: { col: "#e0b98c", balW: 1.6, balD: .5 },
++  vClassica: { col: "#d8b063", balW: 1.6, balD: .5 },
++  vMattoni: { brick: "#a9714f", col: "#a9714f", balW: 1.6, balD: .5 },
++};
++// i nomi di prima valgono ancora: stanno nelle correzioni salvate da tropss e nelle case comprate
++export const CASA_VECCHI = { casaSemplice: "vClassica", rioStretto: "vClassica", casaStretta: "vArchi", palazzettoCanale: "vGotica", mattoniGotico: "vMattoni", casaSempliceMattoni: "vMattoni" };
++/* Colori veri degli intonaci veneziani, per stile: la casa ne prende uno dal suo seme.
++   Rosso veneziano, rosa antico, ocra, paglierino, avorio, terracotta, salmone, arancio spento, grigio beige. */
++export const CASA_PAL = {
++  vGotica: ["#c9705a", "#d99a84", "#d8a65f", "#b5523f", "#e3cfa6", "#d58d62", "#cf8f86", "#e6dac4"],
++  vArchi: ["#dba869", "#e6cf9c", "#b9553f", "#d8a18c", "#e9e0cd", "#cb7c58", "#d2bf9f", "#c98b7c"],
++  vClassica: ["#dcb35f", "#e8d6a8", "#eae3d3", "#b85a42", "#d79f8a", "#d99a5a", "#d3c8b4", "#c4745a", "#e2c9a8", "#c2866f"],
+ };
++export const CASA_NEUTRO = "#cfcac2";
++export const CASA_ATL = { idx: {}, cols: 8, rows: 6, cw: 256, ch: 341, pad: 6, W: 2048, H: 2048 };
++STILI_IDS.forEach((s, i) => { CASA_ATL.idx[s] = {}; CELLE.forEach((k, j) => { CASA_ATL.idx[s][k] = i * 12 + j; }); });
+ 
+-/* ---------- materiali condivisi ---------- */
+-const TEX = {};
+-function texOf(key, W, draw, seed){
+-  if (TEX[key]) return TEX[key];
+-  const D = painter(W, rng(seed)); draw(D);
+-  const t = new THREE.CanvasTexture(D.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.wrapS = THREE.RepeatWrapping;
+-  return TEX[key] = new THREE.MeshLambertMaterial({ map: t });
+-}
+ let ROOF = null;
+ function roofMat(){
+   if (ROOF) return ROOF;
+@@ -225,156 +46,4 @@ function roofMat(){
+   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+   return ROOF = new THREE.MeshLambertMaterial({ map: t, side: THREE.DoubleSide });
+ }
+-const DET = new THREE.MeshLambertMaterial({ vertexColors: true });
+-
+-/* ---------- pezzi 3D (fusi in una geometria a colori) ---------- */
+-let BAL = null;
+-function baluster(){ return BAL || (BAL = new THREE.LatheGeometry([[.001, 0], [.06, 0], [.06, .05], [.035, .09], [.07, .27], [.075, .34], [.04, .5], [.03, .54], [.055, .57], [.055, .62], [.001, .62]].map(p => new THREE.Vector2(p[0], p[1])), 6)); }
+-
+-export function casaModel(nome, opt = {}){
+-  const S = STILI_CASE[nome]; if (!S) throw new Error("stile sconosciuto: " + nome);
+-  const W = S.w, Dd = S.d, seed = opt.seed || 1, altana = !!opt.altana, camino = opt.camino !== false;
+-  const G = new THREE.Group(); G.name = "casa:" + nome;
+-  // muri: davanti la facciata, ai lati e dietro il fianco
+-  const fM = texOf(nome + ":f" + seed, W, D => S.front(D), seed), sM = texOf(nome + ":s" + seed, Dd, D => S.side(D), seed + 9);
+-  const pos = [], uv = [], nor = [], idx = [], grp = [];
+-  const quad = (a, b, c, d, n, u0, u1, mat) => { const i = pos.length / 3; pos.push(...a, ...b, ...c, ...d); uv.push(u0, 0, u1, 0, u1, 1, u0, 1); for (let k = 0; k < 4; k++) nor.push(...n); grp.push([idx.length, 6, mat]); idx.push(i, i + 1, i + 2, i, i + 2, i + 3); };
+-  const x0 = -W / 2, x1 = W / 2;
+-  quad([x0, WL, 0], [x1, WL, 0], [x1, H, 0], [x0, H, 0], [0, 0, 1], 0, 1, 0);
+-  quad([x1, WL, 0], [x1, WL, -Dd], [x1, H, -Dd], [x1, H, 0], [1, 0, 0], 0, 1, 1);
+-  quad([x0, WL, -Dd], [x0, WL, 0], [x0, H, 0], [x0, H, -Dd], [-1, 0, 0], 0, 1, 1);
+-  quad([x1, WL, -Dd], [x0, WL, -Dd], [x0, H, -Dd], [x1, H, -Dd], [0, 0, -1], 0, W / Dd, 1);
+-  const wg = new THREE.BufferGeometry(); wg.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); wg.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2)); wg.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3)); wg.setIndex(idx);
+-  for (const [s, c, m] of grp) wg.addGroup(s, c, m);
+-  G.add(new THREE.Mesh(wg, [fM, sM]));
+-  // tetto a due falde (colmo parallelo alla facciata), sporgenza 35 cm davanti/dietro e 15 cm ai lati
+-  const hd = Dd / 2, tp = Math.tan(PITCH), rh = hd * tp, o = .35, ox = .15, yE = H - o * tp, yR = H + rh, sl = (hd + o) / Math.cos(PITCH);
+-  const rp = [], ru = [];
+-  const tri = (a, b, c, ua, ub, uc) => { rp.push(...a, ...b, ...c); ru.push(...ua, ...ub, ...uc); };
+-  for (const s of [1, -1]){ const zE = s > 0 ? o : -Dd - o, zR = -hd;
+-    const A = [x0 - ox, yE, zE], B = [x1 + ox, yE, zE], C = [x1 + ox, yR, zR], Dp = [x0 - ox, yR, zR];
+-    const ua = [(x0 - ox) / 1.6, 0], ub = [(x1 + ox) / 1.6, 0], uc = [(x1 + ox) / 1.6, sl / 1.6], ud = [(x0 - ox) / 1.6, sl / 1.6];
+-    if (s > 0){ tri(A, B, C, ua, ub, uc); tri(A, C, Dp, ua, uc, ud); } else { tri(B, A, Dp, ub, ua, ud); tri(B, Dp, C, ub, ud, uc); } }
+-  const rg = new THREE.BufferGeometry(); rg.setAttribute("position", new THREE.Float32BufferAttribute(rp, 3)); rg.setAttribute("uv", new THREE.Float32BufferAttribute(ru, 2)); rg.computeVertexNormals();
+-  G.add(new THREE.Mesh(rg, roofMat()));
+-  // dettagli
+-  const parts = [], R = rng(seed + 31);
+-  const add = (g, col, jit = .06) => { g = g.index ? g.toNonIndexed() : g; if (g.attributes.uv) g.deleteAttribute("uv"); const c = new THREE.Color(col), n = g.attributes.position.count, a = new Float32Array(n * 3), k = 1 + (R() - .5) * jit; for (let i = 0; i < n; i++){ a[i * 3] = c.r * k; a[i * 3 + 1] = c.g * k; a[i * 3 + 2] = c.b * k; } g.setAttribute("color", new THREE.BufferAttribute(a, 3)); parts.push(g); };
+-  const box = (w, h, d, x, y, z, col, ry = 0) => { const g = new THREE.BoxGeometry(w, h, d); if (ry) g.rotateY(ry); add(g.translate(x, y, z), col); };
+-  const stone = "#ece7dc";
+-  // cornicione e frontoni dei fianchi
+-  box(W + .3, .22, .4, 0, H - .11, .1, stone); box(W + .3, .22, .4, 0, H - .11, -Dd - .1, stone);
+-  const gc = S.brick ? tone(S.brick, .95) : tone(S.intonaco, .95);
+-  for (const s of [1, -1]){ const g = new THREE.BufferGeometry(), X = s * W / 2, a = [X, H, 0], b = [X, H, -Dd], c = [X, yR, -hd];
+-    g.setAttribute("position", new THREE.Float32BufferAttribute(s > 0 ? [...a, ...b, ...c] : [...b, ...a, ...c], 3)); g.computeVertexNormals(); add(g, gc, 0); }
+-  // balconi in pietra con balaustri
+-  for (const b of S.balconi || []){
+-    const dep = b.dep || .5, bw = b.w, y = b.y;
+-    box(bw + .12, .14, dep + .04, b.x, y - .07, dep / 2, stone);
+-    for (const s of [-1, 1]) box(.14, .3, dep - .05, b.x + s * (bw / 2 - .1), y - .29, dep / 2 - .02, tone(stone, .9));
+-    box(bw, .07, .12, b.x, y + .035, dep - .08, stone);
+-    box(bw + .06, .08, .17, b.x, y + .66, dep - .08, stone);
+-    for (const s of [-1, 1]) box(.17, .08, dep - .05, b.x + s * (bw / 2 - .03), y + .66, dep / 2 - .02, stone), box(.12, .66, .12, b.x + s * (bw / 2 - .06), y + .33, dep - .08, stone);
+-    const n = Math.max(2, Math.floor((bw - .25) / .17));
+-    for (let i = 0; i < n; i++) add(baluster().clone().translate(b.x - (bw - .25) / 2 + (i + .5) * (bw - .25) / n, y + .02, dep - .08), stone, .03);
+-    for (const s of [-1, 1]) for (let zz = .15; zz < dep - .2; zz += .17) add(baluster().clone().translate(b.x + s * (bw / 2 - .06), y + .02, zz), stone, .03);
+-  }
+-  for (const c of S.colonne || []) add(new THREE.CylinderGeometry(.09, .1, c.h, 8).translate(c.x, c.y + c.h / 2, .08), stone, .02);
+-  // scalini d'acqua davanti alla porta
+-  if (S.scalini){ const { x, w } = S.scalini; box(w, .2, .55, x, -.04, .28, "#c9c6bc"); box(w, .2, .45, x, -.27, .78, "#a9aa98"); box(w, .2, .45, x, -.5, 1.2, "#7d8470"); }
+-  // camino veneziano (canna in mattoni + campana a tronco di cono rovescio) sulla falda dietro
+-  const roofY = z => H + (hd - Math.abs(z + hd)) * tp;
+-  if (camino){ const cx = W / 2 - Math.min(1.1, W * .2), cz = -Dd * .74, yb = roofY(cz) - .2, yt = yR + 1.1;
+-    box(.5, yt - yb, .5, cx, (yb + yt) / 2, cz, "#9a5136");
+-    add(new THREE.CylinderGeometry(.5, .27, .75, 10).translate(cx, yt + .37, cz), "#e9e2d6", .02);
+-    add(new THREE.CylinderGeometry(.55, .55, .08, 10).translate(cx, yt + .78, cz), "#d9d2c6", .02);
+-    add(new THREE.ConeGeometry(.3, .3, 8).translate(cx, yt + .97, cz), "#8f4a32", .02); }
+-  // altana: piano di legno su pilastri di mattoni, sopra il colmo
+-  if (altana){ const aw = Math.min(3, W - 1.4), ad = 2.4, ax = W > 6 ? -W / 2 + aw / 2 + .6 : 0, az = -hd, yp = yR + .9, wood = "#7b5a3d";
+-    for (const sx of [-1, 1]) for (const sz of [-1, 1]){ const px = ax + sx * (aw / 2 - .15), pz = az + sz * (ad / 2 - .15), yb = roofY(pz) - .1; box(.26, yp - yb, .26, px, (yb + yp) / 2, pz, "#a35b3c"); }
+-    box(aw, .12, ad, ax, yp + .06, az, wood);
+-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(.08, 1, .08, ax + sx * (aw / 2 - .04), yp + .62, az + sz * (ad / 2 - .04), tone(wood, .85));
+-    for (const sz of [-1, 1]){ box(aw, .06, .08, ax, yp + 1.1, az + sz * (ad / 2 - .04), tone(wood, .85)); box(aw, .05, .06, ax, yp + .25, az + sz * (ad / 2 - .04), tone(wood, .85));
+-      for (let xx = -aw / 2 + .15; xx < aw / 2 - .1; xx += .13) box(.035, .85, .035, ax + xx, yp + .67, az + sz * (ad / 2 - .04), tone(wood, .9)); }
+-    for (const sx of [-1, 1]){ box(.08, .06, ad, ax + sx * (aw / 2 - .04), yp + 1.1, az, tone(wood, .85)); box(.06, .05, ad, ax + sx * (aw / 2 - .04), yp + .25, az, tone(wood, .85));
+-      for (let zz = -ad / 2 + .15; zz < ad / 2 - .1; zz += .13) box(.035, .85, .035, ax + sx * (aw / 2 - .04), yp + .67, az + zz, tone(wood, .9)); } }
+-  const dg = mergeGeometries(parts); parts.forEach(g => g.dispose());
+-  G.add(new THREE.Mesh(dg, DET));
+-  G.userData = { stile: nome, w: W, d: Dd, h: H };
+-  return G;
+-}
+-
+-/* ---------- atlante per le case della mappa (GTVenice) ----------
+-   Un riquadro = un'arcata di 2,6 m per un piano di 3,2 m, disegnato con gli stessi pennelli delle facciate.
+-   Per ogni stile 11 riquadri: G piano terra con finestra a grata, D porta di terra, W porta d'acqua, F/F2 finestra con le
+-   persiane nei due colori dello stile, FC/FC2 persiane chiuse, B porta-finestra del balcone, T ultimo piano col cornicione,
+-   P muro liscio, PG muro liscio del piano terra. Il colore dell'intonaco si varia dopo, coi colori nei vertici. */
+-export const CASA_BAY = 2.6, CASA_FL = 3.2;
+-export const STILI_IDS = ["casaStretta", "palazzettoCanale", "mattoniGotico", "rioStretto", "casaSemplice"];
+-export const CELLE = ["G", "D", "W", "F", "F2", "FC", "FC2", "B", "T", "P", "PG"];
+-const CP = {
+-  casaStretta: { col: "#c98d86", wear: .7, frame: "#efe9df", shut: ["#3d6e57", "#4b8f88"], win: { w: .8, h: 1.4 }, bal: { type: "arch", w: 1.05, h: 2.25, mull: "#3d8a84" },
+-    door: { w: 1.2, h: 2.3, col: "#3f7a63" }, wdoor: { w: 1.25, h: 2.4, col: "#3f7a63" }, fascia: "#6f7f74", cornice: ["#e6e0d6", true], balW: 1.5, balD: .45 },
+-  palazzettoCanale: { col: "#e8b79a", wear: .3, stone: 3.2, frame: "#f5f2ec", fw: .16, shut: ["#8a3326", "#3f6650"], win: { type: "arch", w: .95, h: 2.0 }, top: { w: .8, h: 1.3 }, bal: { type: "arch", w: 1.0, h: 2.4 },
+-    gwin: { type: "arch", w: .8, h: 1.5 }, door: { type: "arch", w: 1.3, h: 2.5, col: "#5a3a2a" }, wdoor: { type: "arch", w: 1.9, h: 2.75, col: "#5a3a2a" }, band: ["#f1ede5", false], cornice: ["#f1ede5", true], balW: 1.5, balD: .55 },
+-  mattoniGotico: { brick: "#b8835d", patch: "#d8b590", frame: "#eee8dc", fw: .15, shut: ["#36574a", "#5b4a3a"], win: { type: "ogee", w: 1.0, h: 2.0, dent: true }, top: { w: .62, h: .7, y: 1.2 }, bifora: true,
+-    door: { w: 1.4, h: 2.4, col: "#4a3a2c" }, wdoor: { w: 1.6, h: 2.4, col: "#4a3a2c" }, band: ["#ece6da", true], cornice: ["#e8e1d4", false], balW: 2.3, balD: .45 },
+-  rioStretto: { col: "#df8a48", wear: .55, patch: "rgba(226,166,72,.6)", brickBase: .9, frame: "#e7dfd0", fw: .07, shut: ["#3d6a4c", "#6b4a32"], win: { w: .85, h: 1.5 }, bal: { w: .9, h: 2.2 },
+-    door: { w: 1.0, h: 2.2, col: "#5b4a38" }, wdoor: { w: 1.1, h: 2.3, col: "#5b4a38" }, cornice: ["#d9cdb8", false], noBal: true },
+-  casaSemplice: { col: "#ebc45f", wear: .15, stone: .75, frame: "#f4f1ea", fw: .13, shut: ["#7a2f24", "#4f6b52"], win: { w: .9, h: 1.65 }, bal: { w: .95, h: 2.3 },
+-    door: { w: 1.3, h: 2.5, col: "#5b4636" }, wdoor: { w: 1.3, h: 2.5, col: "#5b4636" }, band: ["#f1ede5", false], cornice: ["#f1ede5", true], balW: 1.5, balD: .5 },
+-};
+-// variante a mattoni a vista della casa semplice (le case gialle tutte uguali stancavano: richiesta di Pietro)
+-CP.casaSempliceMattoni = Object.assign({}, CP.casaSemplice, { brick: "#a95c3e", patch: "rgba(196,150,112,.35)", stone: .75 });
+-export const CASA_STILE = CP;
+-/* Colori veri degli intonaci veneziani, per stile: la casa ne prende uno dal suo seme (gtvenice.js, `CASA_PAL`).
+-   Giallo ocra, paglierino, bianco/avorio, rosso veneziano, rosa antico, arancio, grigio beige, terracotta, salmone. */
+-export const CASA_PAL = {
+-  casaSemplice: ["#e6c15f", "#ead7a6", "#ece6d8", "#b65c43", "#d9a08b", "#dfa15c", "#d6cdbb", "#c9785a", "#e8e0cc"],
+-  rioStretto: ["#df8a48", "#d9a85a", "#a94a38", "#dc9e86", "#e6c26a", "#e9e1d0", "#c66e4c", "#d2b48c"],
+-  casaStretta: ["#c98d86", "#b5543e", "#e1a98e", "#e6ddcc", "#d9ab63", "#cf8a6e", "#e3c99a"],
+-  palazzettoCanale: ["#e8b79a", "#efe9de", "#ddae9c", "#a94b3a", "#e9d29e", "#d8cfc0", "#c98a6c"],
+-};
+-export const CASA_NEUTRO = "#d8d8d8";
+-function cellDraw(D, p, k){
+-  const ground = k === "G" || k === "D" || k === "W" || k === "PG", fl = CASA_FL;
+-  if (p.brick){ D.bricks(D.L, 0, D.Rr, fl, p.brick); D.plasterPatches(p.patch, 2); }
+-  else { D.plaster(p.col, p.wear, 0, fl, ground); if (p.patch) D.plasterPatches(p.patch, 1); }
+-  if (ground && p.stone) D.stone(D.L, 0, D.Rr, Math.min(fl, p.stone), "#e1dbcf");
+-  if (ground && p.brickBase) D.bricks(D.L, 0, D.Rr, p.brickBase, "#a3573c");
+-  if (!ground && p.band) D.band(0, .15, p.band[0], p.band[1]);
+-  const fr = p.frame, fw = p.fw || .12, w = p.win;
+-  if (k === "G") D.win({ cx: 0, y: .85, w: (p.gwin || {}).w || .8, h: (p.gwin || {}).h || 1.1, type: (p.gwin || {}).type || "rect", grate: true, frame: fr, fw });
+-  if (k === "D" || k === "W"){ const d = k === "W" ? p.wdoor : p.door; if (p.fascia) D.rect(-1.3, 2.62, 2.6, .28, p.fascia);
+-    D.door({ cx: 0, w: d.w, h: d.h, type: d.type || "rect", col: d.col, frame: fr });
+-    if (k === "W"){ D.rect(-d.w / 2 - .25, 0, d.w + .5, .12, "#cfcabd"); const g = D.x.createLinearGradient(0, 0, 0, .7); g.addColorStop(0, "rgba(35,50,30,.85)"); g.addColorStop(1, "rgba(35,50,30,0)"); D.x.fillStyle = g; D.x.fillRect(-1.3, 0, 2.6, .7); } }
+-  if (k === "F" || k === "F2" || k === "FC" || k === "FC2"){ const s = p.shut[k === "F2" || k === "FC2" ? 1 : 0], cl = k === "FC" || k === "FC2";
+-    D.win({ cx: 0, y: (fl - w.h) / 2 + .05, w: w.w, h: w.h, type: w.type || "rect", frame: fr, fw, shut: s, closed: cl, dent: w.dent }); }
+-  if (k === "B"){
+-    if (p.bifora){ const y = .12, hb = 2.3; D.rect(-1.12, y - .1, 2.24, hb + .2, fr); for (const cx of [-.52, .52]) D.win({ cx, y, w: .9, h: hb, fw: 0, sill: false, shut: p.shut[0], closed: true }); D.rect(-.08, y, .16, hb, "#f3efe6"); }
+-    else { const b = p.bal; D.win({ cx: 0, y: .12, w: b.w, h: b.h, type: b.type || "rect", frame: fr, fw, shut: b.mull ? null : p.shut[0], mull: b.mull || "#4a3c30", sill: false }); } }
+-  if (k === "T"){ const t = p.top || w; D.win({ cx: 0, y: t.y || .55, w: t.w, h: t.h, type: "rect", frame: fr, fw: Math.min(fw, .12), shut: p.top ? null : p.shut[0] }); D.cornice(p.cornice[0], p.cornice[1]); }
+-}
+-let ATL = null;
+-/* L'intonaco si disegna grigio neutro (CASA_NEUTRO) e una seconda tela, la maschera, dice dove c'è intonaco: il gioco lo colora
+-   per ogni casa coi colori nei vertici (gtvenice.js), mentre cornici, persiane, pietra e mattoni restano del loro colore.
+-   La maschera viene dalla differenza tra due disegni identici con l'intonaco chiaro e scuro (le macchie e lo sporco restano). */
+-export const ATL_IDS = [...STILI_IDS, "casaSempliceMattoni"];
+-export function caseAtlante(){
+-  if (ATL) return ATL;
+-  const px = 64, cw = Math.ceil(CASA_BAY * px), ch = Math.ceil(CASA_FL * px), cols = 8, n = ATL_IDS.length * CELLE.length, rows = Math.ceil(n / cols);
+-  const c = document.createElement("canvas"); c.width = cols * cw; c.height = rows * ch; const x = c.getContext("2d");
+-  const mc = document.createElement("canvas"); mc.width = c.width; mc.height = c.height; const mx = mc.getContext("2d"); mx.fillStyle = "#000"; mx.fillRect(0, 0, mc.width, mc.height);
+-  const NV = parseInt(CASA_NEUTRO.slice(1, 3), 16), DK = 0x20, idx = {}; let i = 0;
+-  ATL_IDS.forEach(s => { idx[s] = {}; const p0 = CP[s], plast = !p0.brick;
+-    const pN = plast ? Object.assign({}, p0, { col: CASA_NEUTRO, patch: p0.patch ? "rgba(236,236,236,.5)" : null }) : p0;
+-    CELLE.forEach(k => { const seed = 1000 + i * 7, D = painter(CASA_BAY, rng(seed), CASA_FL, 0, px); cellDraw(D, pN, k);
+-      const ox = (i % cols) * cw, oy = Math.floor(i / cols) * ch; x.drawImage(D.c, ox, oy, cw, ch);
+-      if (plast){ const D2 = painter(CASA_BAY, rng(seed), CASA_FL, 0, px); cellDraw(D2, Object.assign({}, pN, { col: "#202020" }), k);
+-        const W = D.c.width, Hh = D.c.height, a = D.x.getImageData(0, 0, W, Hh).data, b = D2.x.getImageData(0, 0, W, Hh).data, out = mx.createImageData(W, Hh), o = out.data;
+-        for (let j = 0; j < a.length; j += 4){ const m = Math.max(0, Math.min(255, Math.round((a[j] - b[j]) / (NV - DK) * 255))); o[j] = o[j + 1] = o[j + 2] = m; o[j + 3] = 255; }
+-        const t = document.createElement("canvas"); t.width = W; t.height = Hh; t.getContext("2d").putImageData(out, 0, 0); mx.drawImage(t, ox, oy, cw, ch); }
+-      idx[s][k] = i++; }); });
+-  return ATL = { canvas: c, mask: mc, idx, cols, rows, cw, ch };
+-}
+ export function coppiCanvas(){ return roofMat().map.image; }
+diff --git a/strumenti/venicegame.py b/strumenti/venicegame.py
+index d60f152..ecbc8bf 100644
+--- a/strumenti/venicegame.py
++++ b/strumenti/venicegame.py
+@@ -6,7 +6,7 @@ import json, pathlib, re, shutil, sys
+ R = pathlib.Path(__file__).resolve().parent.parent; O = pathlib.Path(sys.argv[1]).resolve(); DOM = "venicegame.com"
+ assert R not in O.parents and O != R
+ VIA = {".git", ".github", "generavideo", "strumenti", "sql", "supabase", "funzioni", "eventi", "CLAUDE.md", "CNAME", "index.html", "gtvenice.html", "servizi.html", "food.html", "barketplace.html", "battle.html", "myclick.html", "installa.html",
+-  "manutenzione.html", "strumenti-ble.html", "prova-stili-case.html", "giro.js", "ristorazione.js", "dove.js", "manifest.webmanifest", "beta.webmanifest", "v-192.png", "v-512.png", "v-favicon.png", "v-apple.png", "v-logo.webp", "officina.webmanifest", "gtvenice.webmanifest", "food-logo.png", "food-smoke.png", "food-tab.png",
++  "manutenzione.html", "strumenti-ble.html", "giro.js", "ristorazione.js", "dove.js", "manifest.webmanifest", "beta.webmanifest", "v-192.png", "v-512.png", "v-favicon.png", "v-apple.png", "v-logo.webp", "officina.webmanifest", "gtvenice.webmanifest", "food-logo.png", "food-smoke.png", "food-tab.png",
+   "barketplace.png", "barketplace.webp", "officina-192.png", "officina-512.png", "officina-apple.png", "officina-maskable.png", "splash.jpg", "rotte-lavoro.json"}
+ O.mkdir(parents=True, exist_ok=True)
+ for f in O.iterdir():

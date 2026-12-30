@@ -14427,7 +14427,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=270").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=271").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -17151,15 +17151,17 @@ function smkBuild(T, pieces){
   // gli altri: facciata secondo l'edificio più vicino
   const nuova = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return salInPoly([SMB.fp], l[0], l[1]); }, penn = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return SMB.pen.some(p => Math.hypot(l[0] - p[0], l[1] - p[1]) < 4); };   // pezzi della Basilica; basamenti dei pennoni (diventavano palazzine)
   const anch = SMK_ANCH.map(([k, la, lo, r]) => { const e = salEN(O, lo, la); return { k, x: e[0], y: e[1], r }; });
-  const bas = [];
+  const bas = [], gen = [];
   P.forEach(q => { hide.push(salPole(q.p.rings)); if (q === cam || q === tor) return;
     if (cam && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 9) return;   // pezzi del campanile
     if (cam && q.p.rh < 15 && q.A < 280 && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 18) return;   // Loggetta del Sansovino: copriva il portale (in gioco lì si passa, `cmpBits` di gtvenice.js)
     if (penn(q)) return;
     let k = "seminario", bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; k = a.k; } });
-    if (k === "basilica" || nuova(q)){ bas.push(q); return; }
+    if (k === "basilica" || nuova(q)){ bas.push(q); return; } if (k === "seminario" && CV_GTV){ const z = salEN(O, 12.3381, 45.4342), y = q.c[1] - z[1];
+      if (q.A > 550 && Math.hypot(q.c[0] - z[0], y) < 110) k = y > 0 ? "procV" : "procN"; else { hide.pop(); gen.push(q); return; } }   // le Procuratie restano, le case attorno prendono le facciate di gtvenice.js
     const def = { ducale: 25, procV: 17, procN: 20, seminario: 15 }[k];
     const H = q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : def; salBlock(T, G, q.p.rings, H, k, M); });
+  gen.forEach(q => { if (!hide.some(h => salInPoly(q.p.rings, h[0], h[1]))) return; hide.push(salPole(q.p.rings)); salBlock(T, G, q.p.rings, q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : 15, "procN", M); });   // contengono un pezzo rifatto
   // Basilica semplice: si vede solo finché non arriva il modello vero (`SMB`)
   const G0 = G, B0 = new T.Group(); G0.add(B0); { const G = B0;
   // corpo con le arcate e i mosaici, e cinque cupole (dove OSM ha le parti alte e tonde, altrimenti a croce greca)
@@ -17418,18 +17420,21 @@ function zoneBuild(k, T, pieces, polys){
   }
   const onPitch = q => { if (!pitch) return false; const dx = q.c[0] - pitch.c[0], dy = q.c[1] - pitch.c[1], ca = Math.cos(pitch.th), sa = Math.sin(pitch.th);
     return Math.abs(dx * ca + dy * sa) < pitch.L / 2 - 2 && Math.abs(-dx * sa + dy * ca) < pitch.W / 2 - 2; };
+  let dentro = 0; const pol = o => o.pp || (o.pp = salPole(o.p.rings));
   P.forEach(q => { if (onPitch(q)) return;   // sul campo non ci sono edifici
-    hide.push(salPole(q.p.rings));
+    const nas = () => hide.push(salPole(q.p.rings));
     // campanile: alto e stretto
-    if (q.p.rh >= 25 && q.A > 12 && q.A < 130){ const r = q.p.rings[0]; let Lm = 0, ang = 0; for (let i = 1; i < r.length; i++){ const dx = r[i][0] - r[i - 1][0], dy = r[i][1] - r[i - 1][1], l = Math.hypot(dx, dy); if (l > Lm){ Lm = l; ang = Math.atan2(dy, dx); } }
+    if (q.p.rh >= 25 && q.A > 12 && q.A < 130){ nas(); const r = q.p.rings[0]; let Lm = 0, ang = 0; for (let i = 1; i < r.length; i++){ const dx = r[i][0] - r[i - 1][0], dy = r[i][1] - r[i - 1][1], l = Math.hypot(dx, dy); if (l > Lm){ Lm = l; ang = Math.atan2(dy, dx); } }
       const cp = genCampanile(T, M, q.p.rh, Math.sqrt(q.A)); cp.position.set(q.c[0], 0, -q.c[1]); cp.rotation.y = ang; G.add(cp); return; }
     let st = null, bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; st = a.s; } });
     if (!st && pitch && Math.hypot(q.c[0] - pitch.c[0], q.c[1] - pitch.c[1]) < Math.max(pitch.L, pitch.W) * 0.5 + 45) st = "tribuna";
     if (!st && def.big && q.A > def.bigA && q.p.rh > 6 && q.p.rh < 35) st = def.big;
-    let mat = st ? M[st] : null;
+    if (!st && CV_GTV){ const o = P.find(o => { if (o === q) return false; if (o.p.rh >= 25 && o.A > 12 && o.A < 130) return salInPoly(q.p.rings, ...pol(o)); return anch.some(a => Math.hypot(o.c[0] - a.x, o.c[1] - a.y) < a.r) && salInPoly(q.p.rings, ...pol(o)); }); if (o){ st = anch.length ? anch[0].s : null; q.den = 1 - .004 * (++dentro); } }   // pianta intera di una chiesa: si rifà con le sue parti, altrimenti restava un buco
+    if (!st && CV_GTV) return;   // nel gioco i palazzi qualunque prendono le facciate veneziane di gtvenice.js (13.7, richiesta di Pietro: quelli rifatti qui erano troppo semplici)
+    nas(); let mat = st ? M[st] : null;
     if (!mat){ const h = Math.abs(Math.round(q.c[0] * 7 + q.c[1] * 13)) % M.palazzi.length; mat = M.palazzi[h]; }
-    const H = q.p.rh > 3 && q.p.rh < 45 ? q.p.rh : ({ chiesa: 18, loggia: 11, garage: 18, tribuna: 12, procN: 14 }[st] || 12);
-    salBlock(T, G, q.p.rings, H, "_z", Object.assign({}, M, { _z: mat })); });
+    const H = q.p.rh > 3 && q.p.rh < 45 ? q.p.rh : ({ chiesa: 18, loggia: 11, garage: 18, tribuna: 12, procN: 14 }[st] || 12), k = q.den, RR = k ? q.p.rings.map(r => r.map(v => [q.c[0] + (v[0] - q.c[0]) * k, q.c[1] + (v[1] - q.c[1]) * k])) : q.p.rings;   // piante una sull'altra: qualche centimetro più dentro, se no i muri si mischiano
+    salBlock(T, G, RR, H, "_z", Object.assign({}, M, { _z: mat })); });
   SAL["dbg_" + k] = { pezzi: P.length, campo: !!pitch };
   return { group: G, hide };
 }
@@ -17492,6 +17497,10 @@ function polBuild(d, T, pieces){
     const c = salCtrR(p.rings[0]), dd = Math.hypot(c[0] - p0[0], c[1] - p0[1]); if (dd < bd){ bd = dd; best = p; } });
   if (!best) return { group: G, hide: [] };
   const H = best.rh > 3 && best.rh < 45 ? best.rh : 12, inZone = d.decor;
+  if (CV_GTV){   // nel gioco l'edificio ha la facciata veneziana (13.7): qui solo l'insegna sul muro e la bandiera
+    const sg = polSign(T, d.k, best.rings[0], H), r = best.rings[0], c = salCtrR(r); let L = 0, a = r[0], b = r[1]; for (let i = 1; i < r.length; i++){ const l = Math.hypot(r[i][0] - r[i - 1][0], r[i][1] - r[i - 1][1]); if (l > L){ L = l; a = r[i - 1]; b = r[i]; } }
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let nx = (b[1] - a[1]) / L, ny = -(b[0] - a[0]) / L; if (salInPoly(best.rings, mx + nx * .4, my + ny * .4)){ nx = -nx; ny = -ny; }
+    sg.scale.setScalar(.5); sg.position.set(mx + nx * .38, 3.75, -(my + ny * .38)); G.add(sg); const v = r[0]; G.add(polFlag(T, M, v[0] + (c[0] - v[0]) * .12, 0, -(v[1] + (c[1] - v[1]) * .12), Math.max(H, 13) + 6)); return { group: G, hide: [] }; }
   if (!inZone) salBlock(T, G, best.rings, H, "_c", Object.assign({}, M, { _c: M.cas[d.k] }));
   G.add(polSign(T, d.k, best.rings[0], H));
   const r = best.rings[0], c = salCtrR(r), v = r[0], fx = v[0] + (c[0] - v[0]) * 0.12, fy = v[1] + (c[1] - v[1]) * 0.12;
@@ -17503,9 +17512,9 @@ function milBuild(d, T, pieces){
   const O = SAL_O, M = polMats(T), G = new T.Group(), hide = [], poly = d.poly.map(q => salEN(O, q[0], q[1]));
   let big = null;
   pieces.forEach(p => { const c = salCtrR(p.rings[0]); if (!salInPoly([poly], c[0], c[1])) return;
-    const H = p.rh > 3 && p.rh < 45 ? p.rh : 10; salBlock(T, G, p.rings, H, "_m", Object.assign({}, M, { _m: M.cas.militare })); hide.push(salPole(p.rings));
+    const H = p.rh > 3 && p.rh < 45 ? p.rh : 10; if (!CV_GTV){ salBlock(T, G, p.rings, H, "_m", Object.assign({}, M, { _m: M.cas.militare })); hide.push(salPole(p.rings)); }
     const A = salAreaR(p.rings[0]); if (!big || A > big.A) big = { p, A, H, c }; });
-  if (big){ const r = big.p.rings[0], v = r[0]; G.add(polFlag(T, M, v[0] + (big.c[0] - v[0]) * 0.1, big.H, -(v[1] + (big.c[1] - v[1]) * 0.1), 8)); }
+  if (big){ const r = big.p.rings[0], v = r[0]; G.add(polFlag(T, M, v[0] + (big.c[0] - v[0]) * 0.1, CV_GTV ? 0 : big.H, -(v[1] + (big.c[1] - v[1]) * 0.1), CV_GTV ? Math.max(big.H, 13) + 6 : 8)); }
   return { group: G, hide };
 }
 // aeroporto Nicelli (dalle 2 foto di Pietro + OpenStreetMap, dati/nicelli.json): aerostazione razionalista bianca con la torre a vetri a sinistra,
