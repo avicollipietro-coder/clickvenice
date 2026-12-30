@@ -1198,3 +1198,10 @@
 - Il pezzo si chiama sempre «pilot» con `userData.box` (chi guida): colpi, «Ruba barca» e tuffo funzionano da soli. `npcBoatsBuild` parte dopo il caricamento di persone.glb, così anche le copie lontane hanno le persone nuove. Se persone.glb manca restano gli omini di prima.
 - Battelli Alilaguna tolti dal gioco (modello, giro, `ln_gtv_ali`); `ALI.list` contiene solo i mezzi ACTV. In Naviga (mappa e orari) gli Alilaguna ci sono ancora.
 - Prove: `lavoro/pil1.py` (foto di tutti i piloti), `pil3.py`.
+
+## Camminata, corsa e fucili a due mani (13.5; `corpoVivo`, `armaLunga`, `LUN`, `ossoGira`, `ossoRec`, `ossaIndietro` in gtvenice.js; richiesta di Pietro del 30/12/2026)
+- `corpoVivo(dt)` lavora sopra le animazioni a ogni fotogramma, solo a piedi: busto più dritto, falcata più lunga, bacino e spalle che accompagnano il passo, sbilanciamento a molla partendo e frenando, gradini saliti in modo morbido (`O.dy`), piedi sulla quota vera del terreno (`floorAt`), testa che segue la visuale a mani nude. Fa anche quello che faceva `corpoMira` (che resta per lo skate). `?vivo=0` lo spegne; ai livelli Android 2 e 3 le gambe restano quelle dell'animazione.
+- `armaLunga` = tre pose che sfumano: puntata (`O.m`), bassa camminando, al petto correndo (`O.c`). Arma messa al posto giusto e poi le due braccia con l'IK. In `LUN`: `b` = distanza del calcio, `fe` = dove va la mano sinistra. Il fucile si alza solo mirando o sparando (`rig.aiming`). Vale anche per avversari e altri giocatori. Nuova arma lunga = voce in `LUN`.
+- Regola: un osso girato dal codice va prima registrato con `ossoRec`; `ossaIndietro` lo rimette com'era prima di `mixer.update`, altrimenti le rotazioni si sommano.
+- La quota di ogni piede va riletta per TUTTI E DUE i piedi: con un solo contatore restava ferma quella del sinistro e il personaggio sprofondava nei gradini. Dopo ogni modifica provare sempre una scalinata (Rialto).
+- Passi di lato e all'indietro: ancora l'animazione normale girata (proposte animazioni apposta). Foto di prova: `strumenti/prove/passi.py`.
