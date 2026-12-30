@@ -1139,3 +1139,9 @@
 - `installa.html`: Exo 2 e colori del sito, blu di notte (`ln_night` come il resto). Solo logo, nome, una riga, tasto «Installa» (dove il browser lo permette) oppure i passi di quel telefono, «Continua nel browser», «Ho già l'app». Tolti promo, etichette e store: non rimetterli.
 - Uno script in cima a index.html ci manda chi apre l'indirizzo principale dal browser senza l'app. Mai dall'app installata, ricaricando, coi link che portano a qualcosa (`?modo=`, `?azione=`, `#…`), per i motori di ricerca e nelle prove automatiche (`navigator.webdriver`).
 - `cv_sito` (sessionStorage) = «Continua nel browser», vale per quella scheda; `cv_installata` (localStorage) = app installata, si toglie da sola se il browser dice che si può installare di nuovo. iPhone non dice mai se l'app c'è: per quello serve «Ho già l'app».
+
+## Cruscotto minimal, carbonio a scelta (12.4; richiesta di Pietro del 30/12/2026; vale al posto di quanto scritto prima sull'aspetto della plancia `#swp`)
+- `#swp` (si apre toccando i mini strumenti sulla mappa) è uno solo: tropss vede logo Tullio Abbate e interruttori del pannello, gli altri (`.pub`) titolo «Cruscotto» e più strumenti. Exo 2 e variabili `--f --b --k --t --m --l --ta --al` in app.css; chiaro di giorno, blu di notte.
+- Tasto in alto (`#taImpB` → `taImpost`): sfondo Minimal o Carbonio (`ln_ta_sf`, classe `carb`, scritte bianche su riquadri scuri), colore (`ln_ta_col`, turchese se non scelto), ordine dei tasti. `taColore` ricava `--ta` (colore leggibile sul fondo) e `--ti`: per scritte e bordi usare `--ta`, mai `--tc`. Sulle tele `taCol("--…")`.
+- Icone degli interruttori: stessi disegni `SW_P`, ricolorati in due tinte dal CSS secondo i loro attributi.
+- `manutenzione.html` (Officina, gialla) non è cambiata.

@@ -96,7 +96,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <title>clickVenice · Barketplace</title>
 <script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
 (function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){if(l.rel==="icon")l.href="v-favicon.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=12.0">
+<link rel="stylesheet" href="app.css?v=12.4">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -453,26 +453,25 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
   </section>
 
   <!-- cruscotto a schermo intero -->
-  <div id="swp" class="hidden" role="dialog" aria-label="Tullio Abbate">
-  <i class="taScrew a"></i><i class="taScrew b"></i><i class="taScrew c"></i><i class="taScrew d"></i>
-  <div class="swTop"><img class="taLogo" src="ta-logo.webp" alt="Tullio Abbate" title="Tieni premuto per le impostazioni" draggable="false"><b class="taTit" title="Tieni premuto per le impostazioni">CRUSCOTTO</b><button class="swX" id="swX" aria-label="Chiudi">✕</button></div>
+  <div id="swp" class="hidden" role="dialog" aria-label="Cruscotto">
+  <div class="swTop"><img class="taLogo" src="ta-logo.webp" alt="Tullio Abbate" draggable="false"><b class="taTit">Cruscotto</b><button class="swX" id="taImpB" aria-label="Impostazioni del cruscotto"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/></svg></button><button class="swX" id="swX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="taBody" id="taBody">
     <div class="taGrid" id="taInst">
-      <div class="taDisp" id="taSpd" role="img" aria-label="Velocità" title="Velocità"><div class="taScr"><b class="taVal"><span id="taSpdV">–</span><em>km/h</em></b></div><span class="taBar"></span></div>
-      <div class="taDisp" id="taMax" role="img" aria-label="Velocità massima" title="Velocità massima"><div class="taScr"><b class="taVal"><span id="taMaxV">–</span><em>km/h</em></b></div><span class="taBar"></span></div>
-      <div class="taDisp" id="taTmp" role="img" aria-label="Temperatura" title="Temperatura"><div class="taScr"><b class="taVal"><span id="taTmpV">–</span><em>°C</em></b></div><span class="taBar"></span></div>
-      <div class="taDisp" id="taHum" role="img" aria-label="Umidità" title="Umidità"><div class="taScr"><b class="taVal"><span id="taHumV">–</span><em>%</em></b></div><span class="taBar"></span></div>
-      <div class="taDisp" id="taTide" role="img" aria-label="Marea" title="Marea"><div class="taScr"><b class="taVal"><span id="taTideV">–</span><em>cm</em><i class="taTr" id="taTideTr"></i></b></div><span class="taBar"></span></div>
-      <div class="taDisp" id="taEco" role="img" aria-label="Ecoscandaglio" title="Ecoscandaglio"><div class="taScr"><b class="taVal"><span id="taEcoV">–</span><em>m</em></b></div><span class="taBar"></span></div>
+      <div class="taDisp" id="taSpd" role="img" aria-label="Velocità" title="Velocità"><div class="taScr"><small class="taK">Velocità</small><b class="taVal"><span id="taSpdV">–</span><em>km/h</em></b></div></div>
+      <div class="taDisp" id="taMax" role="img" aria-label="Velocità massima" title="Velocità massima"><div class="taScr"><small class="taK">Massima</small><b class="taVal"><span id="taMaxV">–</span><em>km/h</em></b></div></div>
+      <div class="taDisp" id="taTmp" role="img" aria-label="Temperatura" title="Temperatura"><div class="taScr"><small class="taK">Temperatura</small><b class="taVal"><span id="taTmpV">–</span><em>°C</em></b></div></div>
+      <div class="taDisp" id="taHum" role="img" aria-label="Umidità" title="Umidità"><div class="taScr"><small class="taK">Umidità</small><b class="taVal"><span id="taHumV">–</span><em>%</em></b></div></div>
+      <div class="taDisp" id="taTide" role="img" aria-label="Marea" title="Marea"><div class="taScr"><small class="taK">Marea</small><b class="taVal"><span id="taTideV">–</span><em>cm</em><i class="taTr" id="taTideTr"></i></b></div></div>
+      <div class="taDisp" id="taEco" role="img" aria-label="Ecoscandaglio" title="Ecoscandaglio"><div class="taScr"><small class="taK">Profondità</small><b class="taVal"><span id="taEcoV">–</span><em>m</em></b></div></div>
     </div>
     <div class="swSt" id="swSt"><i></i><span>Non collegato</span></div>
     <div class="swBtns"><button class="pri" id="swConn">Collega</button></div>
     <div class="taGrid swGrid" id="swGrid"></div>
     <!-- senza pannello collegato: altri strumenti al posto dei tasti -->
     <div class="taGrid" id="taExtra">
-      <div class="taDisp taWide" id="taStop" role="button" aria-label="Prossima fermata" title="Prossima fermata"><div class="taScr"><small class="taK">PROSSIMA FERMATA</small><b class="taName" id="taStopN">Nessuna</b><small class="taMetT" id="taStopS">tocca per caricare le consegne</small></div></div>
-      <div class="taDisp" id="taWind" role="button" aria-label="Vento" title="Vento"><div class="taScr"><b class="taVal"><span id="taWindV">–</span><em>km/h</em></b><small class="taMetT"><i class="taArr" id="taWindA">↓</i> <span id="taWindN">vento</span></small></div></div>
-      <div class="taDisp" id="taFish" role="button" aria-label="Pesca" title="Pesca"><div class="taScr"><small class="taK">PESCA ADESSO</small><b class="taName" id="taFishN">–</b><small class="taMetT" id="taFishS"></small></div></div>
+      <div class="taDisp taWide" id="taStop" role="button" aria-label="Prossima fermata" title="Prossima fermata"><div class="taScr"><small class="taK">Prossima fermata</small><b class="taName" id="taStopN">Nessuna</b><small class="taMetT" id="taStopS">tocca per caricare le consegne</small></div></div>
+      <div class="taDisp" id="taWind" role="button" aria-label="Vento" title="Vento"><div class="taScr"><small class="taK">Vento</small><b class="taVal"><span id="taWindV">–</span><em>km/h</em></b><small class="taMetT"><i class="taArr" id="taWindA">↓</i> <span id="taWindN">vento</span></small></div></div>
+      <div class="taDisp" id="taFish" role="button" aria-label="Pesca" title="Pesca"><div class="taScr"><small class="taK">Pesca adesso</small><b class="taName" id="taFishN">–</b><small class="taMetT" id="taFishS"></small></div></div>
     </div>
     <div class="swBtns taConnSm"><button id="swConn2">Collega il pannello</button></div>
   </div>
@@ -842,7 +841,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "barketplace";</script>
-<script src="app.js?v=12.3"></script>
+<script src="app.js?v=12.4"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="dove.js?v=1"></script>

@@ -13043,8 +13043,8 @@ function swPaint(){
   g.innerHTML = ordine.map(i => { const ch = c.ch[i] || {}; if (ch.nascosto) return "";
     const on = isOn(i), bloccato = ch.serve != null && !isOn(ch.serve);
     const stato = bloccato ? (((c.ch[ch.serve] || {}).nome || "").toLowerCase() + " spento") : ch.mom ? (on ? "ATTIVO" : "tieni premuto") : (on ? "ACCESO" : "spento");
-    return `<button class="swCh${on ? " on" : ""}${bloccato ? " off" : ""}" data-i="${i}" aria-label="${esc(ch.nome || "Canale " + (i + 1))}" title="${esc(ch.nome || "Canale " + (i + 1))}" ${ok ? "" : 'aria-disabled="true"'}><span class="taIn"><span class="taIco">${swSvg(ch.ico)}</span></span></button>`; }).join("");
-  $("#swConn").innerHTML = ok ? "Scollega" : store.get("ln_sw_id", "") ? "🔍 Cerca" : "🔗 Collega";
+    return `<button class="swCh${on ? " on" : ""}${bloccato ? " off" : ""}" data-i="${i}" aria-label="${esc(ch.nome || "Canale " + (i + 1))}" title="${esc(ch.nome || "Canale " + (i + 1))}" ${ok ? "" : 'aria-disabled="true"'}><span class="taIn"><span class="taIco">${swSvg(ch.ico)}</span><span class="taLab">${esc(ch.nome || "Canale " + (i + 1))}</span></span></button>`; }).join("");
+  $("#swConn").innerHTML = ok ? "Scollega" : store.get("ln_sw_id", "") ? "Cerca" : "Collega";
 }
 let swLock = Promise.resolve();
 function swSend(stati){
@@ -13185,24 +13185,29 @@ function swEdit(i){
 
 /* ---------- plancia TULLIO ABBATE: comandi e strumenti in un'unica pagina ---------- */
 const TA = { t: null };
-const TA_COL = [["Rosso", "#ff2a1f"], ["Ambra", "#ff9a1a"], ["Verde", "#22e06b"], ["Azzurro", "#1fb6ff"], ["Blu", "#3a5bff"], ["Viola", "#b04bff"], ["Bianco", "#e8eef5"]];
+const TA_COL = [["Turchese", "#14a0ac"], ["Rosso", "#ff2a1f"], ["Ambra", "#ff9a1a"], ["Verde", "#22e06b"], ["Azzurro", "#1fb6ff"], ["Blu", "#3a5bff"], ["Viola", "#b04bff"], ["Grigio", "#8a9aa8"]];
 function taColore(hex){
-  hex = hex || store.get("ln_ta_col", "#ff2a1f"); const n = parseInt(hex.slice(1), 16), e = $("#swp");
-  e.style.setProperty("--tc", hex); e.style.setProperty("--tr", `${n >> 16},${(n >> 8) & 255},${n & 255}`);
+  hex = hex || store.get("ln_ta_col", "#14a0ac"); const n = parseInt(hex.slice(1), 16), e = $("#swp"), carb = store.get("ln_ta_sf", "") === "carbonio", scuro = carb || NIGHT;
+  e.classList.toggle("carb", carb); TA.k = hex + carb + NIGHT; e.style.setProperty("--tc", hex); e.style.setProperty("--tr", `${n >> 16},${(n >> 8) & 255},${n & 255}`);
+  // --ta = lo stesso colore reso leggibile sul fondo (contrasto 4,5), --ti = scritte sopra a quel colore
+  let c = [n >> 16, (n >> 8) & 255, n & 255]; const f = pvLum(scuro ? [18, 24, 32] : [244, 247, 249]), q = () => { const l = pvLum(c); return (Math.max(l, f) + .05) / (Math.min(l, f) + .05); };
+  for (let k = 0; k < 30 && q() < 4.6; k++) c = c.map(v => Math.round(scuro ? v + (255 - v) * .06 : v * .94));
+  e.style.setProperty("--ta", `rgb(${c})`); e.style.setProperty("--ti", scuro ? "#081420" : "#fff");
 }
 function openTA(pg){
   $("#swp").classList.toggle("pub", !isTropss());   // tutti: strumenti senza logo Tullio Abbate né pannello interruttori
-  swOpenBase(); taColore();
+  swOpenBase(); taColore(); document.body.classList.add("cru");
   if (watchId === null){ try{ startGps(); }catch(e){} }
   try{ if (Date.now() - meteoAt > 10 * 60000) loadMeteo(); loadTide(); loadForecast(); }catch(e){}
   const B = $("#taBody"); requestAnimationFrame(() => { B.scrollTop = pg === 0 ? $("#taInst").offsetTop - 6 : 0; });
   clearInterval(TA.t); TA.t = setInterval(taTick, 500); taTick();
 }
-function closeTA(){ $("#swp").classList.add("hidden"); clearInterval(TA.t); TA.t = null; const m = $("#swEd"); if (m) m.remove(); const tp = $("#taTP"); if (tp) tp.remove(); }
+function closeTA(){ $("#swp").classList.add("hidden"); document.body.classList.remove("cru"); clearInterval(TA.t); TA.t = null; const m = $("#swEd"); if (m) m.remove(); const tp = $("#taTP"); if (tp) tp.remove(); }
 function taSet(id, v){ const e = $("#" + id); if (!e || e.textContent === v) return; e.textContent = v; const b = e.closest(".taVal"); if (b){ b.classList.remove("bump"); void b.offsetWidth; b.classList.add("bump"); } }
 const taOn = (id, on) => $("#" + id).classList.toggle("on", !!on);
 function taTick(){
   if ($("#swp").classList.contains("hidden")) return;
+  if (!TA.k || !TA.k.endsWith(String(NIGHT))) taColore();   // è diventato giorno o notte col cruscotto aperto
   const fresh = lastPos && Date.now() - (lastPos.t || 0) < 15000, kmh = fresh ? speedMs * 3.6 : 0;
   taSet("taSpdV", fresh ? (kmh < 0.5 ? "0" : kmh < 10 ? kmh.toFixed(1).replace(".", ",") : String(Math.round(kmh))) : "–"); taOn("taSpd", fresh);
   try{ if (fresh && kmh < 120) TRIP.max = Math.max(TRIP.max || 0, kmh); }catch(e){}
@@ -13226,17 +13231,19 @@ function taTick(){
 // impostazioni: colore delle luci e ordine dei tasti
 function taImpost(){
   let m = $("#swEd"); if (!m){ m = document.createElement("div"); m.id = "swEd"; $("#swp").appendChild(m); }
-  const cur = store.get("ln_ta_col", "#ff2a1f");
+  const cur = store.get("ln_ta_col", "#14a0ac"), sf = store.get("ln_ta_sf", "") === "carbonio";
   const lista = () => { const c = swCfg(); return (c.ordine && c.ordine.length ? c.ordine : SW_ORDINE).concat(Array.from({ length: 12 }, (_, i) => i)).filter((x, k, a) => a.indexOf(x) === k); };
   const ord = (mv) => { const c = swCfg(), L = lista(), vis = L.filter(i => !(c.ch[i] || {}).nascosto);
     return vis.map((i, k) => `<div data-i="${i}" class="${mv === i ? "mv" : ""}">${swSvg((c.ch[i] || {}).ico)}<span>${esc((c.ch[i] || {}).nome || "Canale " + (i + 1))}</span><button data-su="${i}" ${k ? "" : "disabled"} aria-label="Su">▲</button><button data-giu="${i}" ${k < vis.length - 1 ? "" : "disabled"} aria-label="Giù">▼</button></div>`).join(""); };
-  m.innerHTML = `<div class="swEdBox"><b>Impostazioni</b>
-    <h4>COLORE LUCI</h4><div class="taCols">${TA_COL.map(([n, h]) => `<button data-c="${h}" style="--c:${h}" class="${h === cur ? "on" : ""}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
-    ${$("#swp").classList.contains("pub") ? "" : `<h4>ORDINE DEI TASTI</h4><div class="taOrd" id="taOrd">${ord()}</div>
-    <p class="muted" style="font-size:12px;color:#8d96a0;margin:0;text-align:left">Tieni premuto un tasto della plancia per cambiarne nome e icona.</p>`}
+  m.innerHTML = `<div class="swEdBox"><b>Cruscotto</b>
+    <h4>Sfondo</h4><div class="taSf"><button data-sf="" class="${sf ? "" : "on"}" aria-pressed="${!sf}"><i></i>Minimal</button><button data-sf="carbonio" class="${sf ? "on" : ""}" aria-pressed="${sf}"><i class="c"></i>Carbonio</button></div>
+    <h4>Colore</h4><div class="taCols">${TA_COL.map(([n, h]) => `<button data-c="${h}" style="--c:${h}" class="${h === cur ? "on" : ""}" aria-label="${n}" title="${n}"></button>`).join("")}</div>
+    ${$("#swp").classList.contains("pub") ? "" : `<h4>Ordine dei tasti</h4><div class="taOrd" id="taOrd">${ord()}</div>
+    <p class="taNt">Per cambiare nome e icona tieni premuto il tasto.</p>`}
     <div class="swBtns">${SWP.chr ? '<button id="taScol">Scollega pannello</button>' : ""}<button class="pri" id="swEdNo">Fatto</button></div></div>`;
   m.querySelectorAll(".taCols button").forEach(b => b.onclick = () => { store.set("ln_ta_col", b.dataset.c); taColore(b.dataset.c); haptic();
     m.querySelectorAll(".taCols button").forEach(x => x.classList.toggle("on", x === b)); });
+  m.querySelectorAll(".taSf button").forEach(b => b.onclick = () => { store.set("ln_ta_sf", b.dataset.sf); taColore(); haptic(); m.querySelectorAll(".taSf button").forEach(x => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", x === b); }); });
   if ($("#taOrd")) $("#taOrd").onclick = e => { const b = e.target.closest("button"); if (!b || b.disabled) return;
     const c = swCfg(), L = lista(), i = +(b.dataset.su ?? b.dataset.giu), dir = b.dataset.su != null ? -1 : 1;
     const vis = L.filter(x => !(c.ch[x] || {}).nascosto), k = vis.indexOf(i), j = vis[k + dir]; if (j == null) return;
@@ -13248,6 +13255,7 @@ function taImpost(){
 /* ---------- marea: previsione completa delle prossime 24 ore (tocca il display MAREA) ---------- */
 function taTideOra(ts){ return new Date(ts).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }); }
 function taTideCm(v){ v = Math.round(v); return (v > 0 ? "+" : "") + v; }
+const taCol = v => getComputedStyle($("#swp")).getPropertyValue(v).trim();   // colori del cruscotto per i disegni su tela
 function taTidePaint(){
   const P = $("#taTP"); if (!P) return;
   const now = Date.now(), t0 = now, t1 = now + 24 * 3600e3;
@@ -13271,34 +13279,34 @@ function taTidePaint(){
   const c = $("#tpC"), dpr = Math.min(window.devicePixelRatio || 1, 3), W = c.clientWidth, Hh = c.clientHeight; if (!W) return;
   c.width = W * dpr; c.height = Hh * dpr; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, Hh);
   const vals = []; for (let t = t0; t <= t1; t += 600e3){ const v = tideAt(t); if (v !== null) vals.push([t, v]); }
-  if (vals.length < 2){ g.fillStyle = "#7d868f"; g.font = "700 13px system-ui"; g.textAlign = "center"; g.fillText("Previsione in arrivo…", W / 2, Hh / 2); return; }
-  const tc = getComputedStyle($("#swp")).getPropertyValue("--tc").trim() || "#ff2a1f", trgb = getComputedStyle($("#swp")).getPropertyValue("--tr").trim() || "255,42,31";
-  const lo = Math.min(-20, ...vals.map(v => v[1])) - 10, hi = Math.max(120, ...vals.map(v => v[1])) + 15, padB = 18, gh = Hh - padB;
+  if (vals.length < 2){ g.fillStyle = taCol("--m"); g.font = "500 14px Exo2V, system-ui"; g.textAlign = "center"; g.fillText("Previsione in arrivo…", W / 2, Hh / 2); return; }
+  const tc = taCol("--ta"), trgb = taCol("--tr"), cT = taCol("--t"), cM = taCol("--m"), cL = taCol("--l"), cA = taCol("--al");
+  const lo = Math.min(-20, ...vals.map(v => v[1])) - 26, hi = Math.max(120, ...vals.map(v => v[1])) + 15, padB = 18, gh = Hh - padB;
   const X = t => (t - t0) / (t1 - t0) * W, Y = v => gh - (v - lo) / (hi - lo) * gh;
   // griglia: zero e ore ogni 3
-  g.strokeStyle = "rgba(255,255,255,.08)"; g.lineWidth = 1; g.font = "700 10px system-ui"; g.fillStyle = "#7d868f"; g.textAlign = "center";
+  g.strokeStyle = cL; g.lineWidth = 1; g.font = "500 12px Exo2V, system-ui"; g.fillStyle = cM; g.textAlign = "center";
   const hs = new Date(t0); hs.setMinutes(0, 0, 0); for (let ts = hs.getTime() + 3600e3; ts < t1; ts += 3600e3){ const d = new Date(ts); if (d.getHours() % 3) continue;
     const x = X(ts); g.beginPath(); g.moveTo(x, 0); g.lineTo(x, gh); g.stroke(); g.fillText(String(d.getHours()).padStart(2, "0"), x, Hh - 4); }
-  g.strokeStyle = "rgba(255,255,255,.18)"; g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.stroke();
+  g.strokeStyle = cM; g.beginPath(); g.moveTo(0, Y(0)); g.lineTo(W, Y(0)); g.stroke();
   g.textAlign = "right"; g.fillText("0", W - 3, Y(0) - 3);
   // soglia acqua alta
-  g.strokeStyle = "rgba(217,95,38,.8)"; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(110)); g.lineTo(W, Y(110)); g.stroke(); g.setLineDash([]);
-  g.fillStyle = "#d95f26"; g.fillText("110", W - 3, Y(110) - 3);
+  g.strokeStyle = cA; g.setLineDash([4, 4]); g.beginPath(); g.moveTo(0, Y(110)); g.lineTo(W, Y(110)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = cA; g.fillText("110", W - 3, Y(110) - 3);
   // area e linea nel colore delle luci
   const gr = g.createLinearGradient(0, 0, 0, gh); gr.addColorStop(0, `rgba(${trgb},.45)`); gr.addColorStop(1, `rgba(${trgb},.02)`);
   g.beginPath(); g.moveTo(X(vals[0][0]), gh); vals.forEach(v => g.lineTo(X(v[0]), Y(v[1]))); g.lineTo(X(vals[vals.length - 1][0]), gh); g.closePath(); g.fillStyle = gr; g.fill();
-  g.shadowColor = tc; g.shadowBlur = 8; g.strokeStyle = tc; g.lineWidth = 2.5; g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(X(v[0]), Y(v[1])) : g.moveTo(X(v[0]), Y(v[1]))); g.stroke(); g.shadowBlur = 0;
+  g.strokeStyle = tc; g.lineWidth = 2.5; g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(X(v[0]), Y(v[1])) : g.moveTo(X(v[0]), Y(v[1]))); g.stroke(); g.shadowBlur = 0;
   // massime e minime sulla curva
-  g.textAlign = "center"; g.font = "800 11px system-ui";
-  pk.forEach(p => { const x = X(p.ts), y = Y(p.cm); g.fillStyle = "#eef1f4"; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
-    g.fillStyle = p.cm >= 110 ? "#ff9a5a" : "#eef1f4"; g.fillText(taTideCm(p.cm), Math.min(W - 14, Math.max(14, x)), p.tipo === "max" ? Math.max(11, y - 8) : Math.min(gh - 2, y + 16)); });
+  g.textAlign = "center"; g.font = "600 13px Exo2V, system-ui";
+  pk.forEach(p => { const x = X(p.ts), y = Y(p.cm); g.fillStyle = cT; g.beginPath(); g.arc(x, y, 3.5, 0, 7); g.fill();
+    g.fillStyle = p.cm >= 110 ? cA : cT; g.fillText(taTideCm(p.cm), Math.min(W - 14, Math.max(14, x)), p.tipo === "max" ? Math.max(11, y - 8) : Math.min(gh - 2, y + 16)); });
   // adesso
-  if (td != null){ g.fillStyle = "#fff"; g.shadowColor = tc; g.shadowBlur = 10; g.beginPath(); g.arc(2, Y(td), 5, 0, 7); g.fill(); g.shadowBlur = 0; }
+  if (td != null){ g.fillStyle = tc; g.beginPath(); g.arc(4, Y(td), 5, 0, 7); g.fill(); }
 }
 function taTideOpen(){
   haptic(); let P = $("#taTP"); if (P) P.remove();
   P = document.createElement("div"); P.id = "taTP"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", "Marea prossime 24 ore");
-  P.innerHTML = `<div class="tpTop"><b>MAREA · 24 ORE</b><button class="swX" id="tpX" aria-label="Chiudi">✕</button></div>
+  P.innerHTML = `<div class="tpTop"><b>MAREA · 24 ORE</b><button class="swX" id="tpX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <div class="tpBody">
       <div class="tpBox"><div class="tpScr"><div class="tpNow"><b class="taVal"><span id="tpV">–</span><em>cm</em><i class="taTr" id="tpTr"></i></b><small><span id="tpSt"></span><br><span id="tpNx"></span></small></div></div></div>
       <div class="tpBox"><div class="tpScr"><canvas id="tpC"></canvas></div></div>
@@ -13465,7 +13473,7 @@ function taExtraTick(M, fresh){
 function taPanel(title, body){
   haptic(); clearInterval(taTideOpen.t); let P = $("#taTP"); if (P) P.remove();
   P = document.createElement("div"); P.id = "taTP"; P.setAttribute("role", "dialog"); P.setAttribute("aria-label", title);
-  P.innerHTML = `<div class="tpTop"><b>${esc(title)}</b><button class="swX" id="tpX" aria-label="Chiudi">✕</button></div><div class="tpBody" id="tpB">${body}</div>`;
+  P.innerHTML = `<div class="tpTop"><b>${esc(title)}</b><button class="swX" id="tpX" aria-label="Chiudi"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="tpBody" id="tpB">${body}</div>`;
   $("#swp").appendChild(P); $("#tpX").onclick = () => { haptic(); P.remove(); }; return P;
 }
 // previsioni orarie e di 7 giorni (Open-Meteo), tenute 20 minuti
@@ -13482,10 +13490,10 @@ function wxChart(id, vals, col, fmt){
   const c = $("#" + id); if (!c) return; const dpr = Math.min(devicePixelRatio || 1, 3), W = c.clientWidth, H = c.clientHeight; if (!W || vals.length < 2) return;
   c.width = W * dpr; c.height = H * dpr; const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const mn = Math.min(...vals), mx = Math.max(...vals), pad = 18, X = i => pad + i * (W - 2 * pad) / (vals.length - 1), Y = v => H - 22 - (mx === mn ? .5 : (v - mn) / (mx - mn)) * (H - 44);
-  g.strokeStyle = col; g.lineWidth = 2.5; g.shadowColor = col; g.shadowBlur = 8; g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v))); g.stroke(); g.shadowBlur = 0;
-  g.fillStyle = "#eef1f4"; g.font = "800 11px system-ui"; g.textAlign = "center";
+  g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); vals.forEach((v, i) => i ? g.lineTo(X(i), Y(v)) : g.moveTo(X(i), Y(v))); g.stroke();
+  g.fillStyle = taCol("--t"); g.font = "600 13px Exo2V, system-ui"; g.textAlign = "center";
   const iMx = vals.indexOf(mx), iMn = vals.indexOf(mn); g.fillText(fmt(mx), X(iMx), Y(mx) - 7); g.fillText(fmt(mn), X(iMn), Y(mn) + 15);
-  g.fillStyle = "#9aa3ad"; g.font = "700 10px system-ui"; [0, 6, 12, 18, 24].forEach(k => { if (k < vals.length) g.fillText(k ? "+" + k + "h" : "ora", X(k), H - 4); });
+  g.fillStyle = taCol("--m"); g.font = "500 12px Exo2V, system-ui"; [0, 6, 12, 18, 24].forEach(k => { if (k < vals.length) g.fillText(k ? "+" + k + "h" : "ora", X(k), H - 4); });
 }
 async function taMeteoOpen(){
   taPanel("METEO", `<p class="tpSrc">Carico le previsioni…</p>`);
@@ -13501,7 +13509,7 @@ async function taMeteoOpen(){
     <div class="tpBox"><div class="tpScr"><div class="tpLab">ORA PER ORA</div><div class="tpH">${hh}</div></div></div>
     <div class="tpBox"><div class="tpScr"><div class="tpLab">PROSSIMI 7 GIORNI</div><div class="tpPk wxD">${dd}</div></div></div>
     <p class="tpSrc">Previsioni Open-Meteo per il punto in cui sei</p>`;
-  wxChart("wxC", H.temperature_2m.slice(i0, i0 + 25), getComputedStyle($("#swp")).getPropertyValue("--tc").trim() || "#ff2a1f", v => Math.round(v) + "°");
+  wxChart("wxC", H.temperature_2m.slice(i0, i0 + 25), taCol("--ta"), v => Math.round(v) + "°");
 }
 /* ---------- MeteoVenice (8.92): widget che si incastrano; «Modifica» = togli, aggiungi, trascina ----------
    Marea = TFC/tideNow, tempo = loadWxf (copia in ln_wxf per quando manca la rete), corrente = corr*. Widget = voce di PVW: nome, larghezza (1 o 2 colonne), altezza (4 o 8 righe), colore, disegno(D).
@@ -13797,7 +13805,7 @@ async function taUmidOpen(){
     <div class="tpBox"><div class="tpScr"><div class="tpLab">ORA PER ORA</div><div class="tpH">${hh}</div></div></div>
     <div class="tpBox"><div class="tpScr"><div class="tpLab">PROSSIMI 7 GIORNI · MIN–MAX</div><div class="tpPk">${dd}</div></div></div>
     <p class="tpSrc">Previsioni Open-Meteo per il punto in cui sei · la nebbia è una stima</p>`;
-  wxChart("wxC", H.relative_humidity_2m.slice(i0, i0 + 25), "#4ea3ff", v => Math.round(v) + "%");
+  wxChart("wxC", H.relative_humidity_2m.slice(i0, i0 + 25), taCol("--ta"), v => Math.round(v) + "%");
 }
 const MESI = ["G", "F", "M", "A", "M", "G", "L", "A", "S", "O", "N", "D"];
 const PESCA_REG = "Pesca sportiva in mare: al massimo 5 kg di pescato al giorno a persona (salvo un singolo pesce più pesante). Rispetta le misure minime, i fermi e le zone vietate (canali di navigazione, allevamenti, aree portuali).";
@@ -14172,7 +14180,7 @@ async function loadVentoGrid(){
   const A = Array.isArray(j) ? j : [j]; if (!A.length || !A[0].current) throw new Error("vento");
   VW = A.map((x, k) => ({ lat: la[k], lng: lo[k], w: x.current.wind_speed_10m, d: x.current.wind_direction_10m, g: x.current.wind_gusts_10m })); vwAt = Date.now(); return VW;
 }
-const VCOL = [[3, "#8d96a0", "calma"], [12, "#4ea3ff", "debole"], [20, "#22c55e", "moderato"], [30, "#ffd23f", "teso"], [40, "#ff8a1f", "forte"], [999, "#ff2a1f", "burrasca"]];
+const VCOL = [[3, "#7d8c99", "calma"], [12, "#2f86d6", "debole"], [20, "#1f9d57", "moderato"], [30, "#d99a00", "teso"], [40, "#ea6a1c", "forte"], [999, "#d6333a", "burrasca"]];
 const vCol = w => VCOL.find(c => w < c[0]);
 async function taVentoOpen(){
   taPanel("VENTO SULLA LAGUNA", `<div class="tpBox"><div class="tpScr"><div class="tpLab" id="vwHd">Carico i venti…</div><canvas id="vwC" style="width:100%;aspect-ratio:491/619;display:block;border-radius:10px"></canvas>
@@ -14187,9 +14195,9 @@ function vwDraw(){
   const g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
   const X = lo => (lo - 12.15) / 0.47 * Wc, Y = la => (45.6 - la) / 0.42 * Hc;
   // mappa minimale: solo acqua e terra
-  g.fillStyle = "#16181b"; g.fillRect(0, 0, Wc, Hc);
+  const scu = NIGHT || $("#swp").classList.contains("carb"); g.fillStyle = scu ? "#2a3a47" : "#fbf3e2"; g.fillRect(0, 0, Wc, Hc);
   const m = WMASK.m && WMASK.m[0] !== 255 ? WMASK.m : null, sx = Wc / 491, sy = Hc / 619;
-  g.fillStyle = "#1f3a4d";
+  g.fillStyle = scu ? "#0e2433" : "#a9dce3";
   for (let y = 0; y < 619; y++) for (let x = 0; x < 491; x++){ const i = y * 491 + x; if (m ? m[i] === 1 : FG.z && FG.z[i] === FG.z[i]) g.fillRect(x * sx, y * sy, sx + .6, sy + .6); }
   // frecce: puntano dove va il vento; lunghe e spesse quanto è forte
   let sw = 0, sx2 = 0, sy2 = 0, gm = 0;
@@ -14198,11 +14206,11 @@ function vwDraw(){
     g.save(); g.translate(x, y);
     if (p.w < 3){ g.fillStyle = col; g.beginPath(); g.arc(0, 0, 3, 0, 7); g.fill(); g.restore(); return; }
     g.rotate(r); const L = 10 + Math.min(34, p.w * 0.9), Wd = 2 + Math.min(4, p.w / 10);
-    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = Wd; g.shadowColor = col; g.shadowBlur = 6; g.lineCap = "round";
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = Wd; g.lineCap = "round";
     g.beginPath(); g.moveTo(0, L / 2); g.lineTo(0, -L / 2 + 4); g.stroke();
     g.beginPath(); g.moveTo(0, -L / 2 - 4); g.lineTo(-Wd - 3, -L / 2 + 5); g.lineTo(Wd + 3, -L / 2 + 5); g.closePath(); g.fill();
     g.restore();
-    g.fillStyle = "#eef1f4"; g.font = "800 11px system-ui"; g.textAlign = "center"; g.shadowBlur = 0; g.fillText(Math.round(p.w), x, y + L / 2 + 14 > Hc ? y - 18 : y + 22 + Math.min(17, p.w * .45));
+    g.fillStyle = taCol("--t"); g.font = "600 13px Exo2V, system-ui"; g.textAlign = "center"; g.fillText(Math.round(p.w), x, y + L / 2 + 14 > Hc ? y - 18 : y + 22 + Math.min(17, p.w * .45));
   });
   const md = (Math.atan2(sx2, sy2) * 180 / Math.PI + 360) % 360, avg = sw / VW.length;
   const h = $("#vwHd"); if (h) h.textContent = avg < 3 ? "CALMA SULLA LAGUNA" : `${ventoNome(md).toUpperCase()} · MEDIA ${Math.round(avg)} KM/H${gm ? " · RAFFICHE FINO A " + Math.round(gm) : ""}`;
@@ -14282,7 +14290,8 @@ setInterval(() => { if (LY.correnti && CORR.f && corrOn() && !document.hidden) c
 
 
 
-// impostazioni (colore luci, ordine tasti): tieni premuto il logo
+// impostazioni (sfondo, colore, ordine tasti): tasto in alto, o tieni premuto il titolo
+$("#taImpB").onclick = () => { haptic(); taImpost(); };
 document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = null;
   L.addEventListener("pointerdown", () => { t = setTimeout(() => { haptic(); taImpost(); }, 700); });
   ["pointerup", "pointerleave", "pointercancel"].forEach(e => L.addEventListener(e, () => clearTimeout(t)));
@@ -20896,7 +20905,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 /* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
-const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_eng", "ln_layers", "ln_inst",
+const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_ta_sf", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
