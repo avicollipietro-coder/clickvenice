@@ -1155,3 +1155,4 @@
 - Chi ha giocato lì senza account vede prima «Porta con te la partita»: account nuovo = i dati salgono sul server prima di uscire; con un account che esisteva già vale la partita di quell'account.
 - venicegame.com ha la sua pagina «Installa / Continua nel browser»: è `installa.html` di qui, cambiata da `strumenti/venicegame.py` (che si ferma se un testo da sostituire non c'è più). Un sito può installare solo la propria app: per questo l'installazione non può stare dentro VeniceMaps.
 - A ogni versione che tocca il gioco rilanciare venicegame.py e pubblicare anche là. Prova: `lavoro/est1.py`.
+- (12.7, richiesta di Pietro) `apFuori(u)`: dall'app installata il sito si apre nel browser vero e non nella finestra sopra l'app: `intent://` su Android, `x-safari-https://` da iOS 17. Più vecchi o rifiutato = finestra come prima. Mai provato su telefoni veri. Prova: `lavoro/est2.py`.
