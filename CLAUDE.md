@@ -1168,3 +1168,8 @@
 - iPhone/iPad fino al 16 (`VECCHIO`): tetto 330 MB (gli altri in leggera 400); dopo una chiusura livello 2 per 15 partite.
 - Come si trovano: `lavoro/dz3.py` = fotografia della memoria di Chrome con chi trattiene ogni blocco (195 → 135 MB sullo stesso giro di 6 posti). Rifarla dopo ogni grossa aggiunta.
 - Ancora aperto: `syncPull` può ricaricare la pagina a partita iniziata se un altro dispositivo ha dati più nuovi (nel registro non risulta mai).
+
+## Memoria che sale a Mestre: rapporto nel registro (13.0; segnalazione di Pietro del 30/12/2026)
+- Vero dal registro (iPad, 12.9): da 45.473/12.277 a 45.498/12.237 in macchina 246 → 366 MB in 6 minuti, poi fermo e non scende. Nel simulatore lo stesso percorso (tessere vere di Venezia messe a Mestre, stile Liberty vero, `lavoro/dz7-dz11.py`) cresce solo di ~20 MB: causa NON ancora trovata. Esclusi: ricostruzioni di strade/case/acqua (40 volte lo stesso posto = uguale), oggetti dimenticati (~5 MB).
+- `memDove()` = campo `m` del «riassunto 10 s» in `gtv_log`: dice di chi è la memoria (significato nel commento). Per la risposta confrontare `m` all'inizio e alla fine di un giro a Mestre.
+- Intanto: in modalità leggera i riquadri della mappa messi da parte sono 2 (erano 8) e sopra il tetto si buttano; caserme (`pol_`) lontane tolte come le altre zone.

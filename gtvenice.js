@@ -592,7 +592,7 @@ const LEGG = (() => { const p = window.SCAT && window.SCAT.prima, u = /[?&]legg=
   store.set("ln_gtv_legg", v);
   return u ? +u[1] : ANDR ? 0 : Math.max(v.l, VECCHIO ? 1 : 0); })();
 window.GTV_LEGG = LEGG;   // app.js: scritte e calandre a metà misura
-if (LEGG) try{ for (const s of Object.values(map.style.sourceCaches)) s._maxTileCacheSize = 8; }catch(e){}   // tessere già lasciate indietro: poche
+if (LEGG) try{ for (const s of Object.values(map.style.sourceCaches)) s._maxTileCacheSize = 2; }catch(e){}   // tessere già lasciate indietro: poche
 if (LEGG && !ANDR && !QT){ Object.assign(QL[0], LEGG > 1 ? { cull: 420, bld: 160, alb: 1500, albR: 350, ponti: 200, ped: 6, brc: 430, lod: 5 } : { cull: 600, bld: 190, alb: 3000, albR: 500, ponti: 260, ped: 8, brc: 560, lod: 7 }); window.GTV_Q = DU ? null : QL[0]; }
 if (LEGG) setPR(Math.min(1, PR_MAX));
 if (ANDR) setPR(Math.min(1, PR_MAX));
@@ -7579,7 +7579,7 @@ function step(now){
     $("#fps").textContent = fps + " fps"; $("#perf").textContent = `mappa ${q(PERF.map - PERF.me - PERF.d3)} · 3D ${q(PERF.d3)} · tu ${q(PERF.me)} · gioco ${q(PERF.js)} · app ${Math.round(PERF.long)} ms` + (SLOW.ms && now - SLOW.t < 10000 ? ` · lento: ${SLOW.n} ${Math.round(SLOW.ms)}` : "");
     S.fpsLast = fps; LOG.acc = LOG.acc || { n: 0, f: 0, min: 999, map: 0, d3: 0, me: 0, js: 0, app: 0 }; const A = LOG.acc;
     A.n++; A.f += fps; A.min = Math.min(A.min, fps); A.map += q(PERF.map - PERF.me - PERF.d3); A.d3 += q(PERF.d3); A.me += q(PERF.me); A.js += q(PERF.js); A.app += PERF.long;
-    if (A.n >= 10){ logRow("riassunto 10 s", A.app / A.n, { fps: Math.round(A.f / A.n), fpsMin: A.min, mappa: Math.round(A.map / A.n), d3: Math.round(A.d3 / A.n), tu: Math.round(A.me / A.n), gioco: Math.round(A.js / A.n), pr: PR, mem: window.GMEM ? Math.round(GMEM.mb() + MEMO.cpu) : null, omb: Math.round((OMB.ms || 0) * 10) / 10, ombP: OMB.poco || 0, q: Q.l, gpu: gpuName(), cpu: navigator.hardwareConcurrency || null, ua: /Android[^;)]*/.exec(navigator.userAgent)?.[0] }); LOG.acc = null; }
+    if (A.n >= 10){ logRow("riassunto 10 s", A.app / A.n, { fps: Math.round(A.f / A.n), fpsMin: A.min, mappa: Math.round(A.map / A.n), d3: Math.round(A.d3 / A.n), tu: Math.round(A.me / A.n), gioco: Math.round(A.js / A.n), pr: PR, mem: window.GMEM ? Math.round(GMEM.mb() + MEMO.cpu) : null, m: memDove(), omb: Math.round((OMB.ms || 0) * 10) / 10, ombP: OMB.poco || 0, q: Q.l, gpu: gpuName(), cpu: navigator.hardwareConcurrency || null, ua: /Android[^;)]*/.exec(navigator.userAgent)?.[0] }); LOG.acc = null; }
     for (const k in PERF) PERF[k] = 0; S.fpsN = 0; S.fpsT = now; perfWrap3d(); slowWrap();
     if (playing && now - (S.resT || 0) > 2500){ S.resT = now; autoRes(fps); } }
 }
@@ -7758,11 +7758,23 @@ function memStima(){ if (performance.now() - MEMO.t < 5000 && MEMO.v) return MEM
   giro(scene, false, true); const sd = typeof SAL !== "undefined" && SAL.scene; if (sd) giro(sd, true, true); const I = renderer ? renderer.info.memory : {}, J = typeof SAL !== "undefined" && SAL.r ? SAL.r.info.memory : {}, gpu = window.GMEM ? GMEM.mb() : tb / 1e6 + gb / 1e6; try{ cb += (PONTI.mb || 0) * 1e6; }catch(e){} cb += GMT.size * GMT_S * GMT_S; MEMO.cpu = cb / 1e6;   // anche ponti conservati e tessere delle collisioni
   return MEMO.v = { mod: Math.round(gb / 1e6), img: Math.round(tb / 1e6), geo: (I.geometries || 0) + (J.geometries || 0), tex: (I.textures || 0) + (J.textures || 0), cpu: Math.round(cb / 1e6), gpu: Math.round(gpu), tot: Math.round(gpu + cb / 1e6), st: MT.st, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }; }
 /* Tetto (solo `LEGG`): sopra `MT.max` MB si butta subito tutto ciò che non si vede e la distanza dei palazzi 3D scende un passo ogni 3 s (fino a 240 m); sotto l'88% per 20 s risale (440 MB scelti il 25/12/2026 dal giro di prova: senza gente prima ~510, dopo ~300; con gente e barche in giro ~370-390; tararlo con `mem.tot` delle chiusure in `gtv_log`). */
+/* Di chi è la memoria, in MB, nel «riassunto 10 s» (13.0): `b`/`t`/`r` = scheda grafica vera (punti, immagini, appoggi); `cpu` = copie; `sg`/`si` = punti e immagini delle due scene, anche nascoste; `mt`/`mc`/`mm` = riquadri della
+   mappa in vista, messi da parte, loro MB; `po` ponti conservati, `gm` tessere delle collisioni, `z` zone 3D, `bar` barche, `p` persone, `top` = i cinque gruppi più pesanti. b + t − sg − si − mm = qualcosa di dimenticato */
+function memDove(){ const T0 = performance.now(); try{ const g = new Set(), x = new Set(), R = {}; let sg = 0, si = 0;
+  const giro = (o, k) => { const q = o.geometry; let n = 0; if (q && !g.has(q)){ g.add(q); for (const i in q.attributes){ const a = q.attributes[i]; if (a.isInterleavedBufferAttribute) n += a.count * a.itemSize * a.data.array.BYTES_PER_ELEMENT; else n += a.count * a.itemSize * a.array.BYTES_PER_ELEMENT; } if (q.index) n += q.index.count * q.index.array.BYTES_PER_ELEMENT; if (o.isInstancedMesh) n += o.instanceMatrix.count * 64; sg += n; }
+    if (o.material) for (const m of [].concat(o.material)) for (const t of matTex(m)){ const i = t.image; if (!i || !i.width || x.has(t.source)) continue; x.add(t.source); const w = i.width * i.height * 5.33; si += w; n += w; } if (n) R[k] = (R[k] || 0) + n; for (const c of o.children) giro(c, k); };
+  if (typeof SAL !== "undefined" && SAL.site) for (const [id, s] of Object.entries(SAL.site)) if (s && s.group) giro(s.group, id.replace(/_.*/, "")); if (typeof SAL !== "undefined" && SAL.scene) SAL.scene.children.forEach(c => giro(c, "3d " + (c.name || c.type)));
+  const nomi = [["barche", boats], ["npcb", NPC.boats], ["gente", NPC.peds], ["auto", CARS.list], ["alilag", ALI.list], ["benz", PUMP.L || []]]; for (const [k, L] of nomi) for (const b of L){ const o = [b.g, b.root, b.m].find(q => q && q.isObject3D); if (o) giro(o, k); }
+  if (ROAD.g) giro(ROAD.g, "strade"); if (WATER.g) giro(WATER.g, "acqua"); [CASE.walls, CASE.roofs, CASE.dets, CASE.pal].forEach(o => o && giro(o, "case")); scene.children.forEach((c, i) => giro(c, "g" + i + (c.name || c.type)));
+  let mt = 0, mc = 0, mm = 0; const vis = new Set(), pesa = (o, d) => { if (!o || typeof o !== "object" || d > 8 || vis.has(o)) return 0; vis.add(o); if (o.gmb) return o.gmb; let n = 0; for (const k in o){ if (k === "gl" || k === "context" || k === "style" || k === "layers" || k === "_tiles") continue; const v = o[k]; if (v && typeof v === "object" && !ArrayBuffer.isView(v)) n += pesa(v, d + 1); } return n; };
+  for (const s of Object.values(map.style.sourceCaches)){ const L = Object.values(s._tiles), C = Object.values(s._cache.data || {}).flat().map(q => q.value); mt += L.length; mc += C.length; for (const t of L.concat(C)){ for (const k in t.buckets) mm += pesa(t.buckets[k], 0); mm += pesa(t.imageAtlasTexture, 5) + pesa(t.glyphAtlasTexture, 5) + pesa(t.texture, 5); } }
+  const M = n => Math.round(n / 1e6), G = window.GMEM || { b: 0, t: 0, r: 0 };
+  return { ms: Math.round(performance.now() - T0), b: M(G.b), t: M(G.t), r: M(G.r), cpu: Math.round(MEMO.cpu), sg: M(sg), si: M(si), mt, mc, mm: M(mm), po: Math.round(PONTI.mb || 0), gm: GMT.size, z: Object.values(SAL.site || {}).filter(s => s && s.group).length, bar: boats.length, p: NPC.peds.length, top: Object.entries(R).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, v]) => k + " " + M(v)).join(", ") }; }catch(e){ return { err: String(e).slice(0, 80) }; } }
 const MT = { st: 0, max: LEGG && !ANDR ? (VECCHIO ? 330 : 400) : 0, giu: 0, t: 0 };
 function memTetto(){ const now = performance.now(), m = window.GMEM ? GMEM.mb() + MEMO.cpu : 0, el = $("#ram"); if (now - MEMO.t > 5000) memStima();
   if (el){ const T = MT.max || 900, q = m / T, tx = Math.round(m) + " MB"; if (el.textContent !== tx) el.textContent = tx; el.className = q > 1 ? "r" : q > .92 ? "g" : ""; }
   if (!MT.max || now - MT.t < 3000 || !playing) return; MT.t = now; if (!MT.cull) MT.cull = QL[0].cull;
-  if (m > MT.max){ MT.st = 1; MT.giu = 0; if (QL[0].cull > 240) QL[0].cull = Math.max(240, QL[0].cull * .8); if (window.SCAT) window.SCAT.passo("tetto " + Math.round(m) + " MB"); try{ if (PONTI.C && !PONTI.job) PONTI.C.clear(); }catch(e){} MEMO.t = 0; }
+  if (m > MT.max){ MT.st = 1; MT.giu = 0; if (QL[0].cull > 240) QL[0].cull = Math.max(240, QL[0].cull * .8); if (window.SCAT) window.SCAT.passo("tetto " + Math.round(m) + " MB"); try{ if (PONTI.C && !PONTI.job) PONTI.C.clear(); }catch(e){} try{ for (const s of Object.values(map.style.sourceCaches)) s._cache.reset(); }catch(e){} MEMO.t = 0; }
   else if (m < MT.max * .88 && MT.st){ if (!MT.giu) MT.giu = now; else if (now - MT.giu > 20000){ MT.giu = now; QL[0].cull = Math.min(MT.cull, QL[0].cull * 1.25); if (QL[0].cull >= MT.cull) MT.st = 0; } } else MT.giu = 0; }
 if (EMB) setInterval(memTetto, 1000);
 if (window.SCAT) window.SCAT.gioco = () => { let z = 0, zl = 0; try{ for (const s of Object.values(SAL.site)) if (s && s.group){ z++; if (s.lib) zl++; } }catch(e){}
@@ -7777,7 +7789,7 @@ function cull3d(){
       const cx = (z.box[0] + z.box[2]) / 2, cy = (z.box[1] + z.box[3]) / 2, rx = (z.box[2] - z.box[0]) / 2 * k.x, ry = (z.box[3] - z.box[1]) / 2 * k.y;
       const d = Math.max(0, Math.hypot((cx - S.lng) * k.x, (cy - S.lat) * k.y) - Math.hypot(rx, ry));
       if (st.tolta){ if (d < Math.min(700, Q.cull)) delete SAL.site[z.id]; return; }   // salTryBuild la rifà
-      st.group.visible = d < Q.cull; if (d < Q.cull){ st.lib = 0; st.via = 0; } else if (st.lib && d > Q.cull + (LEGG ? 120 : 300) && Date.now() - st.via > (MT.st ? 2000 : LEGG ? 7000 : 12000) && !/^(actv_|gond|pol_)/.test(z.id)) zonaTogli(z.id, st); else if (!st.lib && d > Q.cull + (LEGG ? 60 : 150)){ if (!st.via) st.via = Date.now(); else if (Date.now() - st.via > (MT.st ? 700 : LEGG ? 3000 : 5000)) L.push(st); } });
+      st.group.visible = d < Q.cull; if (d < Q.cull){ st.lib = 0; st.via = 0; } else if (st.lib && d > Q.cull + (LEGG ? 120 : 300) && Date.now() - st.via > (MT.st ? 2000 : LEGG ? 7000 : 12000) && !/^(actv_|gond)/.test(z.id)) zonaTogli(z.id, st); else if (!st.lib && d > Q.cull + (LEGG ? 60 : 150)){ if (!st.via) st.via = Date.now(); else if (Date.now() - st.via > (MT.st ? 700 : LEGG ? 3000 : 5000)) L.push(st); } });
     if (L.length) zonaLibera(L.slice(0, 6));
   }catch(e){}
 }
