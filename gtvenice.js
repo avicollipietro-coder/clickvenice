@@ -638,6 +638,15 @@ function snella(g, url){ if (/marinaio|npc|persone|armi|pistola|gondole|moto-|br
   U.forEach((u, s) => { const im = s.data, w = im.width, h = im.height, L = Math.max(w, h); if (!w) return;
     if (L >= 500 && Math.min(w, h) >= 128 && !(L < 700 && /scritt|^ins|menu|cartell|prezz|^op\d|quadro/.test(u.m))){ const c = document.createElement("canvas"); c.width = Math.round(w / 2); c.height = Math.round(h / 2); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); if (im.close) im.close(); c.sn = 1; s.data = c; s.needsUpdate = true; }
     if (via && !chi && u.t.size === 1){ const t = [...u.t][0]; t.onUpdate = () => { const d = s.data; t.onUpdate = null; if (!d) return; s.data = { width: d.width, height: d.height, via: 1 }; if (d.close) d.close(); else if (d.getContext) d.width = d.height = 1; }; } }); }
+/* Modelli che non si caricano (copia rovinata sul telefono, rete caduta a metà): prima fallivano in silenzio e ogni volta. Ora, se un modello non si legge o non arriva niente per 20 s, la copia
+   salvata si butta, lo si riscarica dalla rete (due volte al massimo) e resta scritto in `gtv_log`. Vale anche per i 3D di app.js: il caricatore è lo stesso. */
+{ const L1 = GLTFLoader.prototype.load; GLTFLoader.prototype.load = function(url, ok, pr, er){ const me = this, nome = String(url).split("/").pop(); let v = 0;
+    const prova = u => { let fine = false, ult = performance.now(), avuto = 0; const via = e => { if (fine) return; fine = true; clearInterval(iv); logRow("modello non caricato", 0, { file: nome, volta: v, err: String((e && e.message) || e).slice(0, 120), kb: Math.round(avuto / 1024) });
+          if (v++ >= 2){ if (er) er(e); else console.warn("modello", url, e); return; }
+          const q = String(url) + (/\?/.test(url) ? "&" : "?") + "rip=" + Date.now(); (window.caches ? caches.open("cv-gtv-1").then(c => c.delete(url)).catch(() => {}) : Promise.resolve()).then(() => setTimeout(() => prova(q), 600)); },
+        iv = setInterval(() => { if (document.hidden) ult = performance.now(); else if (performance.now() - ult > 20000) via("fermo"); }, 2000);
+      L1.call(me, u, g => { if (fine) return; fine = true; clearInterval(iv); if (v) logRow("modello riparato", 0, { file: nome, volta: v }); try{ ok(g); }catch(e){ console.error("modello", nome, e); logRow("errore nel modello", 0, { file: nome, err: String(e).slice(0, 160) }); if (er) er(e); } }, e => { ult = performance.now(); avuto = e.loaded || avuto; if (pr) pr(e); }, via); };
+    prova(url); return this; }; }
 if (SNELLA){ const L0 = GLTFLoader.prototype.load; GLTFLoader.prototype.load = function(url, ok, pr, er){ return L0.call(this, url, g => { try{ snella(g, String(url)); }catch(e){ console.warn("snella", url, e); } ok(g); }, pr, er); }; }
 
 /* ---------- personaggio (three.js nella mappa) ---------- */
@@ -1860,8 +1869,8 @@ function chiLoad(c){ const C = CHC[c]; if (C.G || C.loading) return; C.loading =
     g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material; m.fog = false; m.toneMapped = false; if (c === "ges") o.frustumCulled = false; if (m.map){ m.map.anisotropy = 4; tx.add(m.map); } (m.name === "luce" ? C.luce : C.mat).push([m, m.color.clone()]); });
     G.add(g.scene); g.scene.userData.int = 1; G.visible = false; C.gl = g.scene; const L = [...tx];
     const passo = () => { const t = L.pop(); if (t){ try{ chiTex(t); }catch(e){} return void setTimeout(passo, 40); }
-      scene.add(G); C.G = G; C.loading = false; try{ renderer.compile(G, cam); }catch(e){} chiSegna(c); if (C.vuole && performance.now() - C.vuole < 25000 && CHI.near === c) chiEnter(c); C.vuole = 0; };
-    passo(); }, undefined, e => { console.warn("interno", c, e); chiSegna(null); setTimeout(() => { C.loading = false; }, 15000); }); }
+      scene.add(G); C.G = G; C.loading = false; try{ renderer.compile(G, cam); }catch(e){} chiSegna(c); const at = C.vuole ? performance.now() - C.vuole : 0, p = chiLocal(S, c); C.vuole = 0; if (at && at < 90000 && Math.hypot(p.x - C.usc[0], p.z - C.usc[1]) < 12 && !S.boat && !S.car && !HOUSE.in && !PON.in && !TAB.in && !CAS.in && !BIA.in) chiEnter(c); else if (at) logRow("chiesa: caricata ma lontano", at, { c }); };
+    passo(); }, undefined, e => { console.warn("interno", c, e); chiSegna(null); C.loading = false; if (C.vuole){ C.vuole = 0; hint("La chiesa non si è aperta: controlla la rete e riprova", 4000); } }); }
 function chiTex(t){ const im = t.image; if (!im) return;
   if (CHI.leg && Math.max(im.width, im.height) > 256){ const k = document.createElement("canvas"); k.width = im.width / 2; k.height = im.height / 2; k.getContext("2d").drawImage(im, 0, 0, k.width, k.height); t.source.data = k; if (im.close) im.close(); t.needsUpdate = true; }
   t.onUpdate = () => { const q = t.source.data; t.onUpdate = null; t.source.data = null; if (q){ if (q.close) q.close(); else if (q.getContext) q.width = q.height = 1; } };
@@ -1921,11 +1930,12 @@ function chiTick(now){ try{ intTick(now); }catch(e){ console.warn(e); INT.w = nu
     const nt = !!BRI.night; if (C.nt !== nt){ C.nt = nt; C.luce.forEach(([m, c]) => nt ? m.color.setRGB(.012, .02, .05) : m.color.copy(c)); C.mat.forEach(([m, c]) => nt ? m.color.setRGB(c.r * .62, c.g * .5, c.b * .38) : m.color.copy(c)); }   // di notte: finestre buie, luce calda delle lampade
     return C.porta(p.x, p.z) ? (C.outO = C.outO || { chi: "out", lab: C.tOut }) : null; }
   for (const c in CHC) if (CHC[c].G) CHC[c].G.visible = false;
-  if (!playing || NOST || CRO.on || SKY.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || S.fl > 2 || RESC.st || HOUSE.in || BIA.in || SHIP.in || PON.in) return null;
+  if (!playing || NOST || CRO.on || SKY.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || S.fl > 2 || RESC.st || HOUSE.in || BIA.in || SHIP.in || PON.in){ if (playing && !NOST && now - (CHI.pt || 0) > 5000){ CHI.pt = now; for (const c in CHC){ const C = CHC[c], q = C.on() && chiLocal(S, c); if (q && C.vicino(q.x, q.z)){ CHI.np = (CHI.np || 0) + 1; if (CHI.np === 1 || CHI.np % 12 === 0) logRow("chiesa: tasto spento", 0, { c, p: ["cro", CRO.on, "sky", SKY.on, "eli", ELI.on, "barca", !!S.boat, "auto", !!S.car, "osp", !!S.pass, "muro", !!S.cl, "nuoto", !!S.swim, "fl", +(S.fl || 0).toFixed(1), "socc", RESC.st, "casa", HOUSE.in, "bia", BIA.in, "pon", !!PON.in].join(" ") }); } } } return null; }
   if (now - (CHI.t || 0) > 250){ CHI.t = now; CHI.near = null; for (const c in CHC){ const C = CHC[c]; if (!C.on()) continue; const { x, z } = chiLocal(S, c); const dp = Math.hypot(x, z - C.usc[1]); if (C.vicino(x, z)) CHI.near = c; } }
   if (!CHI.near) return null; const C = CHC[CHI.near]; return C.inO = C.inO || { chi: "in", c: CHI.near, lab: C.tIn }; }
 function chiPut(x, z, h){ const p = chiWorld(x, z); S.lat = p.lat; S.lng = p.lng; S.fl = 0; S.y = S.vy = 0; S.v = 0; S.cruise = null; S.camE = 0; S.hdg = S.yaw = (h + 360) % 360; if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } }
-function chiEnter(c){ const C = CHC[c]; if (!C) return; if (!C.G){ C.vuole = performance.now(); chiLoad(c); hint(c === "smb" ? "Apro la Basilica…" : "Apro la chiesa…", 1800); return; }
+function chiEnter(c){ const C = CHC[c]; if (!C) return; if (!C.G){ if (!C.vuole){ C.vuole = performance.now(); logRow("chiesa: tocco", 0, { c, gia: !!C.loading }); } chiLoad(c); hint(c === "smb" ? "Apro la Basilica…" : "Apro la chiesa…", 6000); return; }
+  logRow("chiesa: dentro", 0, { c });
   CHI.c = c; CHI.g = C.G; CHI.in = true; CHI.near = null; chiSegna(c); document.documentElement.classList.add("gtvChi"); chiPut(C.ent[0], C.ent[1], C.rt() + 270); hint(C.nome, 2800); }
 function chiExit(){ const C = chiC(); CHI.in = false; if (CHI.g) CHI.g.visible = false; document.documentElement.classList.remove("gtvChi"); if (C.g()) C.g().visible = true; chiPut(C.usc[0], C.usc[1], C.rt() + 90); CHI.t = 0; try{ saveGame(); }catch(e){} }
 /* ---------- Interno del Campanile di San Marco (`CMP`; dalle 4 foto di Pietro) ----------

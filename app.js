@@ -14427,7 +14427,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=271").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=272").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -17126,6 +17126,45 @@ function smkTorre(T, M, w, d){
   [-1, 1].forEach(s => { add(new T.CylinderGeometry(0.32, 0.42, 2.2, 8), M.bronze, s * 2.4, 25.7, 0); add(new T.SphereGeometry(0.3, 8, 6), M.bronze, s * 2.4, 27.1, 0); });
   return G;
 }
+/* ---------- Facciate di Piazza San Marco (`PZA`; richiesta di Pietro del 30/12/2026: come i palazzi del Canal Grande) ----------
+   gtvenice/procuratie.webp (fatto da strumenti/procuratie/procuratie.py): 5 facciate affiancate, due campate l'una a tutta altezza: V Procuratie Vecchie, N Nuove (anche la Zecca verso il Molo),
+   A Ala Napoleonica, M Biblioteca Marciana, R retro. Campate vere (`b`), altezza del muro `H` stimata dalle foto note. `pzaChi` riconosce i pezzi dalla distanza dal fronte vero di ogni ala
+   (metri da `SAL_O`); solo i lati verso la Piazza prendono la facciata, gli altri il retro. In 3D veri: cornici, merli, statue, tetti in coppi. */
+const PZA = { T: null, F: { V: { b: 3.04, H: 17.2, c: [[4.72, .8, .34], [9.55, .7, .3], [14.25, .7, .3], [16.75, .5, .5]] }, N: { b: 3.95, H: 19.6, c: [[5.95, .28, .45], [12.1, .28, .45], [19.15, .5, .6]] },
+    A: { b: 3.95, H: 18, c: [[5.95, .25, .45], [12.5, .25, .45], [17.6, .45, .55]] }, M: { b: 3.98, H: 17.6, c: [[6.55, .3, .5], [15.35, .45, .65]] }, R: { b: 3.3, H: 17.4, c: [] } },
+  // fronte: punto, direzione lungo il muro, verso l'interno; s e w = da dove a dove (m)
+  L: { N: [215.51, 294.69, .9302, .367, .367, -.9302, -20, 134, -1.5, 48], V: [191.21, 347.49, .8514, .5245, -.5245, .8514, -12, 185, -2, 32], A: [213.42, 287.99, -.349, .937, -.937, -.349, -6, 66, -2, 24] } };
+function pzaTex(T){ if (PZA.T) return PZA.T; const K = window.GTV_LEGG ? .5 : 1, C = {}, D = PZA.T = {};
+  "VNAMR".split("").forEach(k => { const c = document.createElement("canvas"); c.width = 512 * K; c.height = 1024 * K; const x = c.getContext("2d"); x.fillStyle = k === "R" ? "#bda988" : "#c9c3b5"; x.fillRect(0, 0, c.width, c.height);
+    const t = new T.CanvasTexture(c); t.wrapS = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 8; C[k] = c; D[k] = new T.MeshStandardMaterial({ map: t, roughness: .9, side: T.DoubleSide }); D[k].name = "pza" + k; });
+  const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"); for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++){ const g = x.createLinearGradient(i * 16, 0, i * 16 + 16, 0), l = 40 + (i * 7 + j * 5) % 9; g.addColorStop(0, `hsl(16,42%,${l - 16}%)`); g.addColorStop(.35, `hsl(17,46%,${l + 10}%)`); g.addColorStop(1, `hsl(15,42%,${l - 14}%)`); x.fillStyle = g; x.fillRect(i * 16, j * 16, 16, 16); x.fillStyle = "rgba(40,20,12,.4)"; x.fillRect(i * 16, j * 16 + 13, 16, 3); }
+  const t = new T.CanvasTexture(c); t.wrapS = t.wrapT = T.RepeatWrapping; t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; D.coppi = new T.MeshStandardMaterial({ map: t, roughness: .95, side: T.DoubleSide }); D.st = new T.MeshStandardMaterial({ color: 0xe4decf, roughness: .85 });
+  const im = new Image(); im.onload = () => { "VNAMR".split("").forEach((k, i) => { C[k].getContext("2d").drawImage(im, i * 512, 0, 512, 1024, 0, 0, C[k].width, C[k].height); D[k].map.needsUpdate = true; }); try{ map.triggerRepaint(); }catch(e){} }; im.src = "gtvenice/procuratie.webp?v=1"; return D; }
+function pzaChi(q, tor){ const [x, y] = q.c, h = q.p.rh; if (tor && Math.hypot(x - tor.c[0], y - tor.c[1]) < 4.5 || Math.hypot(x - 352, y - 293) < 9 && q.A > 2000) return "via";   // davanti alla Torre dell'Orologio; sagoma intera della Biblioteca
+  if (Math.hypot(x - 359.6, y - 308.7) < 6 && q.A > 700) return "M"; if (Math.hypot(x - 352, y - 270) < 6 && q.A > 400) return "Z";
+  for (const k of ["N", "V", "A"]){ const L = PZA.L[k], dx = x - L[0], dy = y - L[1], s = dx * L[2] + dy * L[3], w = dx * L[4] + dy * L[5]; if (s < L[6] || s > L[7] || w < L[8] || w > L[9]) continue;
+    if (h <= 5.5) return q.A > 1000 || (tor && Math.hypot(x - tor.c[0], y - tor.c[1]) < 14) ? "via" : null; return k; }   // le sagome intere (5 m = altezza sconosciuta) si nascondono soltanto: sotto ci sono i pezzi veri
+  return null; }
+function pzaCasa(T, q, k, B){ const mio = k === "Z" ? "N" : k, D = PZA.F[mio] || PZA.F.R, rh = q.p.rh, H = k === "Z" ? 18 : rh > 5.5 && rh < 13 ? rh : k ? D.H : 15, R = q.p.rings;
+  const put = (m, P, U) => { const b = B[m] || (B[m] = { p: [], u: [], i: [] }), o = b.p.length / 3; P.forEach(v => b.p.push(v[0], v[2], -v[1])); U.forEach(u => b.u.push(u[0], u[1])); for (let j = 1; j < P.length - 1; j++) b.i.push(o, o + j, o + j + 1); }, Z4 = [[0, 0], [1, 0], [1, 1], [0, 1]];
+  const box = (a, d, n, s0, s1, y0, y1, f) => { const v = (s, e, y) => [a[0] + d[0] * s + n[0] * e, a[1] + d[1] * s + n[1] * e, y]; put("st", [v(s0, f, y0), v(s1, f, y0), v(s1, f, y1), v(s0, f, y1)], Z4); put("st", [v(s0, f, y1), v(s1, f, y1), v(s1, -.1, y1), v(s0, -.1, y1)], Z4); put("st", [v(s0, -.1, y0), v(s1, -.1, y0), v(s1, f, y0), v(s0, f, y0)], Z4); put("st", [v(s0, -.1, y0), v(s0, f, y0), v(s0, f, y1), v(s0, -.1, y1)], Z4); put("st", [v(s1, f, y0), v(s1, -.1, y0), v(s1, -.1, y1), v(s1, f, y1)], Z4); };
+  const dado = (a, d, n, s, e, y, w, h, w2) => { const v = (i, j, r, z) => [a[0] + d[0] * (s + i * r) + n[0] * (e + j * r), a[1] + d[1] * (s + i * r) + n[1] * (e + j * r), z], c = [[-1, 1], [1, 1], [1, -1], [-1, -1]]; for (let i = 0; i < 4; i++){ const A = c[i], C = c[(i + 1) % 4]; put("st", [v(A[0], A[1], w, y), v(C[0], C[1], w, y), v(C[0], C[1], w2, y + h), v(A[0], A[1], w2, y + h)], Z4); } };
+  R.forEach((r, ri) => { let A = 0; for (let i = 1; i < r.length; i++) A += r[i - 1][0] * r[i][1] - r[i][0] * r[i - 1][1]; const rr = (ri === 0) === (A > 0) ? r : r.slice().reverse();
+    for (let i = 1; i < rr.length; i++){ const a = rr[i - 1], b = rr[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < .05) continue; const d = [(b[0] - a[0]) / l, (b[1] - a[1]) / l], n = [d[1], -d[0]], mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2; let f = "R";
+      if (k === "M"){ if (n[0] < .4 && l > 6 && n[1] > .5 || n[0] > .3) f = l > 6 ? "M" : "R"; } else if (k === "Z"){ if (n[1] < -.7 && l > 15) f = "N"; }
+      else if (k){ const L = PZA.L[k], w = (mx - L[0]) * L[4] + (my - L[1]) * L[5]; if (w < (k === "V" && (mx - L[0]) * L[2] + (my - L[1]) * L[3] > 150 ? 13 : 2.2) && n[0] * L[4] + n[1] * L[5] < -.85 && l > 1) f = k; }
+      const F = PZA.F[f], nb = l > F.b * .7 ? Math.max(1, Math.round(l / F.b)) / 2 : l / F.b / 2, u0 = f === "R" ? .25 : 0; put(f, [[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], H], [a[0], a[1], H]], [[u0, 0], [u0 + nb, 0], [u0 + nb, 1], [u0, 1]]);
+      if (f === "R"){ if (l > 3) box(a, d, n, 0, l, H - .4, H, .3); continue; }
+      F.c.forEach(([y, h, e]) => box(a, d, n, 0, l, y * H / F.H, (y + h) * H / F.H, e)); const N = Math.round(nb * 2);
+      if (f === "V" && l > 6) for (let j = 0, m = N * 2; j < m; j++){ const s = (j + .5) * l / m; dado(a, d, n, s, -.05, H, .3, .85, .3); dado(a, d, n, s, -.05, H + .85, .38, .16, .38); dado(a, d, n, s, -.05, H + 1.01, .3, .75, .02); }
+      if ((f === "M" || f === "A") && l > 9) for (let j = 0; j <= N; j++){ const s = Math.max(.4, Math.min(l - .4, j * l / N)), e = -.15; if (j === 0 || j === N){ dado(a, d, n, s, e, H, .42, .6, .42); dado(a, d, n, s, e, H + .6, .32, 3, .03); }   // obelischi ai capi, statue in mezzo
+          else { dado(a, d, n, s, e, H, .4, .45, .36); dado(a, d, n, s, e, H + .45, .36, .95, .24); dado(a, d, n, s, e, H + 1.4, .24, .45, .34); dado(a, d, n, s, e, H + 1.85, .34, .12, .12); dado(a, d, n, s, e, H + 1.97, .12, .16, .15); dado(a, d, n, s, e, H + 2.13, .15, .16, .08); } } } });
+  // tetto: a due falde sulle ali rettangolari, piano altrove
+  const r = R[0], alto = rh > H + 1 && rh < 45 ? Math.min(5.4, rh - H) : 0;
+  if (R.length === 1 && r.length === 5 && alto && k !== "M"){ const v = r.slice(0, 4), e = (i, j) => Math.hypot(v[i][0] - v[j][0], v[i][1] - v[j][1]), w = e(0, 1) + e(2, 3) < e(1, 2) + e(3, 0) ? v : [v[1], v[2], v[3], v[0]], m = (a, b, t) => [(a[0] + b[0]) / 2 + ((t[0] + 0) * 0), (a[1] + b[1]) / 2], p0 = m(w[0], w[1], w[0]), p1 = m(w[2], w[3], w[0]), Lg = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), Wd = Math.hypot(w[0][0] - w[1][0], w[0][1] - w[1][1]) / 2, c = (a, z) => [a[0], a[1], z], g = Math.hypot(Wd, alto);
+    put("coppi", [c(w[1], H), c(w[2], H), c(p1, H + alto), c(p0, H + alto)], [[0, 0], [Lg, 0], [Lg, g], [0, g]]); put("coppi", [c(w[3], H), c(w[0], H), c(p0, H + alto), c(p1, H + alto)], [[0, 0], [Lg, 0], [Lg, g], [0, g]]); put("R", [c(w[0], H), c(w[1], H), c(p0, H + alto)], [[.02, .3], [.04, .3], [.03, .31]]); put("R", [c(w[2], H), c(w[3], H), c(p1, H + alto)], [[.02, .3], [.04, .3], [.03, .31]]); }
+  else { const V2 = q2 => q2.slice(0, -1).map(a => new T.Vector2(a[0], a[1])), est = V2(r), bu = R.slice(1).map(V2); if (T.ShapeUtils.area(est) < 0) est.reverse(); bu.forEach(h => { if (T.ShapeUtils.area(h) > 0) h.reverse(); }); const all = est.concat(...bu); T.ShapeUtils.triangulateShape(est, bu).forEach(f => put("coppi", f.map(i => [all[i].x, all[i].y, H - .02]), f.map(i => [all[i].x, all[i].y]))); } }
+function pzaMesh(T, G, B){ const M = pzaTex(T); for (const k in B){ const b = B[k], g = new T.BufferGeometry(); g.setAttribute("position", new T.Float32BufferAttribute(b.p, 3)); g.setAttribute("uv", new T.Float32BufferAttribute(b.u, 2)); g.setIndex(b.i); g.computeVertexNormals(); G.add(new T.Mesh(g, M[k])); } }
 function smkBuild(T, pieces){
   const M = smkMats(T), G = new T.Group(), O = SAL_O, hide = [];
   const B = SMK_BOX, [bx0, by0] = salEN(O, B[0], B[1]), [bx1, by1] = salEN(O, B[2], B[3]);
@@ -17151,17 +17190,18 @@ function smkBuild(T, pieces){
   // gli altri: facciata secondo l'edificio più vicino
   const nuova = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return salInPoly([SMB.fp], l[0], l[1]); }, penn = q => { const l = smbXZ(...salLL(O, q.c[0], q.c[1])); return SMB.pen.some(p => Math.hypot(l[0] - p[0], l[1] - p[1]) < 4); };   // pezzi della Basilica; basamenti dei pennoni (diventavano palazzine)
   const anch = SMK_ANCH.map(([k, la, lo, r]) => { const e = salEN(O, lo, la); return { k, x: e[0], y: e[1], r }; });
-  const bas = [], gen = [];
+  const bas = [], gen = [], pz = {};
   P.forEach(q => { hide.push(salPole(q.p.rings)); if (q === cam || q === tor) return;
+    const wk = nuova(q) ? null : pzaChi(q, tor); if (wk){ if (wk !== "via") pzaCasa(T, q, wk, pz); return; }
     if (cam && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 9) return;   // pezzi del campanile
     if (cam && q.p.rh < 15 && q.A < 280 && Math.hypot(q.c[0] - cam.c[0], q.c[1] - cam.c[1]) < 18) return;   // Loggetta del Sansovino: copriva il portale (in gioco lì si passa, `cmpBits` di gtvenice.js)
     if (penn(q)) return;
     let k = "seminario", bd = 1; anch.forEach(a => { const d = Math.hypot(q.c[0] - a.x, q.c[1] - a.y) / a.r; if (d < bd){ bd = d; k = a.k; } });
-    if (k === "basilica" || nuova(q)){ bas.push(q); return; } if (k === "seminario" && CV_GTV){ const z = salEN(O, 12.3381, 45.4342), y = q.c[1] - z[1];
-      if (q.A > 550 && Math.hypot(q.c[0] - z[0], y) < 110) k = y > 0 ? "procV" : "procN"; else { hide.pop(); gen.push(q); return; } }   // le Procuratie restano, le case attorno prendono le facciate di gtvenice.js
+    if (k === "basilica" || nuova(q)){ bas.push(q); return; } if (CV_GTV && /^(seminario|proc)/.test(k)){ hide.pop(); gen.push(q); return; }   // le case attorno prendono le facciate di gtvenice.js
     const def = { ducale: 25, procV: 17, procN: 20, seminario: 15 }[k];
     const H = q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : def; salBlock(T, G, q.p.rings, H, k, M); });
-  gen.forEach(q => { if (!hide.some(h => salInPoly(q.p.rings, h[0], h[1]))) return; hide.push(salPole(q.p.rings)); salBlock(T, G, q.p.rings, q.p.rh > 4 && q.p.rh < 45 ? q.p.rh : 15, "procN", M); });   // contengono un pezzo rifatto
+  gen.forEach(q => { if (!hide.some(h => salInPoly(q.p.rings, h[0], h[1]))) return; hide.push(salPole(q.p.rings)); if (q.p.rh > 5.5) pzaCasa(T, q, null, pz); });   // contengono un pezzo rifatto
+  pzaMesh(T, G, pz);
   // Basilica semplice: si vede solo finché non arriva il modello vero (`SMB`)
   const G0 = G, B0 = new T.Group(); G0.add(B0); { const G = B0;
   // corpo con le arcate e i mosaici, e cinque cupole (dove OSM ha le parti alte e tonde, altrimenti a croce greca)
