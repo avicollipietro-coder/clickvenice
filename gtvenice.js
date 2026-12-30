@@ -13,7 +13,7 @@ import { YA, yFloor, yBlocked, yacSalto, yWall, yLevel, yDentro } from "./yacht.
 import { PS, personeLoad, personaMake, personaPose, gondoliereGeo, motociclistaGeo } from "./persone.js?v=8";
 import { prepara as x3Prepara } from "./barche3d.js?v=1";
 import { negozio } from "./negozio.js?v=12";
-import { copie } from "./copie.js?v=1";
+import { copie } from "./copie.js?v=2";
 import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
@@ -212,10 +212,8 @@ const UI_CSS = `
   #bBoard.off{background:#c0392b}
   #trim{position:fixed;z-index:4;right:calc(18px + var(--safe-r));bottom:calc(30px + var(--safe-b));display:none;flex-direction:column;align-items:stretch;width:52px;border-radius:26px;border:2px solid rgba(255,255,255,.9);background:rgba(5,7,6,.55);backdrop-filter:blur(4px);overflow:hidden}
   html.gtvBoat #trim{display:flex}
-  #camB{position:fixed;z-index:4;right:calc(21px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b));width:46px;height:46px;display:none}
-  #sirB{position:fixed;z-index:4;right:calc(77px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b));width:46px;height:46px;display:none;place-items:center} #sirB.on{background:#1d4ed8;border-color:#fff;animation:sirB .68s steps(2) infinite} @keyframes sirB{50%{background:#0b1f5c}}
+  #sirB{position:fixed;z-index:4;right:calc(21px + var(--safe-r));bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b));width:46px;height:46px;display:none;place-items:center} #sirB.on{background:#1d4ed8;border-color:#fff;animation:sirB .68s steps(2) infinite} @keyframes sirB{50%{background:#0b1f5c}}
   html.gtvBig #sirB{display:none!important}
-  html.gtvBoat #camB{display:grid;place-items:center} #camB.on{background:#12A361;border-color:#fff} html.gtvBR #camB{bottom:calc(clamp(56px,18vh,130px) + 142px + var(--safe-b))}
   html.gtvBoat #bTalk{bottom:calc(220px + var(--safe-b));background:#2f6b5a}
   #bTalk.pump,html.gtvBoat #bTalk.pump{background:#d9822b}
   #shop .shH{margin:14px 4px 4px;font:800 11px/1.2 system-ui;letter-spacing:.08em;color:#8aa;opacity:.9}
@@ -309,13 +307,13 @@ const UI_CSS = `
   html.gtvHasGun #wbar{display:flex}
   html.gtvBoat #wbar, html.gtvCar #wbar, html.gtvPass #wbar, html.gtvBig #wbar{display:none!important}
   html.gtvDrv:not(.gtvBig) #wbar{display:flex!important} html.gtvDrv:not(.wbOpen) .ws{height:50px!important}
-  .ws{width:56px;height:56px;border-radius:8px;border:2px solid rgba(255,255,255,.35);background:rgba(10,14,22,.58);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;color:#fff;touch-action:none}
-  .ws svg{width:30px;height:24px;fill:#e8edf5;stroke:#e8edf5;stroke-width:1.1;stroke-linejoin:round}
-  .ws[data-w="pugni"] svg{fill:none;stroke-width:1.6;stroke-linecap:round}
+  .ws{width:76px;height:56px;border-radius:8px;border:2px solid rgba(255,255,255,.35);background:rgba(10,14,22,.58);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:0;color:#fff;touch-action:none}
+  .ws i{width:66px;height:38.5px;background:url(gtvenice/armi-icone.webp?v=1) calc(var(--n)*-66px) 0/528px 38.5px no-repeat;filter:drop-shadow(0 1px 1px rgba(0,0,0,.45))}   /* foto dei modelli veri: strumenti/armi/icone.py */
   .ws small{font:italic 900 8px/1 system-ui;letter-spacing:.06em;opacity:.85}
   .ws.sel{border-color:var(--lv,#fff);background:linear-gradient(#2f6fd6,#1b3f86);box-shadow:0 4px 12px rgba(0,0,0,.45)}
   .ws.no, html:not(.wbOpen) .ws:not(.sel){display:none!important} .ws{border-color:var(--lv,rgba(255,255,255,.35))} html.wbOpen.wbOpen.wbOpen #ammo{display:none!important}
-  html.gtvMany #wbar{gap:4px} html.wbOpen :is(#bugB,#espB){display:none!important} html.gtvMany.wbOpen .ws{width:50px;height:50px} html.gtvMany.wbOpen .ws svg{width:28px;height:22px} html.gtvMany.wbOpen .ws small{font-size:7px;letter-spacing:0}
+  html.gtvMany #wbar{gap:4px} html.wbOpen :is(#bugB,#espB){display:none!important} html.gtvMany.wbOpen .ws{width:76px;height:52px} html.gtvMany.wbOpen .ws small{font-size:7px;letter-spacing:0}
+  html #ammo#ammo#ammo, html #bReload#bReload#bReload{display:none!important}   /* munizioni infinite per tutti: niente contatore né tasto Ricarica (richiesta di Pietro) */
   html.gtvMelee #ammo, html.gtvMelee #bReload, html.gtvMelee #bAds{display:none!important}
   .dnum{position:fixed;left:0;top:0;z-index:4;pointer-events:none;color:#fff;font:italic 900 24px/1 system-ui;-webkit-text-stroke:4px rgba(0,0,0,.75);paint-order:stroke fill;will-change:transform} .dnum.head{color:#ffd83a;font-size:29px}
   #ammo{right:auto;left:calc(78px + var(--safe-l));bottom:calc(16px + var(--safe-b));font-size:26px}
@@ -394,7 +392,7 @@ const UI_CSS = `
   #croInfo{display:none;position:fixed;z-index:5;left:50%;top:calc(14px + var(--safe-t, 0px));transform:translateX(-50%);padding:7px 16px;border-radius:99px;background:rgba(10,14,22,.72);color:#fff;font:800 14px/1 system-ui;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,.35);pointer-events:none}
   .gtvBig :is(#croInfo,#posI){visibility:hidden}
   #posI{position:fixed;z-index:5;left:50%;top:calc(12px + var(--safe-t, 0px));transform:translateX(-50%);min-height:36px;padding:0 15px;border:0;border-radius:99px;background:rgba(10,14,22,.72);color:#fff;font:800 13px/1 system-ui;white-space:nowrap;cursor:pointer} #posI b{color:#7dffb0} #posI.g b{color:#ffd24a} #posI.r b{color:#ff8a78} #posI i{font:600 12px/1 system-ui;opacity:.85;margin-left:9px}
-  html.gtvPos :is(#bRun,#bSk,#stick,#trim,#lift,#fuel,#assetto,#camB){display:none!important}
+  html.gtvPos :is(#bRun,#bSk,#stick,#trim,#lift,#fuel,#assetto){display:none!important}
   #croInfo i{font:600 12px/1 system-ui;opacity:.75;margin-left:10px}
   #skyAlt::before{content:"ALTEZZA ";font-size:11px;opacity:.75}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -428,7 +426,7 @@ const UI_HTML = `
 <div id="shop"><div class="shBox"><div class="shHead"><div><b id="shopT"></b><small id="shopS"></small></div><button id="shopX" aria-label="Chiudi">✕</button></div><div id="shopTabs"></div><div id="shopB"></div></div></div>
 <button id="bRuba" class="hud"><i><svg viewBox="0 0 24 24"><circle cx="8" cy="6" r="2.6"/><path d="M8 9v5l4 3M8 11l5-1M3 20c2-1.6 4-1.6 6 0s4 1.6 6 0 4-1.6 6 0M16 5l4 3-4 3"/></svg></i><span>Ruba barca</span></button>
 <button id="bLega" class="hud"><i><svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.4"/><path d="M12 7.4V21M7 11h10M4 14c0 4 4 7 8 7s8-3 8-7"/></svg></i><span>Lega la barca</span></button>
-<button id="bBoard" class="hud"><i><svg viewBox="0 0 24 24"><path d="M3 17l2 3h14l2-3zM12 3v11M12 4l6 8h-6"/></svg></i><span>Sali a bordo</span></button>
+<button id="bBoard" class="hud"><i><svg viewBox="0 0 24 24"><path d="M3.500 12.500h18.500c-1.300 3.200-3.600 5-6.500 5H5zM8.500 12.500l2.600-4.500h3.400l2.700 4.500M3.500 9.500H1.800v6.500M2 21c1.700-1.200 3.300-1.200 5 0s3.300 1.200 5 0 3.300-1.200 5 0 3.300 1.200 5 0"/></svg></i><span>Sali a bordo</span></button>
 <div id="trim" class="hud"><button class="tb" id="trimUp" aria-label="Trim su">+</button><div id="trimL" class="out">TRIM<b id="trimV" style="display:none">0</b></div><button class="tb" id="trimDn" aria-label="Trim giù">−</button></div>
 <div id="lift" class="hud"><button class="tb" id="liftUp" aria-label="Power lift su">+</button><div id="liftL" class="out">LIFT<b id="liftV" style="display:none">0</b></div><button class="tb" id="liftDn" aria-label="Power lift giù">−</button></div>
 <button id="radio" class="hud"><i><svg viewBox="0 0 24 24"><path d="M4 9h16v11H4zM7 9l10-5"/><circle cx="9" cy="14.5" r="2.4"/><path d="M14 13h4M14 16h4"/></svg></i><span><b>RADIO</b><small></small></span></button><div id="radioBig"><b></b><small></small></div>
@@ -440,7 +438,7 @@ const UI_HTML = `
 <div id="ammo" class="hud"><b>12</b><span>/ 36</span></div>
 <button class="ab ic" id="bAds" aria-label="Mira"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5" fill="none"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6" fill="none"/><circle cx="12" cy="12" r="1.3"/></svg></button>
 <button class="ab" id="bWpn">Cecchino</button>
-<div id="wbar" class="hud"><button class="ws" data-w="pugni" aria-label="Pugni"><svg viewBox="0 0 24 24"><path d="M7 10V7.5a1.5 1.5 0 0 1 3 0V10M10 9.5V6.5a1.5 1.5 0 0 1 3 0v3M13 9.5V7a1.5 1.5 0 0 1 3 0v3.5M16 10.5V9a1.5 1.5 0 0 1 3 0v4.5c0 4-2.5 6.5-6.5 6.5H12c-3 0-5-2-5.5-4.5L5.5 12A1.6 1.6 0 0 1 8 10.5l1 1.5"/></svg><small>PUGNI</small></button><button class="ws" data-w="coltello" aria-label="Coltello"><svg viewBox="0 0 24 24"><path d="M2 14.5h7v-2h1.2v1L22 10.5c-2 3-5 4.500-8 4.500h-3.800v1.500H9v-1H2z"/></svg><small>COLTELLO</small></button><button class="ws" data-w="pistola" aria-label="Pistola"><svg viewBox="0 0 24 24"><path d="M3 7.5h16.5l.8 3H14l-1 2h-2.6l-1.2 5.5H5.8L7 12.5H3z"/></svg><small>PISTOLA</small></button><button class="ws" data-w="pompa" aria-label="Pompa"><svg viewBox="0 0 24 24"><path d="M1.500 14.500l5-4L8 9h14.500v1.600H20v2.200h-6v-1H9.500L7.500 13l-5.500 4z"/></svg><small>POMPA</small></button><button class="ws" data-w="mitra" aria-label="Mitra"><svg viewBox="0 0 24 24"><path d="M1.500 8.500h5L7.500 7h10v2h5v1.500h-5V12H16l2 5.500h-1.200L15 13.500l-1.500 4h-6v-5H5l-3.500 1.500z"/></svg><small>MITRA</small></button><button class="ws" data-w="fucile" aria-label="Assalto"><svg viewBox="0 0 24 24"><path d="M1.500 9.500h5l1-1.500h9v1.500h6v1.500h-6V12.500h-3.500l1 5h-2.600l-1.400-5H9.500L8.500 16H6.300L7 12.500H5L1.500 14z"/></svg><small>ASSALTO</small></button><button class="ws" data-w="cecchino" aria-label="Cecchino"><svg viewBox="0 0 24 24"><path d="M1.5 13.5h4l1.5-2h9.5l6-1v2l-6 .8-2 1.7h-3l-1 3.5H8l.8-3.5H1.5z"/><path d="M9 9.5h5v2H9z"/></svg><small>CECCHINO</small></button><button class="ws" data-w="razzi" aria-label="Razzi"><svg viewBox="0 0 24 24"><path d="M1.500 8l2 1h12l3-1.500 4 2.500-4 2.500-3-1.500h-3.500V15h-1.800v-4H8.500v4.500H6.700V11H3.500l-2 1z"/></svg><small>RAZZI</small></button></div>
+<div id="wbar" class="hud"><button class="ws" data-w="pugni" aria-label="Pugni"><i style="--n:0"></i><small>PUGNI</small></button><button class="ws" data-w="coltello" aria-label="Coltello"><i style="--n:1"></i><small>COLTELLO</small></button><button class="ws" data-w="pistola" aria-label="Pistola"><i style="--n:2"></i><small>PISTOLA</small></button><button class="ws" data-w="pompa" aria-label="Pompa"><i style="--n:3"></i><small>POMPA</small></button><button class="ws" data-w="mitra" aria-label="Mitra"><i style="--n:4"></i><small>MITRA</small></button><button class="ws" data-w="fucile" aria-label="Assalto"><i style="--n:5"></i><small>ASSALTO</small></button><button class="ws" data-w="cecchino" aria-label="Cecchino"><i style="--n:6"></i><small>CECCHINO</small></button><button class="ws" data-w="razzi" aria-label="Razzi"><i style="--n:7"></i><small>RAZZI</small></button></div>
 <div id="scope"><svg id="scopeSvg"></svg></div><div id="mir"><svg id="mirSvg"></svg></div>
 <button id="bMir" aria-label="Cambia mirino"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/></svg><span></span></button>
 <div id="snZ"><button id="snIn" aria-label="Più zoom">+</button><div id="snTrack"><i id="snThumb"></i></div><button id="snOut" aria-label="Meno zoom">−</button><span id="snLab">4,0×</span></div>
@@ -455,7 +453,7 @@ const UI_HTML = `
 <path d="M100 100 Q118 104 124 120" fill="none" stroke="#7a5236" stroke-width="3"/>
 <svg id="fpFlash" viewBox="0 0 60 60" x="8" y="20" width="60" height="60"><path d="M30 2 L36 22 L58 18 L40 32 L56 50 L32 40 L22 58 L22 38 L2 40 L18 28 L4 10 L26 20 Z" fill="#ffd35a"/><circle cx="30" cy="30" r="9" fill="#fff6c4"/></svg>
 </svg></div>
-<button class="rb" id="sirB" aria-label="Sirena"><svg viewBox="0 0 24 24"><path d="M6 18v-5a6 6 0 0 1 12 0v5M4 21h16v-3H4zM12 3V1M4.5 6L3 4.5M19.5 6L21 4.5M2 12H1M23 12h-1M12 10v4"/></svg></button><button class="rb" id="camB" aria-label="Visuale di guida"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+<button class="rb" id="sirB" aria-label="Sirena"><svg viewBox="0 0 24 24"><path d="M6 18v-5a6 6 0 0 1 12 0v5M4 21h16v-3H4zM12 3V1M4.5 6L3 4.5M19.5 6L21 4.5M2 12H1M23 12h-1M12 10v4"/></svg></button>
 <div id="btns" class="hud">
   <button class="rb" id="cam" aria-label="Cambia visuale"><svg viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
   <button class="ab sm" id="bPunch">Pugno</button>
@@ -634,7 +632,7 @@ if (EMB){ setInterval(lite, 4000); EMB.pos = S; }
 /* Immagini dei modelli sugli iPad e iPhone in modalità leggera (`LEGG`): appena un file è letto, quelle da 500 punti in su si dimezzano (non le scritte e i quadri piccoli); per facciate
    e interni, che quando non servono si buttano interi (`facVia`, `intTick`), dopo il passaggio alla scheda grafica si butta anche la copia del processore. `?nosnella=1` lo spegne per le prove. */
 const SNELLA = LEGG && !/[?&]nosnella=1/.test(location.search);
-const COPIE = { c: null, t: 0, no: !SNELLA || /[?&]copie=0/.test(location.search) };
+const COPIE = { c: null, t: 0, v: 0, sveglio: /[?&]dorme=0/.test(location.search), no: !SNELLA || /[?&]copie=0/.test(location.search) };
 function snella(g, url){ if (/marinaio|npc|persone|armi|pistola|gondole|moto-|bricole/.test(url)) return; const via = /-(fuori|dentro)\.glb|casa-bella|campanile/.test(url) && !/(gesuiti|sanmarco|michelangelo|yacht|supermercato|tabacchi|nautica)-fuori/.test(url), chi = /(gesuiti|sanmarco)-dentro/.test(url), U = new Map();
   g.scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => { for (const k in m){ const t = m[k]; if (t && t.isTexture && t.source && t.source.data){ const u = U.get(t.source) || { m: m.name || "", t: new Set() }; u.t.add(t); U.set(t.source, u); } } }); });
   U.forEach((u, s) => { const im = s.data, w = im.width, h = im.height, L = Math.max(w, h); if (!w) return;
@@ -696,7 +694,7 @@ beam.geometry.translate(0, 30, 0); beam.visible = false; beam.frustumCulled = fa
 const layer = {
   id: "gtv-man", type: "custom", renderingMode: "3d",
   onAdd(m, gl){ renderer = new THREE.WebGLRenderer({ canvas: m.getCanvas(), context: gl, antialias: true }); renderer.autoClear = false; renderer.debug.checkShaderErrors = /[?&]dbg=1/.test(location.search); renderer.outputColorSpace = THREE.SRGBColorSpace;
-    if (!COPIE.no) try{ COPIE.c = copie(THREE, renderer, { canvas: m.getCanvas(), radici: () => [scene, typeof SAL !== "undefined" && SAL.scene], escludi: () => [man, CASE.walls, CASE.roofs, CASE.dets, CASE.pal, WATER.g, WATER.mesh] }); }catch(e){ console.warn("copie", e); } },
+    if (!COPIE.no) try{ COPIE.c = copie(THREE, renderer, { canvas: m.getCanvas(), radici: () => [scene, typeof SAL !== "undefined" && SAL.scene], tieni: () => [man, VM.scene, SKY.scene, CHI.g, CMP.g, MIC.g, TAB.g], escludi: () => [man, CASE.walls, CASE.roofs, CASE.dets, CASE.pal, WATER.g, WATER.mesh] }); }catch(e){ console.warn("copie", e); } },
   render(gl, args){
     if (!renderer) return;
     const mm = args && args.defaultProjectionData ? args.defaultProjectionData.mainMatrix : args;
@@ -2614,9 +2612,9 @@ const NEG_A = { coltello: 15, pistola: 30, pompa: 50, mitra: 60, fucile: 70, cec
 const negP = (w, l) => Math.max(1, Math.round(NEG_A[w] * 2 ** (l - 1) * casReg("armi_prezzi", 100) / 100)), negC = w => Math.max(1, Math.round(NEG_M[w] * casReg("armi_prezzi", 100) / 100)), schN = n => n + (n === 1 ? " scheo" : " schei");
 function negTabs(L, cur, set){ $("#shopTabs").innerHTML = L.map(([k, t]) => `<button data-t="${k}" class="${k === cur ? "on" : ""}">${t}</button>`).join(""); $("#shopTabs").querySelectorAll("button").forEach(b => b.onclick = () => set(b.dataset.t)); }
 function negApri(q, tab){ if (q === "gioie") return gioApri(); if (LOC_M[q]) return locApri(); if (q === "ferramenta") return ferApri(); if (/^(farmacia|frutta|pescheria|cinema|macelleria|panificio)$/.test(q)) return servApri(q); if (q === "museo") return musApri(); if (q === "maschere" || q === "abiti") return vstApri(q); if (q === "albergo") return hotApri(); if (q === "souvenir") return souApri(); const N = NEG[q], body = $("#shopB"); $("#shopT").textContent = N.tit; $("#shopS").textContent = N.so; tab = tab || (q === "armi" ? "armi" : "canne"); const again = t => negApri(q, t || tab);
-  if (q === "armi"){ negTabs([["armi", "Armi"], ["colpi", "Munizioni"]], tab, again);
+  if (q === "armi"){ tab = "armi"; $("#shopTabs").innerHTML = "";
     if (tab === "armi"){ body.innerHTML = Object.keys(NEG_A).map(w => { const A = ARMI[w], T = ARM_LV[w], ho = owns(w) ? A.lv : 0, l = T ? NEG_S[w] || (NEG_S[w] = Math.min(w === "cecchino" ? 4 : 5, ho + 1)) : 1, gia = T ? ho >= l : ho > 0, p = negP(w, l);
-        return `<div class="shRow"><div class="shN"><b>${A.nome}</b><small>${T ? livN(w, l) + " · danno " + T.d[l - 1] + " · " + A.cap + (A.cap === 1 ? " colpo" : " colpi") + " · ricarica " + String(T.r[l - 1]).replace(".", ",") + " s" : "danno " + A.dmg}</small>${T ? `<div class="lvs">${[1, 2, 3, 4, 5].map(i => `<button data-w="${w}" data-l="${i}" class="${i === l ? "on" : ""}" style="--c:${livHex(i)}" ${w === "cecchino" && i === 5 ? "disabled" : ""}>${i}</button>`).join("")}</div>` : ""}</div><button class="shBuy" data-b="${w}" ${gia || S.schei < p ? "disabled" : ""}>${gia ? "Ce l'hai" : schN(p)}</button></div>`; }).join("");
+        return `<div class="shRow"><div class="shN"><b>${A.nome}</b><small>${T ? livN(w, l) + " · danno " + T.d[l - 1] + " · colpi infiniti" : "danno " + A.dmg}</small>${T ? `<div class="lvs">${[1, 2, 3, 4, 5].map(i => `<button data-w="${w}" data-l="${i}" class="${i === l ? "on" : ""}" style="--c:${livHex(i)}" ${w === "cecchino" && i === 5 ? "disabled" : ""}>${i}</button>`).join("")}</div>` : ""}</div><button class="shBuy" data-b="${w}" ${gia || S.schei < p ? "disabled" : ""}>${gia ? "Ce l'hai" : schN(p)}</button></div>`; }).join("");
       body.querySelectorAll("[data-l]").forEach(b => b.onclick = () => { NEG_S[b.dataset.w] = +b.dataset.l; again(); });
       body.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { const w = b.dataset.b, l = ARM_LV[w] ? NEG_S[w] : 1, p = negP(w, l); if (S.schei < p) return; addSchei(-p); armTake(w, l, true); gunSnd("rack"); saveGame(); again(); }); }
     else { const L = Object.keys(NEG_M).filter(owns); body.innerHTML = L.map(w => `<div class="shRow"><div class="shN"><b>${ARMI[w].nome}</b><small>+${ARMI[w].more} colpi · ne hai ${GUN.inf ? "∞" : ARMI[w].mag + (w === "cecchino" ? SNIPE.ammo : ARMI[w].res)}</small></div><button class="shBuy" data-b="${w}" ${S.schei < negC(w) || GUN.inf ? "disabled" : ""}>${schN(negC(w))}</button></div>`).join("") || `<div class="shRow"><div class="shN"><small>Non hai armi da fuoco</small></div></div>`;
@@ -4837,7 +4835,7 @@ function wlCell(ci, cj){
   for (let i = 10; i < 49 && !(c && q && m && f); i++){ const p = at(i); if (!landOk(p) || bldFind(p) || slabAt(p).length || out.some(w => distOf(w, p) < 3)) continue;
     const e2 = bldEdge(p, 2), lib = !e2 || !bldBlock(p, 0, bits(p));
     if (!f && e2){ const z = gmOff(e2.C, e2.nb, .36); if (landOk(z) && !bldFind(z) && landOk(gmOff(e2.C, e2.nb, 1.4)) && !bldFind(gmOff(e2.C, e2.nb, 1.4))){ roba("bau", z, 0, e2.nb); f = true; continue; } }
-    if (!m && lib && (i % 3 === 0 || i > 30)){ roba("mun", p, 0, wlRnd(ci, cj, 6) * 360); m = true; continue; }
+    if (!m && lib && (i % 3 === 0 || i > 30)){ m = true; continue; }
     if (e2){ if (!c && lib){ arma("calle", p, 0); c = true; } }
     else if (!q && !bldEdge(p, 5) && (bldEdge(p, 22) || SP)){ arma("piazza", p, 0); q = true; } }
   // mirini: su un terreno libero, uno ogni ~6 celle (uno su 3 nei posti speciali)
@@ -4890,7 +4888,7 @@ function wlTick(now){
     else if (d < bd){ bd = d; best = w; } }
   WLOOT.near = best; }
 // forziere: schei (regole `tes_base` e `tes_spec` di Strumenti tropss, ± metà a sorte fissa) e, nei posti speciali, anche colpi
-function bauApri(w, now){ const b = bauSet(), n = Math.max(5, Math.round((w.sp ? casReg("tes_spec", 120) : casReg("tes_base", 20)) * (.6 + .8 * w.r) / 5) * 5); w.ap = now; w.back = Infinity; b.k.push(bauK(w)); store.set("ln_gtv_bau", b); addSchei(n); if (w.sp) setTimeout(munPrendi, 1400); if (navigator.vibrate) try{ navigator.vibrate([20, 40, 30]); }catch(e){} }
+function bauApri(w, now){ const b = bauSet(), n = Math.max(5, Math.round((w.sp ? casReg("tes_spec", 120) : casReg("tes_base", 20)) * (.6 + .8 * w.r) / 5) * 5); w.ap = now; w.back = Infinity; b.k.push(bauK(w)); store.set("ln_gtv_bau", b); addSchei(n); if (navigator.vibrate) try{ navigator.vibrate([20, 40, 30]); }catch(e){} }
 /* ---------- Rampe da skate sui tetti (richiesta di Pietro) ----------
    Una rampa sull'orlo di alcuni tetti, puntata verso un altro tetto oltre la calle o il rio: `rmpDi(b)` la decide dalla casa (sempre la stessa, ricordata in `b.rmp`) solo se c'è rincorsa e se di là si atterra davvero.
    Sui tetti a falde sta sul colmo. Un disegno solo per tutte; vicino a te diventano lastre (`rmp`), una ogni 30 cm. In skate, uscendo dal bordo si prende il volo secondo la velocità (`rmpVola`). Misure e spinta scelte da Claude. */
@@ -5073,7 +5071,7 @@ function npcBoatTick(dt, now){
     e = (B.lng - S.lng) * k.x; n = (B.lat - S.lat) * k.y; const vis = Math.hypot(e, n) < Q.brc; B.g.visible = vis; if (!vis) continue; farShow(B, Math.hypot(e, n)); if (B.gond) gondVivo(B, Math.hypot(e, n), t); if (B.moto) motoVivo(B, B.sv = (B.sv || 0) + (B.want / 30 - (B.sv || 0)) * Math.min(1, dt * 5));
     const pl = Math.min(1, Math.max(0, (B.v - 4) / 4));
     B.g.position.set(e, Math.sin(t * 1.1 + B.ph) * .04 + pl * .1, -n);
-    B.g.rotation.set(Math.sin(t * .9 + B.ph) * .02 - (B.moto ? Math.max(-1, Math.min(1, B.sv || 0)) * .3 : Math.max(-1, Math.min(1, B.want / 60)) * .06) * Math.min(1, B.v / 4), (90 - B.h) * Math.PI / 180, pl * .05 + Math.sin(t * 1.3 + B.ph) * .02, "YXZ");
+    B.g.rotation.set(Math.sin(t * .9 + B.ph) * .02 + (B.piega = (B.piega || 0) + ((B.moto ? Math.max(-1, Math.min(1, B.sv || 0)) * .34 : Math.max(-1, Math.min(1, (B.want || 0) / 60)) * (B.gond || B.dv && B.dv.disl ? .04 : .2)) * Math.min(1, B.v / 6) - (B.piega || 0)) * .07), (90 - B.h) * Math.PI / 180, pl * .05 + Math.sin(t * 1.3 + B.ph) * .02, "YXZ");
   }
 }
 /* ---------- arrampicata: muri con i cornicioni, gru e bricole (automatica quando salti contro una superficie alla portata) ----------
@@ -5701,7 +5699,7 @@ function copGo(C, tgt, me, dt, now, segue){ const k = gmM(S.lat);
       for (let t = 0; t < 40; t++){ const p = gmOff(me, (S.boat ? S.boat.h + 180 : 0) + (Math.random() - .5) * 160, 150 + Math.random() * 100); if (waterOk(p) && [0, 90, 180, 270].every(b => waterOk(gmOff(p, b, 3)))){ C.lat = p.lat; C.lng = p.lng; C.v = C.vmax * .5; break; } } }
     return d; }
 function copDraw(C, now){ const k = gmM(S.lat), e = (C.lng - S.lng) * k.x, n = (C.lat - S.lat) * k.y, pl = Math.max(0, Math.min(1, C.v / 8));
-    C.g.position.set(e, Math.sin(now / 700 + C.i) * .04 + pl * .14, -n); C.g.rotation.set(0, (90 - C.h) * Math.PI / 180, pl * .06, "YXZ"); C.g.visible = Math.hypot(e, n) < 450;
+    C.g.position.set(e, Math.sin(now / 700 + C.i) * .04 + pl * .14, -n); { const w = C.hP === undefined ? 0 : angDiff(C.hP, C.h) / Math.max(1, now - (C.hT || 0)) * 1000; C.hP = C.h; C.hT = now; C.piega = (C.piega || 0) + (Math.max(-1, Math.min(1, w / 45)) * Math.min(1, C.v / 8) * .28 - (C.piega || 0)) * .08; } C.g.rotation.set(C.piega, (90 - C.h) * Math.PI / 180, pl * .06, "YXZ"); C.g.visible = Math.hypot(e, n) < 450;
     const ph = Math.floor(now / 160 + C.i) % 2; C.lights[0].color.setHex(ph ? 0x0a2cff : 0x0a0a30); C.lights[1].color.setHex(ph ? 0x0a0a30 : 0x2a6bff); }
 /* ---------- Gondole (10 NPC + 5 in darsena da guidare) e battelli Alilaguna (10, a 50 km/h attorno a Venezia) ----------
    Gondola: stessa forma della gondola 3D di Naviga (`gondolaShape` di app.js: scafo nero asimmetrico, ferro di prua, riccio, seggiolini rossi,
@@ -6506,8 +6504,7 @@ addEventListener("mousedown", e => { if (!DITA && FP.on && e.button === 0 && e.t
 addEventListener("keydown", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
 addEventListener("keyup", e => { if (e.target && e.target.tagName === "INPUT") e.stopImmediatePropagation(); }, true);
 addEventListener("keydown", e => { if (e.code === "KeyF") punchNow(); });
-S.bview = store.get("ln_gtv_bview2", 0); $("#camB").classList.toggle("on", !!S.bview);   // in barca e in macchina: 0 = vicina come GTA, 1 = più lontana
-$("#camB").addEventListener("click", () => { S.bview = (S.bview + 1) % (S.boat || OSP.B ? 3 : 2); store.set("ln_gtv_bview2", S.bview); $("#camB").classList.toggle("on", !!S.bview); hint(["Visuale da vicino", "Visuale lontana", "Prima persona"][S.bview], 1600); });
+S.bview = 0;   // in barca e in macchina sempre da vicino: tasto della visuale tolto (richiesta di Pietro)
 $("#sirB").addEventListener("click", e => { e.stopPropagation(); sirSet(!SIR.on); });
 addEventListener("keydown", e => { if (e.code === "KeyN" && sirBoat(S.boat)) sirSet(!SIR.on); });
 $("#cam").addEventListener("click", () => { S.view = (S.view + 1) % VIEWS.length; const V = VIEWS[S.view].fp ? VIEWS[0] : VIEWS[S.view]; S.zoom = V.z; S.pitch = V.p; store.set("ln_gtv_view3", S.view);
@@ -6638,7 +6635,7 @@ const owns = w => w === "pistola" ? !!S.pist : w === "cecchino" ? SNIPE.own : !!
 const curW = () => S.swim ? "pistola" : owns(S.wpn) ? S.wpn : Object.keys(ARMI).find(owns) || "pistola";   // l'arma in uso (a nuoto solo la pistola)
 const ARM = () => ARMI[curW()];
 const dmgAt = (A, t) => { const F = A.fall; if (!F || t <= F[0][0]) return A.dmg; for (let i = 1; i < F.length; i++) if (t < F[i][0]) return A.dmg * (F[i - 1][1] + (F[i][1] - F[i - 1][1]) * (t - F[i - 1][0]) / (F[i][0] - F[i - 1][0])); return A.dmg * F[F.length - 1][1]; };
-const GUN = { glb: null, get cap(){ return ARM().cap; }, get RL(){ return ARM().RL; }, get mag(){ return ARM().mag; }, set mag(v){ ARM().mag = v; }, get res(){ return ARM().res; }, set res(v){ ARM().res = v; }, rl: 0, bloom: 0, kick: 0, slide: 0, ads: 0, adsOn: false, shotT: 0, last: 0, fx: [], hand: null, vm: null };
+const GUN = { glb: null, get cap(){ return ARM().cap; }, get RL(){ return ARM().RL; }, get mag(){ return ARM().mag; }, set mag(v){ ARM().mag = v; }, get res(){ return ARM().res; }, set res(v){ ARM().res = v; }, inf: true, adm: false, rl: 0, bloom: 0, kick: 0, slide: 0, ads: 0, adsOn: false, shotT: 0, last: 0, fx: [], hand: null, vm: null };
 const VM = { scene: new THREE.Scene(), cam: new THREE.PerspectiveCamera(54, 1, .01, 20) };
 VM.L = [new THREE.HemisphereLight(0xfff6ea, 0x40362e, 1.5), new THREE.DirectionalLight(0xffffff, 1.6)]; VM.L[1].position.set(-.6, 1, .5); VM.L.forEach(l => { l.i0 = l.intensity; VM.scene.add(l); });
 VM.flashL = new THREE.PointLight(0xffb84a, 0, 2, 2); VM.scene.add(VM.flashL);
@@ -6716,7 +6713,7 @@ function handAim(dt){ if (model && (!S.gun || S.cl || S.swim || S.car)){ dita(pr
 /* prende un'arma: nuova = piena con la scorta e subito in mano, già posseduta = colpi in più */
 function armColpi(w){ const A = ARMI[w]; if (A.melee) return 0; if (!GUN.inf){ if (w === "cecchino") SNIPE.ammo += A.more; else A.res += A.more; } gunHud(); return A.more; }
 function armTake(w, lv = 1, zitto){ const A = ARMI[w], had = owns(w), T = !!ARM_LV[w];
-  if (had && (!T || lv <= A.lv)){ if (A.melee) wslot(w); else { armColpi(w); hint(A.nome + ": +" + A.more + (A.more === 1 ? " colpo" : " colpi"), 1500); } armSalva(); return; }
+  if (had && (!T || lv <= A.lv)){ if (A.melee) wslot(w); else if (!S.gun || curW() !== w) wslot(w); armSalva(); return; }
   if (T) armLiv(w, lv);
   if (had) armColpi(w); else if (w === "pistola") armPistol(pistolMesh()); else { S.gun = S.gunOwn = true; if (w === "cecchino"){ SNIPE.ammo = A.res0; snipeArm(); } else { A.own = true; A.mag = A.cap; A.res = A.res0 || 0; armHand(w); } }
   wpnSet(w, true); if (!zitto) hint(A.nome + (T ? " · " + livN(w, A.lv) : ""), 2000); armSalva(); }
@@ -6724,7 +6721,7 @@ function armTake(w, lv = 1, zitto){ const A = ARMI[w], had = owns(w), T = !!ARM_
 function munPrendi(){ const L = Object.keys(ARMI).filter(w => owns(w) && !ARMI[w].melee); if (!L.length) return false; const ris = w => (w === "cecchino" ? SNIPE.ammo : ARMI[w].res) / ARMI[w].more, w = S.gun && L.includes(curW()) ? curW() : L.sort((a, b) => ris(a) - ris(b))[0]; const n = armColpi(w); hint(ARMI[w].nome + ": +" + n + (n === 1 ? " colpo" : " colpi"), 1500); armSalva(); return true; }
 /* armi, livelli e colpi restano da una partita all'altra (`ln_gtv_armi`, in SYNC_KEYS): { arma: [livello, caricatore, scorta] } */
 let ARM_OK = false;
-function armSalva(){ if (!ARM_OK || NOST || GUN.inf) return; const o = {}; for (const w in ARMI) if (owns(w)) o[w] = [ARMI[w].lv, ARMI[w].mag, w === "cecchino" ? SNIPE.ammo : ARMI[w].res]; store.set("ln_gtv_armi", o); }
+function armSalva(){ if (!ARM_OK || NOST || GUN.adm) return; const o = {}; for (const w in ARMI) if (owns(w)) o[w] = [ARMI[w].lv, ARMI[w].mag, w === "cecchino" ? SNIPE.ammo : ARMI[w].res]; store.set("ln_gtv_armi", o); }
 function armCarica(n = 0){ if (ARM_OK) return; if ((!GUN.glb || !GUN.armi) && n < 40) return void setTimeout(() => armCarica(n + 1), 500); ARM_OK = true; const o = store.get("ln_gtv_armi", null) || {}, gia = S.gun, L = Object.keys(ARMI).filter(w => Array.isArray(o[w])); if (!L.length) return;
   for (const w of L){ const A = ARMI[w], q = o[w], num = (v, d) => v >= 0 && isFinite(v) ? Math.floor(v) : d; if (!owns(w)){ armLiv(w, Math.max(1, Math.min(5, q[0] | 0)) || 1); if (w === "pistola") armPistol(pistolMesh()); else if (w === "cecchino") snipeArm(); else { A.own = true; armHand(w); } A.mag = Math.min(A.cap, num(q[1], A.cap)); if (w === "cecchino") SNIPE.ammo = num(q[2], 0); else A.res = num(q[2], 0); } }
   S.gunOwn = true; const w = store.get("ln_gtv_wpn", ""); S.wpn = owns(w) ? w : L[0]; if (!gia) S.gun = false; wpnVis(); gunHud(); }
@@ -6888,14 +6885,14 @@ if (EMB && isTropss() && typeof rpc === "function") import("./bug.js?v=1").then(
   return Object.assign({}, g, { ver: s ? s.src.split("v=")[1] : null, modo: BR.on ? "battle" : DU ? "duello" : g.on ? "online" : "storia", neg: TAB.neg || null, mezzo: V ? V.name || "" : null, dir: Math.round(S.hdg), vista: Math.round(S.yaw), mira: Math.round(S.tpA ?? 0), quota: +(S.fl || 0).toFixed(2), kmh: S.kmh, notte: !!BRI.night, ponte, schermo: innerWidth + "×" + innerHeight + " @" + devicePixelRatio, classi: document.documentElement.className, tel: D.tel, os: D.os, passi: D.passi, err: D.err, sess: LOG.sess, ora: new Date().toISOString() }); } })).catch(e => console.warn("segnalatore", e));
 if (typeof strOpen === "function"){ const v = () => { $("#bStr").style.display = isTropss() ? "" : "none"; }; v(); $("#bImp").addEventListener("click", v); $("#bStr").addEventListener("click", e => { e.stopPropagation(); if (isTropss()) strOpen(); }); }
 function adminGun(){ if (!model || NOST) return; if (ONB) return;   // Online si parte senza armi (richiesta di Pietro): quelle della Storia restano salvate e non si toccano, perché senza armCarica armSalva non scrive
-  if (!isTropss()) return void armCarica(); GUN.inf = true;
+  if (!isTropss()) return void armCarica(); GUN.adm = true;
   if (!S.pist) armPistol(pistolMesh()); snipeArm(); armLiv("pistola", 5); armLiv("cecchino", 5); for (const w in ARMI) if (w !== "pistola" && w !== "cecchino"){ const A = ARMI[w]; A.own = true; armLiv(w, 5); A.mag = A.cap; armHand(w); if (!A.hand) setTimeout(() => { armHand(w); wpnVis(); }, 4000); }
-  const w = store.get("ln_gtv_wpn", "pistola"); wpnSet(ARMI[w] ? w : "pistola", true); gunHud(); hint("Armi di tropss: colpi infiniti", 2400); }
+  const w = store.get("ln_gtv_wpn", "pistola"); wpnSet(ARMI[w] ? w : "pistola", true); gunHud();  }
 /* ---------- cecchino di tropss: fucile a otturatore girevole, colpi infiniti, cannocchiale con zoom regolabile ----------
    Fisica di Fortnite (Bolt-Action Sniper): proiettile a 450 m/s, gravità × 0,12, nessun calo del danno; un colpo in canna, ricarica 3 s. Arriva dopo il tempo di volo; reticolo a mil-dot in primo piano focale (1 mil = 10 cm a 100 m,
    la scala si allarga con lo zoom). Respiro: la croce ondeggia, meno dopo un secondo fermo col cannocchiale, di più camminando. Otturatore a mano:
    un colpo ogni 1,25 s. Zoom 1,5×-6× (barra a destra, + e −, rotella): oltre ~6× MapLibre 4 non riesce a mostrare l'orizzonte (inclinazione max 85°). */
-const SNIPE = { own: false, zoom: Math.max(1.5, Math.min(6, +store.get("ln_gtv_snz", 4) || 4)), Z0: 1.5, Z1: 6, V0: 450, G: 9.81 * .12, get CYC(){ return GUN.inf ? 1 / ARMI.cecchino.rate : ARMI.cecchino.RL; }, shotT: -1e9, swX: 0, swY: 0, steady: 0, vm: null, hand: null, svgK: "", ammo: 0 };
+const SNIPE = { own: false, zoom: Math.max(1.5, Math.min(6, +store.get("ln_gtv_snz", 4) || 4)), Z0: 1.5, Z1: 6, V0: 450, G: 9.81 * .12, get CYC(){ return GUN.adm ? 1 / ARMI.cecchino.rate : ARMI.cecchino.RL; }, shotT: -1e9, swX: 0, swY: 0, steady: 0, vm: null, hand: null, svgK: "", ammo: 0 };
 /* ---------- mirini (richiesta di Pietro): elenco, modelli e reticoli in mirini.js ----------
    Si trovano in giro (`t: "mir"` in `WLOOT`), restano tuoi e si montano da soli sulle armi adatte che non ne hanno; `#bMir` accanto ai colpi passa da uno all'altro.
    Con un mirino montato «Mira» passa in prima persona: 1× = arma vera con la finestra in 3D e il reticolo acceso, 3× e 4× = cannocchiale a schermo. Senza mirino si mira dalla spalla come prima.
@@ -7101,7 +7098,7 @@ function shoot(){
   if (!S.gun){ if (FP.on) hint("Ti serve un'arma: cercala sui tetti, nelle calli e nelle piazze", 2400); return; }
   if (snipOn()) return snipeShoot();
   const now = performance.now(), w = curW(), A = ARMI[w]; if (!owns(w)) return;
-  if (now - GUN.shotT < 1000 / A.rate - 8 || GUN.rl > 0) return;
+  if (now - GUN.shotT < (w === "razzi" && !GUN.adm ? A.RL * 1000 : 1000 / A.rate) - 8 || GUN.rl > 0) return;   // colpi infiniti per tutti; lanciarazzi e cecchino tengono il tempo tra un colpo e l'altro
   if (A.melee){ if (S.y > 0) return; GUN.shotT = now; if (FP.on) guarda(S.yaw); punchNow(); return; }
   if (GUN.inf) GUN.mag = GUN.cap; if (GUN.mag <= 0){ GUN.shotT = now; gunSnd("dry"); if (GUN.res) gunReload(); else hint("Caricatore vuoto", 1200); return; }
   GUN.shotT = now; GUN.last = now; if (!GUN.inf) GUN.mag--; gunHud(); if (DU) DU.sparato(w); if (ON) ON.spari = (ON.spari + 1) % 100000;
@@ -7771,7 +7768,7 @@ function zonaTogli(id, st){ const M = { gesuiti: () => GES, foscari: () => CAF, 
 const MEMO = { t: 0, v: null, cpu: 0 };
 const pesoA = a => { if (!a) return 0; const A = a.isInterleavedBufferAttribute ? a.data : a; return A._cop || !A.array ? 0 : A.array.byteLength; };   // copia nella memoria normale; mai leggere `.array` per contare: la farebbe tornare (copie.js)
 /* doppioni buttati (copie.js): solo in modalità leggera; `?copie=0` per le prove */
-function copieTick(now){ if (COPIE.no || !playing || !renderer || now - COPIE.t < 4000) return; COPIE.t = now; try{ if (COPIE.c) COPIE.c.giro(); }catch(e){ console.warn("copie", e); COPIE.no = true; slowNote("copie: " + String(e).slice(0, 80), 1); } }
+function copieTick(now){ if (COPIE.no || !playing || !renderer || !COPIE.c) return; const C = COPIE.c; try{ if (!COPIE.sveglio && now - COPIE.v > 500){ COPIE.v = now; if (!C.guasto) C.guasto = e => { slowNote("dorme: " + e.slice(0, 60), 999); saveGame(); setTimeout(() => location.reload(), 300); }; C.vista(); } if (now - COPIE.t < 4000) return; COPIE.t = now; C.giro(); if (!COPIE.sveglio) C.notte(); }catch(e){ console.warn("copie", e); COPIE.no = true; slowNote("copie: " + String(e).slice(0, 80), 1); } }
 function memStima(){ if (performance.now() - MEMO.t < 5000 && MEMO.v) return MEMO.v; MEMO.t = performance.now(); const g = new Set(), x = new Set(), g2 = new Set(), x2 = new Set(); let gb = 0, tb = 0, cb = 0;
   const giro = (r, on, vis) => { const v = vis && !(on && !r.visible), m = r.material, q = r.geometry; if (q){ const nuovo = !g2.has(q), nv = v && !g.has(q); if (nuovo || nv){ let n = 0; for (const k in q.attributes){ n += pesoA(q.attributes[k]); } n += pesoA(q.index); if (nuovo){ g2.add(q); cb += n; } if (nv){ g.add(q); gb += n; } } }
     if (m) for (const u of Array.isArray(m) ? m : [m]) for (const t of matTex(u)){ const i = t.image; if (!i || !i.width) continue; const n = i.width * i.height; if (!x2.has(t.source)){ x2.add(t.source); if (!i.via) cb += n * 4; } if (v && !x.has(t.source)){ x.add(t.source); tb += n * 5.33; } }
@@ -8541,7 +8538,11 @@ function boatDistP(B, p){ const k = gmM(p.lat), e = (p.lng - B.lng) * k.x, n = (
 let boardNear = null, boardShown = null, PASSA = null;   // PASSA = barca o moto a fianco della tua su cui si può passare direttamente (pilota colpito, o moto d'acqua ferma)
 function passaTrova(){ const A = S.boat; if (!A || A.sink || A.croL || A.bel || Math.abs(A.v) > 1.5 || BR.on || NOST) return null; let b = null, bd = 2.2;
   for (const B of [...NPC.boats, ...copAttive(), ...boats]){ if (B === A || !B.L || B.sink || B.gone || B.gond || B.croL || Math.abs(B.v) > 2 || !(B.dead ? B.placed : B.moto && !B.npc && !B.on)) continue; const d = scafi(A, A, B).s; if (d < bd){ bd = d; b = B; } } return b; }
-function boardTick(){
+// disegno del tasto: motoscafo, macchina, bici/monopattino, elicottero (prima sempre una barca a vela)
+const BB_I = { b: `<path d="M3.500 12.500h18.500c-1.300 3.200-3.600 5-6.500 5H5zM8.500 12.500l2.600-4.500h3.400l2.700 4.500M3.500 9.500H1.800v6.500M2 21c1.700-1.200 3.300-1.200 5 0s3.300 1.200 5 0 3.300-1.200 5 0 3.300 1.200 5 0"/>`, a: '<path d="M3 16v-3.500l2.500-1L8 7.500h7.500l3.500 4 2 1V16zM5.500 11.500h13"/><circle cx="7.500" cy="16.500" r="2"/><circle cx="16.500" cy="16.500" r="2"/>', c: '<circle cx="6" cy="16" r="3.500"/><circle cx="18" cy="16" r="3.500"/><path d="M6 16l3.500-7h6L18 16M9.500 9l3 7M14.500 6.500h2.500M8 7h3"/>', e: '<path d="M4 4.500h14M11 4.500V8M6 8h7c3 0 5 2 5 5s-1 3-2.500 3H9c-2.500 0-4-2-4-4zM5 10L1.500 8.500M7 20h10M10 16v4M14 16v4"/>' };
+let bbK = "b"; function bbIcona(){ const t = BB.querySelector("span").textContent, C = S.car || boardNear && boardNear.car && boardNear, k = /elicott/.test(t) ? "e" : C && !S.boat ? C.bici ? "c" : "a" : "b"; if (k !== bbK){ bbK = k; BB.querySelector("svg").innerHTML = BB_I[k]; } }
+function boardTick(){ boardTick_(); bbIcona(); }
+function boardTick_(){
   if (OSP.B){ const lab = playing ? OSP.terra ? "Scendi a terra" : "Tuffati" : ""; if (boardShown !== "osp" + lab){ boardShown = "osp" + lab; boardNear = null; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
   if (POS && !S.boat && !S.car){ boardNear = null; if (boardShown !== "pos"){ boardShown = "pos"; BB.style.display = "none"; } return; }   // niente barche né macchine del gioco: ti muovi tu
   if (ELI.on){ const lab = ELI.terra ? "Scendi dall'elicottero" : ""; if (boardShown !== "eli" + lab){ boardShown = "eli" + lab; boardNear = null; BB.classList.add("off"); BB.querySelector("span").textContent = lab; BB.style.display = lab ? "flex" : "none"; } return; }
@@ -8907,7 +8908,7 @@ function boatDrive(B, dt, ix, iy){
   const sv = Math.abs(B.v), thrA = Math.abs(B.thr), slow = Math.max(0, 1 - sv / (.4 * vmax));
   const wash = 80 * thrA * slow * slow, flow = (moto ? 78 : 42) * Math.min(1, sv / 3.5) * (1 - .58 * Math.min(1, sv / vmax));   // la moto d'acqua gira più stretta
   // in retro la poppa va dalla parte della levetta (levetta a sinistra = poppa a sinistra, prua a destra): getto dell'elica secondo il gas, acqua secondo il moto
-  const rate = B.steer * (wash * Math.sign(B.thr) + flow * (B.v < 0 ? -1 : 1)) * (B.air ? .1 : 1) * (disl ? .5 : 1);
+  const rate = B.steer * (wash * Math.sign(B.thr) + flow * (B.v < 0 ? -1 : 1)) * (B.air ? .1 : 1) * (disl ? .5 : 1) * (B.rosa ? .13 : 1);   // «ROSA»: l'elica gira mezza fuori, spinge poco anche di lato
   B.h = (B.h + rate * dt + 360) % 360; gira(B, dt);
   // avanti, ma solo in acqua: contro riva, ponti bassi o altre barche si urta
   if (sv > .01 || B.vs || B.wz || Math.abs(rate) > 1){ const step = B.v * dt, nx = gmOff(B, B.h, step), tip = gmOff(nx, B.h, Math.sign(B.v) * B.L / 2), sides = [90, -90].map(a => gmOff(nx, B.h + a, B.Bw / 2));
@@ -8934,9 +8935,11 @@ function boatAssetto(B, dt, iy, sv, vr, vmax, disl, moto, ing, opt, jVent, jh, J
   B.pitch += (pt - B.pitch) * Math.min(1, dt * (B.trim > opt ? 9 : 3));
   // a velocità alta la barca perde stabilità: oscilla da un lato all'altro (sopra il 70% della massima, di più con trim alto)
   B.wob = (B.wob || 0) + dt * (8.5 + Math.sin(B.porp * .37) * 2); const shake = disl ? 0 : Math.pow(Math.max(0, (sv / vmax - .7) / .3), 1.4) * (.05 + .012 * Math.max(0, B.trim - opt));
-  B.roll += ((-B.steer * Math.min(1, sv / vmax) * (disl ? .05 : moto ? .42 : .14) + Math.sin(B.wob) * shake * (moto ? .5 : 1) + Math.sin(B.wob * 2.7) * shake * .3) - B.roll) * Math.min(1, dt * 4);
+  // in virata lo scafo si corica verso l'interno della curva (levetta a sinistra = fianco sinistro giù) e si raddrizza col timone (richiesta di Pietro)
+  const piega = B.steer * (B.v < 0 ? .25 : 1) * Math.min(1, sv / Math.min(9, vmax * .5)) * (disl ? .07 : moto ? .44 : .24 + .1 * pl) * (B.air ? .3 : 1);
+  B.roll += ((piega + Math.sin(B.wob) * shake * (moto ? .5 : 1) + Math.sin(B.wob * 2.7) * shake * .3) - B.roll) * Math.min(1, dt * 3.6);
   // planando lo scafo si alza: tocca l'acqua solo la parte di poppa (la barca ruota attorno alla poppa, non al centro)
-  B.lift = pl * .14 * BOAT_K + Math.max(0, Math.sin(B.pitch)) * B.L * .48;
+  B.lift = pl * .14 * BOAT_K + Math.max(0, Math.sin(B.pitch)) * B.L * .48 + Math.abs(Math.sin(piega)) * B.Bw * .16;
   // motore: si inclina col trim e gira col timone
   if (B.eng){ B.eng.rotation.set(0, B.steer * (disl ? .7 : .45), disl ? 0 : -B.trim * 1.6 * Math.PI / 180, "YZX"); if (B.engY0 == null || B.engM !== B.eng){ B.engM = B.eng; B.engY0 = B.eng.position.y; } B.eng.position.y = B.engY0 + jh * .012; }   // il lift alza il motore (12 cm in tutto)
   // in assetto: trim giusto e barca in planata
@@ -9274,13 +9277,13 @@ function rooInit(){
         vec2 o2 = dr * q.y * g * lu + pr * q.x * g; off = uR * o2.x + uU * o2.y; vAl = mix(.86, .97, base * w); vL = vec3(mix(.93, 1., sd)); }
       else { float k = (a - tl) / fine; if (sd < .45){ float h = s * 5. * k * (1.2 - k) * 2.2; off = uR * q.x * s * (1.4 + 1.6 * k) + vec3(0., 1., 0.) * (q.y * .5 + .5) * h; vAl = .7 * (1. - k); forma = 1.; }
         else { float g = s * (1.2 + 3.2 * sqrt(k)); off = vec3(q.x * g, 0., q.y * g); p.y = .09; vAl = .6 * (1. - k); forma = 2.; } }
-      vec3 c = p + off; float dc = distance(p, uCam); vAl *= smoothstep(.7, 2.6, dc); vB = vec2((q.x * .5 + .5 + forma) * .25, q.y * .5 + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(c, 1.); }`,
+      vec3 c = p + off; float dc = distance(p, uCam); vAl *= smoothstep(1., 4.2, dc); vB = vec2((q.x * .5 + .5 + forma) * .25, q.y * .5 + .5); gl_Position = projectionMatrix * modelViewMatrix * vec4(c, 1.); }`,
     `void main(){ vec4 t = texture2D(uBlob, vB); float a = t.a * vAl; if (a < .02) discard; gl_FragColor = vec4(uCol * vL * t.r * 1.02, a); }`, 3);
   ROO.n = mk(ROO.CAPN[0], `uniform vec4 uSole;
     void main(){ float a = uT - aP.w, T = aV.w, k = a / T; vL = vec3(1.); if (k < 0. || k > 1.){ gl_Position = vec4(2., 2., 2., 1.); vB = vec2(0.); vAl = 0.; return; }
       float e = (1. - exp(-1.5 * a)) / 1.5; vec3 p = aP.xyz + aV.xyz * e; p.y = max(.25, p.y - .16 * a * a); float s = aM.x * (.55 + 1.5 * sqrt(k)), an = aM.z * 6.28 + a * (aM.z - .5), ca = cos(an), sa = sin(an); vec2 q = position.xy, r = vec2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) * s;
       vec3 d = p - uCam; float dc = length(d), contro = pow(max(0., dot(d / dc, normalize(uSole.xyz + vec3(0., .001, 0.)))), 3.) * uSole.w;   // sole davanti a te: nebbiolina più luminosa
-      vAl = aM.y * smoothstep(0., .12, k) * pow(1. - k, 1.4) * (1. + contro) * smoothstep(1.2, 4., dc); vL = vec3(1. + contro * .3); vB = vec2((q.x * .5 + .5 + 3.) * .25, q.y * .5 + .5); vec3 c = p + uR * r.x + uU * r.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(c, 1.); }`,
+      vAl = aM.y * smoothstep(0., .12, k) * pow(1. - k, 1.4) * (1. + contro) * smoothstep(2.5, 7.5, dc); vL = vec3(1. + contro * .3); vB = vec2((q.x * .5 + .5 + 3.) * .25, q.y * .5 + .5); vec3 c = p + uR * r.x + uU * r.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(c, 1.); }`,
     `void main(){ vec4 t = texture2D(uBlob, vB); float a = t.a * vAl; if (a < .006) discard; gl_FragColor = vec4(min(vec3(1.), uCol * vL), a); }`, 4);
 }
 // quando ricade sull'acqua una goccia partita verso l'alto a `vy` (stessa formula della scheda grafica)
@@ -9289,7 +9292,7 @@ function rooNuova(O, cap, P, V, vita, M){ const i = O.i = (O.i + 1) % cap; if (O
   const o = i * 4; O.p.array.set([P[0], P[1], P[2], SC.t], o); O.v.array.set([V[0], V[1], V[2], vita], o); O.m.array.set(M, o); for (const a of [O.p, O.v, O.m]) scUp(a, o, 4);
   O.end[i] = SC.t + vita + .5; O.die = Math.max(O.die, O.end[i]); O.mesh.geometry.instanceCount = Math.max(O.mesh.geometry.instanceCount, i + 1); return true; }
 /* la colonna d'acqua affonda al primo colpo la barca su cui cade (richiesta di Pietro): si guarda dove ricade dietro la poppa, stessi conti delle gocce. Le tue barche ferme no */
-function rooColpo(B, pow, up, back){ const now = performance.now(); if (now - (ROO.ct || 0) < 120 || pow < .3) return; ROO.ct = now; const T = rooCade(up * .85, .05), D = .25 * MAN_K + B.L / 2 + back * T * .8, P = [D * .75 + B.L * .125, D, D + 1].map(d => gmOff(B, (B.h + 180) % 360, d));
+function rooColpo(B, pow, up, back, dir){ const now = performance.now(); if (now - (ROO.ct || 0) < 120 || pow < .3) return; ROO.ct = now; const T = rooCade(up * .85, .05), D = .25 * MAN_K + B.L / 2 + back * T * .8, P = [D * .75 + B.L * .125, D, D + 1].map(d => gmOff(gmOff(B, (B.h + 180) % 360, B.L / 2), dir, d - B.L / 2));
   const L = boats.filter(o => o !== B && !o.hullId && !o.mis && !o.croL).concat(NPC.boats.filter(o => o.placed), copAttive(), ONG.boats.filter(o => o.placed)); for (const o of L){ if (o.sink || o.gone || Math.abs(o.lat - B.lat) > 3e-4 || !P.some(p => boatDistP(o, p) < .35)) continue;
     if (o.on){ if (now - (o.rooT || 0) > 3600){ o.rooT = now; boatShot(o, false, 300, "razzi"); } continue; }
     boatShot(o, false, 1e4); trema(.3); hint("Affondata con la colonna d'acqua!", 2000); if (navigator.vibrate) try{ navigator.vibrate([60, 40, 110]); }catch(e){} } }
@@ -9304,14 +9307,19 @@ function rooTick(dt){
     // impulsi irregolari: colpi a 6-10 al secondo, mai uguali
     ROO.ph += dt; if (!(ROO.pT > ROO.ph) || ROO.pT > ROO.ph + 1){ ROO.pT = ROO.ph + .09 + rn() * .13; ROO.pA = ROO.pB || .8; ROO.pB = rn() < .16 ? .25 + rn() * .2 : .7 + rn() * .55; ROO.p0 = ROO.ph; }
     const im = ROO.pA + (ROO.pB - ROO.pA) * scS(0, 1, (ROO.ph - ROO.p0) / Math.max(.01, ROO.pT - ROO.p0)), r = B.h * Math.PI / 180, fx = Math.sin(r), fz = -Math.cos(r), sx = -fz, sz = fx, v = Math.abs(B.v);
-    const st = gmOff(B, (B.h + 180) % 360, B.L / 2 + .25 * MAN_K), [ex, ez] = scLoc(st), up = Math.sqrt(2 * 9.8 * (.35 + 2.6 * Math.pow(pow, 1.2)) * MAN_K) * 1.04, back = 1.5 + v * .18, fuori = -ROO.om * v * .3;   // in curva piega verso l'esterno
-    try{ rooColpo(B, pow, up, back); }catch(e){}
-    const cap = ROO.CAP[Q.l], vol = rooCade(up * .9, .05); ROO.tl = vol; ROO.acc += dt * cap / (vol + .75) * (.35 + .65 * pow) * im * im;
-    let mx = 80; while (ROO.acc >= 1){ ROO.acc -= 1; if (!mx--) { ROO.acc = 0; break; } const j = rn() < .5, d = j ? .32 : 1.15, u = up * (.72 + .3 * im) * (j ? .86 + rn() * .16 : .42 + rn() * .62), b = back * (j ? .85 + rn() * .3 : .6 + rn() * .85) + v * .05, l = fuori * (.8 + rn() * .4) + (rn() - .5) * d * (1.1 + up * .13), q = rn() * dt;
+    // il getto esce dall'elica e va dove punta l'elica: motore girato = getto girato (richiesta di Pietro). Da fermi («ROSA») è una coda di gallo: esce inclinata all'indietro, sale compatta e ricade lontano aprendosi
+    const gi = (B.steer || 0) * .45, bx = -fx * Math.cos(gi) + sx * Math.sin(gi), bz = -fz * Math.cos(gi) + sz * Math.sin(gi), tx = -bz, tz = bx, dir = (B.h + 180 - gi * 57.3 + 360) % 360, ro = !!B.rosa;
+    const st = gmOff(gmOff(B, (B.h + 180) % 360, B.L / 2 - .1 * MAN_K), dir, .42 * MAN_K), [ex, ez] = scLoc(st), up = Math.sqrt(2 * 9.8 * (.35 + 2.6 * Math.pow(pow, 1.2)) * MAN_K) * (ro ? .98 : 1.04), back = ro ? up * .62 : 1.5 + v * .18;
+    try{ rooColpo(B, pow, up, back, dir); }catch(e){}
+    const cap = ROO.CAP[Q.l], vol = rooCade(up * .9, .05); ROO.tl = vol; ROO.acc += dt * cap / (vol + .75) * (.35 + .65 * pow) * (ro ? .75 + .3 * im : im * im);
+    let mx = 80; while (ROO.acc >= 1){ ROO.acc -= 1; if (!mx--) { ROO.acc = 0; break; } const c = rn(), q = rn() * dt; let j, u, b, l;
+      if (ro){ j = c < .55; if (c > .88){ u = .8 + rn() * 1.5; b = .4 + rn() * 2.2; l = (rn() - .5) * 2.4; }   // ribollio attorno all'elica
+        else { const f = j ? .9 + .1 * im + (rn() - .5) * .05 : (.5 + .5 * Math.sqrt(rn())) * (.86 + .14 * im), a = (j ? 58 + (rn() - .5) * 5 : 58 - 26 * rn() * rn() + (rn() - .5) * 10) / 57.3, V = Math.hypot(up, back) * f; u = V * Math.sin(a); b = V * Math.cos(a); l = (rn() + rn() - 1) * (j ? .28 : 1.15) + Math.sin(ROO.ph * 9) * .12; } }   // cuore stretto, orlo superiore netto, gocce che cadono sotto l'arco
+      else { j = c < .5; const d = j ? .32 : 1.15; u = up * (.72 + .3 * im) * (j ? .86 + rn() * .16 : .42 + rn() * .62); b = back * (j ? .85 + rn() * .3 : .6 + rn() * .85) + v * .05; l = Math.sin(gi) * u * .35 + (rn() - .5) * d * (1.1 + up * .13); }
       // partenza sparsa nel fotogramma: a tutta velocità la barca fa mezzo metro tra un fotogramma e l'altro
-      rooNuova(ROO.g, cap, [ex - fx * v * q + sx * (rn() - .5) * .16, .05, ez - fz * v * q + sz * (rn() - .5) * .16], [-fx * b + sx * l, u, -fz * b + sz * l], rooCade(u, .05), [(j ? .085 + rn() * .07 : .035 + rn() * rn() * .085) * (.7 + .4 * pow), j ? 1 : 0, rn(), 0]); }
-    const cn = ROO.CAPN[Q.l]; if (cn && pow > .12){ ROO.accN += dt * cn / 2.9 * pow * im * (B.rosa ? .22 : 1); while (ROO.accN >= 1){ ROO.accN -= 1; const k = .35 + rn() * .75, t = up / ROO.G * k, e = (1 - Math.exp(-ROO.K * t)) / ROO.K, h = .05 + (up + ROO.G / ROO.K) * e - ROO.G * t / ROO.K;   // nasce nella parte alta dell'arco e resta indietro
-      rooNuova(ROO.n, cn, [ex - fx * (v * t + back * e) + sx * (fuori * e + (rn() - .5) * .5), h * (.8 + rn() * .3), ez - fz * (v * t + back * e) + sz * (fuori * e + (rn() - .5) * .5)], [-fx * back * .35 + sx * (fuori * .4 + (rn() - .5) * .5), .5 * rn(), -fz * back * .35 + sz * (fuori * .4 + (rn() - .5) * .5)], 1.7 + rn() * 1.1, [(.5 + rn() * .6) * (.6 + .5 * pow), .2 + .14 * rn(), rn(), 0]); } } }
+      rooNuova(ROO.g, cap, [ex - fx * v * q + tx * (rn() - .5) * .16 + (ro ? bx * b * q : 0), .05, ez - fz * v * q + tz * (rn() - .5) * .16 + (ro ? bz * b * q : 0)], [bx * b - tx * l, u, bz * b - tz * l], rooCade(u, .05), [(j ? .085 + rn() * .07 : .035 + rn() * rn() * .085) * (.7 + .4 * pow), j ? 1 : 0, rn(), 0]); }
+    const cn = ROO.CAPN[Q.l]; if (cn && pow > .12){ ROO.accN += dt * cn / 2.9 * pow * im * (ro ? .32 : 1); while (ROO.accN >= 1){ ROO.accN -= 1; const k = .35 + rn() * .75, t = up / ROO.G * k, e = (1 - Math.exp(-ROO.K * t)) / ROO.K, h = .05 + (up + ROO.G / ROO.K) * e - ROO.G * t / ROO.K;   // nasce nella parte alta dell'arco e resta indietro
+      const lat = (rn() - .5) * (ro ? 1.1 : .5), va = back * .35; rooNuova(ROO.n, cn, [ex - fx * v * t + bx * back * e + tx * lat, h * (.8 + rn() * .3), ez - fz * v * t + bz * back * e + tz * lat], [bx * va + tx * (rn() - .5) * .5, .5 * rn(), bz * va + tz * (rn() - .5) * .5], 1.7 + rn() * 1.1, [(.5 + rn() * .6) * (.6 + .5 * pow), .2 + .14 * rn(), rn(), 0]); } } }
   const [x, z] = scLoc(S); for (const O of [ROO.g, ROO.n]){ const on = SC.t < O.die; if (O.mesh.visible && !on){ O.mesh.geometry.instanceCount = 0; O.i = 0; } O.mesh.visible = on; O.mesh.position.set(-x, 0, -z); }
 }
 /* ---------- onde dei taxi ----------
@@ -9641,7 +9649,7 @@ function duPronto(){
 }
 // impronta degli edifici della zona: se i due telefoni hanno una mappa diversa (es. una vecchia salvata) la sala d'attesa lo dice
 function duImpronta(){ let h = 7, n = 0; for (const b of BLD.list){ const c = [(b.bb[0] + b.bb[2]) / 2, (b.bb[1] + b.bb[3]) / 2]; if (Math.hypot(c[0], c[1]) > 100) continue; n++; h = (h + (Math.round(c[0]) * 31 + Math.round(c[1]) * 17 + Math.round(b.h) * 7) % 100003 + 100003) % 100003; } return n * 100003 + h; }
-function duArmi(){ for (const w in ARMI) armLiv(w, 3); GUN.inf = false; GUN.rl = 0; GUN.bloom = 0; GUN.adsOn = false; for (const w of ["pistola", "pompa", "fucile"]){ const A = ARMI[w]; A.mag = A.cap; A.res = A.res0; } S.pist = S.gun = S.gunOwn = true; wpnSet("fucile", true); gunHud(); }
+function duArmi(){ for (const w in ARMI) armLiv(w, 3); GUN.rl = 0; GUN.bloom = 0; GUN.adsOn = false; for (const w of ["pistola", "pompa", "fucile"]){ const A = ARMI[w]; A.mag = A.cap; A.res = A.res0; } S.pist = S.gun = S.gunOwn = true; wpnSet("fucile", true); gunHud(); }
 function duRound(p){
   const F = DU.F; S.lat = F.lat + p.y / DU.KY; S.lng = F.lng + p.x / DU.KX; S.cl = null; S.fl = 0; S.y = S.vy = S.v = 0; S.swim = false; S.fallTop = null; S.cruise = null; S.jx = S.jy = 0;
   if (blockedAt(S, 0) || inWater(S)) unstick(); S.hdg = S.yaw = (Math.atan2(-p.x, -p.y) * 180 / Math.PI + 360) % 360; S.tpA = -2; S.camE = 0; if (S.view){ S.view = 0; S.zoom = VIEWS[0].z; S.pitch = VIEWS[0].p; }
