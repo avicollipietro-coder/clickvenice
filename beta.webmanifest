@@ -12,20 +12,16 @@
  "lang": "it",
  "icons": [
   {
-   "src": "vm-192.png",
+   "src": "v-192.png",
    "sizes": "192x192",
-   "type": "image/png"
+   "type": "image/png",
+   "purpose": "any"
   },
   {
-   "src": "vm-512.png",
-   "sizes": "512x512",
-   "type": "image/png"
-  },
-  {
-   "src": "vm-maskable.png",
+   "src": "v-512.png",
    "sizes": "512x512",
    "type": "image/png",
-   "purpose": "maskable"
+   "purpose": "any"
   }
  ],
  "display_override": [

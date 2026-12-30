@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
 <meta name="apple-mobile-web-app-title" content="clickVenice">
 <script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
-(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.href=l.rel==="icon"?"vm-favicon.png":"vm-apple.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
+(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){if(l.rel==="icon")l.href="v-favicon.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
@@ -212,7 +212,7 @@ $("#go").onclick = async () => { if (!prompt) return; prompt.prompt(); try{ cons
 try{ if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}); }catch(e){}
 paint();
 /* su venicemaps.it: nome, logo e indirizzo di VeniceMaps anche nei testi (12.1) */
-if (window.CV_NOME){ const ic = document.querySelector(".appicon"); ic.src = "vm-512.png"; ic.alt = "Icona di " + CV_NOME;
+if (window.CV_NOME){ const ic = document.querySelector(".appicon"); ic.src = "v-512.png"; ic.style.cssText = "background:none;box-shadow:none;border:0;border-radius:0"; ic.alt = "Icona di " + CV_NOME;
   const nomi = () => { const w = document.createTreeWalker(document.querySelector("body"), 4); let n; while ((n = w.nextNode())){ if (/^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName)) continue; const t = n.data.replace(/clickvenice\.com/g, location.host).replace(/clickVenice/g, CV_NOME); if (t !== n.data) n.data = t; } };
   nomi(); new MutationObserver(nomi).observe(document.body, { childList: true, subtree: true }); }
 </script>

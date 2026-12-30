@@ -25,10 +25,7 @@ if "venice" in S:
     W = (255, 255, 255, 255)
     for f, n, m in (("icon-512.png", 512, .82), ("icon-192.png", 192, .82), ("icon-maskable.png", 512, .62), ("apple-touch-icon.png", 180, .8), ("favicon.png", 64, .94), ("mark.png", 96, .88)):
         quadro(v, n, m, W).convert("RGB").save(f)
-if "maps" in S:                               # venicemaps.it (12.1): icone e logo dell'app VeniceMaps
-    v = simbolo("maps"); W = (255, 255, 255, 255); j = v.resize((round(v.width * 480 / v.height), 480), Image.LANCZOS); j.save("vm-logo.webp", quality=90, method=6)
-    for f, n, m in (("vm-512.png", 512, .82), ("vm-192.png", 192, .82), ("vm-maskable.png", 512, .62), ("vm-apple.png", 180, .8), ("vm-favicon.png", 64, .94)):
-        quadro(v, n, m, W).convert("RGB").save(f)
+    for f, n in (("v-512.png", 512), ("v-192.png", 192), ("v-favicon.png", 64)): quadro(v, n, .98).save(f)     # venicemaps.it (12.2): senza sfondo
 if "game" in S:
     g = simbolo("game"); W = (255, 255, 255, 255)
     for f, n, m in (("gtvenice-512.png", 512, .8), ("gtvenice-192.png", 192, .8), ("gtvenice-maskable.png", 512, .6), ("gtvenice-apple.png", 180, .78)):

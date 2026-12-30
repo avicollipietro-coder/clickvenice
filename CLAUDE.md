@@ -1131,6 +1131,6 @@
 - Di partenza webcam spente, ACTV / Alilaguna accesi; applicato una volta anche a chi aveva già le sue scelte (`LY.v` = 2), poi valgono le sue. Nel gioco i battelli di Naviga sono sempre spenti.
 - Avatar e barca sulla mappa sempre al 40% (`AV_SIZE`), i cursori non ci sono più.
 
-## Logo VeniceMaps e benzinai senza prezzo (12.1; richieste di Pietro del 30/12/2026; vale al posto di quanto scritto prima sulle icone dei benzinai)
-- Su venicemaps.it (dove c'è `CV_NOME`) icona dell'app, favicon, schermata di apertura, accesso, notifiche e pagina installa usano `vm-*` (da `loghi.py maps=…`). Su clickvenice.com resta il logo clickVenice. La sezione «clickVenice» (le app) tiene il suo logo.
+## Logo di venicemaps.it e benzinai senza prezzo (12.1-12.2; richieste di Pietro del 30/12/2026; vale al posto di quanto scritto prima sulle icone dei benzinai)
+- (12.2, richiesta di Pietro: vale questo) Su venicemaps.it il nome è VeniceMaps ma il logo è quello di clickVenice colorato (campanile e freccia) SENZA sfondo: `v-*.png` (da `loghi.py venice=…`) per icona dell'app, scheda del browser, notifiche e pagina installa. Su iPhone resta `apple-touch-icon.png` col fondo bianco: iOS mette nero al posto del trasparente. Niente icona maskable nel manifest: vuole il fondo pieno.
 - Benzinai: un'icona sola per tutti (`fuelImg()`, pompa verde), anche per quelli a terra. Prezzi e «a terra» solo nella scheda (`openFuel`); senza prezzo le righe non compaiono.

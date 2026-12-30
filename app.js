@@ -62,7 +62,6 @@ const store = {
   set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
 };
 const $ = s => document.querySelector(s);
-if (window.CV_NOME) document.querySelectorAll(".obLogo, .rpLogo").forEach(i => { i.src = "vm-logo.webp"; i.alt = window.CV_NOME; });   // venicemaps.it: logo di VeniceMaps in apertura e all'accesso
 const eur = n => n.toLocaleString("it-IT",{minimumFractionDigits:2,maximumFractionDigits:2}) + " €";
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
