@@ -396,6 +396,7 @@ const TAB_IC = {
 // barra in basso: Barketplace, Naviga, meClick su tutte le pagine; Food e Servizi compaiono solo sulla loro pagina
 // Barketplace ha la sua pagina: lì il tasto è Barketplace, nelle altre app al suo posto c'è meBarca
 function tabModes(){ return ["mybarca", "meteo", "nautica", "move", "ship"].map(k => MODES.find(x => x.k === k)); }   // cinque tasti su tutte le pagine (richiesta di Pietro, 8.92)
+if (window.CV_NOME) document.querySelectorAll('img[src="logo.webp"],img.rpLogo').forEach(i => { i.src = i.classList.contains("rpLogo") ? "app-maps.webp" : "v-logo.webp"; i.alt = window.CV_NOME; });   // venicemaps.it: logo di VeniceMaps (12.8)
 const TAB_IMG = { mybarca: "mezzi/barca", meteo: "app-meteo", move: "app-move", ship: "logo-mark" };
 function buildDial(){
   $("#tabs").innerHTML = tabModes().map(x => x.k === "nautica"
@@ -14384,6 +14385,10 @@ function gtvBoot(){
     if (R && !R.avvio && eta < 7 * 864e5){ const b = $("#gmCont"); b.hidden = false; b.onclick = () => { haptic(); ripr(false); }; $("#gmGioca").classList.remove("main"); }
     const vai = k => () => { haptic(); window.GTV_VAI = k; pick(); };   // il gioco parte e apre subito quella schermata (`menuVai` in gtvenice.js)
     $("#gmGioca").onclick = () => { haptic(); M.classList.add("modi"); }; $("#gmInd").onclick = () => { haptic(); M.classList.remove("modi"); };
+    { const b = $("#gmInst"); let app = false; try{ app = !!navigator.standalone || matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches; }catch(e){}   // «Installa app» (12.8): il gioco si installa da venicegame.com
+      b.hidden = !!(window.CV_SOLO && app && !document.fullscreenElement);
+      if (window.CV_SOLO) try{ navigator.getInstalledRelatedApps && navigator.getInstalledRelatedApps().then(L => { if (L.length) b.hidden = true; }).catch(() => {}); addEventListener("appinstalled", () => { b.hidden = true; }); }catch(e){}
+      b.onclick = async () => { haptic(); if (!window.CV_SOLO) return apFuori("https://venicegame.com/installa.html"); const e = instEvt; if (!e){ location.href = "installa.html"; return; } instEvt = null; try{ e.prompt(); await e.userChoice; }catch(x){} }; }
     $("#gmGar").onclick = vai("magazzino"); $("#gmImp").onclick = vai("impostazioni");
     try{ const s = store.get("ln_gtv_schei", 50), I = store.get("ln_gtv_inv", null), n = $("#gmSch"); n.querySelector("b").textContent = Math.round(+s || 0); n.querySelector("u").textContent = "livello " + ((I && I.lv) || 1); n.hidden = false; $("#gmVer").textContent = "versione " + APP_VER; }catch(e){}
     $("#gmStoria").onclick = () => { haptic(); store.set("ln_gtv_ripresa", { t: Date.now(), avvio: 1 }); pick(); };

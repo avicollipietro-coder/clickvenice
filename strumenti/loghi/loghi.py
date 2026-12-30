@@ -25,7 +25,10 @@ if "venice" in S:
     W = (255, 255, 255, 255)
     for f, n, m in (("icon-512.png", 512, .82), ("icon-192.png", 192, .82), ("icon-maskable.png", 512, .62), ("apple-touch-icon.png", 180, .8), ("favicon.png", 64, .94), ("mark.png", 96, .88)):
         quadro(v, n, m, W).convert("RGB").save(f)
-    for f, n in (("v-512.png", 512), ("v-192.png", 192), ("v-favicon.png", 64)): quadro(v, n, .98).save(f)     # venicemaps.it (12.2): senza sfondo
+if "maps" in S:                               # venicemaps.it (12.8): il logo e' quello di VeniceMaps, senza sfondo; su iPhone fondo bianco (il trasparente diventa nero)
+    m = simbolo("maps")
+    for f, n in (("v-512.png", 512), ("v-192.png", 192), ("v-favicon.png", 64)): quadro(m, n, .98).save(f)
+    quadro(m, 180, .82, (255, 255, 255, 255)).convert("RGB").save("v-apple.png"); quadro(m, 720, .98).save("v-logo.webp", quality=90, method=6)
 if "game" in S:
     g = simbolo("game"); W = (255, 255, 255, 255)
     for f, n, m in (("gtvenice-512.png", 512, .8), ("gtvenice-192.png", 192, .8), ("gtvenice-maskable.png", 512, .6), ("gtvenice-apple.png", 180, .78)):

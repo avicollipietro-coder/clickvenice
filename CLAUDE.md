@@ -1156,3 +1156,7 @@
 - venicegame.com ha la sua pagina «Installa / Continua nel browser»: è `installa.html` di qui, cambiata da `strumenti/venicegame.py` (che si ferma se un testo da sostituire non c'è più). Un sito può installare solo la propria app: per questo l'installazione non può stare dentro VeniceMaps.
 - A ogni versione che tocca il gioco rilanciare venicegame.py e pubblicare anche là. Prova: `lavoro/est1.py`.
 - (12.7, richiesta di Pietro) `apFuori(u)`: dall'app installata il sito si apre nel browser vero e non nella finestra sopra l'app: `intent://` su Android, `x-safari-https://` da iOS 17. Più vecchi o rifiutato = finestra come prima. Mai provato su telefoni veri. Prova: `lavoro/est2.py`.
+
+## «Installa app» nel menu del gioco, logo di VeniceMaps (12.8; richieste di Pietro del 30/12/2026; vale al posto della 12.2 sul logo di venicemaps.it)
+- `#gmInst` sotto Impostazioni nel menu di The Venice Game: su venicegame.com chiede l'installazione (`instEvt`) o apre `installa.html` coi passi; nascosto dentro l'app installata. Sugli altri siti apre venicegame.com/installa.html (`apFuori`).
+- venicemaps.it: logo con la mappa (quello del tasto centrale) per icona dell'app, scheda del browser, notifiche, pagina installa, schermata d'apertura e accesso: `v-*.png`, `v-logo.webp` da `loghi.py maps=…`, senza sfondo; `v-apple.png` su iPhone col fondo bianco. Il campanile resta solo per la pagina e il tasto clickVenice. Cambiando le icone alzare `?v=` in beta.webmanifest, index.html, installa.html, sw.js. Prova: `lavoro/inst2.py`.
