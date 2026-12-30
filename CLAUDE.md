@@ -1160,3 +1160,11 @@
 ## «Installa app» nel menu del gioco, logo di VeniceMaps (12.8; richieste di Pietro del 30/12/2026; vale al posto della 12.2 sul logo di venicemaps.it)
 - `#gmInst` sotto Impostazioni nel menu di The Venice Game: su venicegame.com chiede l'installazione (`instEvt`) o apre `installa.html` coi passi; nascosto dentro l'app installata. Sugli altri siti apre venicegame.com/installa.html (`apFuori`).
 - venicemaps.it: logo con la mappa (quello del tasto centrale) per icona dell'app, scheda del browser, notifiche, pagina installa, schermata d'apertura e accesso: `v-*.png`, `v-logo.webp` da `loghi.py maps=…`, senza sfondo; `v-apple.png` su iPhone col fondo bianco. Il campanile resta solo per la pagina e il tasto clickVenice. Cambiando le icone alzare `?v=` in beta.webmanifest, index.html, installa.html, sw.js. Prova: `lavoro/inst2.py`.
+
+## Chiusure del gioco: due perdite di memoria nascoste (12.9; segnalazione di Pietro del 30/12/2026)
+- Dal registro: iPad con iPadOS 15.5, 340-353 MB stimati, in barca verso Rialto, nessun errore. Il contatore non vedeva ~70 MB trattenuti per sbaglio; ora corretti:
+  1. `caseGen`: i materiali e gli `onUpload` creati lì dentro tengono in vita tutte le variabili del giro, quindi anche i fogli di lavoro `Fila` (~20 MB per giro, uno per sempre). Alla fine si svuotano. Regola: in una funzione che usa grossi elenchi, una funzione che sopravvive (onBeforeCompile, onUpload, addEventListener) trattiene TUTTO; svuotare gli elenchi alla fine.
+  2. `userData.eng`: `clone()` di three.js copia userData passando da JSON, motore compreso (1-2 MB a barca). Ora `engLega` lo rende non enumerabile. Mai mettere oggetti three.js in `userData` di qualcosa che si clona.
+- iPhone/iPad fino al 16 (`VECCHIO`): tetto 330 MB (gli altri in leggera 400); dopo una chiusura livello 2 per 15 partite.
+- Come si trovano: `lavoro/dz3.py` = fotografia della memoria di Chrome con chi trattiene ogni blocco (195 → 135 MB sullo stesso giro di 6 posti). Rifarla dopo ogni grossa aggiunta.
+- Ancora aperto: `syncPull` può ricaricare la pagina a partita iniziata se un altro dispositivo ha dati più nuovi (nel registro non risulta mai).

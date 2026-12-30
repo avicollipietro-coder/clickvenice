@@ -586,10 +586,11 @@ function setQ(l){ Q = QL[Math.max(0, Math.min(3, l))]; HORIZ_K = Q.hor; window.G
 { let l = 0; if (QT) l = +QT[1]; else if (ANDR){ l = 1; try{ const v = localStorage.getItem("ln_gtv_q"); if (v !== null) l = Math.min(2, Math.max(0, +v || 0)); }catch(e){} } Q = QL[l]; HORIZ_K = Q.hor; window.GTV_Q = qApp(); }
 /* Modalità leggera (iPhone, iPad, computer): se la partita prima si è chiusa da sola (scatola.js) le 3 partite dopo partono più leggere: 3D di Naviga fino a 600 m, meno
    alberi e case lontane, metà delle barche in giro, mai più di 1x di risoluzione. Se si chiude anche così, distanze ancora più corte. `?legg=1|2` per le prove. */
+const VECCHIO = (() => { const D = window.SCAT && window.SCAT.D; return !!D && /^iP/.test(D.tel) && parseInt(D.os) > 0 && parseInt(D.os) <= 16; })();   // iPadOS/iOS fino al 16: poca memoria, leggera da subito; dopo una chiusura livello 2 per 15 partite
 const LEGG = (() => { const p = window.SCAT && window.SCAT.prima, u = /[?&]legg=([12])/.exec(location.search); let v = store.get("ln_gtv_legg", null) || { l: 0, n: 0 };
-  if (p && p.mod !== "naviga" && p.tipo !== "in sottofondo") v = { l: Math.min(2, (v.l || 0) + 1), n: 3 }; else if (v.n > 0) v = v.n > 1 ? { l: v.l, n: v.n - 1 } : { l: 0, n: 0 };
-  store.set("ln_gtv_legg", v); const D = window.SCAT && window.SCAT.D, vecchio = D && /^iP/.test(D.tel) && parseInt(D.os) > 0 && parseInt(D.os) <= 16;   // iPadOS/iOS fino al 16: poca memoria, leggera da subito
-  return u ? +u[1] : ANDR ? 0 : Math.max(v.l, vecchio ? 1 : 0); })();
+  if (p && p.mod !== "naviga" && p.tipo !== "in sottofondo") v = { l: VECCHIO ? 2 : Math.min(2, (v.l || 0) + 1), n: VECCHIO ? 15 : 3 }; else if (v.n > 0) v = v.n > 1 ? { l: v.l, n: v.n - 1 } : { l: 0, n: 0 };
+  store.set("ln_gtv_legg", v);
+  return u ? +u[1] : ANDR ? 0 : Math.max(v.l, VECCHIO ? 1 : 0); })();
 window.GTV_LEGG = LEGG;   // app.js: scritte e calandre a metà misura
 if (LEGG) try{ for (const s of Object.values(map.style.sourceCaches)) s._maxTileCacheSize = 8; }catch(e){}   // tessere già lasciate indietro: poche
 if (LEGG && !ANDR && !QT){ Object.assign(QL[0], LEGG > 1 ? { cull: 420, bld: 160, alb: 1500, albR: 350, ponti: 200, ped: 6, brc: 430, lod: 5 } : { cull: 600, bld: 190, alb: 3000, albR: 500, ponti: 260, ped: 8, brc: 560, lod: 7 }); window.GTV_Q = DU ? null : QL[0]; }
@@ -5414,6 +5415,8 @@ function* caseGen(){
   const np = XP.length ? mk(XP, XI, g => { at(g, "normal", XN, 4, true); at(g, "uv", XU, 2); at(g, "color", XC, 3); at(g, "acc", XA, 1); }, PAL.m, 3) : null; if (!np && CASE.pal && PAL.t){ PAL.t.dispose(); if (PAL.n) PAL.n.dispose(); }   // lontano dai palazzi le immagini lasciano la scheda grafica
   olds.forEach(o => { if (o){ scene.remove(o); o.geometry.dispose(); } }); CASE.walls = nw; CASE.roofs = nr; CASE.dets = nd; CASE.pal = np; scene.add(nw, nr, nd); if (np) scene.add(np);
   CASE.lum = LN; CASE.rng = rng; CASE.O = BLD.O; CASE.bldT = BLD.t; CASE.key = ""; CASE.n = rng.filter(Boolean).length;
+  // i materiali e le geometrie nati qui dentro tengono in vita tutte le variabili di questo giro: i fogli di lavoro si svuotano, altrimenti ~20 MB per ogni giro restavano per sempre (12.9)
+  for (const F of [P, N, U, C, LU, PI, RP, RU, RC, RI, DP, DC, DI, XP, XN, XU, XC, XA, XI]){ F.a = new F.T(0); F.length = 0; }
 }
 // edifici nascosti dalla visuale (OCC) o dentro casa: si tolgono i loro triangoli dagli indici
 function caseHide(set){
@@ -7755,7 +7758,7 @@ function memStima(){ if (performance.now() - MEMO.t < 5000 && MEMO.v) return MEM
   giro(scene, false, true); const sd = typeof SAL !== "undefined" && SAL.scene; if (sd) giro(sd, true, true); const I = renderer ? renderer.info.memory : {}, J = typeof SAL !== "undefined" && SAL.r ? SAL.r.info.memory : {}, gpu = window.GMEM ? GMEM.mb() : tb / 1e6 + gb / 1e6; try{ cb += (PONTI.mb || 0) * 1e6; }catch(e){} cb += GMT.size * GMT_S * GMT_S; MEMO.cpu = cb / 1e6;   // anche ponti conservati e tessere delle collisioni
   return MEMO.v = { mod: Math.round(gb / 1e6), img: Math.round(tb / 1e6), geo: (I.geometries || 0) + (J.geometries || 0), tex: (I.textures || 0) + (J.textures || 0), cpu: Math.round(cb / 1e6), gpu: Math.round(gpu), tot: Math.round(gpu + cb / 1e6), st: MT.st, js: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : null }; }
 /* Tetto (solo `LEGG`): sopra `MT.max` MB si butta subito tutto ciò che non si vede e la distanza dei palazzi 3D scende un passo ogni 3 s (fino a 240 m); sotto l'88% per 20 s risale (440 MB scelti il 25/12/2026 dal giro di prova: senza gente prima ~510, dopo ~300; con gente e barche in giro ~370-390; tararlo con `mem.tot` delle chiusure in `gtv_log`). */
-const MT = { st: 0, max: LEGG && !ANDR ? 400 : 0, giu: 0, t: 0 };
+const MT = { st: 0, max: LEGG && !ANDR ? (VECCHIO ? 330 : 400) : 0, giu: 0, t: 0 };
 function memTetto(){ const now = performance.now(), m = window.GMEM ? GMEM.mb() + MEMO.cpu : 0, el = $("#ram"); if (now - MEMO.t > 5000) memStima();
   if (el){ const T = MT.max || 900, q = m / T, tx = Math.round(m) + " MB"; if (el.textContent !== tx) el.textContent = tx; el.className = q > 1 ? "r" : q > .92 ? "g" : ""; }
   if (!MT.max || now - MT.t < 3000 || !playing) return; MT.t = now; if (!MT.cull) MT.cull = QL[0].cull;
@@ -7926,7 +7929,7 @@ function boatModel(b){
     let lamp = null; m.updateMatrixWorld(true); m.traverse(o => { if (o.userData && o.userData.lampB){ const v = m.worldToLocal(o.getWorldPosition(new THREE.Vector3())); lamp = [v.x, v.y, v.z]; } });   // lampeggiante blu della sirena
     const via = viaTake(m), out = bake(m); out.add(via); if (piv) out.add(piv); if (pil) out.add(pil);
     out.userData.len = box.max.x - box.min.x; out.userData.beam = box.max.z - box.min.z; out.userData.hy = Math.max(.35, box.min.y + (box.max.y - box.min.y) * .5);
-    out.userData.lamp = lamp; out.userData.helm = helm; out.userData.eng = piv; out.userData.drive = driveOf(b);
+    out.userData.lamp = lamp; out.userData.helm = helm; engLega(out, piv); out.userData.drive = driveOf(b);
     return out;
   }catch(e){ console.warn("barca", b.name, e); return null; }
   finally{ if (typeof MB !== "undefined"){ MB.env = keep; MB.selva = false; } }
@@ -8081,7 +8084,7 @@ function moorDars_(){
       const TL = tt.userData.len * BOAT_K, TB = tt.userData.beam * BOAT_K, dv0 = Object.assign({}, tt.userData.drive || driveOf(TAXI_SPEC));
       [24, 24].forEach((s, i) => { const inn = (out + (i ? 90 : 270)) % 360, ax = gmOff(a, out, s + TL / 2), c = gmOff(ax, inn, 1 + TB / 2 + .35);
         const m = i ? tt.clone(true) : tt; m.scale.setScalar(BOAT_K); const g = new THREE.Group(); g.add(m); g.visible = false; WGRP.add(g);
-        const eng = m.getObjectByName("engPiv"), h = (out + 180) % 360;
+        const eng = m.getObjectByName("engPiv"), h = (out + 180) % 360; if (i) engLega(m, eng);
         boats.push({ g, m, lat: c.lat, lng: c.lng, h, ph: rnd() * 6, L: TL, Bw: TB, name: "Taxi Vizianello", pier: gmOff(ax, inn, .3), deck: (tt.userData.hy || .5) * BOAT_K,
           helm: tt.userData.helm, eng, home: { lat: c.lat, lng: c.lng, h }, spec: TAXI_SPEC, spec0: TAXI_SPEC, dv: Object.assign({}, dv0), dv0, vmax: dv0.C * Math.sqrt(dv0.hp / dv0.kg) / 3.6,
           v: 0, thr: 0, steer: 0, trim: 0, pitch: 0, roll: 0, porp: 0, full: true, tank: 150, fuel: 150 }); }); } }
@@ -8101,9 +8104,11 @@ function moorDars_(){
   return true;
 }
 // barche vere vicino a te (al massimo 12 entro 26 m, più quella che guidi), le altre copie leggere ferme al loro posto
+/* `clone()` copia userData passando dal testo (JSON): col motore dentro ne nasceva una copia intera in elenchi di numeri, 1-2 MB a barca mai liberati. Così il motore non viene copiato (12.9) */
+function engLega(m, eng){ Object.defineProperty(m.userData, "eng", { value: eng, writable: true, configurable: true, enumerable: false }); }
 function boatEnsure(B){
   if (!B || B.m || !B.tpl) return; const tpl = B.tpl, m = tpl.clone(true); m.scale.setScalar(BOAT_K); B.g.add(m); B.m = m;
-  const eng = m.getObjectByName("engPiv"); if (eng && tpl.userData.eng && tpl.userData.eng.userData.grip) eng.userData.grip = tpl.userData.eng.userData.grip.clone(); B.eng = eng;
+  const eng = m.getObjectByName("engPiv"); if (eng && tpl.userData.eng && tpl.userData.eng.userData.grip) eng.userData.grip = tpl.userData.eng.userData.grip.clone(); engLega(m, eng); B.eng = eng;
 }
 function lodTick(now){
   if (!LOD.im || now - LOD.T < 300) return; LOD.T = now; const k = gmM(S.lat);
