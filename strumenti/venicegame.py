@@ -35,8 +35,15 @@ s = re.sub(r'<(p|small|div)([^>]*)>\s*La parte nautica è indicativa[^<]*</\1>',
 m = json.loads((R / "gtvenice.webmanifest").read_text()); m.update(id="./", start_url="./?modo=gtv", scope="./", description="Il gioco di Venezia: Storia e Battle Royale in laguna.")
 for q in m.get("shortcuts", []): q["url"] = "./?modo=gtv&br=1"
 (O / "manifest.webmanifest").write_text(json.dumps(m, ensure_ascii=False, indent=1))
+# pagina per installare il gioco (12.6): installa.html di clickVenice con nome, logo e testo del gioco; la mostra lo script in cima alla pagina
+p = (R / "installa.html").read_text(); p = re.sub(r"<script>/\* Beta: .*?</script>\n?", "", p, flags=re.S)
+for a, b in [("<title>Installa clickVenice", "<title>Installa The Venice Game"), ('content="Installa clickVenice sul telefono: navigatore della laguna, mezzi pubblici, meteo e marea di Venezia."', f'content="{d}"'), ('href="favicon.png?v=2"', 'href="gtvenice-192.png?v=2"'), ('href="apple-touch-icon.png?v=2"', 'href="gtvenice-apple.png?v=2"'),
+  ('app-title" content="clickVenice"', 'app-title" content="Venice Game"'), ('src="logo-mark.webp" alt=""><h1 id="nome">clickVenice', 'src="app-game.webp" alt="" style="object-fit:contain"><h1 id="nome">The Venice Game'), ("Mappe, barca, mezzi e meteo di Venezia. Gratis.", "Gira Venezia in 3D, a piedi e in barca. Gratis. Vale il tuo account di VeniceMaps e clickVenice."),
+  ('window.CV_NOME || "clickVenice"', '"The Venice Game"')]: p = cambia(p, a, b)
+(O / "installa.html").write_text(p)
+m["related_applications"] = [{"platform": "webapp", "url": f"https://{DOM}/manifest.webmanifest"}]; (O / "manifest.webmanifest").write_text(json.dumps(m, ensure_ascii=False, indent=1))
 w = (R / "sw.js").read_text(); q = re.search(r"const SHELL = (\[.*?\]);", w, re.S); L = [f for f in json.loads(q[1]) if (O / f.split("?")[0]).is_file()]
-w = w.replace(q[1], json.dumps(L, ensure_ascii=False)); w = cambia(w, '["servizi", "food", "barketplace", "manutenzione", "installa", "gtvenice", "battle"]', "[]")
+w = w.replace(q[1], json.dumps(L, ensure_ascii=False)); w = cambia(w, '["servizi", "food", "barketplace", "manutenzione", "installa", "gtvenice", "battle"]', '["installa"]')
 (O / "sw.js").write_text(w)
 (O / "CNAME").write_text(DOM + "\n"); (O / ".nojekyll").write_text("")
 (O / "README.md").write_text("The Venice Game. Cartella generata da strumenti/venicegame.py del repo clickvenice: non modificare qui.\n")

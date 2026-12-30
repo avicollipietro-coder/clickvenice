@@ -3,7 +3,7 @@
 <head>
 <script>if(location.protocol==="http:"&&!/^(localhost|127\.|\[)/.test(location.hostname))location.replace("https:"+location.href.slice(5))</script>
 <script>/* Invito a installare (12.3): chi apre il sito dal browser senza l'app vede installa.html. Mai coi link che portano a qualcosa di preciso (?modo=, #...), mai ricaricando */
-(function(){try{var l=location,s=sessionStorage,p=localStorage;if(!/(^|\.)(venicemaps\.it|clickvenice\.com|github\.io)$/.test(l.hostname)||!/\/(index\.html)?$/.test(l.pathname))return;
+(function(){try{var l=location,s=sessionStorage,p=localStorage;if(!/(^|\.)(venicemaps\.it|venicegame\.com|clickvenice\.com|github\.io)$/.test(l.hostname)||!/\/(index\.html)?$/.test(l.pathname))return;
 if(navigator.standalone||matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches){p.setItem("cv_installata","1");return}
 var q=l.search.replace(/^\?/,"").split("&").filter(function(x){return x&&!/^(utm_|fbclid|gclid|igsh)/.test(x)}),n=performance.getEntriesByType("navigation")[0];
 if(n&&n.type==="reload")s.setItem("cv_sito","1");
@@ -100,7 +100,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
-<link rel="stylesheet" href="app.css?v=12.4">
+<link rel="stylesheet" href="app.css?v=12.6">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -844,7 +844,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=12.5"></script>
+<script src="app.js?v=12.6"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="dove.js?v=1"></script>

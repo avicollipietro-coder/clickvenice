@@ -1149,3 +1149,9 @@
 ## Sempre https (12.5; segnalazione di Pietro del 30/12/2026)
 - Aprendo `http://venicemaps.it` la mappa non partiva (avviso di `mapError`): uno script in cima a index.html, installa.html, manutenzione.html e alle pagine generate passa da solo a https. Un dominio nuovo va anche messo su «Enforce HTTPS» in GitHub Pages.
 - `actvStart` non si ferma più se la mappa non è ancora pronta (rete lenta): il livello dei battelli lo aggiunge `addLayers`.
+
+## VeniceGame si apre su venicegame.com (12.6; `AP_SITI`, `apGame`, `apPronto` in app.js; richiesta di Pietro del 30/12/2026)
+- Da venicemaps.it la voce VeniceGame della pagina clickVenice apre venicegame.com (freccia ↗ = app che si apre fuori). Nuova app con un sito suo = voce in `AP_SITI`. Su clickvenice.com il gioco resta dentro; i link `?modo=gtv` (inviti, squadre, duelli, «Continua») funzionano ancora ovunque.
+- Chi ha giocato lì senza account vede prima «Porta con te la partita»: account nuovo = i dati salgono sul server prima di uscire; con un account che esisteva già vale la partita di quell'account.
+- venicegame.com ha la sua pagina «Installa / Continua nel browser»: è `installa.html` di qui, cambiata da `strumenti/venicegame.py` (che si ferma se un testo da sostituire non c'è più). Un sito può installare solo la propria app: per questo l'installazione non può stare dentro VeniceMaps.
+- A ogni versione che tocca il gioco rilanciare venicegame.py e pubblicare anche là. Prova: `lavoro/est1.py`.

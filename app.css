@@ -2702,6 +2702,7 @@ body.zen #v-map > #fpZoomBar{transform:translate(14px,-50%)}
 #v-ship .sv5 .apT{border:0;background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;color:var(--text);cursor:pointer}
 #v-ship .sv5 .apT i{width:100%;aspect-ratio:1;border-radius:24%;display:grid;place-items:center;overflow:hidden;box-shadow:0 6px 16px rgba(8,24,40,.28),inset 0 0 0 1px rgba(255,255,255,.12);transition:transform .15s}
 #v-ship .sv5 .apT:active i{transform:scale(.94)}
+#v-ship .sv5 .apT svg.apF{display:inline-block;width:1.05em;height:1.05em;margin-left:2px;vertical-align:-.14em}
 #v-ship .sv5 .apT:focus-visible{outline:none} #v-ship .sv5 .apT:focus-visible i{outline:3px solid var(--info);outline-offset:3px}
 #v-ship .sv5 .apT svg{width:70%;height:70%;display:block} #v-ship .sv5 .apT img{max-width:92%;object-fit:contain;display:block}
 #v-ship .sv5 .apT b{font-size:clamp(10.5px,3.15vw,13.5px);font-weight:700;letter-spacing:-.02em;line-height:1.15;white-space:nowrap}

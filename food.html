@@ -3,7 +3,7 @@
 <head>
 <script>if(location.protocol==="http:"&&!/^(localhost|127\.|\[)/.test(location.hostname))location.replace("https:"+location.href.slice(5))</script>
 <script>/* Invito a installare (12.3): chi apre il sito dal browser senza l'app vede installa.html. Mai coi link che portano a qualcosa di preciso (?modo=, #...), mai ricaricando */
-(function(){try{var l=location,s=sessionStorage,p=localStorage;if(!/(^|\.)(venicemaps\.it|clickvenice\.com|github\.io)$/.test(l.hostname)||!/\/(index\.html)?$/.test(l.pathname))return;
+(function(){try{var l=location,s=sessionStorage,p=localStorage;if(!/(^|\.)(venicemaps\.it|venicegame\.com|clickvenice\.com|github\.io)$/.test(l.hostname)||!/\/(index\.html)?$/.test(l.pathname))return;
 if(navigator.standalone||matchMedia("(display-mode: standalone),(display-mode: fullscreen)").matches){p.setItem("cv_installata","1");return}
 var q=l.search.replace(/^\?/,"").split("&").filter(function(x){return x&&!/^(utm_|fbclid|gclid|igsh)/.test(x)}),n=performance.getEntriesByType("navigation")[0];
 if(n&&n.type==="reload")s.setItem("cv_sito","1");
@@ -97,7 +97,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <title>clickVenice · Food</title>
 <script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
 (function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){if(l.rel==="icon")l.href="v-favicon.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
-<link rel="stylesheet" href="app.css?v=12.4">
+<link rel="stylesheet" href="app.css?v=12.6">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -842,7 +842,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "food";</script>
-<script src="app.js?v=12.5"></script>
+<script src="app.js?v=12.6"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="dove.js?v=1"></script>
