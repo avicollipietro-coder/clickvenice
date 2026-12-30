@@ -9,7 +9,7 @@
     function su(n, f){ var o = P[n]; if (!o) return; P[n] = function(){ var r = o.apply(this, arguments); try{ f.call(this, arguments); }catch(e){} return r; }; }
     function giu(n, k){ var o = P[n]; if (!o) return; P[n] = function(x){ if (x && x.gmb){ M[k] -= x.gmb; x.gmb = 0; x.gmm = 0; } return o.call(this, x); }; }
     var TX = function(gl, t){ return gl.getParameter(t === 3553 ? 32873 : t === 35866 ? 35869 : t === 32879 ? 32874 : 34068); };
-    su("bufferData", function(a){ var x = this.getParameter(a[0] === 34962 ? 34964 : a[0] === 34963 ? 34965 : a[0] === 35345 ? 35368 : a[0] === 35051 ? 35053 : a[0] === 35052 ? 35055 : 34964); if (!x) return;
+    su("bufferData", function(a){ var x = this.getParameter(a[0] === 34962 ? 34964 : a[0] === 34963 ? 34965 : a[0] === 35345 ? 35368 : a[0] === 35051 ? 35053 : a[0] === 35052 ? 35055 : 34964); if (!x) return; M.ult = x;   // ultimo buffer riempito: lo legge copie.js
       var n = typeof a[1] === "number" ? a[1] : a[1] ? (a[4] ? a[4] * (a[1].BYTES_PER_ELEMENT || 1) : a[1].byteLength || 0) : 0; M.b += n - (x.gmb || 0); x.gmb = n; });
     giu("deleteBuffer", "b");
     // livello 0 = immagine intera (chi la rimette cancella il conto di prima); i ritagli mip si aggiungono in blocco con generateMipmap (un terzo in più)

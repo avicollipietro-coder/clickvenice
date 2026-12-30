@@ -1177,3 +1177,10 @@
 ## Nome di calli, campi e fondamente sotto il radar (13.1; `CALN`, `calleNome`, `acqnTick` in gtvenice.js; richiesta di Pietro del 30/12/2026)
 - A terra `#acqN` scrive la via, in barca o a nuoto il canale come prima. `gtvenice/calli.json` (OpenStreetMap, ODbL; Venezia, isole, Lido, Pellestrina, Chioggia, Mestre; non Jesolo) fatto da `strumenti/carta/calli.py`; se si rifà alzare `?v=` in gtvenice.js e `GTV_ASSETS`. Mai dal server.
 - Ordine: ponte sotto i piedi, campo che contiene il punto, via più vicina (`calLim` = distanza massima). Nei negozi resta l'ultimo nome.
+
+## Niente doppioni in memoria (13.2; `copie.js` = `copie()`, `COPIE`, `copieTick`, `pesoA` in gtvenice.js; `GMEM.ult` in memoria.js; richiesta di Pietro del 30/12/2026)
+- Solo modalità leggera (`SNELLA`), `?copie=0` per le prove. Ogni 4 s i modelli fermi già passati alla scheda grafica perdono la copia normale (punti, ImageBitmap, tele di `snella` con `c.sn`). Chi legge `attributes.x.array` la riottiene da sola dalla scheda grafica; anche `dispose()` la riprende prima, quindi una zona liberata può tornare.
+- Per CONTARE i byte mai leggere `.array` (la farebbe tornare): `pesoA(attributo)` o `_cop`. Immagini buttate: `t.image` = { width, height, via, cop }, non si possono disegnare su una tela: chi deve farlo va messo in `escludi` (come il personaggio, per i vestiti).
+- Restano intere: persone con le ossa, cose che cambiano, tele disegnate dal codice, ciò che non è mai stato in vista (non è ancora sulla scheda grafica).
+- Scheda grafica persa e tornata → la pagina si ricarica e si riprende da dov'era.
+- Simulatore, 7 posti: 30-49 MB in meno (San Marco 322 → 273), 605 elenchi di punti riletti tutti identici. Prove `lavoro/dz15.py`, `dz18.py`, `dz19.py`; cosa resta: `dz16.py`. Passi dopo, già detti a Pietro: barche, stazi e yacht solo da vicino; immagini di personaggio e barche a metà.
