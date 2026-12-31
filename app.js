@@ -2564,7 +2564,7 @@ function initMap(){
   map.on("dragstart", e => { if (e.originalEvent && !view3d) setFollow(false); if (e.originalEvent && TRK){ TRK.touched = true; if (TRK.follow){ TRK.follow = false; paintTrkBtn(); } } });
   map.on("pitch", rotMe); map.on("zoom", rotMe);
   map.on("zoomend", e => { if (!view3d || !e.originalEvent) return; const z = map.getZoom();
-    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set("ln_fpzoom", fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
+    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set(nvKey(), fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
   map.on("click", e => {
     if (window.ESP_ON) return;   // tropss sta correggendo la mappa (esplora.js)
     if (typeof DRAW !== "undefined" && DRAW) return;
@@ -3460,7 +3460,8 @@ function drawMan(force){
   const fc = manFeatures(P.lat, P.lng, heading, myAvatar(), null, manTiltLast);
   try{ MT3D.pos = { lat: P.lat, lng: P.lng }; MT3D.h = heading; MT3D.tilt = manTiltLast; mt3dSync(); }catch(e){}
   if (window.MT3D && MT3D.on && manWat) fc.features = [];   // in acqua col Cofano MT: al posto dei blocchetti c'è il modello 3D vero
-  map.getSource("meman").setData(fc);
+  if (fc.features.length || !drawMan.v) map.getSource("meman").setData(fc); else if (manPend){ manShown = manPend.P; manHShown = manPend.h; manPend = null; }   // col modello 3D i blocchetti sono vuoti: niente da rifare
+  drawMan.v = !fc.features.length;
 }
 // quando la mappa ha finito di caricare ricontrollo se sei sull'acqua (la barchetta compare o sparisce)
 let manWat = null, manWatHook = false, manTiltLast = 0;
@@ -3524,18 +3525,18 @@ $("#fabView").onclick = () => { setFirstPerson(!view3d); if (view3d) setFollow(t
 // prima persona: da vicino, la mappa gira con la bussola · altrimenti la mappa resta come la giri tu e vedi l'omino in 3D
 function setFirstPerson(on){
   view3d = on; if (on) CAM = "persona"; else if (CAM === "persona") CAM = "libera"; try{ paintCam(); }catch(e){} $("#fabView").classList.toggle("on", on); document.body.classList.toggle("fp", on); $("#fabView").title = on ? "Esci dalla prima persona" : "Prima persona (la mappa gira con la bussola)";
-  if (!map) return; const h = map.getContainer().clientHeight;
+  if (!map) return; if (typeof nvOn === "function") nvOn(on && !!NAV); const h = map.getContainer().clientHeight;   // in navigazione: schermata leggera (navvista.js)
   const d3 = LY.d3 !== false;
   fpLock(on); if (on){ follow = true; camC = null; }
-  if (on) map.easeTo({ center: lastPos ? [lastPos.lng, lastPos.lat] : map.getCenter(), zoom: fpZoom, pitch: d3 ? 72 : 0, bearing: heading, padding: { top: h / 3, bottom: 0, left: 0, right: 0 }, duration: 900 });
+  if (on) map.easeTo({ center: lastPos ? [lastPos.lng, lastPos.lat] : map.getCenter(), zoom: fpZoom, pitch: d3 ? nvPitch() : 0, bearing: heading, padding: { top: nvPad(h), bottom: 0, left: 0, right: 0 }, duration: 900 });
   else map.easeTo({ pitch: d3 ? 50 : 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
 }
 // prima persona: barra + / − a destra. Zoom attorno all'avatar, la distanza scelta resta (come col pizzico)
 const FPZ_MIN = 14.5, FPZ_MAX = 21;
-function fpZoomPaint(){ const a = $("#fpZin"), b = $("#fpZout"); if (a) a.disabled = fpZoom >= FPZ_MAX - 0.01; if (b) b.disabled = fpZoom <= FPZ_MIN + 0.01; }
+function fpZoomPaint(){ const S = typeof NV !== "undefined" && NV.on && NV.solo, a = $("#fpZin"), b = $("#fpZout"); if (a) a.disabled = !S && fpZoom >= FPZ_MAX - 0.01; if (b) b.disabled = !S && fpZoom <= FPZ_MIN + 0.01; }
 function fpZoomStep(d){
-  if (!map || !view3d) return;
-  fpZoom = Math.max(FPZ_MIN, Math.min(FPZ_MAX, Math.round((map.getZoom() + d) * 2) / 2)); store.set("ln_fpzoom", fpZoom);
+  if (!map || !view3d || nvZoom(d)) return;
+  fpZoom = Math.max(FPZ_MIN, Math.min(FPZ_MAX, Math.round((map.getZoom() + d) * 2) / 2)); store.set(nvKey(), fpZoom);
   map.easeTo({ zoom: fpZoom, around: map.getCenter(), duration: 250, essential: true }); fpZoomPaint(); buzz && buzz([10]);
 }
 (() => { const bind = (id, d) => { const b = $(id); if (!b) return;
@@ -3698,6 +3699,7 @@ function frame(){
     if (hav(c.lat, c.lng, TP[1], TP[0]) > 0.05) map.jumpTo({ center: [c.lng + (TP[0] - c.lng) * k, c.lat + (TP[1] - c.lat) * k] });
     return;
   }
+  if (typeof nvFrame === "function" && nvFrame()) return;
   const o = {};
   // in prima persona la telecamera gira insieme all'avatar disegnato (non prima): resta sempre dietro le sue spalle
   const hb = manHShown !== null && map.getZoom() >= MAN_MINZ ? manHShown : heading;
@@ -3717,8 +3719,8 @@ function camera(force){
   const h = map.getContainer().clientHeight;
   camC = { lat: lastPos.lat, lng: lastPos.lng };
   map.easeTo({ center: [lastPos.lng, lastPos.lat], zoom: force ? (view3d ? fpZoom : Math.max(map.getZoom(), 17.3)) : map.getZoom(),
-    bearing: view3d ? heading : map.getBearing(), pitch: view3d ? 72 : Math.max(map.getPitch(), force ? 50 : 0),
-    padding: { top: view3d ? h / 3 : 0, bottom: 0, left: 0, right: 0 }, duration: 700, essential: true });
+    bearing: view3d ? heading : map.getBearing(), pitch: view3d ? nvPitch() : Math.max(map.getPitch(), force ? 50 : 0),
+    padding: { top: view3d ? nvPad(h) : 0, bottom: 0, left: 0, right: 0 }, duration: 700, essential: true });
 }
 
 /* ---------- zone controllate e bassi fondali ---------- */
@@ -5118,7 +5120,7 @@ async function startNav(dest, opt){
 }
 function stopNav(){
   if (REC && REC.auto) stopRec();
-  NAV = null; document.body.classList.remove("nav");
+  NAV = null; if (typeof nvOn === "function") nvOn(false); document.body.classList.remove("nav");
   $("#searchBox").classList.remove("hidden"); $("#maneuver").classList.add("hidden"); $("#navBar").classList.add("hidden");
   if (destMarker){ destMarker.remove(); destMarker = null; }
   if (startMarker){ startMarker.remove(); startMarker = null; }
@@ -7346,7 +7348,7 @@ function apply3d(anim){
   try{ map.setMaxPitch(d3 || GM ? 80 : 0); }catch(e){}
   if (GM){}   // nel gioco la telecamera resta alle spalle dell'omino
   else if (!d3 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: anim ? 500 : 0 });
-  else if (d3 && anim && map.getPitch() < 5) map.easeTo({ pitch: view3d ? 72 : 50, duration: 500 });
+  else if (d3 && anim && map.getPitch() < 5) map.easeTo({ pitch: view3d ? nvPitch() : 50, duration: 500 });
   ["medot", "frdot"].forEach(id => { if (map.getLayer(id)) map.setLayerZoomRange(id, 0, d3 ? MAN_MINZ : 24); });
   applyMapMode();
 }
@@ -7632,9 +7634,10 @@ function pole(lat, lng, dx, dy, r){
   for (let i = 0; i <= 10; i++){ const a = i / 10 * 2 * Math.PI; ring.push([lng + (dx + r * Math.cos(a)) * kx, lat + (dy + r * Math.sin(a)) * ky]); }
   return [ring];
 }
-function drawBric3d(){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non serve */
+function drawBric3d(forza){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non serve */
   if (!map || !map.getSource("bric3d") || !BRIC.length) return;
-  const c = map.getCenter(), feats = [];
+  // in prima persona ogni fotogramma è un «moveend»: prima qui si rifacevano tutte le bricole 60 volte al secondo
+  const c = map.getCenter(), feats = [], B0 = drawBric3d.a; if (!forza && B0 && B0.n === BRIC.length && B0.b === BRIC && map.getSource("bric3d") === B0.s && Math.abs(B0.lat - c.lat) < .002 && Math.abs(B0.lng - c.lng) < .003) return; drawBric3d.a = { lat: c.lat, lng: c.lng, n: BRIC.length, b: BRIC, s: map.getSource("bric3d") };
   for (const b of BRIC){
     if (Math.abs(b.lat - c.lat) > 0.012 || Math.abs(b.lng - c.lng) > 0.016) continue;   // solo quelle vicine (circa 1,3 km)
     const top = bricTop(b.col);
@@ -9999,7 +10002,7 @@ const FADE_P = { circle: ["circle-opacity", "circle-stroke-opacity"], symbol: ["
   "fill-extrusion": ["fill-extrusion-opacity"], raster: ["raster-opacity"] };
 const FADE_O = {}, FADE_T = {};
 function fadeVis(id, show){
-  const L = map && map.getLayer(id); if (!L) return;
+  const L = map && map.getLayer(id); if (!L || (show && typeof NV !== "undefined" && NV.on && !nvTiene(L))) return;   // spento finché si naviga (navvista.js)
   const vis = map.getLayoutProperty(id, "visibility") !== "none", props = FADE_P[L.type] || [];
   if (!FADE_O[id]){ FADE_O[id] = {}; props.forEach(pr => { const v = map.getPaintProperty(id, pr); FADE_O[id][pr] = v === undefined ? 1 : v; }); }
   const want = show ? "in" : "out"; if (FADE_T[id] && FADE_T[id].w === want) return;
@@ -18450,9 +18453,9 @@ function verdeTick(){
   if (VERDE.g.parent !== SAL.scene){ SAL.scene.add(VERDE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; VERDE.at = null; }
   // centro: il personaggio in GTVenice, altrimenti il centro della mappa; si rifà dopo 120 m
   const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat);
-  const R = window.CV_GTV ? (window.GTV_Q ? window.GTV_Q.albR : 650) : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
+  const R = window.CV_GTV ? (window.GTV_Q ? window.GTV_Q.albR : 650) : NV.on ? NV.R : Math.max(500, Math.min(1400, 900 * Math.pow(2, 16 - map.getZoom())));
   if (map.getZoom() < 14.3){ return; }
-  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && (window.CV_GTV ? R === VERDE.at[2] : Math.abs(R - VERDE.at[2]) < 150)) return;
+  if (VERDE.at && Math.hypot(ce - VERDE.at[0], cn - VERDE.at[1]) < 120 && (window.CV_GTV ? R === VERDE.at[2] : (NV.on || Math.abs(R - VERDE.at[2]) < 150))) return;
   VERDE.at = [ce, cn, R];
   const L = [], add = t => { const d = Math.hypot(t.e - ce, t.n - cn); if (d < R) L.push([d, t]); };
   VERDE.osm.forEach(add);
@@ -18731,7 +18734,7 @@ function pontiTick(){
   if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
   if (!gtv && map.getZoom() < 15.5){ if (PONTI.g) PONTI.g.visible = false; return; }
   if (PONTI.g){ PONTI.g.visible = true; if (PONTI.g.parent !== SAL.scene){ SAL.scene.add(PONTI.g); SAL.O = SAL.O || SAL_O; SAL.any = true; } }
-  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? (window.GTV_Q ? window.GTV_Q.ponti : 320) : 600, now = Date.now();
+  const c = gtv ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat), R = gtv ? (window.GTV_Q ? window.GTV_Q.ponti : 320) : NV.on ? NV.R + 40 : 600, now = Date.now();
   if (PONTI.job) return;   // una ricostruzione a pezzi è già in corso
   // si rifà dopo 70 m, o ogni 5 s finché arrivano tessere nuove
   if (PONTI.at && Math.hypot(ce - PONTI.at[0], cn - PONTI.at[1]) < 70 && now - PONTI.t < 5000 * (gtv ? 2 ** Math.min(3, PONTI.same || 0) : 1)) return;   // in gioco, se non cambia niente, si guarda sempre più di rado

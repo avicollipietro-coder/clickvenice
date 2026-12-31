@@ -2949,3 +2949,29 @@ body.night :is(#v-shop,.mnS) :is(.bkph,.asPh) [stroke="#12304a"]{stroke:#d5e4ec}
 .news #nwB h4{margin:20px 0 2px!important;padding:0} .news #nwB h4:first-letter{text-transform:uppercase} .news #nwB h4:first-child{margin-top:0!important}
 .news article{padding:14px 0;border-top:1px solid var(--l)} .news h4+article{border-top:0} .news article>b{display:block;font-size:18px;font-weight:600;line-height:1.25;color:var(--t);text-wrap:pretty} .news article p{margin:5px 0 0;font-size:16px;line-height:1.42;color:var(--t)}
 .news article a{display:flex;justify-content:space-between;gap:12px;min-height:32px;align-items:flex-end;font-size:13.5px;color:var(--m);text-decoration:none} .news article a span:last-child{color:var(--a);text-align:right}
+
+/* ---------- navigatore leggero (navvista.js) ---------- */
+#nvMap,#nvHz{display:none}
+body.nv #nvMap{display:block;position:absolute;z-index:12;left:0;top:0;width:var(--nvw);height:var(--nvh);overflow:hidden;box-shadow:0 2px 0 #12304a}
+#nvMap canvas{width:100%;height:100%;display:block}
+#nvNm{display:none}
+body.nv #map{top:var(--nvh);background:linear-gradient(#8fc6ea,#dcebf2 45%)}
+body.nv.night #map{background:linear-gradient(#081420,#1b3448 45%)}
+body.nv.nvL #map{top:0;left:var(--nvw)}
+body.nv.nvS #map{visibility:hidden;top:0;left:0}
+body.nv #nvHz{display:block;opacity:.3;position:absolute;z-index:11;left:0;right:0;top:calc(var(--nvh) + (100% - var(--nvh))*.15);height:9%;pointer-events:none;background:linear-gradient(rgba(214,231,240,0),rgba(214,231,240,.85) 45%,rgba(214,231,240,0))}
+body.nv.night #nvHz{background:linear-gradient(rgba(22,44,62,0),rgba(22,44,62,.85) 45%,rgba(22,44,62,0))}
+body.nv.nvL #nvHz{left:var(--nvw);top:15%}
+body.nv.nvS #nvHz{display:none}
+#nvBt{position:absolute;right:10px;bottom:10px;height:44px;padding:0 13px 0 11px;border:0;border-radius:14px;background:#fff;color:#12304a;display:flex;align-items:center;gap:7px;font:700 13px Exo2V,system-ui,sans-serif;box-shadow:0 2px 8px rgba(8,24,40,.28);-webkit-tap-highlight-color:transparent}
+body.night #nvBt{background:#0f2030;color:#e6f6f8}
+#nvBt svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+body.nv.nvS #nvBt{bottom:104px;right:72px}
+body.nv .maplibregl-marker:not(.dest){display:none!important}
+body.nv #banner{top:calc(var(--nvh) + 8px)}
+body.nv.nvS #banner,body.nv.nvL #banner{top:calc(100px + var(--safe-t))}
+body.nv #fpZoomBar{right:auto;left:10px;top:calc(var(--nvh) + 10px);transform:none}
+body.nv.nvS #fpZoomBar{top:calc(110px + var(--safe-t))}
+body.nv.nvL:not(.nvS) #fpZoomBar{top:calc(96px + var(--safe-t));left:calc(var(--nvw) + 10px)}
+body.nv.nvL:not(.nvS) #nvBt{bottom:104px}
+body.nv #depthLegend{display:none}
