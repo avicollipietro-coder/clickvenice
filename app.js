@@ -5072,6 +5072,10 @@ $("#fabRec").onclick = () => { if (REC) stopRec(); else { if (watchId === null){
 
 /* ---------- navigazione ---------- */
 let NAV = null, PLAN = null, startMarker = null, searchTarget = "to", planSeq = 0;
+/* indicazione in alto: freccia a tratto al posto del carattere */
+const MI_P = { su: "M12 20V5M6 11l6-6 6 6", dx: "M6 20v-7a4 4 0 0 1 4-4h9M14 4l5 5-5 5", sx: "M18 20v-7a4 4 0 0 0-4-4H5M10 4L5 9l5 5", dxl: "M8 20v-6l9-9M9.500 5H17v7.500", sxl: "M16 20v-6L7 5M14.500 5H7v7.500", inv: "M17 20V9a5 5 0 0 0-10 0v7M3 12l4 4 4-4", meta: "M6 21V4M6 5h12l-3 4 3 4H6", giro: "M5 12a7 7 0 1 0 2.200-5.100M5 4v4h4", att: "M6 12h.01M12 12h.01M18 12h.01" };
+const MI_C = { "↑": "su", "↱": "dx", "→": "dx", "↰": "sx", "←": "sx", "↗": "dxl", "↖": "sxl", "↶": "inv", "↩": "inv", "⚐": "meta", "⚑": "meta", "⟲": "giro", "…": "att" };
+function mIco(c){ const e = $("#mIcon"), k = MI_C[String(c || "").replace(/\uFE0F/g, "").trim()]; if (e.dataset.c === c) return; e.dataset.c = c; if (k) e.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MI_P[k]}"/></svg>`; else e.textContent = c; }
 async function startNav(dest, opt){
   anteprima(false);   // in navigazione si rivede tutto
   if (!map){ toast("La mappa non è pronta."); return; }
@@ -5082,23 +5086,24 @@ async function startNav(dest, opt){
   document.body.classList.add("nav"); setFollow(true); setTimeout(() => setFirstPerson(true), 300);   // navigazione = vista da dietro l'omino
   { const me = NAV; setTimeout(() => { if (NAV === me && !view3d && lastPos){ setFollow(true); setFirstPerson(true); } }, 1800); }   // se l'anteprima o un calcolo l'hanno tolta, si rimette
   $("#searchBox").classList.add("hidden"); $("#routeBox").classList.add("hidden"); $("#maneuver").classList.remove("hidden"); $("#navBar").classList.remove("hidden");
-  $("#maneuver").classList.remove("off"); $("#mIcon").textContent = "…"; $("#mDist").textContent = dest.name; $("#mText").textContent = NAV.pending ? "Vai al punto di partenza" : "Preparo le rotte…";
+  $("#maneuver").classList.remove("off"); mIco("…"); $("#mDist").textContent = dest.name; $("#mText").textContent = NAV.pending ? "Vai al punto di partenza" : "Preparo le rotte…";
   if (destMarker) destMarker.remove();
   const el = document.createElement("div"); el.className = "dest";
   destMarker = new maplibregl.Marker({ element: el }).setLngLat([dest.lng, dest.lat]).addTo(map);
   const myNav = NAV;
   const from = opt.from || lastPos || (() => { const c = map.getCenter(); return { lat: c.lat, lng: c.lng }; })();
-  if (!lastPos && !opt.from) toast("GPS non ancora pronto: calcolo dal centro della mappa.");
+  if (!lastPos && !opt.from && !opt.rip) toast("GPS non ancora pronto: calcolo dal centro della mappa.");
   if (walk){   // a piedi: percorso sulle calli e sui ponti, non si registra come tragitto in barca
     NAV.R = opt.R || walkAir(from, dest); NAV.lastCalc = Date.now();
     if (!opt.R) walkRoute(from, dest).then(W => { if (NAV === myNav){ NAV.R = W; NAV.idx = 0; NAV.done = 0; NAV.proj = null; drawRoute(); navTick(lastPos); } });
     drawRoute();
     if (!lastPos){ const b = new maplibregl.LngLatBounds(); NAV.R.pts.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 80, duration: 800 }); droneStart(); }
     else { setFollow(true); camera(true); }
-    navTick(lastPos); say(NAV.pending ? "Vai al punto di partenza" : "Percorso a piedi calcolato");
+    navTick(lastPos); say(NAV.pending ? "Vai al punto di partenza" : opt.rip ? "Navigazione ripresa" : "Percorso a piedi calcolato");
     return;
   }
-  if (!G.done){
+  if (!G.done && opt.rip && opt.R) loadGraph();   // guida ripresa: la rotta c'è già, la rete dei canali arriva intanto
+  if (!G.done && !(opt.rip && opt.R)){
     NAV.R = computeRoute(from, dest);           // intanto linea d'aria, così non resta bloccato
     drawRoute(); navTick(lastPos);
     $("#etaSub").textContent = "Scarico la rete dei canali…";
@@ -5109,14 +5114,14 @@ async function startNav(dest, opt){
     return;
   }
   NAV.R = opt.R || computeRoute(from, dest); NAV.lastCalc = Date.now();
-  if (opt.R && opt.R.quick) setTimeout(() => {   // rotta del piano ancora rapida: la rifinisce dopo che la visuale è passata in prima persona
+  if (opt.R && opt.R.quick && !opt.rip) setTimeout(() => {   // rotta del piano ancora rapida: la rifinisce dopo che la visuale è passata in prima persona
     if (NAV !== myNav || NAV.pending) return; let F = null; try{ F = computeRoute(lastPos || from, dest); }catch(e){}
     if (F && !F.nessuno && NAV === myNav){ NAV.R = F; NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.lastCalc = Date.now(); drawRoute(); navTick(lastPos); } }, 2500);
   drawRoute();
   if (!lastPos){ const b = new maplibregl.LngLatBounds(); NAV.R.pts.forEach(p => b.extend([p[1], p[0]])); map.fitBounds(b, { padding: 80, duration: 800 }); droneStart(); }
   else { setFollow(true); camera(true); }
   navTick(lastPos); if (!NAV.pending) startRec(true);
-  if (NAV.pending) say("Vai al punto di partenza"); else say(NAV.R.src === "lavoro" ? "Percorso calcolato sui tragitti abituali" : "Percorso calcolato");
+  if (NAV.pending) say("Vai al punto di partenza"); else say(opt.rip ? "Navigazione ripresa" : NAV.R.src === "lavoro" ? "Percorso calcolato sui tragitti abituali" : "Percorso calcolato");
 }
 function stopNav(){
   if (REC && REC.auto) stopRec();
@@ -5402,7 +5407,7 @@ function navTick(p){
     const o = NAV.origin, d0 = hav(p.lat, p.lng, o.lat, o.lng);
     if (d0 < 80){ NAV.pending = false; NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.lastCalc = Date.now(); say("Sei alla partenza, inizia la navigazione"); buzz(150); if (NAV.travel !== "piedi") startRec(true); }
     else {
-      $("#maneuver").classList.remove("off"); $("#mIcon").textContent = "⚐"; $("#mDist").textContent = fmtDist(d0);
+      $("#maneuver").classList.remove("off"); mIco("⚐"); $("#mDist").textContent = fmtDist(d0);
       $("#mText").textContent = "Vai al punto di partenza" + (o.name ? " · " + o.name : "");
       $("#eta").textContent = `Percorso ${fmtDist(R.len)}`; $("#etaSub").textContent = "La guida parte quando arrivi alla partenza";
       drawRoute(); return;
@@ -5415,17 +5420,17 @@ function navTick(p){
   const toDest = Math.min(hav(p.lat, p.lng, NAV.dest.lat, NAV.dest.lng), R.end ? hav(p.lat, p.lng, R.end.lat, R.end.lng) : Infinity);   // in barca si arriva al punto d'acqua più vicino
   if (toDest < 30){
     if (!NAV.arrived){ NAV.arrived = true; say(R.walkMin ? "Sei arrivato con la barca. Poi " + R.walkMin + " minuti a piedi" : "Sei arrivato"); buzz([200, 100, 200]); if (REC && REC.auto) stopRec(); }
-    $("#mIcon").textContent = "⚑"; $("#mDist").textContent = "Sei arrivato"; $("#mText").textContent = NAV.dest.name;
+    mIco("⚑"); $("#mDist").textContent = "Sei arrivato"; $("#mText").textContent = NAV.dest.name;
     $("#eta").textContent = "Arrivato"; $("#etaSub").textContent = NAV.dest.name; drawRoute(); return;
   }
   if (!pr){
     // fuori dal corridoio: si ricalcola solo se resti fuori per qualche secondo (un salto del GPS non conta)
     NAV.offSince = NAV.offSince || Date.now();
     if (Date.now() - NAV.offSince < 7000){ drawRoute(); return; }
-    $("#maneuver").classList.add("off"); $("#mIcon").textContent = "⟲"; $("#mDist").textContent = "Fuori percorso"; $("#mText").textContent = "Ricalcolo…";
+    $("#maneuver").classList.add("off"); mIco("⟲"); $("#mDist").textContent = "Fuori percorso"; $("#mText").textContent = "Ricalcolo…";
     if (NAV.travel === "piedi"){
       if (Date.now() - NAV.lastCalc > 15000){ NAV.lastCalc = Date.now(); say("Ricalcolo il percorso"); const me = NAV; walkRoute(p, NAV.dest).then(W => { if (NAV === me){ NAV.R = W; NAV.idx = 0; NAV.done = 0; NAV.proj = null; drawRoute(); } }); }
-    } else if (Date.now() - NAV.lastCalc > 8000){ NAV.lastCalc = Date.now(); NAV.R = navReroute(p, NAV.dest); NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.offSince = 0; say("Ricalcolo il percorso"); drawRoute(); }
+    } else if (G.done && Date.now() - NAV.lastCalc > 8000){ NAV.lastCalc = Date.now(); NAV.R = navReroute(p, NAV.dest); NAV.idx = 0; NAV.done = 0; NAV.proj = null; NAV.offSince = 0; say("Ricalcolo il percorso"); drawRoute(); }
     return;
   }
   NAV.offSince = 0;
@@ -5434,12 +5439,12 @@ function navTick(p){
   const nx = R.steps.find(s => s.at > done + 5);
   if (nx){
     const dd = nx.at - done;
-    $("#mIcon").textContent = nx.icon; $("#mDist").textContent = fmtDist(Math.max(10, dd));
-    $("#mText").textContent = nx.turn + (nx.name ? " in " + nx.name : "");
+    mIco(nx.icon); $("#mDist").textContent = fmtDist(Math.max(10, dd));
+    { const h = nx.name ? esc(nx.turn) + " in <b>" + esc(nx.name) + "</b>" : "<b>" + esc(nx.turn) + "</b>", e = $("#mText"); if (e.dataset.h !== h || !e.children.length){ e.dataset.h = h; e.innerHTML = h; } }
     const key = nx.at + "|" + (dd < 90 ? "near" : "far");
     if (NAV.spoken !== key && (dd < 90 || (dd < 400 && dd > 250))){ NAV.spoken = key; say((dd < 90 ? "" : "Tra " + fmtDist(dd) + ", ") + nx.turn.toLowerCase() + (nx.name ? " in " + nx.name : "")); }
   } else {
-    $("#mIcon").textContent = "↑"; $("#mDist").textContent = fmtDist(rest); $("#mText").textContent = "Prosegui fino a " + NAV.dest.name;
+    mIco("↑"); $("#mDist").textContent = fmtDist(rest); $("#mText").textContent = "Prosegui fino a " + NAV.dest.name;
   }
   // in barca il tempo è sempre calcolato ai limiti dei canali (o alla planata scelta da Trops), non alla velocità a cui vai adesso
   const boatEta = !R.walk && R.cs && R.spd;
@@ -5448,7 +5453,7 @@ function navTick(p){
   const arr = new Date(Date.now() + restS * 1000).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
   NAV.restM = rest; NAV.arrAt = Date.now() + restS * 1000;   // per lo schema delle tappe (tocca la barra)
   $("#eta").textContent = `${min} min · ${fmtDist(rest)}`;
-  $("#etaSub").textContent = `Arrivo ${arr} · ` + (rr ? `${R.fast ? "⚡ " : ""}qui ${Math.round(rr.v)} km/h · media ${Math.round(rest / Math.max(1, rr.sec) * 3.6)} km/h`
+  $("#etaSub").textContent = `Arrivo ${arr} · ` + (rr ? `qui ${Math.round(rr.v)} km/h`
     : R.walk ? (R.src === "aria" ? "a piedi, linea d'aria" : "a piedi") : R.src === "lavoro" ? "tragitti abituali" : R.src === "rete" ? "rete dei canali" : "linea d'aria");
   drawRoute();
 }
@@ -10182,7 +10187,7 @@ function paintMini(){
   let vx = tx("vxAvg"), vi = tx("vxInfo"), m = vi.match(/ a ([\d.,]+ ?k?m)/);
   const inTratta = !!tx("vxTr");   // dentro una tratta controllata: la media; fuori: quanto manca al prossimo velox
   $("#mwVx").textContent = inTratta ? vx : m ? m[1] : "–";
-  $("#mwVxL").textContent = inTratta ? "media tratta" : "velox";
+  $("#mwVxL").textContent = inTratta ? "Media tratta" : "Velox";
   { const tv = tx("tVal"); $("#mwTide").innerHTML = tv && tv !== "–" ? esc(tv) + '<span class="mwU">cm</span>' : "–"; }   // marea in centimetri
   $("#mwDep").textContent = tx("dUnder") || "–";
   w.querySelector('[data-mw="vx"]').className = "mwc " + st("i-velox");

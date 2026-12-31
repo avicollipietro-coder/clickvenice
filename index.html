@@ -101,7 +101,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
-<link rel="stylesheet" href="app.css?v=14.0">
+<link rel="stylesheet" href="app.css?v=14.1">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -344,7 +344,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- manovra durante la navigazione -->
     <div id="maneuver" class="hidden">
-      <div class="mic" id="mIcon">↑</div>
+      <div class="mic" id="mIcon" data-noico></div>
       <div class="mtx"><div class="mdist" id="mDist">–</div><div class="mtxt" id="mText">Calcolo il percorso…</div></div>
     </div>
 
@@ -360,11 +360,11 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 
     <!-- mini widget: tutti gli strumenti in un colpo d'occhio -->
     <div id="miniW">
-      <div class="mwc" data-mw="spd"><i>⚡</i><b id="mwSpd">–</b><small>km/h</small></div>
-      <div class="mwc" data-mw="vx"><i>📷</i><b id="mwVx">–</b><small id="mwVxL">velox</small></div>
-      <div class="mwc" data-mw="meteo"><i id="mwMetI">☁️</i><b id="mwMet">–</b><small id="mwMetL">meteo</small></div>
-      <div class="mwc" data-mw="tide"><i>🌊</i><b id="mwTide">–</b><small>marea</small></div>
-      <div class="mwc" data-mw="dep"><i>〰</i><b id="mwDep">–</b><small>scandaglio</small></div>
+      <div class="mwc" data-mw="spd"><small>Velocità</small><b><span id="mwSpd">–</span><em>km/h</em></b></div>
+      <div class="mwc" data-mw="vx"><small id="mwVxL">Velox</small><b id="mwVx">–</b></div>
+      <div class="mwc" data-mw="meteo"><small id="mwMetL">Meteo</small><b><span id="mwMet">–</span><i id="mwMetI"></i></b></div>
+      <div class="mwc" data-mw="tide"><small>Marea</small><b id="mwTide">–</b></div>
+      <div class="mwc" data-mw="dep"><small>Scandaglio</small><b id="mwDep">–</b></div>
     </div>
     <!-- strumenti -->
     <div id="inst">
@@ -407,7 +407,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
       <button class="fab" id="fabSat" title="Tipo di mappa" style="display:none">🗺️</button>
       <button class="fab" id="fabView" title="Prima persona / nord in alto" style="display:none">3D</button>
       <button class="fab" id="fabSet" title="Impostazioni della mappa"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-      <button class="fab taxifab" id="fabMenu" title="Taxi" aria-label="Taxi"><img class="mz" src="mezzi/taxi-acqueo.webp" alt="" draggable="false"></button>
+      <button class="fab taxifab hidden" id="fabMenu" title="Taxi" aria-label="Taxi" hidden><img class="mz" src="mezzi/taxi-acqueo.webp" alt="" draggable="false"></button>
       <button class="fab big" id="fabGps" title="Venezia dall'alto · tocca per cambiare visuale" data-noico><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 6.6l5.5-2.4 6 2.4 5.5-2.4v13.4l-5.5 2.4-6-2.4-5.5 2.4z"/><path d="M9 4.2v13.4M15 6.6V20"/></svg></button>
     </div>
 
@@ -845,11 +845,12 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=14.0"></script>
+<script src="app.js?v=14.1"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="facciate.js?v=1"></script>
-<script src="navvista.js?v=2"></script>
+<script src="navvista.js?v=3"></script>
+<script src="riprendi.js?v=1"></script>
 <script src="dove.js?v=1"></script>
 <script src="notte.js?v=11.2"></script>
 </body>

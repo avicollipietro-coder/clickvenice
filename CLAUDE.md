@@ -1233,3 +1233,9 @@
 - `facSi()`: con le facciate accese anche in Naviga le zone 3D rifanno solo gli edifici riconosciuti (come la 13.7 nel gioco); chi lo aggiunge a una zona nuova usa `facSi()`, non `CV_GTV`.
 - `#navBar` nel navigatore ha `opacity: .995` apposta: del tutto opaca, Chrome tagliava la parte alta della vista 3D.
 - Simulatore senza scheda grafica: navigatore uguale a prima (24-29 fotogrammi), mappa normale 7,3 → 4,3. Per questo `facLento`: sotto ~12 fotogrammi muovendo la mappa la zona scende a 330 m, poi le facciate si spengono fino alla riapertura. Mai misurato su telefoni veri. Prove: `lavoro/fa1.py`, `fa5.py`, `nv3.py`, `nvr.py`.
+
+## Navigazione salvata, taxi nascosto, cruscotto piccolo e indicazioni minimal (14.1; `riprendi.js`, `mIco` in app.js, fondo di app.css; richieste di Pietro del 31/12/2026)
+- `ln_nav` (destinazione, rotta, scelte ZTL) e `ln_nav_t` (ora e punto raggiunto, ogni 5 s), solo sul telefono. Riaprendo la pagina: entro 60 minuti la guida riparte da sola sulla stessa rotta, fino a 12 ore scheda `#navRip` «Riprendi», poi si butta (tempi scelti da Claude). Due riprese in un minuto = solo la scheda. «Fine» o l'arrivo la cancellano. Il giro di lavoro (`NAV.giro`/`noRec`) ha la sua ripresa. `startNav(..., { rip: true, R })` parte anche senza la rete dei canali.
+- Tasto taxi sulla mappa (`#fabMenu`): nascosto con `hidden` in index.html finché il servizio non è operativo; per rimetterlo togliere `hidden` (classe e attributo). Il taxi resta in Trasporti e tra i modi di un percorso.
+- `#miniW`, `#maneuver`, `#navBar`: Exo 2, bianchi di giorno e blu di notte, variabili `--nb --nt --nm --nl --na --nr`. Le frecce delle indicazioni si mettono con `mIco(carattere)` (disegni in `MI_P`), mai con textContent.
+- Navigatore 3D: vista fino a ~400 m (`nvOriz`, prima 230: i campanili restavano appesi senza base); se il telefono è lento `NV.vic` torna a 230 m e nasconde i monumenti oltre 150. Prove: `lavoro/sv1.py`, `sv3.py`.

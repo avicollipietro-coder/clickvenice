@@ -6,7 +6,7 @@ import json, pathlib, re, shutil, sys
 R = pathlib.Path(__file__).resolve().parent.parent; O = pathlib.Path(sys.argv[1]).resolve(); DOM = "venicegame.com"
 assert R not in O.parents and O != R
 VIA = {".git", ".github", "generavideo", "strumenti", "sql", "supabase", "funzioni", "eventi", "CLAUDE.md", "CNAME", "index.html", "gtvenice.html", "servizi.html", "food.html", "barketplace.html", "battle.html", "myclick.html", "installa.html",
-  "manutenzione.html", "strumenti-ble.html", "prova-stili-case.html", "giro.js", "facciate.webp", "ristorazione.js", "dove.js", "manifest.webmanifest", "beta.webmanifest", "v-192.png", "v-512.png", "v-favicon.png", "v-apple.png", "v-logo.webp", "officina.webmanifest", "gtvenice.webmanifest", "food-logo.png", "food-smoke.png", "food-tab.png",
+  "manutenzione.html", "strumenti-ble.html", "prova-stili-case.html", "giro.js", "riprendi.js", "facciate.webp", "ristorazione.js", "dove.js", "manifest.webmanifest", "beta.webmanifest", "v-192.png", "v-512.png", "v-favicon.png", "v-apple.png", "v-logo.webp", "officina.webmanifest", "gtvenice.webmanifest", "food-logo.png", "food-smoke.png", "food-tab.png",
   "barketplace.png", "barketplace.webp", "officina-192.png", "officina-512.png", "officina-apple.png", "officina-maskable.png", "splash.jpg", "rotte-lavoro.json"}
 O.mkdir(parents=True, exist_ok=True)
 for f in O.iterdir():

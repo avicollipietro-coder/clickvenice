@@ -2976,3 +2976,32 @@ body.nv.nvS #fpZoomBar{top:calc(110px + var(--safe-t))}
 body.nv.nvL:not(.nvS) #fpZoomBar{top:calc(96px + var(--safe-t));left:calc(var(--nvw) + 10px)}
 body.nv.nvL:not(.nvS) #nvBt{bottom:104px}
 body.nv #depthLegend{display:none}
+
+/* ---------- cruscotto piccolo, indicazione e barra d'arrivo minimal (14.1) ---------- */
+#miniW,#maneuver,#navBar,#navRip{--nb:#fff;--nt:#12304a;--nm:#6a7f8f;--nl:#e4ebef;--na:#12808f;--nr:#d9503b;font-family:Exo2V,system-ui,sans-serif;color:var(--nt)}
+body.night #miniW,body.night #maneuver,body.night #navBar,body.night #navRip{--nb:#0f2030;--nt:#e6f6f8;--nm:#8fa9b8;--nl:#1c3143;--na:#5cc6d4;--nr:#ff8873}
+#miniW{gap:1px;background:var(--nl);border-radius:16px;box-shadow:0 2px 10px rgba(8,24,40,.16)}
+#miniW .mwc{display:flex;flex-direction:column;gap:3px;justify-content:center;align-items:flex-start;text-align:left;min-width:76px;padding:8px 12px;background:var(--nb);color:var(--nt)}
+#miniW .mwc small{order:0;font-size:11px;font-weight:500;letter-spacing:0;color:var(--nm);line-height:1.1}
+#miniW .mwc b{font-size:18px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums;display:block}
+#miniW .mwc em,#miniW .mwc b .mwU{font-style:normal;font-size:11px;font-weight:500;color:var(--nm);margin-left:3px;opacity:1}
+#miniW .mwc i{font-size:15px;margin-left:6px;grid-row:auto;display:inline-block;vertical-align:-1px} #miniW .mwc i svg{width:17px;height:17px}
+#miniW .mwc.warn b{color:#b97800} body.night #miniW .mwc.warn b{color:#f2c14e}
+#miniW .mwc.orange b{color:#cf5a1f} body.night #miniW .mwc.orange b{color:#ff9a62}
+#miniW .mwc.alarm{background:var(--nr)} #miniW .mwc.alarm b,#miniW .mwc.alarm small,#miniW .mwc.alarm em{color:#fff} body.night #miniW .mwc.alarm{background:#c4452f}
+#miniW.land{width:auto;grid-template-columns:1fr}
+#maneuver,#maneuver.off{background:var(--nb);color:var(--nt);border-radius:18px;padding:11px 16px 11px 12px;gap:14px;box-shadow:0 2px 14px rgba(8,24,40,.18)}
+#maneuver .mic{flex:0 0 48px;width:48px;height:48px;border-radius:14px;background:var(--na);color:#fff;display:grid;place-items:center;font-size:24px} body.night #maneuver .mic{color:#081420}
+#maneuver .mic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#maneuver.off .mic{background:var(--nr)}
+#maneuver .mtx{min-width:0} #maneuver .mdist{font-size:25px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#maneuver .mtxt{font-size:15px;font-weight:500;opacity:1;color:var(--nm);line-height:1.25;margin-top:2px} #maneuver .mtxt b{font-weight:600;color:var(--nt)}
+#navBar{background:var(--nb);color:var(--nt);border-top:1px solid var(--nl);padding:11px 16px}
+#navBar .eta{color:var(--nt);font-size:21px;font-weight:600;font-variant-numeric:tabular-nums} #navBar .muted{color:var(--nm);font-size:13px;font-weight:500;margin-top:1px}
+#navBar #stopNav{background:transparent;color:var(--nr);border:1.5px solid currentColor;border-radius:14px;min-height:44px;padding:0 20px;font:600 15px Exo2V,system-ui,sans-serif}
+body.nav #banner{font-family:Exo2V,system-ui,sans-serif;font-weight:600;border-radius:14px} body.nav #banner.over{background:#c4452f}
+#navRip{position:absolute;z-index:23;left:10px;right:10px;top:calc(72px + var(--safe-t));display:flex;align-items:center;gap:8px;padding:12px 12px 12px 16px;border-radius:18px;background:var(--nb);box-shadow:0 3px 16px rgba(8,24,40,.24)}
+#navRip div{flex:1;min-width:0} #navRip small{display:block;font-size:12.5px;font-weight:500;color:var(--nm)} #navRip b{display:block;font-size:17px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#navRip button{height:44px;border:0;border-radius:14px;font:600 15px Exo2V,system-ui,sans-serif} #navRip .si{background:#12304a;color:#fff;padding:0 18px} body.night #navRip .si{background:#5cc6d4;color:#081420}
+#navRip .no{width:44px;background:transparent;color:var(--nm)} #navRip .no svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#miniW .mwc small::first-letter{text-transform:uppercase}
