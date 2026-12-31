@@ -2564,7 +2564,7 @@ function initMap(){
   map.on("dragstart", e => { if (e.originalEvent && !view3d) setFollow(false); if (e.originalEvent && TRK){ TRK.touched = true; if (TRK.follow){ TRK.follow = false; paintTrkBtn(); } } });
   map.on("pitch", rotMe); map.on("zoom", rotMe);
   map.on("zoomend", e => { if (!view3d || !e.originalEvent) return; const z = map.getZoom();
-    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(21, z); store.set(nvKey(), fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
+    if (z < 14.5) setFirstPerson(false); else { fpZoom = Math.min(FPZ_MAX, z); store.set(nvKey(), fpZoom); try{ fpZoomPaint(); }catch(er){} } });   // la distanza scelta col pizzico resta
   map.on("click", e => {
     if (window.ESP_ON) return;   // tropss sta correggendo la mappa (esplora.js)
     if (typeof DRAW !== "undefined" && DRAW) return;
@@ -2623,10 +2623,10 @@ function initMap(){
 }
 function addManLayer(){
   if (!map.getSource("meman") || map.getLayer("meman")) return;
-  map.addLayer({ id: "frdot", type: "circle", source: "frdot", maxzoom: MAN_MINZ, paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5, "circle-pitch-alignment": "map" } });
-  map.addLayer({ id: "frman", type: "fill-extrusion", source: "frman", minzoom: MAN_MINZ, paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
-  map.addLayer({ id: "medot", type: "circle", source: "medot", maxzoom: MAN_MINZ, paint: { "circle-radius": 8, "circle-color": "#050706", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
-  map.addLayer({ id: "meman", type: "fill-extrusion", source: "meman", minzoom: MAN_MINZ, paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
+  map.addLayer({ id: "frdot", type: "circle", source: "frdot", maxzoom: FR_MINZ, paint: { "circle-radius": 7, "circle-color": ["get", "c"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 2.5, "circle-pitch-alignment": "map" } });
+  map.addLayer({ id: "frman", type: "fill-extrusion", source: "frman", minzoom: GM ? 17 : FR_MINZ, paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
+  map.addLayer({ id: "medot", type: "circle", source: "medot", maxzoom: manMinz(), paint: { "circle-radius": 8, "circle-color": "#050706", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
+  map.addLayer({ id: "meman", type: "fill-extrusion", source: "meman", minzoom: manMinz(), paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
   manKey = ""; drawMan(true); drawFriends(); apply3d(false); hookManWater();
 }
 /* amici che condividono la posizione: omino 3D (o puntino da lontano) e il loro clickname */
@@ -2972,9 +2972,9 @@ function addLayers(){
   // le zone controllate non si disegnano più (i limiti veri arrivano dalle tratte dei velox)
   map.addSource("route", { type: "geojson", data: empty });
   map.addSource("tripv", { type: "geojson", data: empty });   // anteprima del viaggio in vaporetto: tratti a piedi e tratti in battello
-  map.addSource("meman", { type: "geojson", data: empty, maxzoom: 15, tolerance: 0, buffer: 32 });   // pochi pezzi da ricalcolare: l'avatar si aggiorna subito
+  map.addSource("meman", { type: "geojson", data: empty, maxzoom: 18, tolerance: 0, buffer: 64 });   // pochi pezzi da ricalcolare: l'avatar si aggiorna subito
   map.addSource("medot", { type: "geojson", data: empty });
-  map.addSource("frman", { type: "geojson", data: empty, maxzoom: 15, tolerance: 0, buffer: 32 }); map.addSource("frdot", { type: "geojson", data: empty });
+  map.addSource("frman", { type: "geojson", data: empty, maxzoom: 18, tolerance: 0, buffer: 64 }); map.addSource("frdot", { type: "geojson", data: empty });
   map.addLayer({ id: "route-case", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#050706", "line-width": 13 } });
   map.addLayer({ id: "tripv-case", type: "line", source: "tripv", filter: ["==", ["get", "k"], "b"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#050706", "line-width": 9 } });
   map.addLayer({ id: "tripv-boat", type: "line", source: "tripv", filter: ["==", ["get", "k"], "b"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 6 } });
@@ -3323,7 +3323,7 @@ function manFeatures(lat, lng, hdg, av, out, tilt, boatHint){
     geometry: { type: "Polygon", coordinates: [P.concat([P[0]]).map(q => pt(q[0], q[1]))] } }); };
   // sull'acqua l'omino sta in piedi dentro una barchetta grande come lui (un po' verso poppa, sopra il pagliolo)
   const wat = boatHint === true ? true : boatHint === false ? false : meWater(lat, lng);
-  const SZ = avSizes(), sm = SZ.man, sb = SZ.boat;
+  const SZ = avSizes(), sm = SZ.man, sb = avBarca(av);
   if (wat){ boatFeatures((P, b, t, c) => poly(P.map(q => [q[0] * sb, q[1] * sb]), b * sb, t * sb, c), av); seatedMan(poly, C, girl, sm, sb, av);
     petBoxes(av, true, sm, sb).forEach(q => poly([[q[0], q[2]], [q[1], q[2]], [q[1], q[3]], [q[0], q[3]]], q[4], q[5], q[6]));
     return { type: "FeatureCollection", features: out }; }
@@ -3374,8 +3374,12 @@ function clipBand(P, y0, y1){
   return cut(cut(P, q => q[1] >= y0, y0), q => q[1] <= y1, y1);
 }
 // dimensioni scelte nelle impostazioni della mappa (1 = normale)
-const AV_SIZE = { man: .4, boat: .4 };   // uguali per tutti: dalla 12.0 non si scelgono più
-function avSizes(){ return GM ? { man: AV_SIZE.man * GM_K, boat: AV_SIZE.boat * GM_K } : AV_SIZE; }
+const AV_SIZE = { man: 1.75 / 11.9 / (40 / 3 / 11.9), boat: 5.3 / 13.6 / (40 / 3 / 11.9) };   // dalla 15.2 grandezza vera (richiesta di Pietro): persona di 1,75 m, barca della sua lunghezza (`avBarca`), 5,3 m se non si sa
+function avSizes(){ return GM ? { man: .4 * GM_K, boat: .4 * GM_K } : AV_SIZE; }
+// scala della barchetta a blocchetti perché lo scafo sia lungo davvero `av.loa` metri
+const AV_BK = new Map();
+function avBarca(av){ if (GM) return avSizes().boat; const g = !!av && av.boatm === "b_gondola", l = av && +av.loa > 2 && +av.loa < 30 ? +av.loa : g ? 10.8 : 0; if (!l) return AV_SIZE.boat;
+  const k = (av.boatm || "") + "|" + (av.bc && av.bc.L || "") + "|" + l; if (AV_BK.has(k)) return AV_BK.get(k); let a = 1e9, b = -1e9; boatFeatures(P => P.forEach(q => { a = Math.min(a, q[1]); b = Math.max(b, q[1]); }), av); const v = l / ((b - (g ? a : -6.8)) * MAN_U); AV_BK.set(k, v); return v; }
 // planata: sopra i 10 km/h la prua sale e scende una volta al secondo
 function planeTilt(){ if (speedMs * 3.6 <= 10 || !manWat) return 0; const a = (5 + 3 * Math.sin(Date.now() / 1000 * 2 * Math.PI)) * Math.PI / 180; return Math.tan(a); }
 // omino seduto sulla panca a dritta, guarda avanti e tiene la manetta con la mano sinistra
@@ -3427,8 +3431,10 @@ function meWater(lat, lng){
   if (!ME_W.since) ME_W.since = now; else if (now - ME_W.since > 3000) ME_W = { v: w, since: 0 };
   return ME_W.v;
 }
-// l'omino è alto 13 metri veri (non cambia con lo zoom); da lontano, quando diventa troppo piccolo, resta il puntino blu
-const MAN_U = 40 / 3 / 11.9, MAN_MINZ = 17;   // alto circa 13 metri sulla mappa (con la barca intorno)
+const MAN_U = 40 / 3 / 11.9, FR_MINZ = 18.3;   // metri per blocchetto; le misure vere le dà AV_SIZE
+// da che zoom si vede l'avatar in 3D: è a grandezza vera, più da lontano sarebbe pochi punti e resta il puntino (in barca prima, a piedi solo da vicino)
+function manMinz(){ return manWat ? 17.4 : 19; }
+function manStrati(){ const d3 = LY.d3 !== false || !!GM, z = GM ? 17 : manMinz(); try{ if (map.getLayer("medot")) map.setLayerZoomRange("medot", 0, d3 ? z : 24); if (map.getLayer("meman")) map.setLayerZoomRange("meman", z, 24); const f = GM ? 17 : FR_MINZ; if (map.getLayer("frdot")) map.setLayerZoomRange("frdot", 0, d3 ? f : 24); if (map.getLayer("frman")) map.setLayerZoomRange("frman", f, 24); }catch(e){} }
 function manUnit(){ return MAN_U; }
 function manPx(){ if (!map || !lastPos) return 0; const mpp = 156543.03 * Math.cos(lastPos.lat * Math.PI / 180) / Math.pow(2, map.getZoom()); return MAN_U / mpp; }
 // posizione mostrata: la stessa per avatar, scritta e telecamera, così l'avatar non resta mai indietro.
@@ -3453,11 +3459,11 @@ function drawMan(force){
   if (!map || !lastPos || !map.getSource("meman")) return;
   if (manPend && Date.now() - manPend.t < 400) return;
   const P = disp || lastPos;
-  const key = [P.lat.toFixed(6), P.lng.toFixed(6), Math.round(heading / (view3d ? 1.5 : 4))].join();
+  const key = [P.lat.toFixed(7), P.lng.toFixed(7), Math.round(heading / (view3d ? 1.5 : 4))].join();
   if (!force && key === manKey) return; manKey = key;
   manPend = { P: { lat: P.lat, lng: P.lng }, h: heading, t: Date.now() };
   if (map.getSource("medot")) map.getSource("medot").setData({ type: "Point", coordinates: [P.lng, P.lat] });
-  manWat = onWater(P.lat, P.lng);
+  { const w = onWater(P.lat, P.lng); if (w !== manWat){ manWat = w; manStrati(); } } try{ fpModo(); }catch(e){}
   manTiltLast = planeTilt();
   const fc = manFeatures(P.lat, P.lng, heading, myAvatar(), null, manTiltLast);
   try{ MT3D.pos = { lat: P.lat, lng: P.lng }; MT3D.h = heading; MT3D.tilt = manTiltLast; mt3dSync(); }catch(e){}
@@ -3475,7 +3481,7 @@ function hookManWater(){ if (manWatHook || !map) return; manWatHook = true;
 let meOff = null;
 function rotMe(){ if (!meMarker || !map || !lastPos) return;
   let o = -12;
-  if (map.getZoom() >= MAN_MINZ){   // altezza vera della testa sullo schermo: un palo di 40 m inclinato con la mappa
+  if (map.getZoom() >= manMinz()){   // altezza vera della testa sullo schermo: un palo di 40 m inclinato con la mappa
     const p = Math.min(map.getPitch(), 78) * Math.PI / 180, d = 11.9 * MAN_U * avSizes().man * 1.06 * Math.tan(p), b = map.getBearing() * Math.PI / 180;
     const a = map.project([lastPos.lng, lastPos.lat]), t = map.project([lastPos.lng + d * Math.sin(b) / (111320 * Math.cos(lastPos.lat * Math.PI / 180)), lastPos.lat + d * Math.cos(b) / 111320]);
     o = -Math.round(Math.max(14, a.y - t.y + (p < 0.3 ? 2.5 * manPx() : 0))) - 6;
@@ -3487,7 +3493,7 @@ function rotMe(){ if (!meMarker || !map || !lastPos) return;
 let headingSrc = store.get("ln_hsrc", "phone"), courseHeading = null, compassAt = 0, userBusy = false, camC = null;
 // tasto posizione: un tocco centra, il secondo entra in prima persona, in prima persona un tocco esce.
 // In prima persona lo zoom si fa con due dita (pizzico): la visuale resta incollata alle spalle dell'avatar
-let fpZoom = store.get("ln_fpzoom", 19.4), gpsHold = null;
+let fpZoom = 20, gpsHold = null;
 /* telecamera: si parte da Venezia dall'alto (mappa) → prima persona (omino) → libera (due dita) → di nuovo dall'alto.
    Il tasto mostra la visuale in cui sei adesso */
 let CAM = "alto";
@@ -3534,7 +3540,11 @@ function setFirstPerson(on){
   else map.easeTo({ pitch: d3 ? 50 : 0, padding: { top: 0, bottom: 0, left: 0, right: 0 }, duration: 600 });
 }
 // prima persona: barra + / − a destra. Zoom attorno all'avatar, la distanza scelta resta (come col pizzico)
-const FPZ_MIN = 14.5, FPZ_MAX = 21;
+const FPZ_MIN = 14.5, FPZ_MAX = 22;
+// distanza della telecamera: una per la barca e una, più vicina, a piedi (l'avatar è a grandezza vera)
+let FP_PIEDI = null;
+function fpLeggi(){ fpZoom = store.get(nvKey(), FP_PIEDI ? 21.2 : 20); try{ fpZoomPaint(); }catch(e){} }
+function fpModo(){ const p = !manWat, n = Date.now(); if (p === FP_PIEDI){ fpModo.t = 0; return; } if (FP_PIEDI !== null){ if (!fpModo.t) fpModo.t = n; if (n - fpModo.t < 3000) return; } fpModo.t = 0; FP_PIEDI = p; fpLeggi(); if (view3d) camera(true); }
 function fpZoomPaint(){ const S = typeof NV !== "undefined" && NV.on && NV.solo, a = $("#fpZin"), b = $("#fpZout"); if (a) a.disabled = !S && fpZoom >= FPZ_MAX - 0.01; if (b) b.disabled = !S && fpZoom <= FPZ_MIN + 0.01; }
 function fpZoomStep(d){
   if (!map || !view3d || nvZoom(d)) return;
@@ -3691,7 +3701,7 @@ function frame(){
   const t = targetHeading();
   if (t !== null) heading = (heading + angDiff(heading, t) * 0.22 + 360) % 360;
   dispTick(); if (manPend && Date.now() - manPend.t >= 400){ manShown = manPend.P; manHShown = manPend.h; manPend = null; }
-  const D = (map.getZoom() >= MAN_MINZ && manShown) || disp; if (D && meMarker) meMarker.setLngLat([D.lng, D.lat]);
+  const D = (map.getZoom() >= manMinz() && manShown) || disp; if (D && meMarker) meMarker.setLngLat([D.lng, D.lat]);
   frame.n = (frame.n || 0) + 1;
   rotMe(); if (frame.n % 2 === 0) drawMan(manTiltLast || (manWat && speedMs * 3.6 > 10));   // avatar ridisegnato insieme alla mappa
   const TP = trkTick();   // battello o amico seguito: dove si trova adesso
@@ -3704,12 +3714,12 @@ function frame(){
   if (typeof nvFrame === "function" && nvFrame()) return;
   const o = {};
   // in prima persona la telecamera gira insieme all'avatar disegnato (non prima): resta sempre dietro le sue spalle
-  const hb = manHShown !== null && map.getZoom() >= MAN_MINZ ? manHShown : heading;
+  const hb = manHShown !== null && map.getZoom() >= manMinz() ? manHShown : heading;
   if (view3d && Math.abs(angDiff(map.getBearing(), hb)) > 0.2) o.bearing = hb;
   if ((follow || view3d) && lastPos){   // in prima persona la mappa segue sempre l'avatar
     const P = D || lastPos;   // telecamera esattamente sull'avatar
     const c = map.getCenter();
-    if (hav(c.lat, c.lng, P.lat, P.lng) > 0.05) o.center = [P.lng, P.lat];
+    if (hav(c.lat, c.lng, P.lat, P.lng) > 0.02) o.center = [P.lng, P.lat];
   }
   if (o.bearing !== undefined || o.center) map.jumpTo(o);
 }
@@ -3720,7 +3730,7 @@ function camera(force){
   if (!map || !lastPos) return;
   const h = map.getContainer().clientHeight;
   camC = { lat: lastPos.lat, lng: lastPos.lng };
-  map.easeTo({ center: [lastPos.lng, lastPos.lat], zoom: force ? (view3d ? fpZoom : Math.max(map.getZoom(), 17.3)) : map.getZoom(),
+  map.easeTo({ center: [lastPos.lng, lastPos.lat], zoom: force ? (view3d ? fpZoom : Math.max(map.getZoom(), manWat ? 18 : 17.5)) : map.getZoom(),
     bearing: view3d ? heading : map.getBearing(), pitch: view3d ? nvPitch() : Math.max(map.getPitch(), force ? 50 : 0),
     padding: { top: view3d ? nvPad(h) : 0, bottom: 0, left: 0, right: 0 }, duration: 700, essential: true });
 }
@@ -7361,7 +7371,7 @@ function apply3d(anim){
   if (GM){}   // nel gioco la telecamera resta alle spalle dell'omino
   else if (!d3 && map.getPitch() > 0) map.easeTo({ pitch: 0, duration: anim ? 500 : 0 });
   else if (d3 && anim && map.getPitch() < 5) map.easeTo({ pitch: view3d ? nvPitch() : 50, duration: 500 });
-  ["medot", "frdot"].forEach(id => { if (map.getLayer(id)) map.setLayerZoomRange(id, 0, d3 ? MAN_MINZ : 24); });
+  manStrati();
   applyMapMode();
 }
 $("#fabSet").onclick = e => { e.stopPropagation(); $("#menu").classList.add("hidden"); paintSet(); try{ paintWaterRow(); }catch(e){}
@@ -14532,7 +14542,7 @@ function bbAv(b){
   if (P.deck) o.bc.fd = b.colorDeck || "#c89b62"; else o.bc.fd = undefined;
   o.bc.ws = P.ws ? 1 : 0;
   if (k === "lavoro"){ o.bc.L = 1.45; o.bc.W = 1.2; } if (k === "kayak"){ o.bc.L = 0.9; o.bc.W = 0.55; } if (k === "gommone"){ o.bc.W = 1.12; }
-  o.cv = +b.hp || 0; o.noMotor = /Nessuno/.test(b.engType || "") || k === "kayak"; return o;
+  if (+b.loa) o.loa = +b.loa; o.cv = +b.hp || 0; o.noMotor = /Nessuno/.test(b.engType || "") || k === "kayak"; return o;
 }
 // com'è fatta: cabina, parabrezza, coperta a prua, tendalino/T-top, consolle (si impara da chi costruisce la stessa barca)
 const BB_PART_N = [["cab", "Cabina"], ["ws", "Parabrezza"], ["deck", "Coperta a prua"], ["cons", "Consolle"], ["top", "Tendalino / T-top"], ["pl", "Power lift"]];
@@ -16687,7 +16697,7 @@ function mbSeatedMan(T, G, hand, floorY, cushC, addFn, opt){
 var MT3D = { on: false, T: null, loading: false, key: "", model: null, pos: null, h: 0, tilt: 0 };
 function mt3dBoat(){ try{ if (typeof GM !== "undefined" && GM) return null; const b = mbBoatNow(); return b && (mbIsMT(b) || mbIsRitmo(b) || mbIsElite(b) || mbIsPatana(b) || mbIsViz(b) || mbIsLavoro(b)) ? b : null; }catch(e){ return null; } }
 function mt3dSync(){
-  const b = mt3dBoat(), want = !!b && manWat && map && map.getZoom() >= MAN_MINZ - 0.3;
+  const b = mt3dBoat(), want = !!b && manWat && map && map.getZoom() >= manMinz() - 0.3;
   if (!want){ if (MT3D.on){ MT3D.on = false; map.triggerRepaint(); } return; }
   if (!MT3D.T){ if (!MT3D.loading){ MT3D.loading = true; mbThree().then(T => { MT3D.T = T; manKey = ""; drawMan(true); }).catch(() => { MT3D.loading = false; }); } return; }
   if (!map.getLayer("mt3d")){ try{ map.addLayer(mt3dLayer()); }catch(e){ return; } }
@@ -16712,8 +16722,8 @@ function mt3dLayer(){
       MT3D.r.toneMapping = T.ACESFilmicToneMapping; MT3D.r.toneMappingExposure = 0.95;
       setTimeout(() => { manKey = ""; drawMan(true); }, 0); },
     render(gl, matrix){
-      if (!MT3D.on || !MT3D.model || !MT3D.pos || map.getZoom() < MAN_MINZ - 0.3) return;
-      const mc = maplibregl.MercatorCoordinate.fromLngLat([MT3D.pos.lng, MT3D.pos.lat], 0), k = mc.meterInMercatorCoordinateUnits() * 1.5 * Math.max(0.6, avSizes().boat / 0.4);   // un po' più grande del vero, come gli altri avatar
+      if (!MT3D.on || !MT3D.model || !MT3D.pos || map.getZoom() < manMinz() - 0.3) return;
+      const mc = maplibregl.MercatorCoordinate.fromLngLat([MT3D.pos.lng, MT3D.pos.lat], 0), k = 1 / (360 * 111320 * Math.cos(MT3D.pos.lat * Math.PI / 180));   // grandezza vera (15.2)
       const l = new T.Matrix4().makeTranslation(mc.x, mc.y, mc.z).scale(new T.Vector3(k, -k, k))
         .multiply(new T.Matrix4().makeRotationX(Math.PI / 2))
         .multiply(new T.Matrix4().makeRotationY((90 - (MT3D.h || 0)) * Math.PI / 180))   // la prua (+x) verso la direzione di marcia
@@ -18439,7 +18449,9 @@ function verdeTick(){
     const crown = new T3.IcosahedronGeometry(1, 0), cap = VD_MAX();
     const mk = (geo) => { const m = new T3.InstancedMesh(geo, new T3.MeshLambertMaterial({ color: 0xffffff, flatShading: true }), cap); m.frustumCulled = false; m.count = 0;
       m.instanceColor = new T3.InstancedBufferAttribute(new Float32Array(cap * 3), 3); VERDE.g.add(m); return m; };
-    VERDE.im = { tr: mk(trunk), cr: mk(crown) }; }
+    VERDE.im = { tr: mk(trunk), cr: mk(crown) };
+    // in VeniceMaps gli alberi tra la telecamera e l'avatar non si disegnano (uC = segmento a terra, uCr = distanza; li scrive `facCopre` di facciate.js)
+    if (!CV_GTV){ VERDE.uC = { value: new T3.Vector4() }; VERDE.uCr = { value: 0 }; [VERDE.im.tr, VERDE.im.cr].forEach(m => { m.material.onBeforeCompile = q => { q.uniforms.uC = VERDE.uC; q.uniforms.uCr = VERDE.uCr; q.vertexShader = "uniform vec4 uC; uniform float uCr;\n" + q.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n{ vec2 c = instanceMatrix[3].xz - uC.xy, d = uC.zw - uC.xy; if (uCr > 0. && length(c - d * clamp(dot(c, d) / max(dot(d, d), .01), 0., 1.)) < uCr) gl_Position = vec4(2., 2., 2., 1.); }"); }; m.material.customProgramCacheKey = () => "alberi2"; }); } }
   if (VERDE.g.parent !== SAL.scene){ SAL.scene.add(VERDE.g); SAL.O = SAL.O || SAL_O; SAL.any = true; VERDE.at = null; }
   // centro: il personaggio in GTVenice, altrimenti il centro della mappa; si rifà dopo 120 m
   const c = window.CV_GTV && window.CV_GTV.pos ? window.CV_GTV.pos : map.getCenter(), ce = vdE(c.lng), cn = vdN(c.lat);
@@ -21161,7 +21173,7 @@ setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
    Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
    Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
 const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_ta_sf", "ln_eng", "ln_layers", "ln_inst",
-  "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom", "ln_gm_save", "ln_city"];
+  "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom2", "ln_fpzoom2p", "ln_gm_save", "ln_city"];
 const SYNC = { pulled: false, timer: null, busy: false };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
 function syncSnap(){ const o = {}; SYNC_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) o[k] = v; }); return o; }
