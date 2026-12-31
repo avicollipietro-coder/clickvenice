@@ -1,4 +1,11 @@
 
+## Camminata nuova (15.0; `Walk_Loop` in animazioni.json, `makeRig`, `corpoVivo` in gtvenice.js; richiesta di Pietro del 31/12/2026: «la camminata è strana, trovane di già fatte»)
+- `Walk_Loop` non è più di Quaternius: è `m_walk_neutral` di Microsoft Rocketbox (motion capture, licenza MIT in `vendor/rocketbox.LICENSE`, credito nei Comandi: non toglierli). Corsa, scatto e resto sono ancora Quaternius. Nello stesso pacchetto ci sono altre camminate (cool, fast, slow, stroll) e corse maschili.
+- Rifarla o cambiarla: `strumenti/camminata/` (`esporta.py`; servono Rocketbox in /home/claude/ext/rb e three 0.160 da npm in /home/claude/lab). `gira: 6` mette l'appoggio del piede sinistro a fase 0 come la corsa: serve per lo sfumato e per il suono dei passi.
+- La camminata va al suo ritmo vero (~1,9 passi al secondo a 1,17 m/s), non accelerata di `SPD`: `rig.VW` è già divisa per `SPD`. Sotto quella velocità passo e ritmo calano insieme.
+- In `corpoVivo` tolte le correzioni della camminata (busto raddrizzato, bacino alzato, falcata, spalle, collo): servivano per quella vecchia, che era curva. Quelle della corsa restano. Vale al posto di quanto scritto nella 13.5 per la camminata.
+- I vigili a piedi usano la stessa camminata, quindi vanno a ~1 m/s; quando scappano 2 m/s come prima.
+
 ## App separate sotto lo stesso dominio
 - clickvenice.com (index.html) = Naviga, l'unica con la mappa, che contiene anche meBarca e meClick (passaggio fluido tra i tasti); /servizi, /food e /barketplace sono app a sé senza mappa.
 - Barra in basso: meBarca (o Barketplace sulla sua pagina), Naviga, Servizi (+ Food sulla sua pagina). meClick non è più nella barra: è il tasto tondo bianco "MyClick" `#mcRound` in alto a destra accanto alla ricerca (e `#sv5Me` nell'intestazione di Servizi). Servizi si apre dentro index.html (niente cambio pagina: `ship` non è più in `CV_PAGES`); servizi.html resta per chi arriva da /servizi.

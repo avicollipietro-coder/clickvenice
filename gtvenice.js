@@ -27,7 +27,7 @@ const STYLE_RASTER = { version: 8, sources: { osm: { type: "raster", tileSize: 2
   layers: [{ id: "osm", type: "raster", source: "osm" }] };
 const START = { lat: 45.44525, lng: 12.33516, hdg: 0 };   // darsena della Misericordia (Sacca della Misericordia): si parte sulla fondamenta più vicina, girati verso le barche
 const SWIM_V = 1.9, SWIM_FAST = 3.1, SWIM_Y = .02;   // nuoto: m/s di gioco e quanto si scende in acqua
-const JUMP = 4.6, GRAV = 11, SPD = 1.5;   // m/s; camminata, corsa e scatto vanno alla velocità naturale delle animazioni (rig.VW, rig.VJ, rig.VS)
+const JUMP = 4.6, GRAV = 11, SPD = 1.5;   // m/s; corsa e scatto vanno a SPD volte la velocità naturale delle animazioni, la camminata al suo ritmo vero (rig.VW, rig.VJ, rig.VS)
 const VIEWS = [{ z: 21, p: 81, chase: true }, { z: 21, p: 85, fp: true }];   // a piedi: corpo intero alle spalle come Fortnite (`chaseCam`), prima persona (occhi del personaggio, si spara)
 const MAN_K = .8, BOAT_K = MAN_K, CK = MAN_K / 1.6;   // personaggio e barche alla stessa scala; CK = misure dell'arrampicata rispetto al corpo
 // il personaggio un po' più grande del vero, così a zoom 21 si vede bene
@@ -481,7 +481,7 @@ const UI_HTML = `
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
   </ul>
-  <small>Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
+  <small>Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0); camminata di <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a> (<a href="vendor/rocketbox.LICENSE" target="_blank">MIT</a>), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
   <button id="bClose">Torna a giocare</button>
 </div></div>
 
@@ -728,7 +728,7 @@ const layer = {
 };
 const cam = new THREE.Camera();
 
-// animazioni motion capture (Quaternius Universal Animation Library, CC0) adattate allo scheletro del personaggio: gtvenice/animazioni.json
+// camminata: motion capture «m_walk_neutral» di Microsoft Rocketbox (MIT), rifatta da strumenti/camminata; le altre animazioni: Quaternius Universal Animation Library (CC0), adattate allo scheletro del personaggio: gtvenice/animazioni.json
 // fermo = animazione originale del modello; camminata, corsa e scatto si sfumano con la velocità e il passo segue il terreno (niente piedi che scivolano)
 function makeRig(model, idleClip, A){
   const SLIM = /(Index|Mid|Ring|Pinky|Thumb)\d|Jaw|Tongue|Teeth|Eye|Facial|Breast|RibsTwist|Toe1|ToeBaseShare|KneeShare|ElbowShare|Twist0/;
@@ -738,7 +738,7 @@ function makeRig(model, idleClip, A){
   const act = (n, ts) => { const c = A[n]; if (!c) return null; const a = mixer.clipAction(c.clip); a.play(); a.setEffectiveWeight(0); a.timeScale = ts; return a; };
   const idle = idleClip ? mixer.clipAction(idleClip) : null; if (idle) idle.play();
   const LOC = ["Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"].map(n => ({ a: act(n, 0), c: A[n] })).filter(x => x.a);
-  LOC.forEach(x => { x.v = x.c.s * MAN_K / x.c.d; x.st = x.c.s * MAN_K; });   // velocità e passo naturali (m/s, m per ciclo)
+  LOC.forEach((x, i) => { x.v = x.c.s * MAN_K / x.c.d / (i ? 1 : SPD); x.st = x.c.s * MAN_K; });   // la camminata va al suo ritmo vero, non accelerata di SPD;   // velocità e passo naturali (m/s, m per ciclo)
   const air = act("Jump_Loop", 1), land = act("Jump_Land", 1), punch = act("Punch_Cross", 1), dance = act("Dance_Loop", 1);
   const vlt = act("ClimbUp_1m", 1); if (vlt){ vlt.setLoop(THREE.LoopOnce); vlt.clampWhenFinished = true; }
   const swF = act("Swim_Fwd_Loop", 1), swI = act("Swim_Idle_Loop", 1), drv = act("Driving_Loop", 1), sit = act("Sitting_Idle_Loop", 1);
@@ -757,7 +757,8 @@ function makeRig(model, idleClip, A){
     const v = vg / spd;   // le soglie delle andature sono sulle velocità naturali; la cadenza segue la velocità vera
     // pesi della locomozione dalla velocità
     const w = LOC.map(() => 0); let wi = 0, stride = LOC[0].st, tt;
-    if (v < R.VW){ tt = v / R.VW; wi = 1 - tt; w[0] = tt; stride = LOC[0].st; }
+    if (v < R.VW){ tt = Math.sqrt(v / R.VW); wi = 1 - tt; w[0] = tt; stride = LOC[0].st * Math.max(.35, tt); }   // piano: passo più corto e più lento insieme, senza scivolare
+   
     else if (v < R.VJ){ tt = (v - R.VW) / (R.VJ - R.VW); w[0] = 1 - tt; w[1] = tt; stride = LOC[0].st + (LOC[1].st - LOC[0].st) * tt; }
     else if (v < R.VS){ tt = (v - R.VJ) / (R.VS - R.VJ); w[1] = 1 - tt; w[2] = tt; stride = LOC[1].st + (LOC[2].st - LOC[1].st) * tt; }
     else { w[2] = 1; stride = LOC[2].st; }
@@ -802,7 +803,7 @@ function makeRig(model, idleClip, A){
 // le animazioni salvate in JSON tornano clip di three.js
 async function loadAnims(){
   try{
-    const r = await fetch("gtvenice/animazioni.json?v=5"); const j = await r.json(), A = {};
+    const r = await fetch("gtvenice/animazioni.json?v=6"); const j = await r.json(), A = {};
     for (const c of j.clips) A[c.n] = { d: c.d, s: c.s, clip: new THREE.AnimationClip(c.n, c.d, c.t.map(t =>
       t.b.endsWith(".position") ? new THREE.VectorKeyframeTrack(t.b, t.k, t.v) : new THREE.QuaternionKeyframeTrack(t.b, t.k, t.v))) };
     return A;
@@ -4803,7 +4804,7 @@ function npcTick(dt, now){
       const flee = n.st === "flee"; if (flee && n.t > 6){ n.st = "walk"; n.t = 0; }
       if (n.st === "idle"){ (n.kind === "cop" ? want.pidle = 1 : want.idle = 1); if (n.t > (n.idleT || 3)){ n.st = "walk"; n.t = 0; } }
       else {
-        const v = flee ? VW * 2.6 : VW * (n.kind === "cop" ? .9 : 1); (flee ? want.run = 1 : want.walk = 1);
+        const v = flee ? 2 : VW * (n.kind === "cop" ? .9 : 1); (flee ? want.run = 1 : want.walk = 1);
         if (flee){ const away = (Math.atan2(e, nn) * 180 / Math.PI + 360) % 360; n.hdg += angDiff(n.hdg, away) * Math.min(1, dt * 3); }
         else { const cs = n.kind === "cop" && n.cas; if (cs && Math.hypot((n.lat - cs.lat) * k.y, (n.lng - cs.lng) * k.x) > COP_R) n.hdg += angDiff(n.hdg, bearOf(n, cs)) * Math.min(1, dt * 1.5); else n.hdg += Math.sin(now / 1700 + n.i * 7) * 12 * dt; }
         const ahead = gmOff(n, n.hdg, 1.2);
@@ -6202,7 +6203,7 @@ function corpoVivo(dt){ if (VIVO.no || !rig) return corpoMira(dt); const O = oss
   const vn = S.v / SPD, wc = Math.min(1, vn / rig.VW) * (1 - rig.jogW - rig.sprintW), co = rig.jogW * .8 + rig.sprintW, mo = Math.min(1, wc + co), ph = rig.ph * Math.PI * 2, s1 = Math.sin(ph), s2 = Math.cos(ph * 2 - .9);
   model.updateWorldMatrix(true, true); const Q = man.getWorldQuaternion(new THREE.Quaternion()), su = VV[0].set(0, 1, 0), av = VV[1].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -o)));   // av = dove vanno le gambe
   // --- gambe: bacino più alto, falcata più aperta, piedi sul terreno vero
-  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, lat = Math.abs(Math.sin(O.tv * Math.PI / 180)), ap = (1 + (.05 * wc - (.1 + .2 * (O.l || 0)) * co) * kk) * (1 - .25 * lat) * (rig.dir < 0 ? .85 : 1), ve = VV[12].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -O.tv * Math.PI / 180))); rig.fal = (1 - .14 * lat - (rig.dir < 0 ? .08 : 0)) * (1 + .1 * rig.jogW + .27 * rig.sprintW); let alza = (.075 * wc + .1 * co) * MAN_K * kk, giu = 0;
+  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, lat = Math.abs(Math.sin(O.tv * Math.PI / 180)), ap = (1 - (.1 + .2 * (O.l || 0)) * co * kk) * (1 - .25 * lat) * (rig.dir < 0 ? .85 : 1), ve = VV[12].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -O.tv * Math.PI / 180))); rig.fal = (1 - .14 * lat - (rig.dir < 0 ? .08 : 0)) * (1 + .1 * rig.jogW + .27 * rig.sprintW); let alza = .1 * co * MAN_K * kk, giu = 0;
     const km = gmM(S.lat), scal = S.fl > .03 || O.dy || Math.abs(O.tL) + Math.abs(O.tR) > .004;
     for (let i = 0; i < 2; i++){ G[i].u.getWorldPosition(P[i]); G[i].h.getWorldPosition(A[i]); G[i].h.getWorldQuaternion(R[i]); const f = VV[6].copy(A[i]).sub(P[i]).dot(av); A[i].addScaledVector(av, -f).addScaledVector(ve, f * ap);
       if (scal && !VIVO.prova){ const c = VV[7].copy(A[i]).sub(man.position), g = j => { const q = { lat: S.lat + (-(c.z + av.z * j)) / km.y, lng: S.lng + (c.x + av.x * j) / km.x }, h = floorAt(q, S.fl); return h === undefined || Math.abs(h - S.fl) > .42 ? S.fl : h; }; if (!i) O.n = (O.n || 0) + 1; if ((O.n + i) % 2 || O["f" + i] !== S.fl){ O["f" + i] = S.fl; O["h" + i] = (g(-.22) + g(0) + g(.22)) / 3; } const h = Math.max(-.42, Math.min(.42, O["h" + i] - S.fl)), n = i ? "tR" : "tL"; O[n] = ez(O[n], S.y > .05 ? 0 : h, 16); A[i].y += (O[n] - O.dy) * kk; giu = Math.min(giu, (O[n] - O.dy) * kk); }
@@ -6215,10 +6216,10 @@ function corpoVivo(dt){ if (VIVO.no || !rig) return corpoMira(dt); const O = oss
   // --- busto e testa
   const w = S.gun && !FP.on ? curW() : "", lun = w && w !== "pistola" && !ARMI[w].melee ? 1 : 0, mi = rig.aiming ? 1 : 0; O.m = ez(O.m, mi, mi ? 20 : 6); O.l = ez(O.l || 0, lun, 9); O.c = ez(O.c, lun && !mi ? Math.min(1, Math.max(0, (vn - rig.VW * 1.5) / (rig.VJ * .55))) : 0, 7);
   const re = Math.sin(performance.now() / 1000 * 1.7), fe = 1 - mo, mira = (S.tpA ?? -2) * Math.PI / 180, pia = O.l * (.6 * O.m + .22 * (1 - O.m) * (1 - O.c));   // pia = spalla destra indietro col fucile
-  const drz = (-.2 * wc - .38 * rig.jogW - .52 * rig.sprintW) * aria * (rig.dir < 0 ? .8 : 1) * (1 + .5 * Math.abs(Math.sin(o))), px = drz * Math.cos(o) + .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia + s1 * (.05 * wc + .07 * co) * (1 - .6 * O.m) * (O.l ? 1.3 : .5), pz = drz * Math.sin(o) - s1 * (.018 * wc + .03 * co) - (S.lean || 0) * .25, n = O.sp.length;
+  const drz = (-.38 * rig.jogW - .52 * rig.sprintW) * aria * (rig.dir < 0 ? .8 : 1) * (1 + .5 * Math.abs(Math.sin(o))), px = drz * Math.cos(o) + .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia + s1 * .07 * co * (1 - .6 * O.m) * (O.l ? 1.3 : .5), pz = drz * Math.sin(o) - s1 * .03 * co - (S.lean || 0) * .25, n = O.sp.length;
   for (const b of O.sp) ossoGira(O, b, Q, px * k / n, py * k / n, pz * k / n);
   const gu = playing && !S.gun && terra ? Math.max(-55, Math.min(55, angDiff(S.hdg, S.yaw))) * -Math.PI / 180 * .7 : 0; O.look = ez(O.look, Math.abs(angDiff(S.hdg, S.yaw)) > 115 ? 0 : gu, 5);
-  ossoGira(O, O.nk, Q, (.06 * O.m * O.l + .1 * wc - .02 * co) * k, (pia * .55 + O.look * .4 - s1 * .03 * co) * k, 0); ossoGira(O, O.hd, Q, (.05 * O.m * O.l - mira * .5 * O.m) * k, (pia * .45 + O.look * .6) * k, (.16 * O.m * O.l + s1 * .012 * co) * k); }
+  ossoGira(O, O.nk, Q, (.06 * O.m * O.l - .02 * co) * k, (pia * .55 + O.look * .4 - s1 * .03 * co) * k, 0); ossoGira(O, O.hd, Q, (.05 * O.m * O.l - mira * .5 * O.m) * k, (pia * .45 + O.look * .6) * k, (.16 * O.m * O.l + s1 * .012 * co) * k); }
 const Q_GAMBE = () => Q.l < 2;   // sui telefoni Android più lenti le gambe restano quelle dell'animazione
 /* arma lunga a due mani. `g` = impugnatura (origine del modello), `b` = quanto dista il calcio, `fe` = dove va la mano sinistra. Le direzioni sono (gradi a sinistra, gradi in su) */
 const LUN = { fucile: { b: .285, fe: [0, -.005, -.21] }, pompa: { b: .29, fe: [0, -.012, -.26] }, mitra: { b: .33, fe: [0, -.035, -.235] }, cecchino: { b: .37, fe: [0, -.018, -.24] }, razzi: { spalla: true, fe: [0, -.03, -.22] } };
