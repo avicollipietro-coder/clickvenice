@@ -14406,7 +14406,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=274").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=275").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18133,9 +18133,11 @@ function pasTick(){
     if (o.pas && o.pas.m){ PAS.g.remove(o.pas.m); o.pas.m.geometry.dispose(); } const P = o.pas = { b, A, B, L, terra: salLL(SAL_O, B[0] + S.n[0] * .8, B[1] + S.n[1] * .8), h: (Math.atan2(A[0] - B[0], A[1] - B[1]) * 180 / Math.PI + 360) % 360 };
     if (L > 1.3){ const m = P.m = new T.Mesh(pasGeo(T, L), ptMats(T).stone); m.position.set(A[0], 0, -A[1]); m.rotation.y = Math.atan2(B[1] - A[1], B[0] - A[0]); PAS.g.add(m); } ch = true; }
   if (ch){ SAL.any = true; SAL.O = SAL.O || SAL_O; try{ map.triggerRepaint(); }catch(e){} }
-  if (gp && (ch || !PAS.at || Math.hypot(ce - PAS.at[0], cn - PAS.at[1]) > 80)){ PAS.at = [ce, cn]; const sl = [], put = (e, n, out, hl, hw, bot, top, x) => sl.push(Object.assign({ lat: SAL_O.lat + n / VD_KY, lng: SAL_O.lng + e / VD_KX, out, hl, hw, bot, top, pas: 1 }, x));
+  if (gp && (ch || !PAS.at || Math.hypot(ce - PAS.at[0], cn - PAS.at[1]) > 80)){ PAS.at = [ce, cn]; const sl = [], rin = [], put = (e, n, out, hl, hw, bot, top, x) => sl.push(Object.assign({ lat: SAL_O.lat + n / VD_KY, lng: SAL_O.lng + e / VD_KX, out, hl, hw, bot, top, pas: 1 }, x));
     all.forEach(([, o]) => { const P = o.pas; if (!P || Math.hypot(o.c[0] - ce, o.c[1] - cn) > 260) return; put(o.c[0], o.c[1], P.b, o.lw / 2, 2.7, -1, .35, { hard: true, br: "ap" }); put(o.c[0], o.c[1], P.b, o.lw / 2 - .3, 1.9, .3, 3.2, {});
-      const h = (P.h + 180) % 360; put((P.A[0] + P.B[0]) / 2, (P.A[1] + P.B[1]) / 2, h, P.L / 2 + .45, 1.05, -.1, .35, { hard: true, br: "ap" }); });
+      const h = (P.h + 180) % 360; put((P.A[0] + P.B[0]) / 2, (P.A[1] + P.B[1]) / 2, h, P.L / 2 + .45, 1.05, -.1, .35, { hard: true, br: "ap" });
+      if (P.L > 2.4){ const l = (P.L - 1.4) / 2, x = l / P.L; rin.push(...ptRing([P.A[0] + (P.B[0] - P.A[0]) * x, P.A[1] + (P.B[1] - P.A[1]) * x], h, { L: l, z: 1.08, h: 1.08, fe: 1, f: () => .35 }, "ap")); } });
+    window.SAL_RINGH = (window.SAL_RINGH || []).filter(r => r.br !== "ap").concat(rin);
     window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => !s.pas).concat(sl); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1; } }
 // piante dei 3D salvate sul telefono: dalla seconda volta il 3D compare subito, senza aspettare le tessere della mappa
 const SAL3D_V = 3, SAL3D_TTL = 45 * 864e5;
@@ -18725,7 +18727,7 @@ function pontiTick(){
 /* ogni ponte si costruisce una volta sola e resta in `PONTI.C`; quando cambiano i ponti vicini si riuniscono solo quelli già pronti. Prima si rifacevano tutti
    da capo ogni 70 m (150 ms su iPad, 1-5 s su Android). Nel gioco i ponti nuovi si fanno pochi per volta, tra un fotogramma e l'altro */
 // due ringhiere (una per lato) di un ponte: R = { L mezza lunghezza, z distanza dall'asse (o funzione di x), h altezza sul piano, f piano, hk, fe = di ferro }
-function ptRing(m, b, R, br){ const u = [Math.sin(b * Math.PI / 180), Math.cos(b * Math.PI / 180)], n = Math.max(2, Math.ceil(R.L * 4)); return [-1, 1].map(s => { const P = []; for (let i = 0; i <= n; i++){ const x = -R.L + 2 * R.L * i / n, z = s * (typeof R.z === "function" ? R.z(x) : R.z); P.push([SAL_O.lat + (m[1] + u[1] * x - u[0] * z) / VD_KY, SAL_O.lng + (m[0] + u[0] * x + u[1] * z) / VD_KX, (R.f(x) + R.h) * (R.hk || 1)]); } return { br, fe: R.fe ? 1 : 0, P }; }); }
+function ptRing(m, b, R, br){ const u = [Math.sin(b * Math.PI / 180), Math.cos(b * Math.PI / 180)], n = Math.max(2, Math.ceil(R.L * 4)); return [-1, 1].map(s => { const P = []; for (let i = 0; i <= n; i++){ const x = -R.L + 2 * R.L * i / n, z = s * (typeof R.z === "function" ? R.z(x) : R.z); P.push([SAL_O.lat + (m[1] + u[1] * x - u[0] * z) / VD_KY, SAL_O.lng + (m[0] + u[0] * x + u[1] * z) / VD_KX, (R.f(x) + R.h) * (R.hk || 1)]); } return { br, fe: R.fe ? 1 : 0, P, c: [SAL_O.lat + m[1] / VD_KY, SAL_O.lng + m[0] / VD_KX] }; }); }
 function pontiJob(){
   const J = PONTI.job; if (!J) return; const { list, ce, cn, gtv, lite } = J, T = SAL.T, M = ptMats2(T, ptMats(T)), t0 = performance.now(), C = PONTI.C || (PONTI.C = new Map()), Mx = new T.Matrix4(), Q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), slabs = [], rin = [], acc = { brick: [], stone: [], rail: [], muro: [], legno: [], pietra: [] }, ORD = Object.keys(acc), use = new Set();
   const AT = { brick: [["position", 3], ["normal", 3], ["uv", 2]], stone: [["position", 3], ["normal", 3], ["color", 3]], rail: [["position", 3], ["normal", 3], ["uv", 2]] }; AT.muro = AT.legno = AT.pietra = [["position", 3], ["normal", 3], ["uv", 2], ["color", 3]];

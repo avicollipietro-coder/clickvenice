@@ -1261,3 +1261,10 @@
 - Nella scheda della barca c'è anche la targa (`plate`), mostrata sotto il nome nell'elenco.
 - `nomi.js` (prima di app.js, in SHELL, serve anche al gioco: non metterlo in `VIA`): nome del canale e della calle, codice unico per gioco e mappa; il gioco passa i suoi dati con `NOMI.dati`. In VeniceMaps i due file si scaricano solo navigando o tenendo premuto. Se cambia alzare `?v=` in index.html.
 - `#nvNm`: striscia tra le due viste del navigatore (in orizzontale e in «solo mappa» una pillola); in barca il canale, a piedi calle, campo, ponte. Classe `nvN` sul body quando c'è un nome. Prove: `lavoro/mn.py`, `mn2.py`.
+
+## Sponde solide, nuoto sotto i ponti, discesa dalla barca, uscita dall'imbarcadero (14.6; `sponda`, `sottoPonte`, `terraVicina`, `fianco`, `ponUscita` in gtvenice.js; `ptRing` in app.js; richieste di Pietro del 31/12/2026)
+- `sponda(da, a, Z)`: a ogni passo il personaggio (anche in skate, monopattino e bici) resta a 36 cm all'interno delle linee di `SAL_RINGH`: ponticelli, ponti grandi, Accademia, Scalzi, Costituzione e, da ora, passerelle ACTV (`br: "ap"`). Vale solo da dentro verso fuori; un salto normale non basta, quello caricato sì. Dove il piano è quasi a terra (< 46 cm) e fuori c'è terra si esce ancora di lato. Rialto usa le sue lastre. Un ponte nuovo deve mettere le sue ringhiere in `SAL_RINGH` con `c` = centro del ponte (lo fa `ptRing`). Dal ponte non ci si arrampica più sul parapetto (`tryGrab`).
+- `inWater`: la griglia segna «ponte» (bit 4) anche sull'acqua sotto; ora, se lì c'è un ponte in 3D (o a meno di 3,5 m), contano i contorni dell'acqua e si nuota. I ponti rimasti piatti si attraversano ancora camminando.
+- Scendere dalla barca (guidata o da ospite): nel punto di terra, pontile o passerella più vicino se è a meno di 5 m dallo scafo, altrimenti in acqua di fianco. Mai più teletrasporto fino a 25 m.
+- Uscendo da un imbarcadero, o arrivando con una linea, si sta sempre sulla passerella girati verso terra; `PON.su` evita di rientrare da soli. Senza passerella (riva non trovata) si finisce a terra come prima.
+- Prove: `lavoro/sp.py` (tutte le sponde vicine), `sp3.py`, `sp4.py`, `sp5.py`.
