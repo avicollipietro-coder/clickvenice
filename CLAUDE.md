@@ -512,6 +512,7 @@
 
 ## Beta e pubblicazione (questo repo: avicollipietro-coder/clickvenice)
 - Questo repo è la **beta**: GitHub Pages su venicemaps.it (file `CNAME`, dal 30/12/2026; avicollipietro-coder.github.io/clickvenice rimanda lì). Tutte le modifiche si pubblicano prima qui.
+- DAL 31/12/2026 (spostamento in corso, chiesto da Pietro): copia pronta in `avicollipietro-coder/clickvenice-com` (tutti i file di qui tranne `CNAME`, Pages acceso, dominio non ancora collegato). Quando Pietro toglie il dominio dal vecchio repo: `CNAME` con clickvenice.com là, Enforce HTTPS, e su Aruba `www` → avicollipietro-coder.github.io. Fino ad allora vale la riga qui sotto.
 - **clickvenice.com** = repo `linea1records-creator/clickvenice` (col `CNAME`): ci va il contenuto di questo repo (tranne `CNAME`, che resta quello di là) solo quando Pietro dice che la beta è pronta. Più avanti questo repo diventerà il principale: allora si sposta qui il `CNAME` (togliendolo prima dall'altro).
 - Nome della beta (richiesta di Pietro, confondeva le due app): sull'indirizzo avicollipietro-coder.github.io uno script in `<head>` di index.html e installa.html usa `beta.webmanifest` e il nome «ClickVenice Beta» (`window.CV_NOME`). Dipende dall'indirizzo, quindi i file si copiano su clickvenice.com così come sono e lì il nome resta clickVenice. Se cambia manifest.webmanifest aggiornare anche beta.webmanifest.
 - Due Claude lavorano su questo stesso repo, ramo `main`:
@@ -1268,3 +1269,7 @@
 - Scendere dalla barca (guidata o da ospite): nel punto di terra, pontile o passerella più vicino se è a meno di 5 m dallo scafo, altrimenti in acqua di fianco. Mai più teletrasporto fino a 25 m.
 - Uscendo da un imbarcadero, o arrivando con una linea, si sta sempre sulla passerella girati verso terra; `PON.su` evita di rientrare da soli. Senza passerella (riva non trovata) si finisce a terra come prima.
 - Prove: `lavoro/sp.py` (tutte le sponde vicine), `sp3.py`, `sp4.py`, `sp5.py`.
+
+## Case invisibili nelle zone 3D e calli sul radar dell'iPad (14.7; `zonaRifa`, `caseExcluded`, `zoneSig`, `radBase` in gtvenice.js; segnalazioni di Pietro del 31/12/2026; vale al posto di quanto scritto su `ZPARZ`, che non esiste più)
+- Una casa perde la facciata SOLO se una zona 3D già costruita l'ha rifatta davvero (la pianta contiene un suo punto `hide`, o il centro sta in una sua sagoma `shapes`), qualunque sia la zona. Prima Salute, Arsenale, carcere e le zone non ancora pronte la toglievano a tutto il riquadro: case invisibili ma solide (Rio Terà dei Catecumeni). Una zona nuova deve quindi mettere in `hide` un punto per ogni edificio che rifà. Controllo: `lavoro/ex1.py`.
+- Radar: terra e case passano da due tele diverse (`RB.d`, `RB.d2`). Con una sola, su Safari vecchio il secondo `putImageData` può coprire il primo prima della copia: calli e campi restavano color acqua. Nel simulatore non succedeva mai: causa probabile, da confermare sull'iPad di Pietro. Regola: mai riusare subito la stessa tela tra `putImageData` e `drawImage`.

@@ -5241,15 +5241,16 @@ const palTratti = L => { const n = L < 2.4 ? 0 : Math.max(1, Math.floor(L / 4.1)
 const CASE = { O: null, walls: null, roofs: null, dets: null, pal: null, rng: [], key: "", tex: null, t: 0 };
 /* zone che rifanno solo alcuni edifici del loro riquadro (ponti grandi, Casinò, stazione, imbarcaderi, caserme): perde la facciata solo chi è rifatto davvero, cioè contiene un punto nascosto
    della zona (`hide`) o sta sotto il ponte. Prima la perdevano tutti quelli del riquadro (all'Accademia ~30 case non si vedevano) */
-const ZPARZ = /^(accademia|calatrava|scalzi|casino|stazione|actv_|pol|mil|sanpolo|smarg|mercato|pzroma|penzo|smk)/, ZPONTE = /^(accademia|calatrava|scalzi)/;
-function zonaRifa(z, lng, lat, R, dentro){ const st = SAL.site && SAL.site[z.id]; if (/^actv_/.test(z.id)) return false;   // le cabine le riconosce actvCab
-  if (ZPONTE.test(z.id)) return !!(st && (st.shapes || []).some(g => pip(g.coordinates, lng, lat))); if (!st || !st.hide) return dentro;
+// dalla 14.7 vale per TUTTE le zone (Salute, Arsenale, carcere e stadio lasciavano ancora case invisibili ma solide) e una zona non ancora costruita non toglie niente
+const ZPONTE = /^(accademia|calatrava|scalzi)/;
+function zonaRifa(z, lng, lat, R){ const st = SAL.site && SAL.site[z.id]; if (/^actv_/.test(z.id)) return false;   // le cabine le riconosce actvCab
+  if (ZPONTE.test(z.id)) return !!(st && (st.shapes || []).some(g => pip(g.coordinates, lng, lat))); if (!st || !st.hide) return false;
   return !!R && st.hide.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y)); }
 // quante di quelle zone vicine sono già costruite: se cambia, gli edifici si rileggono
-function zoneSig(){ let n = 0; try{ for (const z of salAll()) if (/^(casino|stazione|pol|mil|sanpolo|smarg|mercato|pzroma|penzo|smk)/.test(z.id) && z.box && S.lat > z.box[1] - .0025 && S.lat < z.box[3] + .0025 && S.lng > z.box[0] - .0035 && S.lng < z.box[2] + .0035 && SAL.site && SAL.site[z.id] && SAL.site[z.id].hide) n++; }catch(e){} return n; }
+function zoneSig(){ let n = 0; try{ for (const z of salAll()) if (!z.casa && !/^actv_/.test(z.id) && !ZPONTE.test(z.id) && z.box && S.lat > z.box[1] - .0025 && S.lat < z.box[3] + .0025 && S.lng > z.box[0] - .0035 && S.lng < z.box[2] + .0035 && SAL.site && SAL.site[z.id] && SAL.site[z.id].hide) n++; }catch(e){} return n; }
 function caseExcluded(cx, cy, R){   // centro in metri da BLD.O
   const lng = BLD.O.lng + cx / BLD.k.x, lat = BLD.O.lat + cy / BLD.k.y;
-  try{ if (typeof salAll === "function") for (const z of salAll()){ if (z.casa){ if (z.fp && pip([z.fp], lng, lat)) return true; if (R && z.casa.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y))) return true; continue; } const b = z.box, dentro = b && lng > b[0] && lng < b[2] && lat > b[1] && lat < b[3]; if (ZPARZ.test(z.id)){ if (b && lng > b[0] - .001 && lng < b[2] + .001 && lat > b[1] - .001 && lat < b[3] + .001 && zonaRifa(z, lng, lat, R, dentro)) return true; continue; } if (dentro) return true; }
+  try{ if (typeof salAll === "function") for (const z of salAll()){ if (z.casa){ if (z.fp && pip([z.fp], lng, lat)) return true; if (R && z.casa.some(q => pip(R, (q[0] - BLD.O.lng) * BLD.k.x, (q[1] - BLD.O.lat) * BLD.k.y))) return true; continue; } const b = z.box; if (b && lng > b[0] - .001 && lng < b[2] + .001 && lat > b[1] - .001 && lat < b[3] + .001 && zonaRifa(z, lng, lat, R)) return true; }
     if (R && typeof actvCab === "function" && SAL_O && actvCab(R[0].map(q => salEN(SAL_O, BLD.O.lng + q[0] / BLD.k.x, BLD.O.lat + q[1] / BLD.k.y))) >= 0) return true; }catch(e){}
   for (const k in GTVH){ const L = GTVH[k]; if (!L) continue; for (const gj of L){ const R = gj.coordinates && gj.coordinates[0]; if (R && pip([R], lng, lat)) return true; } }
   return false;
@@ -7693,7 +7694,7 @@ const RB = { M: 310, N: 512, c: null, d: null, at: null, k: "", n: -1, t: 0, ico
 const hx = h => { const n = parseInt(h.slice(1), 16); return (255 << 24 | (n & 255) << 16 | (n >> 8 & 255) << 8 | n >> 16) >>> 0; };
 function radBase(){ const k = gmM(S.lat), P = mapPal(), now = performance.now(), A = RB.at, nuove = (RLAST === null || RB.n !== GMT.size) && now - RB.t > 700;
   if (A && !nuove && RB.k === P.k && Math.hypot((S.lat - A.lat) * k.y, (S.lng - A.lng) * k.x) < 45) return RB;
-  const N = RB.N, M = RB.M; if (!RB.c){ RB.c = document.createElement("canvas"); RB.d = document.createElement("canvas"); RB.c.width = RB.c.height = RB.d.width = RB.d.height = N; RB.i = new ImageData(N, N); RB.u = new Uint32Array(RB.i.data.buffer); RB.i2 = new ImageData(N, N); RB.u2 = new Uint32Array(RB.i2.data.buffer); }
+  const N = RB.N, M = RB.M; if (!RB.c){ RB.c = document.createElement("canvas"); RB.d = document.createElement("canvas"); RB.d2 = document.createElement("canvas"); RB.c.width = RB.c.height = RB.d.width = RB.d.height = RB.d2.width = RB.d2.height = N; RB.i = new ImageData(N, N); RB.u = new Uint32Array(RB.i.data.buffer); RB.i2 = new ImageData(N, N); RB.u2 = new Uint32Array(RB.i2.data.buffer); }
   const O = { lat: S.lat, lng: S.lng }, U = RB.u2, T = RB.u, C = P.C, cT = hx(C.land), cB = hx(C.brick), cL = hx(C.brickLine), t0 = tileOf(O.lat, O.lng), q = (1 << GMT_Z) / 360 / k.x, X = new Int32Array(N), XT = new Int32Array(N), st = 2 * M / N;
   for (let i = 0; i < N; i++){ const fx = t0.fx + (-M + (i + .5) * st) * q, tx = Math.floor(fx); XT[i] = tx; X[i] = Math.min(GMT_S - 1, Math.floor((fx - tx) * GMT_S)); }
   const BB = BASIN ? { e: (O.lng - BASIN.lng) * BASIN.kx, n: (O.lat - BASIN.lat) * BASIN.ky, b: BASIN.bb } : null, W = RB.w || (RB.w = new Uint8Array(N * N));
@@ -7701,12 +7702,13 @@ function radBase(){ const k = gmM(S.lat), P = mapPal(), now = performance.now(),
     for (let i = 0; i < N; i++){ if (XT[i] !== ot){ ot = XT[i]; m = GMT.get(ot + "/" + ty) || null; } const b = m ? m[row + X[i]] : 0, o = j * N + i; let v = b & 4 ? 0 : b & 1 ? 1 : b & 8 ? 0 : b & 2 ? 2 : 0;
       if (by){ const x = -M + (i + .5) * st + BB.e; if (x >= BB.b[0] && x <= BB.b[2] && pip([BASIN.P], x, y)) v = 1; }
       W[o] = v; T[o] = v === 1 ? 0 : cT; U[o] = v === 2 ? cB : 0; if (i && j){ if (v === 2 ? W[o - 1] !== 2 || W[o - N] !== 2 : 0) U[o] = cL; else { if (W[o - 1] === 2 && v !== 2) U[o - 1] = cL; if (W[o - N] === 2 && v !== 2) U[o - N] = cL; } } } }
-  const g = RB.c.getContext("2d"), h = RB.d.getContext("2d"), K = CARTA.d, X5 = b => (b / 1e5 - O.lng) * k.x / st + N / 2, Y5 = a => N / 2 - (a / 1e5 - O.lat) * k.y / st; g.fillStyle = C.water; g.fillRect(0, 0, N, N);
+  const g = RB.c.getContext("2d"), h = RB.d.getContext("2d"), h2 = RB.d2.getContext("2d"), K = CARTA.d,   /* due tele di appoggio: con una sola Safari (iPadOS 15) copiava due volte le case e mai la terra, così calli e campi restavano color acqua */
+     X5 = b => (b / 1e5 - O.lng) * k.x / st + N / 2, Y5 = a => N / 2 - (a / 1e5 - O.lat) * k.y / st; g.fillStyle = C.water; g.fillRect(0, 0, N, N);
   if (K){ const Q = K.secca, I = CARTA.img; if (I){ const ux = I.naturalWidth / (Q.lng1 - Q.lng0), uy = I.naturalHeight / (Q.lat0 - Q.lat1), dx = M / k.x, dy = M / k.y; g.globalAlpha = P.notte ? .5 : .85; g.imageSmoothingEnabled = true; g.drawImage(I, (O.lng - dx - Q.lng0) * ux, (Q.lat0 - O.lat - dy) * uy, 2 * dx * ux, 2 * dy * uy, 0, 0, N, N); g.globalAlpha = 1; }
     g.globalAlpha = 1; }   // le linee dei canali sul radar sono tolte (richiesta di Pietro del 29/12/2026): restano nella mappa grande
   h.putImageData(RB.i, 0, 0); g.drawImage(RB.d, 0, 0);
   try{ const V = window.VERDE_NEAR && window.VERDE_NEAR(O.lat, O.lng, M); if (V && V.length){ g.fillStyle = P.prato; g.globalAlpha = P.notte ? .3 : .7; g.beginPath(); for (const R of V) for (const r of R) r.forEach(([x, y], i) => { const a = ((x - O.lng) * k.x + M) / st, b = (M - (y - O.lat) * k.y) / st; i ? g.lineTo(a, b) : g.moveTo(a, b); }); g.fill("evenodd"); g.globalAlpha = 1; } }catch(e){}
-  h.putImageData(RB.i2, 0, 0); g.drawImage(RB.d, 0, 0);
+  h2.putImageData(RB.i2, 0, 0); g.drawImage(RB.d2, 0, 0);
   if (K){ g.fillStyle = "#ffc42e"; g.strokeStyle = "#12304a"; g.lineWidth = 1; g.beginPath(); for (const [a, b] of K.b){ const x = X5(b), y = Y5(a); if (x > 0 && x < N && y > 0 && y < N){ g.moveTo(x + 2.6, y); g.arc(x, y, 2.6, 0, 7); } } g.fill(); g.stroke(); }
   RB.at = O; RB.k = P.k; RB.n = GMT.size; RB.t = now; RLAST = O; RB.C = C; return RB; }
 // la N scorre lungo la cornice della mappa piccola, dalla parte del nord (richiesta di Pietro: sulla cornice, non dentro)
