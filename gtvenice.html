@@ -60,10 +60,10 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <meta name="theme-color" content="#ffffff" id="tcMeta">
 <link rel="manifest" href="gtvenice.webmanifest">
 <link rel="apple-touch-icon" href="gtvenice-apple.png?v=2">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="clickVenice">
+<meta name="apple-mobile-web-app-title" content="Venice Game">
 <link rel="icon" type="image/png" href="favicon.png?v=2">
+<!-- fine del blocco clickVenice -->
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -97,8 +97,6 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
     if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add("ios-pwa"); })();
 </script>
 <title>The Venice Game</title>
-<script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
-(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.href=l.rel==="icon"?"v-favicon.png?v=2":"v-apple.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
@@ -846,7 +844,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=14.1"></script>
+<script src="app.js?v=14.2"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="facciate.js?v=1"></script>

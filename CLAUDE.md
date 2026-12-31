@@ -1239,3 +1239,6 @@
 - Tasto taxi sulla mappa (`#fabMenu`): nascosto con `hidden` in index.html finché il servizio non è operativo; per rimetterlo togliere `hidden` (classe e attributo). Il taxi resta in Trasporti e tra i modi di un percorso.
 - `#miniW`, `#maneuver`, `#navBar`: Exo 2, bianchi di giorno e blu di notte, variabili `--nb --nt --nm --nl --na --nr`. Le frecce delle indicazioni si mettono con `mIco(carattere)` (disegni in `MI_P`), mai con textContent.
 - Navigatore 3D: vista fino a ~400 m (`nvOriz`, prima 230: i campanili restavano appesi senza base); se il telefono è lento `NV.vic` torna a 230 m e nasconde i monumenti oltre 150. Prove: `lavoro/sv1.py`, `sv3.py`.
+
+## Nome sulla schermata Home di venicemaps.it (14.2; segnalazione di Pietro del 31/12/2026: si salvava come clickVenice)
+- Manifest, icone e nome di VeniceMaps li scrive uno script con `document.write` PRIMA dei tag di clickVenice, che su venicemaps.it finiscono in un commento («fine del blocco clickVenice»). Non cambiarli dopo con JavaScript: il telefono legge quelli scritti per primi. Vale in index.html e installa.html; gtvenice.html e venicegame.com tolgono lo script («Beta: …»).

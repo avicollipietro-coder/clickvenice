@@ -57,12 +57,14 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#ffffff" id="tcMeta">
+<script>/* Beta: su venicemaps.it e sull'indirizzo di prova nome, icone e manifest sono di «VeniceMaps». Si scrivono qui, prima di quelli di clickVenice, che finiscono dentro un commento (il telefono li legge mentre la pagina si carica: cambiarli dopo non basta) */
+if(/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname)){window.CV_NOME="VeniceMaps";document.write('<link rel="manifest" href="beta.webmanifest"><link rel="apple-touch-icon" href="v-apple.png"><meta name="apple-mobile-web-app-title" content="VeniceMaps"><meta name="application-name" content="VeniceMaps"><link rel="icon" type="image/png" href="v-favicon.png?v=2"><!'+'--')}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="clickVenice">
 <link rel="icon" type="image/png" href="favicon.png?v=2">
+<!-- fine del blocco clickVenice -->
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
@@ -96,8 +98,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
     if (navigator.standalone || (window.matchMedia && matchMedia("(display-mode: standalone), (display-mode: fullscreen)").matches)) h.classList.add("ios-pwa"); })();
 </script>
 <title>clickVenice · Food</title>
-<script>/* Beta: su venicemaps.it e sull'indirizzo di prova l'app si chiama «VeniceMaps» (su clickvenice.com non cambia niente) */
-(function(){if(!/^(avicollipietro-coder\.github\.io|(www\.)?venicemaps\.it)$/.test(location.hostname))return;var m=document.querySelector('link[rel="manifest"][href="manifest.webmanifest"]');if(!m)return;var n=window.CV_NOME="VeniceMaps",a=document.querySelector('meta[name="apple-mobile-web-app-title"]');m.href="beta.webmanifest";document.querySelectorAll('link[rel="icon"],link[rel="apple-touch-icon"]').forEach(function(l){l.href=l.rel==="icon"?"v-favicon.png?v=2":"v-apple.png";});if(a)a.content=n;document.title=document.title.replace("clickVenice",n);})();</script>
+<script>/* Beta: titolo */if(window.CV_NOME)document.title=document.title.replace("clickVenice",CV_NOME)</script>
 <link rel="stylesheet" href="app.css?v=14.1">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -843,7 +844,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
 <script>window.CV_PAGE = "food";</script>
-<script src="app.js?v=14.1"></script>
+<script src="app.js?v=14.2"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="facciate.js?v=1"></script>
