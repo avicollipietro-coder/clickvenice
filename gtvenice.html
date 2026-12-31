@@ -100,7 +100,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <link rel="stylesheet" crossorigin="anonymous" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <script crossorigin="anonymous" src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script>if(!window.maplibregl){document.write('<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.css"><script src="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/4.7.1/maplibre-gl.min.js"><\/script>');}</script>
-<link rel="stylesheet" href="app.css?v=14.3">
+<link rel="stylesheet" href="app.css?v=14.5">
 <style id="camBtn">
   #fabGps svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 </style>
@@ -264,8 +264,8 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
       <div class="aeFoot">Orari non ufficiali del Marco Polo · si aggiornano da soli</div>
     </div>
     <div id="routeBox" class="hidden">
-      <div class="rb-row"><span class="rb-l">Da</span><button id="rbFrom" class="rb-f">📍 La mia posizione</button><button id="rbSwap" class="rb-sw" title="Inverti">⇅</button></div>
-      <div class="rb-row"><span class="rb-l">A</span><button id="rbTo" class="rb-f">–</button></div>
+      <div class="rb-pts"><i aria-hidden="true"></i><div><button id="rbFrom" class="rb-f" aria-label="Partenza">La mia posizione</button><button id="rbTo" class="rb-f" aria-label="Arrivo">–</button></div>
+        <button id="rbSwap" class="rb-sw" title="Inverti" aria-label="Inverti partenza e arrivo"><svg viewBox="0 0 24 24"><path d="M8 20V5M4 9l4-4 4 4M16 4v15M12 15l4 4 4-4"/></svg></button><button id="rbX" class="rb-sw" title="Chiudi" aria-label="Chiudi"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
       <div id="rbModes" class="rb-modes">
         <button data-tm="piedi"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2.2-6.5L14.5 17v4M8.5 12.5l1.6-4.6 3.6.4 2.3 3.4h2.5M11.7 14.5l-1.1-4.2"/></svg><b>A piedi</b><small id="tmPiedi">…</small></button>
         <button data-tm="barca"><svg viewBox="0 0 24 24"><path d="M3 15.5h18l-2.6 4.5H5.6z"/><path d="M12 3v12.5M12 4.5l6 9h-6"/></svg><b>Barca</b><small id="tmBoat">…</small></button>
@@ -278,7 +278,7 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
       <div id="rbTaxi"></div>
       <div id="rbInfo" class="rb-info">Calcolo il percorso…</div>
       <div id="rbMore" class="hidden"></div>
-      <div class="rb-btns"><button class="btn" id="rbGo">▶ Avvia</button><button class="btn ghost" id="rbX">✕</button></div>
+      <div class="rb-btns"><button class="btn" id="rbGo">Avvia</button></div>
     </div>
 
 
@@ -845,11 +845,12 @@ html.gtvMenu #gtvMenu{display:grid;z-index:2147483000}
 <script src="garage.js?v=2"></script>
 <script src="ponti-grandi.js?v=2"></script>
 <script src="correzioni.js?v=1"></script>
-<script src="app.js?v=14.4"></script>
+<script src="nomi.js?v=1"></script>
+<script src="app.js?v=14.5"></script>
 <script src="giro.js?v=8"></script>
 <script src="ristorazione.js?v=8"></script>
 <script src="facciate.js?v=1"></script>
-<script src="navvista.js?v=3"></script>
+<script src="navvista.js?v=4"></script>
 <script src="riprendi.js?v=1"></script>
 <script src="dove.js?v=1"></script>
 <script src="notte.js?v=11.2"></script>

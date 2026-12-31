@@ -3136,11 +3136,13 @@ async function placeCard(ll, hubForzato){
   haptic(); pcFlagSet(ll);
   const lat = ll.lat, lng = ll.lng, acqua = !hubForzato && isWaterPt(lat, lng);
   const hub = hubForzato || PC_HUBS().find(s => hav(s.lat, s.lng, lat, lng) < 350);
-  openSheet(`<div class="lcard pcMini"><button class="pcX" onclick="closeSheet()" aria-label="Chiudi">✕</button><p class="pcK">${hub ? (hub.k === "marghera" ? "Porto" : "Stazione") : acqua ? "In acqua" : "Indirizzo"}</p><h3 id="pcT">${hub ? esc(hub.full) : "…"}</h3><p class="pcS" id="pcS">Cerco l'indirizzo…</p>
-    <p class="pcS" id="pcW"><svg viewBox="0 0 24 24"><circle cx="13" cy="4.5" r="1.8"/><path d="M9.5 21l2.2-6.5L14.5 17v4M8.5 12.5l1.6-4.6 3.6.4 2.3 3.4h2.5M11.7 14.5l-1.1-4.2"/></svg><span>${lastPos ? (acqua ? "Calcolo il tempo in barca…" : "Calcolo il tempo a piedi…") : acqua ? "Attiva il GPS per il tempo in barca" : "Attiva il GPS per il tempo a piedi"}</span></p>
-    ${hub && hub.k !== "marghera" ? `<div class="pcOr"><div class="pcSeg"><button class="on" data-pcv="partenze">Partenze</button><button data-pcv="arrivi">Arrivi</button></div><div id="pcRows"><p class="muted">Carico gli orari…</p></div><button class="pcFull" id="pcFull">Tabellone completo</button></div>` : ""}
-    ${acqua ? `<div class="pcDep" id="pcDep"><span class="pcDepI">🌊</span><div class="pcDepB"><b id="pcDepV">Profondità…</b><div class="pcDepBar"><i id="pcDepF"></i></div><small id="pcDepS">Calcolo con la marea di adesso</small></div></div>` : ""}
-    <div class="pcB"><button class="btn pcGo" id="pcGo">➤ Indicazioni</button><button class="btn pcPin" id="pcPin"><span class="pcFlI">${FLAG_SVG}</span>Segnaposto</button>${acqua || CV_PAGE === "naviga" ? `<button class="btn pcSeg2" id="pcSegn" title="Segnala qui: canale chiuso, bricola, rete, benzinaio, velox">⚠️ Segnala</button>` : ""}</div></div>`, "light");
+  const ico = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+  openSheet(`<div class="pcM"><div class="pcH"><div><p id="pcK">${hub ? (hub.k === "marghera" ? "Porto" : "Stazione") : acqua ? "In acqua" : "Indirizzo"}</p><h3 id="pcT">${hub ? esc(hub.full) : "…"}</h3><p id="pcS">Cerco l'indirizzo…</p></div><button class="pcX" onclick="closeSheet()" aria-label="Chiudi">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button></div>
+    <div class="pcL"><p id="pcW">${ico(acqua ? '<path d="M3 15.5h18l-2.500 4h-13z"/><path d="M6 15.5V11h8l3 4.500M9 11V8h3"/>' : '<circle cx="13" cy="4.500" r="1.800"/><path d="M9.500 21l2.200-6.500L14.500 17v4M8.500 12.500l1.600-4.600 3.600.4 2.300 3.400h2.500M11.700 14.500l-1.100-4.200"/>')}<span>${lastPos ? (acqua ? "Calcolo il tempo in barca…" : "Calcolo il tempo a piedi…") : acqua ? "Attiva il GPS per il tempo in barca" : "Attiva il GPS per il tempo a piedi"}</span></p>
+    ${acqua ? `<div class="pcDep" id="pcDep">${ico('<path d="M2 6c2.500 0 2.500 1.500 5 1.500S9.500 6 12 6s2.500 1.500 5 1.500S19.500 6 22 6M12 11v9M8.500 16.500L12 20l3.500-3.500"/>')}<div><b id="pcDepV">Profondità…</b><div class="pcDepBar"><i id="pcDepF"></i></div><small id="pcDepS">Calcolo con la marea di adesso</small></div></div>` : ""}</div>
+    ${hub && hub.k !== "marghera" ? `<div class="pcOr"><div class="mnSeg"><button class="on" data-pcv="partenze">Partenze</button><button data-pcv="arrivi">Arrivi</button></div><div id="pcRows"><p class="muted">Carico gli orari…</p></div><button class="pcFull" id="pcFull">Tabellone completo</button></div>` : ""}
+    <button class="btn" id="pcGo">Indicazioni</button><div class="pcB2"><button id="pcPin">${ico('<path d="M12 21s-6.500-5.700-6.500-11a6.500 6.500 0 0 1 13 0c0 5.300-6.500 11-6.500 11z"/><circle cx="12" cy="10" r="2.300"/>')}Segnaposto</button>${acqua || CV_PAGE === "naviga" ? `<button id="pcSegn" title="Segnala qui: canale chiuso, bricola, rete, benzinaio, velox">${ico('<path d="M12 4.500L21 20H3zM12 10.500v4.500M12 17.600h.01"/>')}Segnala</button>` : ""}</div></div>`, "light mnS pcSh");
+  NOMI.carica();
   if (acqua) pcDepth(lat, lng);
   let titolo = hub ? hub.full : acqua ? "Canale" : "Questo punto";
   $("#pcGo").onclick = () => { closeSheet(); PLAN = null; openPlan({ name: titolo, lat, lng }); };
@@ -3150,7 +3152,6 @@ async function placeCard(ll, hubForzato){
     document.querySelectorAll("[data-pcv]").forEach(b => b.onclick = () => { document.querySelectorAll("[data-pcv]").forEach(x => x.classList.toggle("on", x === b)); pcOrari(st, b.dataset.pcv); });
     pcOrari(st, "partenze"); }
   // tempo a piedi dalla tua posizione
-  if (acqua && $("#pcW")) $("#pcW svg").outerHTML = `<svg viewBox="0 0 24 24"><path d="M3 15.5h18l-2.5 4h-13z"/><path d="M6 15.5V11h8l3 4.5M9 11V8h3"/></svg>`;
   if (lastPos && acqua){ const me = { lat: lastPos.lat, lng: lastPos.lng };   // in acqua: tempo in barca con la rotta vera
     (async () => { let Rb = null; try{ if (!G.done) await loadGraph(); ROUTE_QUICK = true; try{ Rb = computeRoute(me, { lat, lng }); } finally { ROUTE_QUICK = false; } }catch(e){}
       const w = $("#pcW span"); if (!w) return; const d = Rb ? Rb.len : hav(me.lat, me.lng, lat, lng) * 1.4;
@@ -3161,16 +3162,17 @@ async function placeCard(ll, hubForzato){
   // indirizzo o canale
   if (hub){ $("#pcS").textContent = { treni: "Stazione dei treni", bus: "Autobus · Piazzale Roma", porto: "Terminal crociere e traghetti", marghera: "Porto commerciale e industriale", aereo: "Voli in partenza e in arrivo" }[hub.k] || ""; return; }
   try{ await loadCivici(); }catch(e){}
-  const cv = acqua ? null : civicoNear(lat, lng), canale = acqua ? canalNear(lat, lng) : "";
+  try{ await NOMI.carica(); }catch(e){}
+  const cv = acqua ? null : civicoNear(lat, lng), canale = acqua ? NOMI.acqua(lat, lng) || canalNear(lat, lng) : "", calle = acqua ? "" : NOMI.calle(lat, lng) || "";
   const setT = (t, s) => { if (!$("#pcT")) return; if (!hub){ $("#pcT").textContent = t; titolo = t; } $("#pcS").textContent = s; };
   const sest = cv && cv.d < 80 ? cv.k.replace(/\b\w/g, l => l.toUpperCase()) + " " + cv.h : "";
   if (acqua){ $("#pcS").style.display = "none"; setT(canale || "Canale", ""); }
-  else if (sest) setT(sest, "Cerco il nome della calle…");
+  else if (sest || calle) setT(calle || sest, calle ? sest : "Cerco il nome della calle…");
   const r = await revAddr(lat, lng); if (!$("#pcT")) return;
   if (acqua){ const n = canale || (r && (r.acqua || r.nome)) || ""; setT(n || "Canale senza nome", ""); return; }
-  const via = r && r.via;
+  const via = calle || (r && r.via);
   if (sest) setT(via || sest, via ? `${sest} · civico più vicino` : "Civico più vicino");
-  else if (r) setT(via ? via + (r.num ? " " + r.num : "") : (r.nome || "Questo punto"), r.citta || "");
+  else if (r || via) setT(via ? via + (r && r.num ? " " + r.num : "") : (r.nome || "Questo punto"), (r && r.citta) || "");
   else setT("Questo punto", "Indirizzo non disponibile adesso");
 }
 // orari compatti dentro la scheda (stessi dati del tabellone)
@@ -5506,7 +5508,6 @@ function endFromSearch(){ if (addMode === "pickfrom"){ addMode = null; $("#modeH
 function openPlan(to){
   if (NAV) stopNav();
   ZTL_SCELTA = null; ROUTE_NO_BR = false; ROUTE_OW_ONLY = false; ROUTE_FAST = null;   // la scelta ZTL (e la planata) vale per un percorso alla volta
-  const bb = activeBoat(); if (bb && !bb.ztl && !store.get("ln_ztl_asked")){ store.set("ln_ztl_asked", 1); setTimeout(() => boatAsk("one", "ztl"), 400); }
   if (appMode !== "nautica" && typeof setAppMode === "function") setAppMode("nautica");
   PLAN = { from: PLAN && PLAN.from && !PLAN.from.me ? PLAN.from : null, to, R: null };
   if (watchId === null){ askCompass(); startGps(); }
@@ -5516,8 +5517,8 @@ function planFrom(){ if (PLAN.from) return PLAN.from; if (lastPos) return { lat:
 async function showPlan(){
   if (!PLAN || !map) return;
   $("#searchBox").classList.add("hidden"); $("#routeBox").classList.remove("hidden"); resBox.classList.add("hidden");
-  $("#rbFrom").textContent = PLAN.from ? "📌 " + PLAN.from.name : "📍 La mia posizione";
-  $("#rbTo").textContent = "⚑ " + PLAN.to.name;
+  $("#rbFrom").textContent = PLAN.from ? PLAN.from.name : "La mia posizione";
+  $("#rbTo").textContent = PLAN.to.name;
   if (destMarker) destMarker.remove();
   const el = document.createElement("div"); el.className = "dest";
   destMarker = new maplibregl.Marker({ element: el }).setLngLat([PLAN.to.lng, PLAN.to.lat]).addTo(map);
@@ -5601,23 +5602,18 @@ async function planBoat(seq){
   if (!PLAN || seq !== planSeq) return;
   aqEnsure(from, PLAN.to).catch(() => {});   // la mappa dell'acqua si scarica intanto (e resta sul telefono): serve solo per rifinire
   ROUTE_QUICK = true;   // tutte le prove e i confronti con la sola rete dei canali: veloci
-  const resid = isResident(); if (resid && !ZTL_SCELTA) ZTL_SCELTA = "ztl";   // residente: i rii della ZTL valgono, niente domanda
+  const resid = isResident(); if (!ZTL_SCELTA) ZTL_SCELTA = resid ? "ztl" : "legale";   // niente domande: decide la scheda della barca
   let R = null; try{ R = computeRoute(from, PLAN.to); }catch(e){}
   if (!PLAN || seq !== planSeq){ ROUTE_QUICK = false; return; }
-  // strade alternative (ZTL, ponti bassi, divieti): si chiede solo se sono davvero diverse e fanno risparmiare almeno 2 minuti
-  try{ const bb = activeBoat() || {}, O = [];
-    if (R && resid && !R.nessuno){   // residente: si va dalla ZTL; se così si fa prima, lo dico con un banner verde
-      ZTL_SCELTA = "legale"; let Rl = null; try{ Rl = computeRoute(from, PLAN.to); }catch(e){} ZTL_SCELTA = "ztl";
-      if (Rl && !Rl.nessuno && boatMin(R) < boatMin(Rl) && !routeSimile(R, Rl)) resBanner();
-    }
-    if (R && !ZTL_SCELTA && !resid && !/^Sì/.test(bb.ztl || "")){
-      const okR = r => r && !r.nessuno ? r : null;   // una prova che non trova la strada non deve prendere il posto di una che la trova
-      ZTL_SCELTA = "ztl"; const Rz = okR(computeRoute(from, PLAN.to)); ZTL_SCELTA = "legale"; const Rl = okR(computeRoute(from, PLAN.to)); ZTL_SCELTA = null;
-      if (R.nessuno && (Rl || Rz)){ R = Rl || Rz; if (!Rl) ZTL_SCELTA = "ztl"; }
-      if (Rl){ R = Rl; O.push({ R: Rl, tit: "Rispetta le regole", sub: "Fuori dai rii della ZTL", apply: () => { ZTL_SCELTA = "legale"; } }); }
-      if (Rz && Rl && boatMin(Rz) < boatMin(Rl) && !routeSimile(Rz, Rl))
-        O.push({ R: Rz, tit: "Più veloce, dalla ZTL", sub: "Dentro i rii della zona a traffico limitato", warn: ["⚠︎ Solo residenti o con posto barca del Comune"], apply: () => { ZTL_SCELTA = "ztl"; } });
-      if (O.length === 1) ZTL_SCELTA = "legale";
+  PLAN.ztlN = "";
+  // strade alternative (ponti bassi, divieti): si chiede solo se sono davvero diverse e fanno risparmiare almeno 2 minuti
+  try{ const O = [], Z = ZTL_SCELTA;
+    if (R && !R.nessuno && Z === "ztl" && !ztlBarca()){   // non ha mai detto se è residente: se si passa dalla ZTL basta una riga nella scheda
+      ZTL_SCELTA = "legale"; let Rl = null; try{ Rl = computeRoute(from, PLAN.to); }catch(e){} ZTL_SCELTA = Z;
+      if (Rl && (Rl.nessuno || Math.abs(Rl.len - R.len) > 30)) PLAN.ztlN = "Passa da rii riservati a residenti e posti barca.";
+    } else if (Z === "legale" && R && R.nessuno){   // fuori dalla ZTL non ci si arriva
+      ZTL_SCELTA = "ztl"; let Rz = null; try{ Rz = computeRoute(from, PLAN.to); }catch(e){}
+      if (Rz && !Rz.nessuno){ R = Rz; PLAN.ztlN = "Ci si arriva solo da rii riservati a residenti e posti barca."; } else ZTL_SCELTA = Z;
     }
     if (!O.length && R) O.push({ R, tit: "Rispetta le regole", sub: "Niente ponti bassi né divieti" });
     const W = R && routeWhy(from, PLAN.to, R);
@@ -5887,7 +5883,7 @@ function paintTravel(fit){
     PLAN.R = kw.car || null; if (!kw.car) kwRoute(planSeq); else if (fit) try{ fitPlan(kw.car); }catch(e){}
     if (m === "autoguida"){
       info.textContent = kw.car ? `${kw.min} min · ${fmtDist(kw.car.len)} in macchina${hub}` : "Calcolo il percorso in macchina…";
-      go.textContent = "▶ Apri la navigazione in auto";
+      go.textContent = "Apri la navigazione in auto";
     } else {
       go.classList.add("hidden"); EXT_HOOK = "Prenotazione taxi";
       const K = CONFIG.KIWITAXI, W = CONFIG.WELCOME, p0 = kw.price, pk = kwSconto(p0), pw = Math.round(p0 * 1.1 / 5) * 5;
@@ -5915,27 +5911,27 @@ function paintTravel(fit){
     else if (m === "barca"){
       const vMed = R.sec > 60 ? Math.round(R.len / (R.sec - 60) * 3.6) : 0;
       if (isTropss()) setTimeout(() => { const el = $("#rbInfo"); if (el && PLAN && PLAN.R === R) el.insertAdjacentHTML("beforeend", `<small style="display:block;font-weight:600;color:${R.grid ? "#2e9d4f" : "#c62828"}">${R.grid ? "✓ rotta sulla mappa dell'acqua" : "✗ rotta sui canali (" + esc(R.gridWhy || "griglia non usata") + ")"}</small>`); }, 0);
-      info.textContent = R.nessuno ? "Non trovo una strada in acqua fino a qui: la rete dei canali non arriva in questo punto. Puoi segnalarlo tenendo premuto sulla mappa." + (isTropss() && R.diag ? " [" + R.diag + "]" : "") : `${boatMin(R)} min · ${fmtDist(R.len)} · ` + (vMed ? (R.fast ? `⚡ planata ${R.fast} km/h, media ${vMed} km/h` : `media ${vMed} km/h ai limiti dei canali`) : R.src === "lavoro" ? "tragitti abituali" : R.src === "rete" ? "rete dei canali" : "linea d'aria");
+      info.textContent = R.nessuno ? "Non trovo una strada in acqua fino a qui: la rete dei canali non arriva in questo punto. Puoi segnalarlo tenendo premuto sulla mappa." + (isTropss() && R.diag ? " [" + R.diag + "]" : "") : `${boatMin(R)} min · ${fmtDist(R.len)} · ` + (vMed ? (R.fast ? `planata ${R.fast} km/h, media ${vMed} km/h` : `media ${vMed} km/h ai limiti dei canali`) : R.src === "lavoro" ? "tragitti abituali" : R.src === "rete" ? "rete dei canali" : "linea d'aria");
       if (R.nessuno) go.disabled = true;
-      go.textContent = "▶ Avvia in barca";
+      go.textContent = "Avvia";
       const piedi = R.walkMin ? ` Poi <b>${fmtMin(R.walkMin)} a piedi</b> fino a ${esc(PLAN.to.name || "destinazione")}.` : "";
       const vxM = (R.vx || []).reduce((s2, v) => s2 + v.len, 0), vxV = (R.vx || []).length ? Math.min(...R.vx.map(v => v.v)) : 0;
-      const remiTxt = PLAN.remi && PLAN.remi.segs.length ? `<p class="trnote" style="margin:0 0 6px"><span style="display:inline-block;width:22px;height:8px;border-radius:4px;background:#3aa0ff;opacity:.6;vertical-align:middle;margin-right:6px"></span><b>🚣 Solo remi:</b> passando per ${esc(PLAN.remi.nomi.join(", "))} faresti ${PLAN.remi.min} min prima, ma è un rio riservato alle barche a remi.</p>` : "";
-      const vxTxt = remiTxt + spdLegend(R) + (vxM > 30 ? `<p class="trnote" style="margin:0 0 6px"><span style="display:inline-block;width:22px;height:8px;border-radius:4px;background:#ffd400;border:2px solid #050706;vertical-align:middle;margin-right:6px"></span><b>Tratti gialli: velox, vai piano</b> · ${fmtDist(vxM)}, limite fino a ${vxV} km/h</p>` : "");
+      const remiTxt = PLAN.remi && PLAN.remi.segs.length ? `<p class="trnote" style="margin:0 0 6px"><span style="display:inline-block;width:22px;height:8px;border-radius:4px;background:#3aa0ff;opacity:.6;vertical-align:middle;margin-right:6px"></span><b>Solo remi:</b> passando per ${esc(PLAN.remi.nomi.join(", "))} faresti ${PLAN.remi.min} min prima, ma è un rio riservato alle barche a remi.</p>` : "";
+      const vxTxt = (PLAN.ztlN ? `<p class="trnote rbZ">${PLAN.ztlN} <button data-rbz>${isResident() ? "Non sono residente" : "Cambia"}</button></p>` : "") + remiTxt + spdLegend(R) + (vxM > 30 ? `<p class="trnote" style="margin:0 0 6px"><span style="display:inline-block;width:22px;height:8px;border-radius:4px;background:#ffd400;border:2px solid #050706;vertical-align:middle;margin-right:6px"></span><b>Tratti gialli: velox, vai piano</b> · ${fmtDist(vxM)}, limite fino a ${vxV} km/h</p>` : "");
       if (R.riva){ more.innerHTML = vxTxt + `<p class="trnote" style="margin-top:0">Arrivo alla riva per la sosta del diporto: <b>${esc(R.riva.n)}</b> (${esc(R.riva.rio)}).${piedi}</p>`; more.classList.remove("hidden"); }
       else if (piedi){ more.innerHTML = vxTxt + `<p class="trnote" style="margin-top:0">Arrivi in barca nel punto d'acqua più vicino.${piedi}</p>`; more.classList.remove("hidden"); }
       else if (vxTxt){ more.innerHTML = vxTxt; more.classList.remove("hidden"); }
       if (!R.walkEnd && R.end && R.to && hav(R.end.lat, R.end.lng, R.to.lat, R.to.lng) > 25 && !R._wq){ R._wq = 1;   // tratto a piedi dalla barca: calli e ponti
         walkRoute(walkFrom(R), R.to).then(W => { if (!W) return; R.walkEnd = W.pts; R.walkMin = walkMin(W); drawRoute(); if (PLAN && PLAN.R === R) paintTravel(false); }).catch(() => {}); }
-      if (!activeBoat()){ more.innerHTML = `<p class="trnote" style="margin-top:0">Imposta la tua barca (cruscotto → La mia barca) per avere fondali e acqua sotto il piede.</p>`; more.classList.remove("hidden"); }
+      if (!activeBoat()){ more.innerHTML = vxTxt + `<p class="trnote" style="margin-top:0">Scegli la tua barca nella pagina Barca per avere fondali e acqua sotto il piede.</p>`; more.classList.remove("hidden"); }
     } else {
-      const t = PLAN.tx; info.textContent = `${t.lo}–${t.hi} € · circa ${t.min} min`; go.textContent = "🚕 Chiama un taxi acqueo";
+      const t = PLAN.tx; info.textContent = `${t.lo}–${t.hi} € · circa ${t.min} min`; go.textContent = "Chiama un taxi acqueo";
       more.innerHTML = `<p class="trnote" style="margin-top:0">Prezzo indicativo per 2 persone. La richiesta arriva a tutti i tassisti convenzionati: il primo che accetta prende la corsa.</p>`; more.classList.remove("hidden");
     }
   } else if (m === "piedi"){
     const R = PLAN.R = PLAN.walk;
     if (!R){ info.textContent = "Calcolo il percorso a piedi…"; go.disabled = true; }
-    else { info.textContent = `${walkMin(R)} min · ${fmtDist(R.len)} · a piedi` + (R.src === "aria" ? " (stima: percorso a piedi non disponibile adesso)" : ""); go.textContent = "▶ Avvia a piedi"; }
+    else { info.textContent = `${walkMin(R)} min · ${fmtDist(R.len)} · a piedi` + (R.src === "aria" ? " (stima: percorso a piedi non disponibile adesso)" : ""); go.textContent = "Avvia"; }
   } else if (m === "mezzi"){
     PLAN.R = null; const j = PLAN.trip;
     if (!j){ info.textContent = "Cerco vaporetti e bus ACTV…"; go.disabled = true; }
@@ -5957,8 +5953,8 @@ function paintTravel(fit){
             : `<div class="tfL"><i>${t.tipo === "bus" ? "🚌" : "⛴"}</i><span>${t.tipo === "bus" ? "Bus " : ""}${esc(t.linea)} alle <b>${esc(t.parte)}</b> · scendi a <b>${esc(nomeFerm(t.a))}</b> · ${t.min} min</span></div>`).join("")}
           <div class="tfL"><i>🚶</i><span>${F.w2} min a piedi fino a <b>${esc(PLAN.to.name)}</b></span></div>
           <small>Totale circa ${F.tot} min</small></div>`);
-        go.textContent = "▶ Avvia: vai alla fermata"; }
-      else go.textContent = "🧭 Calcola percorso";
+        go.textContent = "Avvia: vai alla fermata"; }
+      else go.textContent = "Calcola percorso";
       { const st = strikeToday(); if (st) more.insertAdjacentHTML("beforeend", `<p class="trnote" style="color:#d95f26;font-weight:700">\u26a0\ufe0e Oggi ${esc(strikeName(st).toLowerCase())}: questa corsa potrebbe non esserci se è fuori dalle fasce garantite.</p>`); }
       if (!PLAN.tripGeo && PLAN.tripGeoFor !== j){ PLAN.tripGeoFor = j; const pl = PLAN; tripPreview(j, planFrom(), PLAN.to).then(F => { if (PLAN !== pl || pl.trip !== j) return; pl.tripGeo = F; drawRoute(); if (effMode(pl) === "mezzi") fitFeats(F); }); }
       else if (fit && PLAN.tripGeo) fitFeats(PLAN.tripGeo);
@@ -6017,6 +6013,7 @@ async function planFull(p, o){
   go.disabled = false; haptic(); paintTravel(false);
   if (p.tripGeo){ drawRoute(); fitFeats(p.tripGeo); }
 }
+$("#rbMore").addEventListener("click", e => { if (e.target.closest("[data-rbz]")){ haptic(); ibBarca(); } });
 $("#rbGo").onclick = () => {
   if (!PLAN) return;
   const p = PLAN, m = effMode(p) || "barca"; if (!p.from && !lastPos){ toast("Aspetto il GPS: un attimo, oppure scegli un punto di partenza."); return; }
@@ -13775,9 +13772,10 @@ $("#ibB").addEventListener("click", e => { if (PV.ed) return; if (e.target.close
 function ibBarca(){
   const L = (BOATS || []).filter(b => b.bb), b = mbBoatNow(), st = ibFinto(b), d = (BB_CATS[bbCatOf(b)] || {}).d || {}, M = st ? bbMisure(b) : b, v = k => { const x = b[k] ?? M[k] ?? (st ? d[k] : ""); return x === undefined || x === null ? "" : String(x).replace(".", ","); };
   const fi = (k, n, u, x) => `<label><span>${n}</span><i><input data-ibk="${k}" value="${esc(v(k))}" ${x || 'inputmode="decimal"'}>${u ? `<em>${u}</em>` : ""}</i></label>`;
-  const car = (k, on, x, t, s) => `<button data-ibs="${k}" class="${on ? "on" : ""}" aria-pressed="${on}"><span>${bbSvg(x)}</span><b>${esc(t)}</b><small>${esc(s)}</small></button>`, mt = x => [x.engBrand, x.hp ? x.hp + " CV" : ""].filter(Boolean).join(" ");
-  openSheet(`<h3>La tua barca</h3><div class="ibL">${L.map(x => car(x.id, !st && x.id === b.id, x, x.name || x.model || "La mia barca", mt(x))).join("")}${L.length ? "" : Object.entries(STARTERS).map(([k, x]) => car("st:" + k, b.starter === k, x, x.name, mt(x))).join("")}<button data-ibs="new"><span class="pi">+</span><b>Aggiungi una barca</b><small>&nbsp;</small></button></div>
-    <h4>Barca in uso</h4><div class="ibF">${fi("name", "Nome", "", 'maxlength="40"')}${fi("loa", "Lunghezza", "m")}${fi("beam", "Larghezza", "m")}${fi("hullDraft", "Pescaggio scafo", "cm")}${fi("airDraft", "Altezza sull'acqua", "cm")}</div>
+  const mz = x => [x.plate, mt(x)].filter(Boolean).join(" · "), car = (k, on, x, t, s) => `<button data-ibs="${k}" class="${on ? "on" : ""}" aria-pressed="${on}"><span>${bbSvg(x)}</span><b>${esc(t)}</b><small>${esc(s)}</small></button>`, mt = x => [x.engBrand, x.hp ? x.hp + " CV" : ""].filter(Boolean).join(" ");
+  openSheet(`<h3>La tua barca</h3><div class="ibL">${L.map(x => car(x.id, !st && x.id === b.id, x, x.name || x.model || "La mia barca", mz(x))).join("")}${L.length ? "" : Object.entries(STARTERS).map(([k, x]) => car("st:" + k, b.starter === k, x, x.name, mt(x))).join("")}<button data-ibs="new"><span class="pi">+</span><b>Aggiungi una barca</b><small>&nbsp;</small></button></div>
+    <h4>Barca in uso</h4><div class="ibF">${fi("name", "Nome", "", 'maxlength="40"')}${fi("plate", "Targa", "", 'maxlength="20" autocapitalize="characters"')}${fi("loa", "Lunghezza", "m")}${fi("beam", "Larghezza", "m")}${fi("hullDraft", "Pescaggio scafo", "cm")}${fi("airDraft", "Altezza sull'acqua", "cm")}</div>
+    <h4>Rii di Venezia</h4><div class="ibZ" role="group" aria-label="Rii della ZTL"><button data-ibz="1" class="${/^No/.test(b.ztl || "") ? "" : "on"}">Residente</button><button data-ibz="" class="${/^No/.test(b.ztl || "") ? "on" : ""}">Non residente</button></div><p class="ibN">Vale per questa barca. Con «Residente», o con un posto barca del Comune, il navigatore passa anche dai rii della ZTL.</p>
     <h4>Motore</h4><div class="ibF">${fi("engBrand", "Marca", "", 'list="dlEngBrands"')}${fi("engModel", "Modello", "", 'list="dlEngModels"')}${fi("hp", "Potenza", "CV")}${fi("dDown", "Pescaggio motore giù", "cm")}${fi("tank", "Serbatoio", "litri")}${fi("cons", "Consumo in crociera", "l/ora")}</div>
     <button class="ibGo" id="ibSv">Salva</button><div class="ibAl2"><button id="ib3d">Vedi in 3D e personalizza</button><button id="ibOf">Officina: cavi e fusibili</button>${st ? "" : `<button id="ibTu">Tutti gli altri dati</button>`}</div>`, "ibSh" + (NIGHT ? " nt" : ""));
   fillDatalists(b); { const V = $("#sheetIn").querySelectorAll("[data-ibs] > span:not(.pi)"), X = L.concat(L.length ? [] : Object.values(STARTERS)); V.forEach((e, i) => ib3Foto(X[i], e)); } const S = $("#sheetIn"), F = k => S.querySelector(`[data-ibk="${k}"]`);
@@ -13785,6 +13783,8 @@ function ibBarca(){
   F("engModel").onchange = () => { const e = ENG_CAT.find(x => x[0].toLowerCase() === F("engBrand").value.trim().toLowerCase() && x[1].toLowerCase() === F("engModel").value.trim().toLowerCase()); if (e) F("hp").value = String(e[2]).replace(".", ","); };
   const dopo = () => { try{ paintArrow(); manKey = ""; drawMan(true); }catch(e){} try{ if (lastPos) updateDepth(lastPos); }catch(e){} pvPaint(); };
   S.querySelectorAll("[data-ibs]").forEach(x => x.onclick = () => { const k = x.dataset.ibs; haptic(); if (k === "new"){ closeSheet(); return bbOpen({ nuova: true }); } if (k.startsWith("st:")) store.set("ln_starter", { k: k.slice(3) }); else { store.set("ln_boat_std", false); boatId = k; saveBoats(); } dopo(); ibBarca(); });
+  S.querySelectorAll("[data-ibz]").forEach(x => x.onclick = () => { haptic(); const z = x.dataset.ibz ? "Sì, sono residente a Venezia o nelle isole" : "No, non sono né residente né concessionario"; b.ztl = z; if (b.starter) starterSave(b); else saveBoats();
+    S.querySelectorAll("[data-ibz]").forEach(y => y.classList.toggle("on", y === x)); ZTL_SCELTA = null; if (PLAN && !NAV) showPlan(); });
   $("#ibSv").onclick = () => { const N = ["loa", "beam", "hullDraft", "airDraft", "hp", "dDown", "tank", "cons"], R = {}; let er = "";
     S.querySelectorAll("[data-ibk]").forEach(i => { const k = i.dataset.ibk, t = i.value.trim(); if (!N.includes(k)){ R[k] = t; return; } if (!t){ R[k] = ""; return; } const n = Number(t.replace(",", ".")); if (!(n >= 0) || (k === "loa" && (n < 1 || n > 60)) || (k === "beam" && (n < .3 || n > 15)) || (/raft|dDown/.test(k) && n > 2500)){ er = er || i.closest("label").querySelector("span").textContent; i.focus(); } R[k] = n; });
     if (er) return toast("Controlla: " + er.toLowerCase()); haptic(); let q = b;
@@ -14406,7 +14406,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=273").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=274").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -21620,15 +21620,9 @@ function walkFrom(R){
   return a;
 }
 
-// residente a Venezia (o posto barca del Comune): l'ultima risposta data, sulla barca attiva o su un'altra
-function isResident(){
-  const b = activeBoat(); if (b && b.ztl) return /^Sì/.test(b.ztl);
-  const L = (BOATS || []).filter(x => x.ztl); return L.length ? /^Sì/.test(L[L.length - 1].ztl) : false;
-}
-function resBanner(){
-  const el = document.createElement("div"); el.className = "resBan"; el.textContent = "✓ Puoi fare questa strada perché sei residente";
-  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add("on")); setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 400); }, 2000);
-}
+// rii della ZTL: di partenza tutti come residenti, senza chiedere niente (richiesta di Pietro del 31/12/2026). Chi non lo è lo dice barca per barca nella scheda «La tua barca» (`b.ztl`)
+function ztlBarca(){ const b = mbBoatNow(), a = activeBoat(); return (b && b.ztl) || (a && a.ztl) || ""; }
+function isResident(){ return !/^No/.test(ztlBarca()); }
 
 /* Officina della mia barca: tabelle e calcoli in officina.js (li usa anche la pagina manutenzione.html) */
 let OFC = { dev: "amp", V: 12, val: 600, unit: "w", cls: "d", len: 3, eng: false, bund: "1-2", crit: null };

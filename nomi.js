@@ -1,0 +1,36 @@
+/* nomi.js = NOMI: come si chiama il posto dove sei. Lo stesso codice per il gioco (sotto il radar) e per VeniceMaps (navigatore, scheda del punto premuto).
+   Dati fissi: gtvenice/carta.json (canali) e gtvenice/calli.json (calli, campi, fondamente, strade), OpenStreetMap. Si scaricano solo la prima volta che servono.
+   NOMI.acqua(lat, lng), NOMI.calle(lat, lng): null = niente nome o dati non ancora arrivati. Script normale, prima di app.js. */
+window.NOMI = (() => {
+const gmM = lat => ({ x: 111320 * Math.cos(lat * Math.PI / 180), y: 111320 }), CARTA = { d: null, on: false };
+async function cartaCarica(){ if (CARTA.on) return; CARTA.on = true; try{ const r = await fetch("gtvenice/carta.json?v=1"); if (!r.ok) throw r.status; CARTA.d = await r.json(); }catch(e){ console.warn("canali", e); setTimeout(() => { CARTA.on = false; }, 60000); } }
+/* Nome dell'acqua sotto il radar (richiesta di Pietro): il canale con nome più vicino in proporzione alla sua larghezza (`ACQN.lim`), poi le sacche, altrimenti Laguna nord / centrale / sud o Mare Adriatico (al largo della linea dei lidi `ACQN.lidi`, punti a occhio). Solo in barca o a nuoto; dati fissi di carta.json (OpenStreetMap) */
+const ACQN = { W: null, t: 0, n: null, p: null, lidi: [[45.18, 12.315], [45.225, 12.312], [45.262, 12.306], [45.30, 12.316], [45.335, 12.336], [45.36, 12.337], [45.39, 12.362], [45.41, 12.388], [45.421, 12.43], [45.44, 12.468], [45.452, 12.51], [45.47, 12.56], [45.49, 12.62], [45.52, 12.70], [45.56, 12.78]],
+  sacche: [["Sacca della Misericordia", 45.44575, 12.33475, 130], ["Darsena Grande dell'Arsenale", 45.4371, 12.3532, 170], ["Bacino della Marittima", 45.4365, 12.3085, 130], ["Bocca di Porto di Lido", 45.4265, 12.410, 1000], ["Bocca di Porto di Malamocco", 45.3365, 12.330, 750], ["Bocca di Porto di Chioggia", 45.2325, 12.306, 650]],
+  giusti: { "Canale di Malamocca": "Canale di Malamocco", "Canaledi San Pietro": "Canale di San Pietro", "Canale di Poveglla": "Canale di Poveglia", "Canale delle Fondamenta Nuove": "Canale delle Fondamente Nove", "Rio della Ca'di Dio": "Rio de Ca' di Dio", "Canale Lombardo esteno": "Canale Lombardo esterno", "Rio della Misericórdia": "Rio della Misericordia" },
+  lim: n => /Giudecca$/.test(n) && /^Canale della/.test(n) ? 230 : /^Bacino San Marco/.test(n) ? 320 : /^(Bocca di Porto|Porto di)/.test(n) ? 420 : /^Canal Grande/.test(n) ? 48 : /^(Rio|Riello|Rielo|Ramo|Canale di Cannaregio|Bacino Orseolo)/.test(n) ? 26 : /^(Canale delle Navi|Canale dei Marani|Canale delle Fondament|Canale Malamocco|Canale Vittorio|Canale di San Nicol)/.test(n) ? 120 : 70 };
+function acquaNome(lat, lng){ const K = CARTA.d; if (!K){ cartaCarica(); return null; } const k = gmM(lat), A = ACQN;
+  if (!A.W) A.W = K.c.map(([i, P]) => { let n = (K.n[i] || "").replace(/\s*\(.*\)\s*$/, "").trim(); if (!n || /^(Scolo|Collettore|Collegamento|Presa|Botte|canale consortile)/i.test(n)) return null; n = A.giusti[n] || n[0].toUpperCase() + n.slice(1); let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (let j = 0; j < P.length; j += 2){ a = Math.min(a, P[j]); b = Math.max(b, P[j]); c = Math.min(c, P[j + 1]); d = Math.max(d, P[j + 1]); } const l = A.lim(n), m = l / .78; return { n, P, l, a: a - m, b: b + m, c: c - m, d: d + m }; }).filter(Boolean);
+  const y = lat * 1e5, x = lng * 1e5, ky = k.y / 1e5, kx = k.x / 1e5; let best = null, bs = 1;
+  for (const w of A.W){ if (y < w.a || y > w.b || x < w.c || x > w.d) continue; const P = w.P; for (let j = 2; j < P.length; j += 2){ const ax = (P[j - 1] - x) * kx, ay = (P[j - 2] - y) * ky, bx = (P[j + 1] - x) * kx - ax, by = (P[j] - y) * ky - ay, t = Math.max(0, Math.min(1, -(ax * bx + ay * by) / (bx * bx + by * by || 1))), s = Math.hypot(ax + bx * t, ay + by * t) / w.l; if (s < bs){ bs = s; best = w.n; } } }
+  for (const [n, a, b, r] of A.sacche){ const s = Math.hypot((a - lat) * k.y, (b - lng) * k.x) / r; if (s < 1 && (bs > .55)) return n; }
+  if (best) return best;
+  const L = A.lidi; let q = L[L.length - 1][1]; for (let j = 1; j < L.length; j++) if (lat <= L[j][0]){ const [a, b] = L[j - 1], [c, d] = L[j]; q = b + (d - b) * Math.max(0, lat - a) / (c - a); break; }
+  return lng > q ? "Mare Adriatico" : lat > (lng < 12.316 ? 45.44 + (12.316 - lng) * .736 : lng < 12.36 ? 45.4385 : 45.43) ? "Laguna nord" : lat > 45.345 ? "Laguna centrale" : "Laguna sud"; }
+/* Nome di calle, campo, fondamenta o strada sotto il radar quando si è a terra (richiesta di Pietro del 30/12/2026): dati fissi di calli.json (OpenStreetMap, strumenti/carta/calli.py). Tutto in elenchi di numeri (pochi KB): P = lat, lng in 1e-5 gradi; I = inizio di ogni tratto; B = riquadro; A = campo (area); D = nome.
+   Vince: il ponte su cui si è, poi il campo che contiene il punto (il più piccolo), poi la via più vicina in proporzione alla sua larghezza (`lim`) */
+const CALN = { d: null, on: false };
+async function calCarica(){ if (CALN.on) return; CALN.on = true; try{ const r = await fetch("gtvenice/calli.json?v=1"); if (!r.ok) throw r.status; const j = await r.json(), n = j.l.length; let m = 0; for (const l of j.l) m += l[2].length;
+    const P = new Int32Array(m), I = new Int32Array(n + 1), B = new Int32Array(n * 4), D = new Uint16Array(n), A = new Uint8Array(n); let o = 0;
+    j.l.forEach(([nome, area, d], q) => { I[q] = o; D[q] = nome; A[q] = area; let y = 0, x = 0, a = 1e9, b = -1e9, c = 1e9, e = -1e9; for (let i = 0; i < d.length; i += 2){ y += d[i]; x += d[i + 1]; P[o++] = y; P[o++] = x; a = Math.min(a, y); b = Math.max(b, y); c = Math.min(c, x); e = Math.max(e, x); } B.set([a, b, c, e], q * 4); });
+    I[n] = o; CALN.d = { n: j.n, P, I, B, D, A }; }catch(e){ console.warn("calli", e); setTimeout(() => { CALN.on = false; }, 60000); } }
+const calLim = n => /^(Campo |Piazza |Piazzale|Piazzetta|Campazzo)/.test(n) ? 24 : /^(Via|Viale|Strada|Corso|Lungomare|Riviera|Ponte della Libert)/.test(n) ? 18 : /^(Fondament|Riva|Rio Ter|Salizada|Campiello)/i.test(n) ? 13 : 9;
+function calleNome(lat, lng){ const K = CALN.d; if (!K){ calCarica(); return null; } const k = gmM(lat), y = lat * 1e5, x = lng * 1e5, ky = k.y / 1e5, kx = k.x / 1e5, { P, I, B } = K, M = 34; let best = null, bs = 1, campo = null, ca = 1e18, ponte = null, pd = 3.2;
+  for (let q = 0; q < K.D.length; q++){ const b = q * 4; if (y < B[b] - M || y > B[b + 1] + M || x < B[b + 2] - M || x > B[b + 3] + M) continue; const n = K.n[K.D[q]], a = I[q], z = I[q + 1]; let m = 1e9, dentro = false;
+    for (let i = a + 2; i < z; i += 2){ const y0 = P[i - 2], x0 = P[i - 1], y1 = P[i], x1 = P[i + 1]; if (K.A[q] && (y0 > y) !== (y1 > y) && x < (x1 - x0) * (y - y0) / (y1 - y0) + x0) dentro = !dentro;
+      const ax = (x0 - x) * kx, ay = (y0 - y) * ky, bx = (x1 - x0) * kx, by = (y1 - y0) * ky, t = Math.max(0, Math.min(1, -(ax * bx + ay * by) / (bx * bx + by * by || 1))), d = Math.hypot(ax + bx * t, ay + by * t); if (d < m) m = d; }
+    if (dentro){ const s = (B[b + 1] - B[b]) * (B[b + 3] - B[b + 2]); if (s < ca){ ca = s; campo = n; } }
+    if (/^Ponte/.test(n) && m < pd){ pd = m; ponte = n; } const s = m / calLim(n); if (s < bs){ bs = s; best = n; } }
+  return ponte || campo || best; }
+return { acqua: acquaNome, calle: calleNome, ACQN, CALN, dati: d => { CARTA.d = d; CARTA.on = true; }, carica: () => Promise.all([CARTA.d ? 0 : cartaCarica(), CALN.d ? 0 : calCarica()]) };
+})();

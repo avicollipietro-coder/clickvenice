@@ -2067,7 +2067,6 @@ html.noMap #wzMap, html.noMap #v-map{display:none!important}
 .lagT button{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;border:1.5px solid #e3e7ea;background:#fff;color:#0b2545;font:inherit;font-weight:700;font-size:14px;text-align:left}
 .lagT button span{font-size:22px} .lagT button.on{border-color:#d95f26;background:#fff4ec}
 .lagH{margin:14px 0 6px;font-size:13px;color:#6f7a74}
-.pcSeg2{margin-top:8px;width:100%}
 
 .whyL{margin:6px 0 10px;padding-left:4px;list-style:none;display:flex;flex-direction:column;gap:6px;font-size:14px;line-height:1.35}
 
@@ -2304,14 +2303,6 @@ body.fishOn #tabs,body.fishOn #miniW{visibility:hidden}
 .spdLeg .lgI{display:inline-flex;align-items:center;gap:5px} .spdLeg i{display:inline-block;width:20px;height:7px;border-radius:4px}
 
 /* scheda del percorso più compatta: si vede più mappa */
-#routeBox{padding:8px 10px;border-radius:14px}
-#routeBox .rb-row{margin:2px 0;gap:6px} #routeBox .rb-f{padding:7px 10px;font-size:14px;border-radius:9px} #routeBox .rb-sw{width:34px;height:34px}
-#routeBox .rb-modes{margin:5px 0 1px;gap:5px} #routeBox .rb-modes button{gap:0;padding:4px 2px}
-#routeBox .rb-modes svg{width:18px;height:18px;flex:none} #routeBox .rb-modes b{font-size:11.5px} #routeBox .rb-modes small{font-size:10.5px}
-#routeBox .rb-subs > div{margin:4px 0 2px;gap:5px} #routeBox .rb-subs button{padding:4px 3px;font-size:11.5px}
-#routeBox .rb-info{font-size:13px;margin:5px 2px} #routeBox .trnote{font-size:11.5px;margin:4px 0 0} #routeBox .spdLeg{margin:0 0 4px;font-size:11px}
-#routeBox #rbMore{max-height:22vh;margin:0 0 6px}
-#routeBox .rb-btns .btn{padding-top:10px;padding-bottom:10px}
 
 /* Trops: editor della mappa dell'acqua */
 #aqeCv{position:absolute;left:0;top:0;z-index:5;touch-action:none}
@@ -2613,23 +2604,6 @@ body:not(.srvDark) #tabs button.on span{color:#12304a!important}
 body.dark .mpMis,html.dark .mpMis{color:#e5e7eb;border-color:#40596f}
 
 /* clickplace compatto */
-.lcard.pcMini{position:relative;padding-top:2px}
-.pcMini .pcX{position:absolute;right:0;top:0;width:32px;height:32px;border:0;border-radius:50%;background:#eef0f3;color:#213a50;font-size:14px;font-weight:800}
-.pcMini .pcK{margin:0 0 1px;font-size:11px}
-.pcMini h3{font-size:19px;margin:0 38px 2px 0;line-height:1.2}
-.pcMini .pcS{font-size:13px;margin:1px 0}
-.lcard.pcMini .pcB{gap:6px;margin-top:10px}
-.lcard.pcMini .pcB .btn{padding:9px 6px;min-height:0;font-size:13.5px;border-radius:12px;white-space:nowrap}
-.lcard.pcMini .pcPin{background:#12304a!important;color:#fff!important;display:flex;align-items:center;justify-content:center;gap:4px}
-.pcFlI svg{width:17px;height:22px;display:block;margin-top:-3px}
-.lcard.pcMini .pcSeg2{margin:0;width:auto;flex:0 0 auto!important;background:#fff3d6!important;color:#7a4d00!important}
-.pcDep{display:flex;align-items:center;gap:10px;margin-top:8px;padding:8px 10px;border-radius:14px;background:#e9f7fb}
-.pcDepI{font-size:22px} .pcDepB{flex:1;min-width:0} .pcDepB b{font-size:15px;color:#0b5d78}
-.pcDepBar{height:6px;border-radius:6px;background:rgba(11,93,120,.15);margin:4px 0 2px;overflow:hidden} .pcDepBar i{display:block;height:100%;width:0;border-radius:6px;background:#17b6b0;transition:width .5s}
-.pcDepB small{font-size:11.5px;color:#4b6b78}
-.pcDep.mid{background:#fff6e0} .pcDep.mid b{color:#8a5a00} .pcDep.mid .pcDepBar i{background:#f0a020}
-.pcDep.bad{background:#fde8e8} .pcDep.bad b{color:#a11} .pcDep.bad .pcDepBar i{background:#e04040}
-.pcDep.na{background:#f1f3f5} .pcDep.na b{color:#555}
 
 /* tasti della mappa più piccoli e centrati sulla stessa verticale */
 .fabs{align-items:center;gap:8px}
@@ -2643,9 +2617,6 @@ body.dark .mpMis,html.dark .mpMis{color:#e5e7eb;border-color:#40596f}
 #mcRound.ini .mcIni{font-size:18px}
 #searchBox{right:calc(var(--hudw,10px) + 50px)}
 
-.resBan{position:fixed;z-index:9999;left:50%;top:calc(64px + env(safe-area-inset-top,0px));transform:translate(-50%,-20px);opacity:0;transition:.3s;background:#2e9d4f;color:#fff;font-weight:800;font-size:14.5px;
-  padding:11px 16px;border-radius:14px;box-shadow:0 6px 18px rgba(8,24,40,.3);white-space:nowrap}
-.resBan.on{opacity:1;transform:translate(-50%,0)}
 .dep .dt small.late{color:#d0342c;font-weight:800}.dep .dt small.early{color:#1a8f3c;font-weight:800}
 /* Officina della mia barca */
 .mbOffB{display:flex;align-items:center;gap:12px;width:100%;margin-top:12px;padding:14px;border-radius:18px;border:1px solid #213a50;background:linear-gradient(120deg,#172b3e,#0f2030);color:#f4f5f7;text-align:left}
@@ -2956,7 +2927,6 @@ body.night :is(#v-shop,.mnS) :is(.bkph,.asPh) [stroke="#12304a"]{stroke:#d5e4ec}
 #nvMap,#nvHz{display:none}
 body.nv #nvMap{display:block;position:absolute;z-index:12;left:0;top:0;width:var(--nvw);height:var(--nvh);overflow:hidden;box-shadow:0 2px 0 #12304a}
 #nvMap canvas{width:100%;height:100%;display:block}
-#nvNm{display:none}
 body.nv #map{top:var(--nvh);background:linear-gradient(#8fc6ea,#dcebf2 45%)}
 body.nv #navBar{opacity:.995}   /* del tutto opaca, Chrome tagliava la parte alta della vista 3D (come `#rbar`) */
 body.nv.night #map{background:linear-gradient(#081420,#1b3448 45%)}
@@ -3007,3 +2977,32 @@ body.nav #banner{font-family:Exo2V,system-ui,sans-serif;font-weight:600;border-r
 #navRip button{height:44px;border:0;border-radius:14px;font:600 15px Exo2V,system-ui,sans-serif} #navRip .si{background:#12304a;color:#fff;padding:0 18px} body.night #navRip .si{background:#5cc6d4;color:#081420}
 #navRip .no{width:44px;background:transparent;color:var(--nm)} #navRip .no svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 #miniW .mwc small::first-letter{text-transform:uppercase}
+
+/* ---------- 14.5: scheda del percorso e scheda del punto nello stile minimal ---------- */
+#routeBox{--b:#fff;--t:#12304a;--m:#566c80;--l:#dde5eb;--k:#edf2f5;--a:#087f94;padding:8px 12px 12px;border-radius:18px;background:var(--b);color:var(--t);font-family:"Exo2V",system-ui,sans-serif;box-shadow:0 2px 14px rgba(8,24,40,.18)}
+body.night #routeBox{--b:#0f2030;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--k:#1a2f44;--a:#38cbdc}
+#routeBox button{font-family:inherit;-webkit-tap-highlight-color:transparent} #routeBox button:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.rb-pts{display:flex;align-items:center} .rb-pts>i{position:relative;flex:none;width:22px;align-self:stretch} .rb-pts>i::before,.rb-pts>i::after{content:"";position:absolute;left:3px;width:9px;height:9px;box-sizing:border-box;border:2px solid var(--a);border-radius:50%} .rb-pts>i::before{top:16px} .rb-pts>i::after{bottom:16px;border-radius:2px;background:var(--a)}
+.rb-pts>i{background:linear-gradient(var(--l),var(--l)) 6.500px 50%/2px calc(100% - 62px) no-repeat} .rb-pts>div{flex:1;min-width:0}
+#routeBox .rb-f{display:block;width:100%;min-height:41px;padding:0 4px;border:0;border-radius:0;background:none;color:var(--t);font-size:16px;font-weight:500;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} #routeBox .rb-f+.rb-f{border-top:1px solid var(--l);font-weight:600}
+#routeBox .rb-sw{display:grid;place-items:center;flex:none;width:42px;height:44px;padding:0;border:0;background:none;color:var(--m)} #routeBox #rbX{margin-right:-8px} #routeBox .rb-sw svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#routeBox .rb-modes{display:flex;gap:0;margin:8px 0 0;padding:3px;border-radius:13px;background:var(--k)} #routeBox .rb-modes button{flex:1;display:grid;grid-template-columns:auto auto;justify-content:center;align-items:center;column-gap:7px;min-height:48px;padding:4px 2px;border:0;border-radius:11px;background:none;color:var(--m);text-align:left}
+#routeBox .rb-modes svg{grid-row:1/3;width:24px;height:24px;stroke-width:1.6} #routeBox .rb-modes b{align-self:end;font-size:14.5px;font-weight:600;line-height:1.1} #routeBox .rb-modes small{align-self:start;font-size:12.5px;line-height:1.2;color:inherit} #routeBox .rb-modes .on{background:var(--b);color:var(--t)} #routeBox .rb-modes .on svg{color:var(--a)} #routeBox .rb-modes .off{opacity:.45}
+#routeBox .rb-subs>div{display:flex;gap:7px;margin:9px 0 0} #routeBox .rb-subs>div.hidden{display:none} #routeBox .rb-subs button{flex:1;min-width:0;min-height:44px;padding:4px 5px;border:1px solid var(--l);border-radius:11px;background:none;box-shadow:none;opacity:1;color:var(--t);font-size:14px;font-weight:600;line-height:1.15} #routeBox .rb-subs button small{color:var(--m);font-size:12.5px;font-weight:500} #routeBox .rb-subs button.on{border-color:var(--a);background:none;box-shadow:inset 0 0 0 1px var(--a);color:var(--a)}
+#routeBox .rb-info{margin:11px 2px 9px;color:var(--t);font-size:16px;font-weight:600;line-height:1.3} #routeBox .trnote{margin:0 0 6px;color:var(--m);font-size:13.5px;line-height:1.35} #routeBox .trnote b{font-weight:600;color:var(--t)} #routeBox .spdLeg{margin:0 0 6px;gap:3px 12px;font-size:13px;font-weight:500;color:var(--m)}
+#routeBox #rbMore{max-height:22vh;margin:0 2px 8px} #routeBox .rbZ button{display:inline;padding:6px 0;border:0;background:none;color:var(--a);font-size:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#routeBox .rb-btns{display:flex;gap:8px} #routeBox .rb-btns .btn{flex:1;min-height:50px;margin:0;padding:8px 12px;border:0;border-radius:13px;background:var(--a);color:var(--b);font-size:17px;font-weight:600;box-shadow:none} #routeBox .rb-btns .btn:disabled{opacity:.45} #routeBox .actvMini{border-radius:13px;background:none;border:1px solid var(--a);color:var(--a);font-size:12px;font-weight:600} #routeBox .actvMini svg{stroke:var(--a)}
+#routeBox #rbTaxi{gap:8px;margin:9px 0 0} #routeBox #rbTaxi button{border:1px solid var(--l);border-radius:13px;background:none;color:var(--t);font-size:15px;font-weight:600} #routeBox #rbTaxi button small{color:var(--m);font-size:13px;font-weight:500} #routeBox #rbTaxi button.on{border-color:var(--a);background:none;box-shadow:inset 0 0 0 1px var(--a);color:var(--a)}
+#routeBox :is(.txo,.svc,.tripFull,.opt,.trip){background:none;border-color:var(--l);color:var(--t);box-shadow:none} #routeBox :is(.txo small,.tripFull small,.leg){color:var(--m)}
+.ibZ{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;padding:3px;border-radius:12px;background:color-mix(in srgb,var(--t) 7%,transparent)} .ibZ button{min-height:44px;border:0;border-radius:10px;background:none;color:var(--m);font-family:inherit;font-size:16px;font-weight:500} .ibZ .on{background:var(--b);color:var(--t);font-weight:600} .ibN{margin:8px 0 0;font-size:14px;line-height:1.4;color:var(--m)} .nt .ibZ .on{background:color-mix(in srgb,var(--t) 17%,var(--b))}
+/* scheda del punto */
+.pcH{display:flex;align-items:flex-start;gap:8px} .pcH>div{flex:1;min-width:0} #pcK{margin:0;font-size:14px;font-weight:500;color:var(--a)} #sheetIn.pcSh #pcT{margin:1px 0 0;line-height:1.2;overflow-wrap:anywhere} #pcS{margin:3px 0 0;font-size:15px;color:var(--m)} #pcS:empty{display:none}
+.pcM .pcX{display:grid;place-items:center;flex:none;width:44px;height:44px;margin:-6px -10px 0 0;border:0;background:none;color:var(--m)} .pcM svg{flex:none;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pcL{margin:12px 0 14px;border-top:1px solid var(--l)} #pcW,.pcDep{display:flex;align-items:center;gap:12px;margin:0;padding:11px 0;border-bottom:1px solid var(--l);font-size:16px;color:var(--t)} .pcL svg{color:var(--a)}
+.pcDep{--c:var(--a)} .pcDep.mid{--c:#d08a12} .pcDep.bad{--c:var(--ro)} .pcDep.na{--c:var(--m)} .pcDep>svg{color:var(--c)} .pcDep>div{flex:1;min-width:0} .pcDep b{font-weight:600} .pcDepBar{height:4px;margin:6px 0 5px;border-radius:4px;background:var(--k);overflow:hidden} .pcDepBar i{display:block;width:0;height:100%;border-radius:4px;background:var(--c);transition:width .5s} .pcDep small{display:block;font-size:13.5px;line-height:1.35;color:var(--m)}
+.pcB2{display:flex;gap:8px;margin-top:8px} .pcB2 button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 8px;border:1px solid var(--l);border-radius:12px;background:none;color:var(--t);font-size:15.5px;font-weight:600} .pcB2 svg{color:var(--a)}
+#sheetIn.pcSh .btn{width:100%;margin:0} #sheetIn.pcSh .pcOr{margin:0 0 14px;padding:0;border:0} #sheetIn.pcSh .pcr{border-color:var(--l);color:var(--t);font-size:15px} #sheetIn.pcSh .pcr em{color:var(--m);font-size:13.5px} #sheetIn.pcSh .pcFull{min-height:44px;color:var(--a);font-size:15.5px;font-weight:600}
+/* nome del posto tra la mappa dall'alto e la vista 3D */
+#nvNm{display:none} body.nv.nvN #nvNm{display:block;position:absolute;z-index:13;left:0;right:0;top:calc(var(--nvh) - 1px);height:34px;padding:0 14px;box-sizing:border-box;background:#fff;color:#12304a;font:600 16.5px/34px Exo2V,system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(8,24,40,.16);pointer-events:none} body.night.nv #nvNm{background:#0f2030!important;color:#e6f6f8!important}
+body.nv.nvN #nvMap{box-shadow:none} body.nv.nvN:not(.nvS,.nvL) #banner{top:calc(var(--nvh) + 42px)} body.nv.nvN:not(.nvS,.nvL) #fpZoomBar{top:calc(var(--nvh) + 44px)}
+body.nv.nvN:is(.nvS,.nvL) #nvNm{right:auto;width:max-content;max-width:min(320px,calc(100% - 28px));height:36px;line-height:36px;padding:0 18px;border-radius:18px;transform:translateX(-50%)} body.nv.nvN.nvL #nvNm{left:var(--nvw);top:auto;bottom:75px} body.nv.nvN.nvL:not(.nvS) #nvBt{bottom:120px} body.nv.nvS.nvL #fpZoomBar{left:200px} body.nv.nvN.nvS #nvNm{left:50%;top:calc(104px + var(--safe-t));bottom:auto} body.nv.nvN.nvS #banner{top:calc(148px + var(--safe-t))}
