@@ -1,3 +1,9 @@
+## Motoscafo blu dello yacht, avvisi in una parola, taxi bianchi o in legno (15.1; `mbLusso`, `mbIsLusso` in app.js; `TEND_SPEC`, `tendMot`, `hint`, `CORTI`/`corto`, `npcBoatDefs` in gtvenice.js; richieste di Pietro del 31/12/2026; vale al posto di quanto scritto sul tender bimotore)
+- Al posto del tender: «Serenissima 350», 8,8 × 2,6 m, linee dello scafo della Finanza ma di lusso (blu, teak, crema, mogano), un fuoribordo da 350 CV. Disegno originale senza marchi: non aggiungere scritte di cantieri o motori veri. Fatto dal codice con `boatModel`; `CRO.tpl` si clona come le altre barche. Regola `yt_vel` di partenza 100 km/h, peso `kg_tender` 2100 (stimati). I pezzi `tender*` in yacht-fuori.glb non si usano più.
+- `hint(testo)`: MAI frasi durante il gioco, solo la parola più importante (una, massimo due, o un numero: «+120 schei»), grande e maiuscola; i nomi lunghi si rimpiccioliscono da soli (`md`, `sm`). Un avviso nuovo segue questa regola. Le spiegazioni stanno nei Comandi.
+- Tasti azione (`#bTalk`, `#bBoard`): si scrive ancora l'etichetta intera, `corto()` ne mostra solo il verbo; nuovo verbo = riga in `CORTI`. L'icona di `#bBoard` si sceglie dal testo intero (`bbTxt`).
+- Taxi: scafo solo bianco o in legno (`#8a4a22`), mai altri colori (uno usciva viola dai colori delle barche NPC).
+
 
 ## Camminata nuova (15.0; `Walk_Loop` in animazioni.json, `makeRig`, `corpoVivo` in gtvenice.js; richiesta di Pietro del 31/12/2026: «la camminata è strana, trovane di già fatte»)
 - `Walk_Loop` non è più di Quaternius: è `m_walk_neutral` di Microsoft Rocketbox (motion capture, licenza MIT in `vendor/rocketbox.LICENSE`, credito nei Comandi: non toglierli). Corsa, scatto e resto sono ancora Quaternius. Nello stesso pacchetto ci sono altre camminate (cool, fast, slow, stroll) e corse maschili.

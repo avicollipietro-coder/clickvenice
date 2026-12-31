@@ -114,8 +114,8 @@ function passo(){ if (!ON.on || !ON.G || document.hidden || !PT.via || PT.locale
   canali(m, now); for (const [id, o] of ON.P) if (now - o.last > 25000) ON.P.delete(id); invio(now, m);
   if (CAN.size && Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
 ON.tick = passo; ON.presto = () => { batT = -1e9; }; setInterval(passo, 250);
-function passoLibero(){ const now = ora(), m = ON.G.dove(); if (!m) return; if (ON.chiuso) return ON.esci("Per questo mese il gioco insieme è finito");
-  for (const [id, o] of ON.P) if (now - o.last > 25000){ ON.P.delete(id); if (ON.via) ON.via(o); } if (ON.P.size) LIB.t = now; else if (now - LIB.t > 240000) return ON.esci("Sei rimasto solo: continui la Storia da solo");
+function passoLibero(){ const now = ora(), m = ON.G.dove(); if (!m) return; if (ON.chiuso) return ON.esci("Fine");
+  for (const [id, o] of ON.P) if (now - o.last > 25000){ ON.P.delete(id); if (ON.via) ON.via(o); } if (ON.P.size) LIB.t = now; else if (now - LIB.t > 240000) return ON.esci("Da solo");
   invio(now, m); if (Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
 // entrare in una stanza a gioco iniziato: d = { id, nome, stanza, con: [id di chi c'è già] }
 export function libera(d){ if (d.nm && d.con) LIB.nomi[d.con[0]] = pulisci(d.nm); if (ON.on && !PT.libera) return false; if (LIB.cod === d.stanza && ON.on){ for (const i of d.con || []) LIB.squadra.add(i); return true; } if (LIB.cod && ON.on) lascia();
