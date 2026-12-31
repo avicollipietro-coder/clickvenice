@@ -3182,7 +3182,7 @@ async function pcOrari(st, verso){
   try{
     if (st.k === "aereo"){ const v = await VOLI(); const L = v && !v.error ? (verso === "arrivi" ? v.arr : v.dep) : null; if (!L) throw 0;
       rows = L.slice(0, 7).map(c => ({ t: c.time, a: c.flight, b: c.place, c: c.status || "" })); }
-    else { const j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + verso, {}, 25000).then(r => r.json());
+    else { const j = await fnTab("stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + verso, 25000);
       if (!j || j.errore || !Array.isArray(j.corse)) throw 0;
       rows = j.corse.slice(0, 7).map(c => st.k === "treni" ? { t: c.ora, a: c.treno, b: c.luogo, c: c.soppresso ? "Soppresso" : c.ritardo > 0 ? "+" + c.ritardo + "'" : c.binario ? "bin. " + c.binario : "" }
         : st.k === "porto" ? { t: c.ora, a: c.nave, b: c.luogo, c: c.giorno === "oggi" ? "oggi" : (c.giorno || "") }
@@ -4129,6 +4129,14 @@ function gNear(la, lo, maxM, skip){
 }
 function fetchT(u, opt = {}, ms = 25000){ const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
   return fetch(u, { ...opt, signal: c.signal }).finally(() => clearTimeout(t)); }
+// tabelloni (stazioni, voli, treno, aereo): il server della beta e, finché lì mancano le funzioni o se non risponde, quello vecchio (LAGUNA NAV)
+const SB_VECCHIO = "https://lzqedhmiwywrgeypivbt.supabase.co", FN_MANCA = new Set();
+async function fnTab(q, ms){
+  const n = q.split("?")[0]; let u = null;
+  if (!FN_MANCA.has(n)) try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/" + q, {}, ms), j = await r.json();
+    if (j && j.code === "NOT_FOUND") FN_MANCA.add(n); else { if (r.status < 500) return j; u = j; } }catch(e){}
+  try{ return await fetchT(SB_VECCHIO + "/functions/v1/" + q, {}, ms).then(r => r.json()); }catch(e){ if (u) return u; throw e; }
+}
 async function fromServer(tipo){
   if (!CV_GTV) try{   // nel gioco canali, fondali e bricole sono sempre quelli fissi (richiesta di Pietro)
     const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/dati?tipo=" + tipo, {}, tipo === "canali" ? 20000 : 12000); if (r.ok){ const j = await r.json(); if (j && !j.error) return j; } }catch(e){}
@@ -7867,17 +7875,17 @@ let PT = null;
 // la mappa di clickVenice è solo Venezia: l'aereo si segue su una mappa leggera a parte (tutta l'Europa, tessere OpenStreetMap senza chiave)
 const PT_STYLE = { version: 8, sources: { c: { type: "raster", tileSize: 256, maxzoom: 19, attribution: "© OpenStreetMap",
   tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"] } }, layers: [{ id: "c", type: "raster", source: "c" }] };
-const PT_URL = o => CONFIG.SUPABASE_URL + "/functions/v1/aereo?" + new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== "")).toString();
+const PT_Q = o => "aereo?" + new URLSearchParams(Object.entries(o).filter(([, v]) => v != null && v !== "")).toString();
 async function planeTrack(fl, place, verso, alt, ora){
   haptic(); toast("Cerco l'aereo " + fl + "…", false, true);
   const q = { volo: fl, alt: alt || "", ora: ora || "", verso };
-  let j = null; try{ j = await fetchT(PT_URL(q), {}, 30000).then(r => r.json()); }catch(e){}
+  let j = null; try{ j = await fnTab(PT_Q(q), 30000); }catch(e){}
   if (!j || !j.trovato){ toast("Non trovo l'aereo " + fl + " adesso: forse è ancora al gate di un altro aeroporto, è già atterrato o non trasmette la posizione. Riprova tra qualche minuto."); return; }
   // da dove arrivo: con ✕ si torna al tabellone dei voli
   const B = $("#board"), back = B && !B.classList.contains("hidden") ? "board" : "aero";
   try{ closeBoard(); }catch(e){}
   planeStop(); PT = { fl, place, verso, j, q, first: true, back }; planeOpen(); planePaint();
-  PT.t = setInterval(async () => { if (!PT) return; try{ const k = await fetchT(PT_URL({ ...PT.q, hex: PT.j.hex, stima: PT.j.stima ? 1 : "" }), {}, 20000).then(r => r.json()); if (PT && k && k.trovato){ PT.j = k; planePaint(); } }catch(e){} }, 10000);
+  PT.t = setInterval(async () => { if (!PT) return; try{ const k = await fnTab(PT_Q({ ...PT.q, hex: PT.j.hex, stima: PT.j.stima ? 1 : "" }), 20000); if (PT && k && k.trovato){ PT.j = k; planePaint(); } }catch(e){} }, 10000);
 }
 function planeOpen(){
   let o = $("#ptMap"); if (o) return;
@@ -7911,7 +7919,7 @@ function planePaint(){
   if (PT.first && M && M.loaded && M.loaded()){ PT.first = false; try{ M.fitBounds([[Math.min(j.lng, 12.3519), Math.min(j.lat, 45.5053)], [Math.max(j.lng, 12.3519), Math.max(j.lat, 45.5053)]], { padding: { top: 150, bottom: 60, left: 50, right: 50 }, maxZoom: 9, duration: 0 }); }catch(e){} }
 }
 /* ---------- aeroporto Marco Polo: partenze e arrivi (fonte non ufficiale) ---------- */
-const VOLI = () => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/voli", {}, 15000).then(r => r.json());
+const VOLI = () => fnTab("voli", 15000);
 let voliData = null, voliTab = "dep", voliT = null;
 function statusIt(s){ return String(s)
   .replace(/Cancelled/i, "Cancellato").replace(/Delayed/i, "In ritardo").replace(/Scheduled/i, "Previsto")
@@ -9887,12 +9895,12 @@ const tbOra = () => { const c = $("#bdClock"); if (c) c.textContent = new Date()
 async function tbLoad(){
   const s = ++TB.seq, st = TB.st, v = TB.v; let j = null;
   try{ if (st.k === "aereo"){ const x = await VOLI(); j = x && !x.error ? { corse: (v === "arrivi" ? x.arr : x.dep) || [] } : null; }
-    else { const srv = () => fetchT(CONFIG.SUPABASE_URL + "/functions/v1/stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + v, {}, 25000).then(r => r.json()); j = st.k === "bus" ? await orari("actv", "azione=bus&luogo=" + st.luogo + "&verso=" + v).catch(srv) : await srv(); } }catch(e){ j = null; }
+    else { const srv = () => fnTab("stazioni?tipo=" + st.k + (st.luogo ? "&luogo=" + st.luogo : "") + "&verso=" + v, 25000); j = st.k === "bus" ? await orari("actv", "azione=bus&luogo=" + st.luogo + "&verso=" + v).catch(srv) : await srv(); } }catch(e){ j = null; }
   if (s !== TB.seq || $("#board").classList.contains("hidden")) return; if (!j || j.errore || !Array.isArray(j.corse)){ if (!TB.j) TB.j = 0; } else TB.j = j; tbPaint();
 }
 function tbPaint(){
   const st = TB.st, k = st.k, arr = TB.v === "arrivi", box = $("#bdRows"), nota = $("#bdNote"); if (!box) return;
-  if (!TB.j){ const [t, l, u] = st.luogo === "lido" ? ["Gli orari dei bus del Lido non sono ancora nell'app.", TB_NO.bus[1], TB_NO.bus[2]] : TB_NO[k]; box.innerHTML = `<div class="tbM"><p>${t}</p>${u ? `<a href="${u}" target="_blank" rel="noopener">${l}</a>` : ""}</div>`; nota.textContent = ""; return; }
+  if (!TB.j){ const [t, l, u] = st.luogo === "lido" ? ["Gli orari dei bus del Lido non sono raggiungibili adesso.", TB_NO.bus[1], TB_NO.bus[2]] : TB_NO[k]; box.innerHTML = `<div class="tbM"><p>${t}</p>${u ? `<a href="${u}" target="_blank" rel="noopener">${l}</a>` : ""}</div>`; nota.textContent = ""; return; }
   let L = TB.j.corse; const me = st.luogo === "mestre", here = me ? /mestre\s*centro|cialdini/i : /venezia|roma|elisabetta|s\.?m\.?e/i;
   if (k === "bus"){ L = L.filter(c => !(me && !arr && /^mestre\s*centro/i.test(c.luogo || ""))).map(c => ({ ...c, cat: prCat(c), dove: arr ? ((c.luogo || "").split(/\s+-\s+/).filter(x => !here.test(x)).join(" - ") || c.luogo || "") : c.luogo || "" }));
     const cc = [["bus", "Bus"], ["tram", "Tram"], ["aereo", "Aeroporto"], ["pm", "People Mover"], ["notte", "Notturni"]].filter(([c]) => L.some(x => x.cat === c)), F = $("#bdF"); if (TB.f !== "tutti" && !cc.some(c => c[0] === TB.f)) TB.f = "tutti";
@@ -9918,7 +9926,7 @@ async function trainStops(d){
   P.innerHTML = `<header class="tbH"><button id="bdsX" aria-label="Indietro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><div><h2>${esc(cat)} ${esc(d.n)}</h2><small id="bdsRoute">Fermate del treno</small></div></header><p class="tbI" id="bdsInfo">Carico le fermate…</p><div class="tbR" id="bdsList"></div><footer class="tbF"><a class="tbBu" href="${ita ? TR_BUY.it : TR_BUY.tn}" target="_blank" rel="noopener">Compra il biglietto ${ita ? "Italo" : "Trenitalia"}</a></footer>`;
   $("#bdsX").onclick = () => { haptic(); P.remove(); };
   if (ita){ $("#bdsInfo").innerHTML = `Le fermate dei treni Italo non sono nei dati pubblici RFI. <a href="https://italoinviaggio.italotreno.com/" target="_blank" rel="noopener">Italo in viaggio</a>`; return; }
-  let j; try{ j = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/treno?n=" + encodeURIComponent(d.n) + "&o=" + encodeURIComponent(d.o || ""), {}, 25000).then(r => r.json()); }catch(e){ j = null; }
+  let j; try{ j = await fnTab("treno?n=" + encodeURIComponent(d.n) + "&o=" + encodeURIComponent(d.o || ""), 25000); }catch(e){ j = null; }
   if (P !== $("#bdStops")) return; if (!j || j.errore || !Array.isArray(j.fermate)){ $("#bdsInfo").textContent = "Fermate non disponibili. Riprova tra poco."; return; }
   $("#bdsRoute").textContent = [j.origine, j.destinazione].filter(Boolean).map(tbNm).join(" → ");
   $("#bdsInfo").innerHTML = (j.soppresso ? `<b class="ri">Treno soppresso</b>` : j.ritardo > 0 ? `<b class="ri">Ritardo ${j.ritardo} min</b>` : j.ritardo < 0 ? `<b class="ok">In anticipo di ${-j.ritardo} min</b>` : `<b class="ok">In orario</b>`) + (j.ultimo ? ` · visto a ${esc(tbNm(j.ultimo.st))}${j.ultimo.ora ? " alle " + esc(j.ultimo.ora) : ""}` : ` · ${j.fermate.length} fermate`);

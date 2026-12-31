@@ -876,8 +876,8 @@
 ## Tabelloni, ClickFish, VeniceMarketplace e ClickParty minimal (9.5, richiesta di Pietro del 27/12/2026; vale al posto di quanto scritto prima sul loro aspetto)
 - Colori in comune in fondo ad app.css: variabili `--f --b --k --t --m --l --a --ro` su `#board, #fish, #fsRul, #fsCal, #v-shop, #sheetIn.mnS`, giorno e `body.night`. Un foglio nuovo di queste sezioni si apre con `openSheet(html, "light mnS")`. Niente emoji nelle scritte.
 - Tabelloni: un componente solo (`TB`, `openStation`, `tbLoad`, `tbPaint`, `trainStops`) per treni, voli, navi e bus; `openProma` è solo un rimando. `tbNm` scrive i nomi in minuscolo.
-- Bus e tram di Piazzale Roma e Mestre: calcolati sul telefono da `dati/actv-bus.json` (`tabelloneBus` in orari.js, azione `bus`), server solo di riserva. I bus del Lido non hanno corse in quel file.
-- Treni, voli e navi vengono dalle funzioni `stazioni`, `treno`, `voli`, che stanno solo su LAGUNA NAV: sulla beta compare l'avviso col link al sito ufficiale.
+- Bus e tram di Piazzale Roma e Mestre: calcolati sul telefono da `dati/actv-bus.json` (`tabelloneBus` in orari.js, azione `bus`), server solo di riserva. I bus del Lido non hanno corse in quel file: vengono dalla funzione `stazioni` (`tipo=bus&luogo=lido`), vedi 14.8.
+- Treni, voli, navi e bus del Lido vengono dalle funzioni `stazioni`, `treno`, `voli`, `aereo`: prima dal server nuovo, poi da LAGUNA NAV (`fnTab`, 14.8). L'avviso col link al sito ufficiale compare solo se non risponde nessuno dei due.
 
 ## Velox più piccoli e pillola con l'imbarcadero (9.6, richiesta di Pietro del 27/12/2026)
 - I velox ufficiali stanno sugli stessi punti degli imbarcaderi: `vfPaint` (app.js, `VF`) li unisce in una pillola (livello `vxfm`, immagini `vf-<colori>`), con un velox per cella e i pontili A/B/C della stessa fermata quando si toccherebbero a quello zoom. Alle sorgenti `velox` e `fermate` vanno solo quelli rimasti da soli: per l'elenco intero usare `VF.v` / `VF.f`.
@@ -1272,3 +1272,7 @@
 ## Case invisibili nelle zone 3D e calli sul radar dell'iPad (14.7; `zonaRifa`, `caseExcluded`, `zoneSig`, `radBase` in gtvenice.js; segnalazioni di Pietro del 31/12/2026; vale al posto di quanto scritto su `ZPARZ`, che non esiste più)
 - Una casa perde la facciata SOLO se una zona 3D già costruita l'ha rifatta davvero (la pianta contiene un suo punto `hide`, o il centro sta in una sua sagoma `shapes`), qualunque sia la zona. Prima Salute, Arsenale, carcere e le zone non ancora pronte la toglievano a tutto il riquadro: case invisibili ma solide (Rio Terà dei Catecumeni). Una zona nuova deve quindi mettere in `hide` un punto per ogni edificio che rifà. Controllo: `lavoro/ex1.py`.
 - Radar: terra e case passano da due tele diverse (`RB.d`, `RB.d2`). Con una sola, su Safari vecchio il secondo `putImageData` può coprire il primo prima della copia: calli e campi restavano color acqua. Nel simulatore non succedeva mai: causa probabile, da confermare sull'iPad di Pietro. Regola: mai riusare subito la stessa tela tra `putImageData` e `drawImage`.
+
+## Treni, voli, navi e bus del Lido di nuovo nei tabelloni (14.8; `fnTab`, `SB_VECCHIO`, `FN_MANCA` in app.js; 31/12/2026)
+- Le funzioni `stazioni`, `voli`, `treno`, `aereo` non sono sul server nuovo (`NOT_FOUND`). `fnTab(q, ms)` prova prima `CONFIG.SUPABASE_URL` e, se la funzione manca o il server non risponde, LAGUNA NAV; quelle mancanti si ricordano fino alla riapertura dell'app. È l'unica eccezione alla regola «mai scrivere altrove l'indirizzo di Supabase».
+- Provvisorio: LAGUNA NAV può bloccarsi ancora per troppo traffico. Da fare: pubblicare le quattro funzioni sul server nuovo con `verify_jwt` = false (serve la tabella `data_cache`); l'app le usa da sola appena ci sono, poi si può togliere `SB_VECCHIO`.
