@@ -3235,7 +3235,7 @@ function popupFor(f, ll){
   if (f.layer.id === "cantieri"){ const c = CANT[f.properties.i]; if (c) openCantiere(c); return; }
   if (f.layer.id === "benzinai"){ const b = FUEL_ALL[f.properties.i]; if (b) openFuel(b); return; }
   if (f.layer.id === "battelli" || f.layer.id === "battelli3d"){ const b = BOATS_ACTV[f.properties.i]; if (!b) return;   // percorso e fermate che mancano al capolinea
-    if (!b.s0){ trackBoat(b); return toast(`📡 Linea ${b.l} · posizione GPS vera${b.next ? " · prossima fermata " + b.next : ""}`); }
+    if (!b.s0){ trackBoat(b); return toast(b.L ? `Linea ${b.l}${b.next ? " · prossima fermata " + b.next : ""}` : "Battello ACTV: linea non comunicata"); }
     if (b.gps) toast(`📡 Linea ${b.l}: posizione GPS vera`);
     trackBoat(b); openCorsa({ linea: b.L, dir: b.d, la: b.s0[0], lng: b.s0[1], t: b.s0[3], tol: 60, az: b.az, boat: true, k: b.k }); return; }
   if (f.layer.id === "fermate" && appMode === "nautica"){ const c = f.geometry.coordinates; openFermata(f.properties.n, c[1], c[0]); return; }
@@ -6055,10 +6055,12 @@ let INST = Object.assign({ speed: true, depth: false, tide: false, head: false, 
 Object.assign(INST, { speed: true, velox: true, tide: true, depth: true }); INST.bridge = false; INST.head = false;
 // cosa si vede sulla mappa in Nautica (finestrella delle impostazioni)
 // impostazioni di chi apre il sito la prima volta (poi valgono le sue scelte)
-let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: false, actv: true, alilaguna: true, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
+let LY = Object.assign({ correnti: false, bricole: true, velox: true, boat: true, d3: true, cantieri: true, canali: true, benzinai: true, tesori: true, webcam: false, actv: true, fermate: true, rive: false, esperienze: false, gondole: false, segnal: false }, store.get("ln_layers", {}));
 // 12.0: webcam spente e battelli accesi anche per chi aveva già le sue impostazioni, una volta sola (LY.v)
-if (LY.v !== 2){ Object.assign(LY, { webcam: false, actv: true, alilaguna: true, v: 2 }); store.set("ln_layers", LY); }
-if (CV_GTV) LY.actv = LY.alilaguna = false;   // nel gioco i battelli di Naviga non servono
+if (!(LY.v >= 2)) Object.assign(LY, { webcam: false, actv: true });
+// 14.3: imbarcaderi e battelli sono due voci separate; chi aveva spento la voce unica le ritrova spente tutte e due
+if (LY.v !== 3){ LY.fermate = LY.actv !== false; delete LY.alilaguna; LY.v = 3; store.set("ln_layers", LY); }
+if (CV_GTV) LY.actv = LY.fermate = false;   // nel gioco i battelli di Naviga non servono
 if (CV_GTV) LY.d3 = true;   // GTVenice sempre in 3D: «Edifici 3D» spento in Naviga (segue l'account) toglieva nave, imbarcaderi e palazzi dal gioco
 // sempre visibili (non si tolgono più dal menu): secca, bricole, la tua barca, canali lagunari, segnalazioni, rive di sosta.
 // Tesori: solo nel videogioco. Esperienze: tolte per ora (torneranno nella modalità turista).
@@ -7345,7 +7347,7 @@ function applyMapMode(){
   paintSet();
 }
 /* ---------- impostazioni della mappa: tocca una voce per mostrarla o nasconderla ---------- */
-function setGet(k){ return k === "vap" ? LY.actv !== false && LY.alilaguna !== false : k === "water" ? !!INST.water : k === "sat" ? mapMode === "sat" : LY[k] !== false; }
+function setGet(k){ return k === "water" ? !!INST.water : k === "sat" ? mapMode === "sat" : LY[k] !== false; }
 function paintSet(){ document.querySelectorAll("#setPanel [data-set]").forEach(b => b.classList.toggle("on", setGet(b.dataset.set))); }
 // 2D: mappa piatta, niente rilievi (edifici, bricole 3D, omino) · 3D: mappa inclinabile con i rilievi
 function apply3d(anim){
@@ -7364,10 +7366,8 @@ document.querySelectorAll("#setPanel [data-set]").forEach(b => b.onclick = () =>
   const k = b.dataset.set;
   if (k === "water"){ INST.water = !INST.water; store.set("ln_inst", INST); paintInst(); applyMapMode(); if (INST.water){ loadTide(); loadChart(); drawFondo(); } }
   else if (k === "sat"){ mapMode = mapMode === "sat" ? "simple" : "sat"; store.set("ln_mapmode", mapMode); applyMapMode(); }
-  else if (k === "vap"){ const on = !setGet("vap"); LY.actv = LY.alilaguna = on; store.set("ln_layers", LY); layerVis(); mkVis();
-    if (appMode === "nautica" && on){ loadFermate(); actvStart(); } else actvStop(); setBattelliFilter(); }
   else { LY[k] = !setGet(k); store.set("ln_layers", LY); if (k === "d3") apply3d(true); else if (k === "correnti") corrToggle(); else layerVis(); mkVis();
-    if (k === "actv" || k === "alilaguna"){ if (appMode === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); } else actvStop(); setBattelliFilter(); } }
+    if (k === "fermate" && LY.fermate) loadFermate(); if (k === "actv"){ actvAvv = 0; if (appMode === "nautica" && LY.actv) actvStart(); else actvStop(); setBattelliFilter(); } }
   paintSet(); try{ haptic(); }catch(e){}
 });
 paintSet();
@@ -7676,7 +7676,7 @@ function setAppMode(m){
   if (m !== "nautica" && PLAN) closePlan();
   if (m === "market"){ loadPartners(); dlvEnter(); } else { const o = $("#dlvPick"); if (o) o.remove(); }
   layerVis();
-  if (m === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); setBattelliFilter(); } else actvStop();
+  if (m === "nautica" && LY.fermate) loadFermate(); if (m === "nautica" && LY.actv){ actvStart(); setBattelliFilter(); } else actvStop();
   if (m === "trasporti"){ loadFermate(); renderTr(); }
   const ft = $("#fabTr"); if (ft) ft.classList.toggle("on", m === "trasporti");
 }
@@ -7856,7 +7856,7 @@ let ORW = null, orN = 0; const ORQ = new Map();
 function orari(f, q){
   return new Promise((ok, ko) => {
     if (ORW === false) return ko("orari");
-    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=3", { type: "module" });
+    if (!ORW) try{ ORW = new Worker("orari-worker.js?v=4", { type: "module" });
       ORW.onmessage = e => { const p = ORQ.get(e.data.id); if (!p) return; ORQ.delete(e.data.id); e.data.err ? p.ko(e.data.err) : p.ok(e.data.r); };
       ORW.onerror = () => { ORW = false; ORQ.forEach(p => p.ko("orari")); ORQ.clear(); };
     }catch(e){ ORW = false; return ko(e); }
@@ -8041,7 +8041,7 @@ async function doPlan(){
   }catch(e){ $("#trRes").innerHTML = `<p class="trnote">Non riesco a calcolare: controlla la connessione.</p>`; }
   renderPlan();
 }
-/* ---------- battelli ACTV e Alilaguna sulla mappa: posizione stimata dall'orario (senza ritardi) ---------- */
+/* ---------- battelli ACTV sulla mappa: solo la posizione vera del GPS di bordo (14.3), mai calcolata dall'orario ---------- */
 let BOATS_ACTV = [], actvRaw = null, actvFetchT = null, actvAnimT = null, actvAt = 0;
 // colori ufficiali-indicativi per linea (ACTV) e per colore della linea (Alilaguna)
 const ALI_COL = { blu:"#0a4fa0", arancio:"#e8731c", rossa:"#cc2b2b", rosso:"#cc2b2b", verde:"#1f8a3b", gialla:"#d9b40a", giallo:"#d9b40a", oro:"#b8860b", viola:"#7b1fa2" };
@@ -8072,9 +8072,9 @@ function boatImgName(color, ali){ return "boat|" + (ali ? "a" : "v") + "|" + col
 function ensureBoatImage(color, ali){ const n = boatImgName(color, ali); if (map && !map.hasImage(n)) map.addImage(n, boatImg(color, ali), { pixelRatio: 2 }); return n; }
 function setBattelliFilter(){
   if (!map || !map.getLayer("battelli")) return;
-  let fil = ["match", ["get", "al"], 1, LY.alilaguna !== false, LY.actv !== false];
+  let fil = ["literal", LY.actv !== false];
   if (TRK && TRK.kind === "boat") fil = ["all", fil, ["!=", ["get", "k"], TRK.k]];   // il battello seguito si disegna a parte, fluido a ogni fotogramma
-  map.setFilter("battelli", fil); if (map.getLayer("battelli-lbl")) map.setFilter("battelli-lbl", fil); if (map.getLayer("battelli-gps")) map.setFilter("battelli-gps", ["all", ["==", ["get", "gps"], 1], fil]); if (map.getLayer("battelli3d")) map.setFilter("battelli3d", fil);
+  map.setFilter("battelli", fil); if (map.getLayer("battelli-lbl")) map.setFilter("battelli-lbl", fil); if (map.getLayer("battelli3d")) map.setFilter("battelli3d", fil);
   try{ ["battelli", "battelli-lbl", "battelli3d"].forEach(id => { ORIGF[id] = fil; }); if (HIDDEN.size) hideApply(); }catch(e){}
 }
 // vaporetti in 3D da vicino, col colore della loro linea (scafo e tetto), cabina bianca con i finestrini
@@ -8094,20 +8094,16 @@ function vapGeo(lng, lat, ang, col, ali, out, props){
 function addBoatsLayer(){
   if (!map || map.getSource("battelli")) return;
   map.addSource("battelli3d", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  map.addLayer({ id: "battelli3d", type: "fill-extrusion", source: "battelli3d", minzoom: 14.8, layout: { visibility: appMode === "nautica" && (LY.actv || LY.alilaguna) ? "visible" : "none" },
+  map.addLayer({ id: "battelli3d", type: "fill-extrusion", source: "battelli3d", minzoom: 14.8, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none" },
     paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-base": ["get", "b"], "fill-extrusion-height": ["get", "h"], "fill-extrusion-opacity": 1, "fill-extrusion-vertical-gradient": true } });
   map.addSource("battelli", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   if (!map.hasImage("battello")) map.addImage("battello", battelloIcon(), { pixelRatio: 2 });
-  map.addLayer({ id: "battelli-gps", type: "circle", source: "battelli", minzoom: 10.5, filter: ["==", ["get", "gps"], 1], layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none" },
-    paint: { "circle-radius": ["interpolate", ["linear"], ["zoom"], 11, 7, 14, 13, 17, 22], "circle-color": "#22c55e", "circle-opacity": 0.28, "circle-stroke-color": "#16a34a", "circle-stroke-width": 2, "circle-stroke-opacity": 0.9 } });
-  setInterval(() => { if (!map.getLayer("battelli-gps") || document.hidden) return; addBoatsLayer.on = !addBoatsLayer.on;   // l'alone respira: si vede che è vivo
-    try{ map.setPaintProperty("battelli-gps", "circle-opacity", addBoatsLayer.on ? 0.38 : 0.12); }catch(e){} }, 1000);
   map.addLayer({ id: "battelli", type: "symbol", source: "battelli", minzoom: 10.5, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none",
     "icon-image": ["get", "img"], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.45, 14, 0.8, 17, 1.15], "icon-rotate": ["get", "a"],
     "icon-rotation-alignment": "map", "icon-pitch-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true },
-    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 14.8, ["case", ["==", ["get", "gps"], 1], 1, 0.55], 15.4, 0] } });
+    paint: { "icon-opacity": ["interpolate", ["linear"], ["zoom"], 14.8, 1, 15.4, 0] } });
   if (map.getStyle().glyphs) map.addLayer({ id: "battelli-lbl", type: "symbol", source: "battelli", minzoom: 12.5, layout: { visibility: appMode === "nautica" && LY.actv ? "visible" : "none",
-    "text-field": ["case", ["==", ["get", "gps"], 1], ["concat", ["get", "l"], " · GPS"], ["concat", ["get", "l"], " · stimato"]], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8, 16, 11], "text-font": ["Noto Sans Bold", "Noto Sans Regular"], "text-allow-overlap": true, "text-ignore-placement": true },
+    "text-field": ["get", "l"], "text-size": ["interpolate", ["linear"], ["zoom"], 12.5, 8, 16, 11], "text-font": ["Noto Sans Bold", "Noto Sans Regular"], "text-allow-overlap": true, "text-ignore-placement": true },
     paint: { "text-color": ["get", "col"], "text-halo-color": "#ffffff", "text-halo-width": 1.6 } });
   setBattelliFilter();
 }
@@ -8138,7 +8134,7 @@ function battelloIcon(){
 function romeMinNow(){ const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false }).formatToParts(new Date()).map(x => [x.type, x.value]));
   return (+p.hour % 24) * 60 + +p.minute + +p.second / 60; }
 async function actvFetch(){
-  try{ const j = await ACTV("azione=posizioni"); if (j && Array.isArray(j.battelli)){ actvRaw = j.battelli; actvAt = Date.now(); actvPaint(); setTimeout(vpPrecompute, 1500); } }catch(e){}
+  try{ const j = await ACTV("azione=posizioni&vivi=" + (ACTV_LIVE ? ACTV_LIVE.L.map(v => v.trip).filter(Boolean).join(",") : "")); if (j && Array.isArray(j.battelli)){ actvRaw = j.battelli; actvAt = Date.now(); actvPaint(); } }catch(e){}
 }
 // una corsa si riconosce da linea, direzione e ora di partenza dal capolinea
 const boatKey = b => b[0] + "|" + b[2] + "|" + (b[4] && b[4][0] ? b[4][0][3] : "");
@@ -8158,48 +8154,27 @@ function boatPos(b, t0){
   }
   return null;
 }
+const ACTV_V0 = new Map();   // mezzo → dove l'ho visto la prima volta (1 = si muove)
 function actvPaint(){
-  if (!map || !map.getSource("battelli") || !actvRaw || appMode !== "nautica" || !(LY.actv || LY.alilaguna)) return;
+  if (!map || !map.getSource("battelli") || appMode !== "nautica" || !LY.actv) return;
   actvBudget = 6; actvDeadline = performance.now() + 25;   // pochi calcoli per volta: la mappa e la tua posizione restano fluide
   const t0 = romeMinNow(), feats = [], v3 = []; BOATS_ACTV = [];
   const near = map.getZoom() >= 14.6, BB = near ? map.getBounds() : null;   // i 3D solo da vicino e solo quelli inquadrati
-  const add = (pos, ang, b, o) => {   // b = corsa dell'orario (o null), o = { gps, vid, linea, stop }
-    const ali = !!b && b[3] === "Alilaguna", L = b ? b[0] : o.linea, col = lineColor(L, b ? b[3] : "ACTV"), img = ensureBoatImage(col, ali);
-    const k = o.vid ? "v" + o.vid : boatKey(b), i = BOATS_ACTV.length;
-    BOATS_ACTV.push({ l: L.replace(/^Alilaguna\s+/, ""), h: b ? cleanDir(b[2]) : "", az: b ? b[3] : "ACTV", next: b ? b[5] : o.stop, L, d: b ? b[2] : "", s0: b ? b[4][0] : null, k, raw: b, img, gps: o.gps ? 1 : 0, vid: o.vid || null });
-    feats.push({ type: "Feature", properties: { i, k, l: ali ? "AL" : L, a: ang, img, col, al: ali ? 1 : 0, gps: o.gps ? 1 : 0 }, geometry: { type: "Point", coordinates: pos } });
-    if (near && BB.contains(pos)) vapGeo(pos[0], pos[1], ang, col, ali, v3, { i, k, al: ali ? 1 : 0 });
-  };
-  // posizioni stimate dall'orario
-  const est = []; actvRaw.forEach(b => { const st = b[4]; if (!st || !st.length) return; const q = boatPos(b, t0); if (q) est.push({ b, q }); });
-  const live = ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 && ACTV_LIVE.L.length ? ACTV_LIVE.L : null;
-  if (!live){ est.forEach(e => add(e.q.pos, e.q.ang, e.b, {})); }
-  else {
-    // con il GPS ogni battello ACTV è quello vero (niente doppioni stimati): all'orario si chiede solo direzione e fermate.
-    // Abbinamento: coppie stessa linea più vicine prima; se il battello aveva già la sua corsa la tiene.
-    const pairs = [];
-    live.forEach((v, j) => { if (!v.linea) return; est.forEach((e, n) => { if (e.b[3] === "Alilaguna" || e.b[0] !== v.linea) return;
-      let d = hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]); if (ACTV_VM.get(v.id) === boatKey(e.b)) d *= 0.4; if (d < 3000) pairs.push([d, j, n]); }); });
-    pairs.sort((x, y) => x[0] - y[0]);
-    const uj = new Map(), un = new Set();
-    pairs.forEach(([, j, n]) => { if (uj.has(j) || un.has(n)) return; uj.set(j, n); un.add(n); });
-    // il feed spesso manda battelli senza linea: li abbino alla corsa dell'orario più vicina (entro 400 m, o quella che avevano già)
-    const p2 = [];
-    live.forEach((v, j) => { if (v.linea) return; est.forEach((e, n) => { if (e.b[3] === "Alilaguna" || un.has(n)) return;
-      let d = hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]); if (ACTV_VM.get(v.id) === boatKey(e.b)) d *= 0.4; if (d < 400) p2.push([d, j, n]); }); });
-    p2.sort((x, y) => x[0] - y[0]).forEach(([, j, n]) => { if (uj.has(j) || un.has(n)) return; uj.set(j, n); un.add(n); });
-    live.forEach((v, j) => { const n = uj.get(j), b = n != null ? est[n].b : null; if (b){ ACTV_VM.set(v.id, boatKey(b)); gpsDelay(v, b, t0); }
-      if (!v.linea && !b) return;   // senza linea e senza corsa vicina: mezzo fuori servizio o di deposito
-      const ang = gpsHeading(v, b); add(liveNow(v), ang, b, { gps: 1, vid: v.id, linea: v.linea || b[0], stop: v.stop }); });
-    // corse dell'orario senza nessun GPS vicino (linee che il feed non manda): restano stimate, come prima del GPS
-    est.forEach((e, n) => { if (un.has(n)) return;
-      if (e.b[3] !== "Alilaguna" && live.some(v => hav(v.lat, v.lng, e.q.pos[1], e.q.pos[0]) < 500)) return;
-      add(e.q.pos, e.q.ang, e.b, {}); });   // Alilaguna non ha il GPS: resta stimato
-  }
+  const C = new Map(); (actvRaw || []).forEach(b => { if (b[6]) C.set(b[6], b); });   // corse dell'orario col loro numero, lo stesso che manda il GPS
+  // si disegna solo dove dice il GPS; l'orario serve a sapere direzione, fermate e ritardo di quella corsa
+  (ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 ? ACTV_LIVE.L : []).forEach(v => {
+    const b = C.get(v.trip) || null, L = v.linea || (b ? b[0] : ""), v0 = ACTV_V0.get(v.id); if (!v0) ACTV_V0.set(v.id, [v.lat, v.lng]);
+    if (!L && v0 !== 1){ if (!v0 || hav(v0[0], v0[1], v.lat, v.lng) < 60) return; ACTV_V0.set(v.id, 1); }   // ACTV non dice la linea: grigio, e solo se si muove (fermo = deposito)
+    const col = L ? lineColor(L, "ACTV") : "#7d8f9b", img = ensureBoatImage(col, false), pos = [v.lng, v.lat], k = "v" + v.id, i = BOATS_ACTV.length;
+    if (b && v.seq !== 1) gpsDelay(v, b, t0);   // al capolinea in attesa non è in anticipo
+    const ang = gpsHeading(v, b), n = v.seq ? v.seq - 1 : 1, st = b ? b[4] : null, nx = st && st[Math.min(n, st.length - 1)], fm = nx ? nx[4] : (FERMATE.find(f => f.id === v.stop) || { n: "" }).n.replace(/\s*"[A-Z]\d?"\s*$/, "");
+    BOATS_ACTV.push({ l: L || "ACTV", h: b ? cleanDir(b[2]) : "", az: "ACTV", next: fm, L, d: b ? b[2] : "", s0: st ? st[Math.max(0, Math.min(n, st.length - 1) - 1)] : null, k, raw: b, img, gps: 1, vid: v.id });
+    feats.push({ type: "Feature", properties: { i, k, l: L || "ACTV", a: ang, img, col, al: 0, gps: 1 }, geometry: { type: "Point", coordinates: pos } });
+    if (near && BB.contains(pos)) vapGeo(pos[0], pos[1], ang, col, false, v3, { i, k, al: 0 });
+  });
   map.getSource("battelli").setData({ type: "FeatureCollection", features: feats });
   if (map.getSource("battelli3d") && (near || actvPaint.had)){ map.getSource("battelli3d").setData({ type: "FeatureCollection", features: v3 }); actvPaint.had = near; }
 }
-const ACTV_VM = new Map();   // mezzo GPS → corsa dell'orario abbinata
 /* ritardo dal GPS: dove si trova davvero il battello lungo la sua corsa e a che ora ci doveva essere secondo l'orario.
    ACTV_DELAY: corsa (boatKey) → { m: minuti di ritardo (negativo = in anticipo), t: quando l'ho misurato } */
 const ACTV_DELAY = new Map();
@@ -8653,9 +8628,8 @@ function trkTick(force){
     actvBudget = Math.max(actvBudget, 2); actvDeadline = Math.max(actvDeadline, performance.now() + 30);
     let q = null;
     const lv = TRK.vid && ACTV_LIVE && Date.now() - ACTV_LIVE.t < 90000 ? ACTV_LIVE.L.find(v => v.id === TRK.vid) : null;
-    if (lv){ const old = TRK.lq; q = { pos: liveNow(lv), ang: ACTV_HDG.has(lv.id) ? ACTV_HDG.get(lv.id) : (old ? old.ang : 0) }; TRK.lq = q; }   // battello col GPS: la posizione vera
-    else if (TRK.vid && TRK.lq) q = TRK.lq;   // GPS un attimo assente: resta dov'era, non salta sulla stima
-    else if (TRK.raw) q = boatPos(TRK.raw, romeMinNow());
+    if (lv){ const old = TRK.lq; q = { pos: [lv.lng, lv.lat], ang: ACTV_HDG.has(lv.id) ? ACTV_HDG.get(lv.id) : (old ? old.ang : 0) }; TRK.lq = q; }   // battello col GPS: la posizione vera
+    else if (TRK.vid && TRK.lq) q = TRK.lq;   // GPS un attimo assente: resta dov'era
     if (!q){ if (!TRK.ended){ TRK.ended = true; map.getSource("trkboat").setData({ type: "FeatureCollection", features: [] }); if (map.getSource("trk3d")) map.getSource("trk3d").setData({ type: "FeatureCollection", features: [] }); toast("Corsa arrivata al capolinea"); } return null; }
     TRK.n = (TRK.n || 0) + 1;
     if (force || TRK.n % 2 === 0) map.getSource("trkboat").setData({ type: "FeatureCollection", features: [{ type: "Feature", properties: { img: TRK.img, a: q.ang }, geometry: { type: "Point", coordinates: q.pos } }] });
@@ -8675,14 +8649,15 @@ function trackBoat(b){
 // tabella delle prossime fermate: toglie quelle già passate e dice tra quanti minuti arriva alla prossima
 function trkList(){
   const st = CORSA_ST; if (!st || !TRK || TRK.kind !== "boat" || st.edit || DRAW) return;
-  let t = romeMinNow(); const hm = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
+  const R = TRK.raw && ACTV_DELAY.get(boatKey(TRK.raw)), rit = R && Date.now() - R.t < 90000 ? Math.round(R.m) : 0;   // ritardo vero, dal GPS
+  let t = romeMinNow() - rit; const hm = s => { const m = /^(\d{1,2}):(\d{2})/.exec(s || ""); return m ? +m[1] * 60 + +m[2] : null; };
   const a0 = hm(st.F[0] && st.F[0].arr); if (a0 !== null){ if (t < a0 - 600) t += 1440; else if (t > a0 + 600) t -= 1440; }
   let cut = 0; while (cut < st.F.length - 1){ const a = hm(st.F[cut].arr); if (a === null || a + 0.5 > t) break; cut++; }
   if (cut){ st.F = st.F.slice(cut); st.pts = st.pts.slice(cut); corsaPaint(); }
   corsaList();
   const a = hm(st.F[0] && st.F[0].arr), sm = document.querySelector("#cbList .cbRow.first .cbN small");
   if (sm && a !== null){ const d = Math.round(a - t); sm.textContent = d <= 0 ? "in arrivo adesso" : "prossima fermata · tra " + d + " min"; }
-  const nf = st.F.length - 1; $("#cbNote").textContent = (nf <= 0 ? "Ultima fermata" : nf === 1 ? "1 fermata" : nf + " fermate") + " fino al capolinea \u00b7 orari ufficiali, senza ritardi";
+  const nf = st.F.length - 1; $("#cbNote").textContent = (nf <= 0 ? "Ultima fermata" : nf === 1 ? "1 fermata" : nf + " fermate") + " fino al capolinea \u00b7 " + (!R ? "orari ufficiali" : Math.abs(rit) < 2 ? "in orario" : rit > 0 ? "in ritardo di " + rit + " min" : "in anticipo di " + -rit + " min");
 }
 function trackFriend(nome){
   const f = FR_LOC.find(x => x.nome === nome); if (!f || !map) return;
@@ -8710,12 +8685,15 @@ function actvStart(){
   if (!actvLiveT){ actvLive(); actvLiveT = setInterval(() => { if (!document.hidden) actvLive(); }, 10000); }
 }
 function actvStop(){ clearInterval(actvFetchT); clearInterval(actvAnimT); clearInterval(actvLiveT); actvFetchT = actvAnimT = actvLiveT = null; }
-/* posizioni VERE dei battelli ACTV: GPS di bordo dal feed ufficiale GTFS-Realtime (tpl.actv.it), ogni 10 secondi.
-   Ogni battello dell'orario prende la posizione GPS del battello vero della stessa linea più vicino; Alilaguna resta stimato. */
-let ACTV_LIVE = null, actvLiveT = null;
+/* posizioni VERE dei battelli ACTV: GPS di bordo dal feed ufficiale GTFS-Realtime (tpl.actv.it), ogni 10 secondi, con la funzione `actv-live`.
+   Se ACTV non risponde per 90 secondi i battelli spariscono: mai posizioni inventate. Alilaguna non pubblica il GPS, quindi sulla mappa non c'è. */
+let ACTV_LIVE = null, actvLiveT = null, actvAvv = 0;
 async function actvLive(){ if (CV_GTV) return; /* in GTVenice niente aggiornamenti in sottofondo */
-  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv-live", {}, 12000), j = await r.json();
-    if (j && Array.isArray(j.battelli)){ ACTV_LIVE = { t: Date.now(), at: j.at * 1000, L: j.battelli.map(a => ({ lat: a[0], lng: a[1], br: a[2], kmh: a[3], linea: String(a[4] || ""), col: a[5], id: a[6], age: a[7], stop: a[8] })) }; actvPaint(); } }catch(e){}
+  try{ const r = await fetchT(CONFIG.SUPABASE_URL + "/functions/v1/actv-live", {}, 12000), j = await r.json(); if (!j || !Array.isArray(j.battelli)) throw 0;
+    ACTV_LIVE = { t: Date.now(), at: j.at * 1000, L: j.battelli.map(a => ({ lat: a[0], lng: a[1], br: a[2], linea: String(a[4] || ""), id: a[6], age: a[7], stop: a[8], trip: a[9], seq: a[10] })) };
+    const C = new Set((actvRaw || []).map(b => b[6])); if (ACTV_LIVE.L.some(v => v.trip && !C.has(v.trip)) && Date.now() - (actvLive.f || 0) > 20000){ actvLive.f = Date.now(); actvFetch(); }   // corsa appena cominciata
+    actvPaint();
+  }catch(e){ actvPaint(); if (!actvAvv && LY.actv && appMode === "nautica" && (!ACTV_LIVE || Date.now() - ACTV_LIVE.t > 90000)){ actvAvv = 1; toast("Le posizioni dei battelli ACTV ora non arrivano"); } }
 }
 // direzione del battello GPS: quella del suo tragitto (la rotta del feed spesso è sbagliata o vecchia).
 // 1) sul tragitto della sua corsa, nel punto più vicino a dove è davvero; 2) senza corsa, da dove si è mosso; 3) altrimenti l'ultima nota
@@ -8742,14 +8720,7 @@ function gpsHeading(v, b){
   if (ang === null) ang = ACTV_HDG.has(v.id) ? ACTV_HDG.get(v.id) : (v.br != null ? v.br : 0);
   ACTV_HDG.set(v.id, ang); return ang;
 }
-// posizione stimata adesso dal GPS: dall'ultimo punto avanza lungo la sua direzione per i secondi passati (massimo 40 s)
-function liveNow(v){
-  const br = ACTV_HDG.has(v.id) ? ACTV_HDG.get(v.id) : v.br;
-  if (!v.kmh || br == null) return [v.lng, v.lat];
-  const sec = Math.min(40, v.age + (Date.now() - ACTV_LIVE.t) / 1000), d = v.kmh / 3.6 * sec, r = br * Math.PI / 180;
-  return [v.lng + Math.sin(r) * d / (111320 * Math.cos(v.lat * Math.PI / 180)), v.lat + Math.cos(r) * d / 111320];
-}
-setTimeout(() => { if (appMode === "nautica" && (LY.actv || LY.alilaguna)){ if (LY.actv) loadFermate(); actvStart(); } }, 3000);
+setTimeout(() => { if (appMode === "nautica" && LY.fermate) loadFermate(); if (appMode === "nautica" && LY.actv) actvStart(); }, 3000);
 /* ---------- taxi acqueo: richiesta a tutti i tassisti convenzionati, il primo che accetta prende la corsa ---------- */
 let TX = { da: null, a: null, pax: 2, est: null }, txRide = store.get("ln_taxi_ride", null), txTimer = null, txBoard = null, txOn = store.get("ln_taxi_on", true), txSeen = [];
 const TX_AIRPORT = [45.5008, 12.3373], TX_LIDO = [45.4177, 12.3683], TX_MURANO = [45.4560, 12.3530];
@@ -9850,8 +9821,8 @@ function layerVis(){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non se
     "fondo": n && dep,
     "route": n, "route-case": n,
     "poi": n && foodOn, "poi-label": n && foodOn,
-    "sensi": n, "fermate": appMode === "trasporti" || (n && LY.actv), "fermate-lbl": appMode === "trasporti" || (n && LY.actv),
-    "battelli": n && (LY.actv || LY.alilaguna), "battelli-lbl": n && (LY.actv || LY.alilaguna), "battelli-gps": n && LY.actv, "battelli3d": n && (LY.actv || LY.alilaguna), "trk3d": n, "traghetti": n && LY.gondole !== false,
+    "sensi": n, "fermate": appMode === "trasporti" || (n && LY.fermate), "fermate-lbl": appMode === "trasporti" || (n && LY.fermate),
+    "battelli": n && LY.actv, "battelli-lbl": n && LY.actv, "battelli3d": n && LY.actv, "trk3d": n, "traghetti": n && LY.gondole !== false,
     "aero": n,
     "partners": appMode === "market" && !!DLVSEL, "partners-lbl": appMode === "market" && !!DLVSEL, "dlv": appMode === "market", "dlv-lbl": appMode === "market"
   };
@@ -21395,7 +21366,7 @@ const TR_SEL = {
 const VP_NOMI = { "f te nove": "Fondamente Nove", "p le roma": "Piazzale Roma", "lido s m e": "Lido Santa Maria Elisabetta", "lido s nicolo ferry": "Lido San Nicolò Ferry", "lido s nicolo": "Lido San Nicolò", "lazzaretto n": "Lazzaretto Nuovo", "lazzaretto": "Lazzaretto Nuovo", "capannone": "Sant'Erasmo Capannone", "bacini": "Bacini - Arsenale Nord", "orto": "Madonna dell'Orto",
   "ferrovia compartimentale": "Ferrovia", "ferrovia compartimentale ex f30": "Ferrovia", "zattere gesuati": "Zattere", "s zaccaria": "San Zaccaria", "s marco san zaccaria": "San Zaccaria", "s marco": "San Marco Giardinetti", "s marco giardinetti": "San Marco Giardinetti", "s marco vallaresso": "San Marco Vallaresso", "s alvise": "Sant'Alvise", "s angelo": "Sant'Angelo", "s basilio": "San Basilio",
   "s erasmo capannone": "Sant'Erasmo Capannone", "s erasmo chiesa": "Sant'Erasmo Chiesa", "s erasmo punta vela": "Sant'Erasmo Punta Vela", "s erasmo forte mass": "Sant'Erasmo Forte Massimiliano", "s giobbe": "San Giobbe", "s giorgio": "San Giorgio", "s lazzaro": "San Lazzaro", "s marcuola casino": "San Marcuola - Casinò", "s maria del giglio": "Santa Maria del Giglio",
-  "s maria del mare ferry": "Santa Maria del Mare Ferry", "s marta": "Santa Marta", "s pietro di castello": "San Pietro di Castello", "s samuele": "San Samuele", "s servolo": "San Servolo", "s silvestro": "San Silvestro", "s stae": "San Stae", "san stae": "San Stae", "s toma": "San Tomà", "s elena stadio penzo": "Sant'Elena - Stadio Penzo", "s elena": "Sant'Elena - Stadio Penzo" };
+  "s maria del mare ferry": "Santa Maria del Mare Ferry", "s marta": "Santa Marta", "s pietro di castello": "San Pietro di Castello", "s samuele": "San Samuele", "s servolo": "San Servolo", "s silvestro": "San Silvestro", "s stae": "San Stae", "san stae": "San Stae", "s toma": "San Tomà", "s elena stadio penzo": "Sant'Elena - Stadio Penzo", "s elena": "Sant'Elena - Stadio Penzo", "s elena c": "Sant'Elena - Stadio Penzo" };
 const vpBase = n => cleanDir(String(n || "").replace(/^per\s+/i, "").replace(/\s*A RICHIEST\w*$/i, "").replace(/[.\s]+$/, "")).trim();
 const vpNome = n => { const b = vpBase(n); return VP_NOMI[norm(b)] || b; };
 const VPB = { L: null, st: [], t: null, seq: 0 };

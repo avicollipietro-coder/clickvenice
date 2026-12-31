@@ -1242,3 +1242,10 @@
 
 ## Nome sulla schermata Home di venicemaps.it (14.2; segnalazione di Pietro del 31/12/2026: si salvava come clickVenice)
 - Manifest, icone e nome di VeniceMaps li scrive uno script con `document.write` PRIMA dei tag di clickVenice, che su venicemaps.it finiscono in un commento («fine del blocco clickVenice»). Non cambiarli dopo con JavaScript: il telefono legge quelli scritti per primi. Vale in index.html e installa.html; gtvenice.html e venicegame.com tolgono lo script («Beta: …»).
+
+## Battelli solo col GPS vero, imbarcaderi a parte, barra tagliata sull'iPad (14.3; richieste di Pietro del 31/12/2026; vale al posto di quanto scritto in «Battelli sulla mappa (actvPaint)» su posizioni stimate e Alilaguna)
+- Funzione Supabase `actv-live` (`supabase/actv-live/index.ts`, sul server nuovo: mancava, per questo erano tutti stimati): legge `https://tpl.actv.it/nav/GTFSRT/vehiclePositions` (dati aperti ACTV) al massimo ogni 8 s. Mai posizioni calcolate dall'orario: niente dati per 90 s = niente battelli. Alilaguna non pubblica il GPS, quindi sulla mappa non c'è (orari sì).
+- Il mezzo si abbina alla sua corsa col numero (`trip` = quinto elemento di `trips` in orari-battelli.json, `azione=posizioni&vivi=`), che serve solo per direzione, prossima fermata e ritardo. Mezzi senza linea: grigi, solo se si muovono.
+- `LY.actv` = Battelli ACTV, `LY.fermate` = Imbarcaderi, due voci in «Mostra sulla mappa»; `LY.alilaguna` non esiste più.
+- Orario ACTV rifatto: vale 24/12/2026-22/01/2027. Per il prossimo: scaricare actv_nav.zip (dalla shell di Claude non si può: farlo copiare in `data_cache` da una funzione), `strumenti/orari/gtfs.py`, alzare `?v=` in `FILE` di orari.js. Se è scaduto i numeri delle corse non coincidono più: i battelli restano, ma senza direzione e ritardo.
+- iPad installato = classe `ipad-pwa`, non `ios-pwa`: 100vh lì supera la finestra e tagliava i nomi dei tasti in basso. Mai provato su un iPad vero.

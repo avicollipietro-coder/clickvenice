@@ -1,6 +1,6 @@
 // Orari di battelli e autobus calcolati sul telefono, dai file in dati/ (prima: funzioni Supabase «actv» e «corsa»; stesso codice, stesse risposte).
 // Gira in un lavoratore a parte (orari-worker.js) così la mappa non si ferma. Vedi «Orari e acqua senza server» in CLAUDE.md.
-const FILE = { orari: "./dati/orari-battelli.json?v=1", bus: "./dati/actv-bus.json", tratte: "./dati/tratte-battelli.json?v=1" };
+const FILE = { orari: "./dati/orari-battelli.json?v=2", bus: "./dati/actv-bus.json", tratte: "./dati/tratte-battelli.json?v=1" };
 let leggi = async (u) => {
   const r = await fetch(new URL(u, import.meta.url));
   if (!r.ok) throw new Error(u + " " + r.status);
@@ -56,7 +56,7 @@ async function costruisci(bus) {
     q.trips.forEach((t) => {
       const f = t[3].slice();
       for (let k = 0; k < f.length; k += 3) f[k] += so;
-      p.trips.push([t[0] + ro, sp + t[1], t[2] + ho, f]);
+      p.trips.push([t[0] + ro, sp + t[1], t[2] + ho, f, t[4]]);
     });
   }
   const isBusStop = (i) => p.busFrom >= 0 && i >= p.busFrom;
@@ -400,9 +400,19 @@ export async function actv(testo) {
     const now = romeNow();
     if (az === "posizioni") {
       const days = threeDays(g);
-      const t = now.min, out = [];
+      const t = now.min, out = [], vivi = new Set((q.get("vivi") || "").split(",").filter(Boolean));   // corse dei battelli col GPS: sempre, intere, anche se in ritardo
       g.p.trips.forEach((tr) => {
         if (isBusTrip(tr)) return;
+        if (tr[4] && vivi.has(tr[4])) {
+          const f = tr[3], n = f.length / 3, st = [], off = t < f[1] - 720 ? -1440 : 0;
+          for (let k = 0; k < n; k++) {
+            const s = g.p.stops[f[k * 3]];
+            st.push([+(+s[2]).toFixed(5), +(+s[3]).toFixed(5), f[k * 3 + 1] + off, f[k * 3 + 2] + off, base(s[1])]);
+          }
+          const r = g.p.routes[tr[0]];
+          out.push([r[1], r[2], g.p.heads[tr[2]] || "", r[3], st, st[Math.min(1, n - 1)][4], tr[4]]);
+          return;
+        }
         const { d, y } = days[pfxOf(String(tr[1]))], f = tr[3], n = f.length / 3;
         for (const [ymd, wd, off] of [[d.ymd, d.wd, 0], [y.ymd, y.wd, -1440]]) {
           if (t < f[1] + off - 1 || t >= f[f.length - 2] + off) continue;
