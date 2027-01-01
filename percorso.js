@@ -15,7 +15,7 @@ const cfg = {
   },
   // ---- in barca
   scia: {
-    alone: "#00d2ff", aloneOp: .4, aloneW: 10, blur: 4,
+    alone: "#00d2ff", aloneOp: .8, aloneW: 10, blur: 4,
     anima: "#ffffff", animaW: 4, tratto: [.5, 2],                  // tratto e vuoto, in larghezze della linea
     velox: true,             // nei tratti col velox l'alone resta giallo
     limiti: false,           // true = alone coi colori dei limiti di velocità, come prima
