@@ -2978,9 +2978,9 @@ function addLayers(){
   map.addLayer({ id: "route-case", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#050706", "line-width": 13 } });
   map.addLayer({ id: "tripv-case", type: "line", source: "tripv", filter: ["==", ["get", "k"], "b"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#050706", "line-width": 9 } });
   map.addLayer({ id: "tripv-boat", type: "line", source: "tripv", filter: ["==", ["get", "k"], "b"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": 6 } });
-  map.addLayer({ id: "tripv-walk", type: "line", source: "tripv", filter: ["==", ["get", "k"], "w"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#111111", "line-width": 6, "line-dasharray": [0.1, 1.8] } });
   map.addLayer({ id: "tripv-stop", type: "circle", source: "tripv", filter: ["==", ["get", "k"], "s"], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#050706", "circle-stroke-width": 3 } });
-  map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["coalesce", ["get", "c"], "#d95f26"], "line-width": 8 } }); routeSt = "b";
+  map.addLayer({ id: "route", type: "line", source: "route", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2b2f33", "line-width": 8 } });   // solo il tragitto in auto
+  try{ PERC.installa(map); }catch(e){ console.warn("percorso", e); }   // barca (`route-water-*`) e piedi (`route-walk-*`): percorso.js
   map.addSource("depths", { type: "geojson", data: empty });
   map.addLayer({ id: "depths", type: "circle", source: "depths", layout: { visibility: "none" }, paint: {
     "circle-radius": 5, "circle-stroke-color": "#fff", "circle-stroke-width": 1.5,
@@ -5154,8 +5154,8 @@ function stopNav(){
 $("#stopNav").onclick = stopNav;
 function drawRoute(){
   if (!map || !map.getSource("route")) return;
-  if (map.getSource("tripv")){ const tg = (PLAN && effMode() === "mezzi" && PLAN.tripGeo) || (NAV && NAV.tripGeo) || null;
-    map.getSource("tripv").setData({ type: "FeatureCollection", features: tg || [] }); }
+  const tripA = (PLAN && effMode() === "mezzi" && PLAN.tripGeo) || (NAV && NAV.tripGeo) || null;
+  if (map.getSource("tripv")) map.getSource("tripv").setData({ type: "FeatureCollection", features: tripA || [] });
   const R = NAV ? NAV.R : (PLAN && PLAN.R);
   const k0 = NAV && !NAV.pending ? Math.max(0, NAV.idx || 0) + (NAV.proj ? 1 : 0) : 0;
   const coords = R && R.src !== "aria" && !R.nessuno ? R.pts.slice(k0).map(p => [p[1], p[0]]) : [];
@@ -5174,15 +5174,12 @@ function drawRoute(){
       if (cur.length > 1) feats.push({ type: "Feature", properties: { c }, geometry: { type: "LineString", coordinates: cur } });
     } else feats = [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: coords } }];
   }
-  map.getSource("route").setData({ type: "FeatureCollection", features: feats });
-  try{ if (!map.getSource("routewalk")){ map.addSource("routewalk", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({ id: "routewalk", type: "line", source: "routewalk", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#111111", "line-width": 6, "line-dasharray": [0.1, 1.8] } }); }
+  const piedi = !!(R && R.walk), auto = !!(R && R.car);
+  map.getSource("route").setData({ type: "FeatureCollection", features: auto ? feats : [] });
+  try{
     if (R && !R.walk && !R.car && !R.walkEnd && !R._wq && R.end && R.to && hav(R.end.lat, R.end.lng, R.to.lat, R.to.lng) > 25){ R._wq = 1;   // tratto a piedi dalla barca
       walkRoute(walkFrom(R), R.to).then(W => { if (!W) return; R.walkEnd = W.pts; R.walkMin = walkMin(W); drawRoute(); if (PLAN && PLAN.R === R) paintTravel(false); }).catch(() => {}); }
-    // tratti con i velox: gialli sopra la linea arancione, "vai piano"
-    if (!map.getSource("routevx")){ map.addSource("routevx", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({ id: "routevx-case", type: "line", source: "routevx", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#050706", "line-width": 13 } }, map.getLayer("route") ? "route" : undefined);
-      map.addLayer({ id: "routevx", type: "line", source: "routevx", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["coalesce", ["get", "c"], "#ffd400"], "line-width": 8 } }); }
+    // tratti con i velox: alone giallo, "vai piano"
     let VX = R && !R.walk && !R.car && R.src !== "aria" && R.vx ? R.vx : [];
     // in navigazione il giallo dei velox si accorcia come la linea del tragitto: quello già superato sparisce
     if (VX.length && NAV && !NAV.pending && R.cum && typeof VX[0].d0 === "number"){
@@ -5191,21 +5188,16 @@ function drawRoute(){
       VX = VX.filter(v => v.d1 > dNow + 3).map(v => { if (v.d0 >= dNow) return v;
         const pts = [[pp[0], pp[1]]]; for (let i = 0; i < R.pts.length; i++) if (R.cum[i] > dNow && R.cum[i] < v.d1) pts.push(R.pts[i]);
         pts.push(v.pts[v.pts.length - 1]); return { ...v, pts }; }); }
-    map.getSource("routevx").setData({ type: "FeatureCollection", features: VX.map(v => ({ type: "Feature", properties: { v: v.v, c: vxColor(v.v) }, geometry: { type: "LineString", coordinates: v.pts.map(p => [p[1], p[0]]) } })) });
+    PERC.acqua(piedi || auto ? null : coords, feats, VX.map(v => ({ c: v.pts.map(p => [p[1], p[0]]), col: vxColor(v.v) })));
+    // a piedi: tutto il percorso, oppure l'ultimo pezzo dopo la barca, oppure i pezzi a piedi del viaggio in battello
+    const W = R && !piedi && !auto && R.walkEnd, TG = tripA || [];
+    PERC.terra([...(piedi ? [coords] : []), ...(W && W.length > 1 ? [W.map(p => [p[1], p[0]])] : []), ...TG.filter(f => f.properties.k === "w").map(f => f.geometry.coordinates)]);
     if (!map.getSource("routeRemi")){ map.addSource("routeRemi", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({ id: "routeRemi", type: "line", source: "routeRemi", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#3aa0ff", "line-width": 7, "line-opacity": 0.45, "line-dasharray": [1.2, 1] } }); }
     const RM = !NAV && PLAN && PLAN.remi && PLAN.R === PLAN.Rb ? PLAN.remi.segs : [];   // rio solo a remi: il pezzo che la strada più corta userebbe
     map.getSource("routeRemi").setData({ type: "FeatureCollection", features: RM.map(sg => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: sg.map(p => [p[1], p[0]]) } })) });
-    const W = R && !R.walk && !R.car && R.walkEnd;
-    map.getSource("routewalk").setData({ type: "FeatureCollection", features: W && W.length > 1 ? [{ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: W.map(p => [p[1], p[0]]) } }] : [] }); }catch(e){}
-  const st = R && R.car ? "c" : R && R.walk ? (mapMode === "sat" ? "ws" : "w") : "b";
-  if (st !== routeSt && map.getLayer("route")){ routeSt = st;
-    map.setPaintProperty("route", "line-color", st === "b" ? ["coalesce", ["get", "c"], "#d95f26"] : st === "c" ? "#2b2f33" : st === "ws" ? "#ffffff" : "#111111");
-    map.setPaintProperty("route", "line-dasharray", st === "b" || st === "c" ? null : [0.1, 1.8]);
-    map.setPaintProperty("route", "line-width", st === "b" || st === "c" ? 8 : 7);
-    if (map.getLayer("route-case")) map.setPaintProperty("route-case", "line-opacity", st === "b" || st === "c" ? 1 : 0); }
+  }catch(e){ console.warn("percorso", e); }
 }
-let routeSt = "b";
 /* colori dei limiti di velocità: dal bordeaux (piano) al verde (veloce), blu per la planata. Il giallo è solo dei velox */
 const SPD_CL = [{ max: 5.5, c: "#8e1b3a", n: "5 km/h" }, { max: 7.5, c: "#d32f2f", n: "7 km/h" }, { max: 9, c: "#f4511e", n: "8 km/h" },
   { max: 12, c: "#fb8c00", n: "11 km/h" }, { max: 21, c: "#2e9d4f", n: "20 km/h" }, { max: 999, c: "#1565c0", n: "planata" }];
@@ -5217,6 +5209,8 @@ function spdLegend(R){
   const used = new Map(); for (let i = 1; i < R.pts.length; i++){ const k = spdClass(routeSpd(R, i) * 3.6); used.set(k.c, k.c === "#1565c0" ? "planata " + (R.fast || "") + " km/h" : k.n); }
   const vx = [...new Set((R.vx || []).map(v => v.v))].sort((a, b) => a - b);
   const sw = (c, n, vxs) => `<span class="lgI"><i style="background:${c}${vxs ? ";outline:2px solid #050706" : ""}"></i>${n}</span>`;
+  if (!PERC.cfg.scia.limiti) used.clear();   // la scia è turchese: restano in legenda solo i velox
+  if (!used.size && !vx.length) return "";
   return `<div class="spdLeg">${SPD_CL.filter(k => used.has(k.c)).map(k => sw(k.c, used.get(k.c))).join("")}${vx.map(v => sw(vxColor(v), "velox " + v + " km/h", 1)).join("")}</div>`;
 }
 /* ---------- a piedi: calli e ponti da OpenStreetMap (server di routing pedonale), se non risponde linea d'aria ---------- */
@@ -5703,7 +5697,7 @@ function fitPlan(R){
 }
 // durante l'anteprima: via amici, stazioni, benzinai, battelli, fermate, segnalazioni… (restano percorso, velox e te)
 // in barca restano anche le bricole, che segnano dove passa il canale
-const ANT_KEEP_RE = /^(route|route-case|routewalk|routevx|routevx-case|velox|velox-tratte|meman|medot|trkboat|trk3d)$/;
+const ANT_KEEP_RE = /^(route|route-case|route-water-.*|route-walk-.*|velox|velox-tratte|meman|medot|trkboat|trk3d)$/;
 let ANT_BRIC = false;
 const ANT_KEEP = { test: id => ANT_KEEP_RE.test(id) || (ANT_BRIC && (id === "bricole" || id === "bric3d")) };
 let ANT_SAVED = null, ANT_VXF = undefined;
@@ -9843,6 +9837,7 @@ function layerVis(){ if (CV_GTV) return; /* in GTVenice: lo fa il gioco o non se
   };
   const ant = typeof ANT_SAVED !== "undefined" && ANT_SAVED;   // anteprima del tragitto: le distrazioni restano spente
   Object.entries(want).forEach(([id, v]) => { if (ant && !ANT_KEEP.test(id)) v = false; if (ant && ANT_BRIC && (id === "bricole" || id === "bric3d")) v = true; /^route/.test(id) ? (map.getLayer(id) && map.setLayoutProperty(id, "visibility", v ? "visible" : "none")) : fadeVis(id, v); });
+  try{ PERC.mostra(n); }catch(e){}
   if (destMarker) fadeEl(destMarker.getElement(), n);
   if (startMarker) fadeEl(startMarker.getElement(), n);
   if (meMarker) fadeEl(meMarker.getElement(), me);
