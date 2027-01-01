@@ -1,3 +1,11 @@
+## Rondine 42, Topa Barena 68, Maestrale 33 (15.5; `barche-nuove.js` = `NUOVE`; `NUO`, `nuoveTick`, scheda «Barche nuove» in gtvenice.js; richiesta di Pietro del 01/01/2027)
+- Pietro aveva chiesto tre barche di cantieri veri (un motoscafetto anni '70, una topa da laguna, un offshore da 33 piedi): i modelli di marca non si rifanno, quindi tre disegni originali con nomi e livree inventati. Non avvicinarli a quelli veri.
+- `SPEC` (misure, motore, `drive`), `SCAFO` (peso dello scafo), `PREZZO`, `COL` (4 colori l'una), `BUCO` (pozzetto dove non si disegna l'acqua: con la prua affilata il rettangolo solito lasciava un triangolo chiaro). Pesi, CV, velocità (~70, ~60, ~120 km/h) e prezzi (800, 1.500, 7.500) scelti da Claude. «Laguna» = marca inventata dei motori di serie.
+- `scafo()` = carena a V con fasce di colore, coperta, pozzetto e scritte: usarla per altre barche. Barca nuova = funzione + voce in `SPEC`, `SCAFO`, `PREZZO`, `COL`, `BUCO`, `NUO.P`, e in `HULL_KG`, `ENG_KG0`, `PESO_RX`, `PESI`, `REGOLE` di negozio.js.
+- Dove: una per tipo ormeggiata sul pontile centrale della Darsena (`NUO.P`), una per tipo in giro (`una`), in vendita da Nicola al Cantiere Biasin. Il Maestrale è oltre i 7 m: non entra in casa.
+- `biaBuy` cerca un posto libero: prima due barche comprate finivano una sull'altra.
+- Se cambia alzare `barche-nuove.js?v=` in index.html; è in SHELL. Prove: `lab/nb1.py` (foto), `nb4.py`. Mai provate su telefoni veri né con altri giocatori.
+
 ## Percorso sulla mappa: scia in barca, orme a piedi, orme sui gradini dei ponti (15.4; `percorso.js` = `PERC`; `drawRoute` in app.js, `nvDisegna` in navvista.js; richiesta di Pietro del 01/01/2027)
 - Tutto ciò che si regola sta in `PERC.cfg` (`orme`, `scia`); dopo un cambio a pagina aperta `PERC.aggiorna()`. Strati `route-water-*` e `route-walk-*`, sorgenti `route-water`, `route-water-vx`, `route-walk`; `PERC.acqua(...)`, `PERC.terra([...])`, `PERC.mostra(sì, "acqua"|"terra")`, `PERC.rimuovi("acqua"|"terra")`. `route` e `route-case` restano solo per l'auto. A piedi vale per tutto: percorso, ultimo pezzo dopo la barca, pezzi a piedi del viaggio in battello.
 - Le linee sono date a MapLibre ROVESCIATE (dalla destinazione a te): camminando la linea si accorcia in coda e le orme non slittano. Per questo `icon-rotate` 180.
