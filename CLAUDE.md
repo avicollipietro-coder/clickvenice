@@ -1,3 +1,10 @@
+## Statue e vere da pozzo (16.1; `statue.js` = `STA`; `HASTA` in gtvenice.js; `dati/statue.json`, `gtvenice/statue.glb`; richiesta di Pietro del 01/01/2027)
+- 252 pozzi e 44 tra statue, colonne e busti nei punti di OpenStreetMap, in VeniceMaps (da zoom 15, col 3D) e nel gioco (non nel duello). `strumenti/statue/`: `osm.json` ed `edifici.txt` = dati scaricati, `punti.py` → statue.json (scelta, modello, rotta), `statue.py` → statue.glb. Se si rifanno alzare i due `?v=1` in statue.js e quello in `GTV_ASSETS`; se cambia statue.js alzare `?v=` in index.html; è in SHELL.
+- Forme a memoria, non copie fedeli. Le quattro forme dei pozzi sono assegnate a caso (sempre uguali): su OpenStreetMap la forma non c'è. Anche dove guardano le statue è stimato: si corregge in `M` di punti.py (rotta in gradi).
+- Lasciate fuori: lapidi, pietre d'inciampo, opere dentro gli edifici e di artisti moderni (Partigiana, Building Bridges, sculture temporanee): non si copiano.
+- Colleoni, Vittorio Emanuele, le due colonne della Piazzetta e quella di San Salvador su OpenStreetMap sono «edifici» e diventavano case: `STA.VIA` / `STA.via` le toglie da mappa (`SAL.pont`), case e zone 3D.
+- Nuovo monumento = funzione in statue.py + riga in `M` + solidi in `STA.SOL`. I passanti li evitano con `STA.in`. Prove: `strumenti/prove/statue/`. Mai provato su telefoni veri.
+
 ## Sottoportici veri di Rialto e pontile di legno dell'Erbaria (16.0; `portici.js` = `POR`, zona `portici`; `HAPOR` in gtvenice.js; segnalazione di Pietro del 01/01/2027, dalle sue 5 foto)
 - Campo Erbaria e Campo San Giacomo di Rialto: Drogheria con Banco Giro (`A`), Fabbriche Nuove con l'ala bassa (`N`), Dieci Savi sulla Ruga (`S`) rifatti col piano terra aperto ad archi. Piante e passaggi da OpenStreetMap; altezze, colori, botteghe e numero degli archi a occhio dalle foto.
 - Il «molo» dell'Erbaria su OpenStreetMap (1153288783) ha `man_made=pier` ma anche `building=yes`: per questo diventava una casa. Ora `POR.via` lo toglie e c'è un pontile calpestabile a L.

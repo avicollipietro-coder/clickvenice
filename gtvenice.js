@@ -911,6 +911,7 @@ function corTes(k, m){ const R = COR.L.filter(q => q.t === "ed" && q.d.via && q.
   for (const q of R){ const P = q.d.r[0].map(p => { const t = tileOf(p[1], p[0]); return [(t.fx - tx) * GMT_S, (t.fy - ty) * GMT_S]; }), x0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[0]))) - 1), x1 = Math.min(GMT_S - 1, Math.ceil(Math.max(...P.map(p => p[0]))) + 1), y0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[1]))) - 1), y1 = Math.min(GMT_S - 1, Math.ceil(Math.max(...P.map(p => p[1]))) + 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m[y * GMT_S + x] & 2 && (pip([P], x + .5, y + .5) || [[-.7, 0], [.7, 0], [0, -.7], [0, .7]].some(d => pip([P], x + .5 + d[0], y + .5 + d[1])))){ if (!o) o = m.slice(); o[y * GMT_S + x] &= ~2; } }
   return o || m; }
+const HASTA = typeof STA !== "undefined";   // statue e pozzi (statue.js)
 const HAPOR = typeof POR !== "undefined";   // sottoportici di Rialto e pontile dell'Erbaria (portici.js)
 function bits(p){ if (BASIN && basinHas(p)) return 1; const cv = cavBits(p) || (HAPOR ? POR.bits(p) : 0); if (cv) return cv; const t = tileOf(p.lat, p.lng), m = GMT.get(t.tx + "/" + t.ty); if (!m) return null;
   return m[Math.min(GMT_S - 1, Math.floor((t.fy - t.ty) * GMT_S)) * GMT_S + Math.min(GMT_S - 1, Math.floor((t.fx - t.tx) * GMT_S))]; }
@@ -4812,7 +4813,7 @@ function npcBuildAll(){ if (NPC.built || !NPC.src || /[?&]nonpc=1/.test(location
   for (let i = 0; i < 5; i++) NPC.peds.push(npcMake("cop", i));
   NPC.peds.forEach(n => { n.root.visible = false; n.placed = false; });
 }
-const terraOk = p => landOk(p), landOk = p => { if (casIn(p) || platIn(p)) return false; const b = bits(p); return b !== null && (!!(b & 4) || !(b & 3)) && !onPier(p); };
+const terraOk = p => landOk(p), landOk = p => { if (casIn(p) || platIn(p) || HASTA && STA.in(p)) return false; const b = bits(p); return b !== null && (!!(b & 4) || !(b & 3)) && !onPier(p); };
 const waterOk = p => { const b = bits(p); return b !== null && !!(b & 1); };
 const COP_R = 32;   // i vigili restano entro 32 m dalla loro caserma
 function npcSpawnPed(n){
@@ -5218,6 +5219,7 @@ function bldScan(){ const t0 = performance.now();
     const h = +(f.properties && f.properties.render_height) || 0;
     for (const rings of P){ const r0 = rings[0]; if (!r0 || r0.length < 4) continue;
       const fx = (r0[0][0] - O.lng) * k.x, fy = (r0[0][1] - O.lat) * k.y; if (Math.abs(fx) > R + 80 || Math.abs(fy) > R + 80) continue;
+      if (HASTA && STA.via(r0)) continue;   // colonne e monumenti che su OpenStreetMap sono «edifici»
       if (HAPOR && POR.via(r0)) continue;   // rifatti col piano terra aperto: i nuclei arrivano in fondo
       const cor = COR.ed(r0); if (cor && cor.d.via) continue;   // tolto da tropss (esplora.js)
       if (h <= 5.1 && typeof actvPont === "function" && actvPont(r0.map(q => salEN(SAL_O, q[0], q[1])), h)){ const P = SAL.pont || (SAL.pont = new Map()), kp = r0[0].join(); if (!P.has(kp)){ P.set(kp, COR.punto(r0)); BLD.pont = 1; } continue; }   // piattaforma di un imbarcadero ACTV: non è una casa
