@@ -9,8 +9,11 @@
 import { PT as PTS, apri } from "./partita.js?v=4";
 let PT = PTS;
 /* stanza libera (amici.js, 11.96): la Storia di sempre con gli amici invitati, senza partita, tempesta né danni tra di loro. Un solo canale `gtvam-<codice>`; chi c'è si scopre dai messaggi.
-   Ognuno ha i suoi passanti e la sua polizia. `z` = al chiuso (si tiene l'ultima posizione), `x` = uscito. */
-const LIB = { libera: true, m: 0, posto: 0, uccisi: 0, vivo: true, via: true, locale: false, squadra: new Set(), veri: new Map(), morti: new Set(), nuovi: [], nomi: {}, cod: "", t: 0, compagno: () => true, guerra: () => true, canale: () => "gtvam-" + LIB.cod, adesso: () => 1e9 };
+   Ognuno ha i suoi passanti e la sua polizia. `z` = al chiuso (si tiene l'ultima posizione), `x` = uscito.
+   Dalla 15.8 la stanza è una lobby (richiesta di Pietro del 01/01/2027): fino a 4 squadre (`sq` 0-3), 6 persone in tutto (3 per la Battle Royale). Messaggio «l» = nome, squadra, da quanto si è dentro, punti
+   e stato comune `L` = { m: "st"|"br", go, v, c }: lo cambia solo il capo (`capo`), vince la versione `v` più alta. Finché `go` è 0 nessuno può colpire nessuno, dopo solo le altre squadre. */
+const LIB = { libera: true, m: 0, posto: 0, uccisi: 0, vivo: true, via: true, locale: false, squadra: new Set(), veri: new Map(), morti: new Set(), nuovi: [], nomi: {}, cod: "", t: 0, sq: -1, cap: false, t0: 0, L: { m: "st", go: 0, v: 0, c: "" }, sl: false, tl: 0, guerra: () => !!LIB.L.go, compagno: id => { const o = ON.P.get(id); return !LIB.L.go || !o || LIB.sq < 0 || !(o.sq >= 0) || o.sq === LIB.sq; }, canale: () => "gtvam-" + LIB.cod, adesso: () => 1e9 };
+export const MAXP = { st: 6, br: 3 };
 export const W = ["pistola", "pompa", "fucile", "mitra", "cecchino", "razzi", "coltello", "pugno", "veicolo"];   // veicolo = investito o speronato
 const MAXD = [58, 256, 54, 49, 303, 130, 20, 20, 100], MAXB = [200, 200, 200, 200, 200, 300, 0, 0, 200], RATE = [6.75, .7, 5.5, 7, .75, .75, 1, 1, 1], DMAX = [170, 38, 170, 170, 1300, 400, 6, 6, 20];
 export const BIT = { aria: 1, nuoto: 2, muro: 4, mira: 8, pugno: 16, barca: 32, auto: 64, ko: 128, skate: 256, protetto: 512, nave: 4096, viaggio: 16384 };
@@ -51,11 +54,11 @@ function canali(m, now){
 const vicini = now => { let n = 0; for (const o of ON.P.values()) if (now - o.last < VIA) n++; return n; };
 let statoTx = null, fuoriT = 0;
 function invio(now, m){
-  const s = ON.G.stato(); if (!CAN.size && !PT.squadra.size) return; const d = now - tx; if (d < 80) return;
+  const s = ON.G.stato(); if (PT.libera ? !ON.P.size : !CAN.size && !PT.squadra.size) return; const d = now - tx; if (d < 80) return;
   if (!s){ if (statoTx && d > 200 || PT.libera && d > 6000){ statoTx = null; manda(m, { i: ON.id, n: ++seq, t: Math.round(now), z: 1 }); tx = now; } return; }   // entrato in una casa, sul traghetto…: gli altri non lo vedono più
   const N = vicini(now) + 1; let ogni = 1500, mosso = !statoTx; if (!mosso) for (let i = 0; i < s.length; i++) if (Math.abs(s[i] - statoTx[i]) > (i < 2 ? 3 : i < 6 ? 4 : i === 8 ? 2 : i > 10 ? 6 : 0)){ mosso = true; break; }
   const Q = N > 1 ? ON.G.gente(m) : []; if (Q.length) mosso = true;
-  if (N < 2) ogni = 2000; else if (mosso){ let v = 1e9; for (const o of ON.P.values()) if (o.qui) v = Math.min(v, dist(o.qui, m)); ogni = Math.max(v < 150 ? 220 : v < 500 ? 400 : 1500, N * N * 25); }   // al massimo ~40 messaggi al secondo per zona, contando chi riceve
+  if (N < 2) ogni = 2000; else if (mosso){ let v = 1e9; for (const o of ON.P.values()) if (o.qui) v = Math.min(v, dist(o.qui, m)); ogni = Math.max(v < 150 ? 220 : v < 500 ? 400 : 1500, N * N * (PT.libera ? 18 : 25)); }   // al massimo ~40 messaggi al secondo per zona, contando chi riceve
   if ((sporco || ON.coda.length) && ogni > 160) ogni = sporco ? 80 : 160; if (d < ogni) return;
   const p = { i: ON.id, n: ++seq, t: Math.round(now), s }; const sp = ON.G.barca(); if (sp && (sp.k !== specK || now - specT > 6000)){ specK = sp.k; specT = now; p.b = sp.d; }
   if (Q.length) p.q = Q; if (seq % (PT.libera ? 5 : 12) === 1) p.nm = ON.nome; if (ON.da && (s[6] & BIT.ko)) p.u = ON.da;
@@ -64,11 +67,14 @@ function invio(now, m){
   if (manda(m, p)){ statoTx = s; tx = now; sporco = false; } }
 function manda(m, p){ let ok = false; for (const n of [PT.squadra.size ? PT.canale() : "", nomeC(cella(m))]) if (n && (CAN.has(n) || n === PT.canale()) && pronto(n)){ rtSend(n, "p", p); ON.st.tx++; conta++; ok = true; } return ok; }
 
-function ricevi(d, ev){
+// giocatore mai sentito: si aggiunge; null = troppi
+function altro(i, now){ let o = ON.P.get(i); if (!o){ if (ON.P.size >= 16) return null; const g = ON.lista.find(x => x.id === i); o = { id: i, nm: g ? g.nm : PT.libera && PT.nomi[i] || "", n: 0, nl: 0, sq: -1, u: 0, e0: now, buf: [], off: null, offT: 0, jit: 0, del: 330, last: now, ult: 0, ultT: 0, colpi: {}, hp: 100, bits: 0, spec: null, sv: 0 }; ON.P.set(i, o); sporco = true; specT = 0; if (PT.libera) LIB.sl = true; } return o; }
+const arrivato = o => { if (!o.detto && o.nm){ o.detto = true; PT.squadra.add(o.id); if (ON.arriva) ON.arriva(o); } };
+function ricevi(d, ev){ if (ev === "l") return lobby(d);
   if (!ON.on || ev !== "p" || !d || typeof d !== "object" || typeof d.i !== "string" || !/^[A-Z0-9]{8,12}$/.test(d.i) || d.i === ON.id || !num(d.n) || !num(d.t)) return; const now = ora(); ON.st.rx++; conta++;
-  let o = ON.P.get(d.i); if (!o){ if (ON.P.size >= 16) return; const g = ON.lista.find(x => x.id === d.i); o = { id: d.i, nm: g ? g.nm : PT.libera && PT.nomi[d.i] || "", n: 0, buf: [], off: null, offT: 0, jit: 0, del: 330, last: now, ult: 0, ultT: 0, colpi: {}, hp: 100, bits: 0, spec: null, sv: 0 }; ON.P.set(d.i, o); sporco = true; specT = 0; }
+  const o = d.x && !ON.P.has(d.i) ? null : altro(d.i, now); if (!o) return;
   if (d.n <= o.n) return; o.n = d.n; o.last = now; if (d.nm !== undefined || !o.nm) o.nm = pulisci(d.nm) || o.nm || "Giocatore";
-  if (PT.libera){ if (d.x){ ON.P.delete(d.i); if (ON.via) ON.via(o); return; } if (!o.detto){ o.detto = true; PT.squadra.add(d.i); if (ON.arriva) ON.arriva(o); } }
+  if (PT.libera){ if (d.x){ ON.P.delete(d.i); if (ON.via) ON.via(o); return; } arrivato(o); }
   if (d.z){ if (o.qui) o.pos = o.qui; o.buf = []; o.qui = null; return; }
   if (d.b && typeof d.b === "object") barca(o, d.b);
   if (Array.isArray(d.s)) posizione(o, d.s, d.t, now, d.u); if (Array.isArray(d.q) && ON.G) ON.G.genteDi(o, d.q.slice(0, 8), now);
@@ -115,11 +121,25 @@ function passo(){ if (!ON.on || !ON.G || document.hidden || !PT.via || PT.locale
   if (CAN.size && Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
 ON.tick = passo; ON.presto = () => { batT = -1e9; }; setInterval(passo, 250);
 function passoLibero(){ const now = ora(), m = ON.G.dove(); if (!m) return; if (ON.chiuso) return ON.esci("Fine");
-  for (const [id, o] of ON.P) if (now - o.last > 25000){ ON.P.delete(id); if (ON.via) ON.via(o); } if (ON.P.size) LIB.t = now; else if (now - LIB.t > 240000) return ON.esci("Da solo");
+  for (const [id, o] of ON.P) if (now - Math.max(o.last, o.lastL || 0) > 25000){ ON.P.delete(id); if (ON.via) ON.via(o); } if (ON.P.size) LIB.t = now; else if (now - LIB.t > 900000) return ON.esci("Da solo");
+  if (LIB.sq < 0 && (now - LIB.tIn > 3000 || (now - LIB.tIn > 900 && [...ON.P.values()].some(o => o.nl)))) squadra([0, 1, 2, 3].map(k => [[...ON.P.values()].filter(o => o.sq === k).length, k]).sort((a, b) => a[0] - b[0] || a[1] - b[1])[0][1]);
+  if (now - LIB.tl > (LIB.sl ? 300 : 10000)) annuncia();
   invio(now, m); if (Date.now() - (RT.seen || 0) > 32000 && now - (ON.kT || 0) > 15000){ ON.kT = now; rtKick(); } }
 // entrare in una stanza a gioco iniziato: d = { id, nome, stanza, con: [id di chi c'è già] }
 export function libera(d){ if (d.nm && d.con) LIB.nomi[d.con[0]] = pulisci(d.nm); if (ON.on && !PT.libera) return false; if (LIB.cod === d.stanza && ON.on){ for (const i of d.con || []) LIB.squadra.add(i); return true; } if (LIB.cod && ON.on) lascia();
-  PT = ON.pt = LIB; ON.id = d.id; ON.nome = pulisci(d.nome) || "Giocatore"; LIB.cod = d.stanza; LIB.squadra = new Set(d.con || []); LIB.t = ora(); ON.P.clear(); ON.lista = []; ON.coda = []; statoTx = null; tx = 0; specT = 0; specK = ""; seq = Math.max(seq, Math.floor(Date.now() / 100) % 1e9); ON.on = true; rtJoin(LIB.canale(), ricevi); return true; }
+  PT = ON.pt = LIB; LIB.uccisi = 0; LIB.cap = !!d.cap; LIB.sq = d.sq >= 0 ? d.sq : d.cap ? 0 : -1; LIB.t0 = d.t0 || Date.now(); LIB.L = d.L && d.L.m ? d.L : { m: "st", go: 0, v: 0, c: "" }; LIB.tIn = ora(); LIB.sl = true; LIB.tl = 0; ON.id = d.id; ON.nome = pulisci(d.nome) || "Giocatore"; LIB.cod = d.stanza; LIB.squadra = new Set(d.con || []); LIB.t = ora(); ON.P.clear(); ON.lista = []; ON.coda = []; statoTx = null; tx = 0; specT = 0; specK = ""; seq = Math.max(seq, Math.floor(Date.now() / 100) % 1e9); ON.on = true; rtJoin(LIB.canale(), ricevi); return true; }
+/* ---------- lobby ---------- */
+function annuncia(){ LIB.sl = false; LIB.tl = ora(); try{ rtSend(LIB.canale(), "l", { i: ON.id, n: Date.now(), nm: ON.nome, sq: LIB.sq, e: Date.now() - LIB.t0, k: LIB.cap ? 1 : 0, u: LIB.uccisi, L: LIB.L }); conta++; }catch(e){} }
+function lobby(d){ if (!ON.on || !PT.libera || !d || typeof d.i !== "string" || !/^[A-Z0-9]{8,12}$/.test(d.i) || d.i === ON.id || !num(d.n)) return; conta++; const now = ora(), o = altro(d.i, now); if (!o || d.n <= o.nl) return;
+  o.nl = d.n; o.lastL = now; o.nm = pulisci(d.nm) || o.nm || "Giocatore"; o.cap = !!d.k; o.u = clamp(d.u | 0, 0, 999); o.e0 = now - (num(d.e) ? Math.max(0, d.e) : 0); const sq = num(d.sq) ? clamp(d.sq | 0, -1, 3) : -1, cambia = o.sq !== sq; o.sq = sq; arrivato(o); if (cambia && ON.cambia) ON.cambia(o);
+  const L = d.L, mio = now - (Date.now() - LIB.t0); if (L && num(L.v) && L.v > LIB.L.v && MAXP[L.m]) stato({ m: L.m, go: L.go ? 1 : 0, v: L.v, c: /^[A-Z0-9]{6}$/.test(L.c) ? L.c : "" });
+  if (!LIB.cap && [...ON.P.values()].filter(q => q.nl && (q.cap || q.e0 < mio)).length >= MAXP[LIB.L.m]) return ON.esci("Lobby piena"); if (ON.lobbyV) ON.lobbyV(); }
+function stato(L){ const g0 = LIB.L.go; LIB.L = L; if (L.m === "st" && !!g0 !== !!L.go){ if (L.go) LIB.uccisi = 0; LIB.sl = true; if (ON.sfida) ON.sfida(!!L.go); } if (L.m === "br" && L.go && L.c && ON.royale) ON.royale(L.c, capo()); if (ON.lobbyV) ON.lobbyV(); }
+function squadra(k){ if (k === LIB.sq) return; LIB.sq = k; LIB.sl = true; if (ON.cambia) for (const o of ON.P.values()) ON.cambia(o); if (ON.lobbyV) ON.lobbyV(); }
+const capo = () => LIB.cap || ![...ON.P.values()].some(o => o.cap || (o.nl && o.id < ON.id));   // chi l'ha creata; se se n'è andato, uno dei rimasti
+const muta = x => { if (!capo()) return; stato({ ...LIB.L, ...x, v: LIB.L.v + 1 }); annuncia(); };
+ON.lobby = { MAXP, leggi: () => ({ cod: LIB.cod, m: LIB.L.m, go: !!LIB.L.go, sq: LIB.sq, capo: capo(), nomeCapo: ([...ON.P.values()].find(o => o.cap) || {}).nm || "", max: MAXP[LIB.L.m], io: { id: ON.id, nm: ON.nome, sq: LIB.sq, u: LIB.uccisi, cap: LIB.cap }, t0: LIB.t0, L: LIB.L, p: [...ON.P.values()].filter(o => o.nm).map(o => ({ id: o.id, nm: o.nm, sq: o.sq, u: o.u, cap: !!o.cap })) }),
+  squadra, modo: m => { if (MAXP[m] && !LIB.L.go && ON.P.size < MAXP[m]) muta({ m }); }, via: go => muta(LIB.L.m === "br" ? { go: 1, c: caso(6) } : { go: go ? 1 : 0 }), ripeti: annuncia, nome: n => { ON.nome = pulisci(n) || ON.nome; LIB.sl = true; } };
 function lascia(){ try{ manda(ON.G.dove(), { i: ON.id, n: ++seq, t: Math.round(ora()), x: 1 }); }catch(e){} const c = LIB.canale(); setTimeout(() => { if (!(ON.on && LIB.cod && LIB.canale() === c)) try{ rtLeave(c); }catch(e){} }, 300); LIB.cod = ""; }
 ON.esci = t => { if (!PT.libera || !ON.on) return; lascia(); ON.on = false; ON.P.clear(); if (ON.finita) ON.finita(t || ""); };
 ON.conta = () => { const n = Math.min(1500, conta); conta -= n; return n; };

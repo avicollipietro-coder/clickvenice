@@ -7228,7 +7228,7 @@ function tapAction(e, lev){ if (PES.mano && playing){ if (S.boat ? Math.abs(S.bo
   if (BEL.can || BEL.gru) return; if (!playing || SKY.on || ELI.on || ((S.boat || S.car || OSP.B) && !S.drv) || (S.pass && !OSP.B) || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) guarda(S.yaw); punchNow(); } }
 /* colpito qualcosa: danno, numero, sangue o schegge */
 function hitTarget(r, dmg, P, d){ const back = d.clone().negate(); dmg = Math.round(dmg);
-  if (r.npc){ const dead = r.npc.du ? DU.colpisci(curW(), dmg, r.head) : r.npc.on ? ON.colpisci(r.npc.on, curW(), dmg, r.head ? 1 : 0) : npcDamage(r.npc, dmg); if (!r.npc.du && !r.npc.on) rispondi(r.npc); gunBurst(P, "sangue", back); hitMark(dead); dmgNum(P, dmg, r.head); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){} }
+  if (r.npc){ const dead = r.npc.du ? DU.colpisci(curW(), dmg, r.head) : r.npc.on ? ON.colpisci(r.npc.on, curW(), dmg, r.head ? 1 : 0) : npcDamage(r.npc, dmg); if (!r.npc.du && !r.npc.on) rispondi(r.npc); gunBurst(P, "sangue", back); hitMark(dead); if (!(r.npc.on && ON.pt.compagno(r.npc.on))) dmgNum(P, dmg, r.head); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){} }
   else if (r.pilot){ const B = r.pilot; ricOffesa(B); if (!(B.php > 0)) B.php = 100; B.php = Math.max(0, B.php - dmg); gunBurst(P, "sangue", back); hitMark(B.php <= 0); dmgNum(P, dmg, r.head); if (B.php <= 0) pilotKill(B); }
   else if (r.kind){ gunBurst(P.addScaledVector(d, -.05), r.kind, back); if (r.boat && dmg > 0){ const v = r.eng ? 200 : dmg; dmgNum(P, v); boatShot(r.boat, r.eng, v); } } }
 function shoot(){
@@ -10002,7 +10002,8 @@ const ptRete = { nave: ptNave, padrone: b => { const n = PTG.B.get(b); return n 
   gentePresa: (b, d) => { const n = PTG.B.get(b); if (!n || !n.mio || !n.alive) return; n.hp -= d; n.st = "hit"; n.t = 0; if (n.hp <= 0) ptCade(n, false); } };
 const ONL_N = ANDR ? 5 : 8, ONL_COL = ["#ff3b30", "#0a84ff", "#ffd60a", "#30d158", "#bf5af2", "#ff9f0a", "#64d2ff", "#ff375f"];
 const onlGente = () => { if (!ONG.P.size) return []; const L = []; for (const G of ONG.P.values()) if (G.n && G.n.placed) L.push(G.n); return L; };
-const onlCol = id => { if (ONB && ON.pt.compagno(id)) return ptCol(id); let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ONL_COL[h % ONL_COL.length]; };
+const SQ_COL = ["#ff3b30", "#0a84ff", "#ffd60a", "#bf5af2"], SQ_NM = ["rossa", "blu", "gialla", "viola"];   // squadre della lobby (amici.js ha gli stessi colori)
+const onlCol = id => { if (ONB && ON.pt.compagno(id)) return ptCol(id); if (!ONB && ON){ const o = ON.P.get(id); if (o && o.sq >= 0) return SQ_COL[o.sq]; } let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ONL_COL[h % ONL_COL.length]; };
 const onlVia = () => !playing || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in || (CRO.on && CRO.low) || SKY.on || ELI.on || (S.pass && !OSP.B) || PON.trip || PTG.out;   // qui gli altri non ti vedono
 const onlNave = () => CRO.on && !CRO.low;
 function onlStato(){ if (onlVia()) return null; const nv = ONB && onlNave(), Mo = nv && ptMolo(), nl = Mo && croLocal(S), np = Mo && gmOff(gmOff(Mo, Mo.h, nl.x), Mo.h + 90, nl.z), ng = Mo ? Mo.h - CRO.h : 0; if (nv && !Mo) return null; const B = S.boat || (OSP.B && !OSP.B.on ? OSP.B : null), C = S.car, i = S.gun ? DU_W.indexOf(curW()) : 7, now = performance.now();
@@ -10021,13 +10022,17 @@ function onlAccendi(){ ON.collega({ dove: () => S, stato: onlStato, barca: onlSp
 }
 if (ONB) onlAccendi();
 /* ---------- amici invitati a gioco iniziato (amici.js, 11.96; richiesta di Pietro del 29/12/2026) ---------- si passa a giocare insieme senza ricaricare: ognuno resta dov'è, con i suoi soldi, case e barche.
-   Niente danni tra amici; vita, ospedale, polizia e passanti restano quelli della Storia di ognuno. */
+   È una lobby a squadre (online.js, 15.8): niente danni finché il capo non inizia, poi solo tra squadre diverse; vita, ospedale, polizia e passanti restano quelli della Storia di ognuno. */
 const AMG = { v: false, st: () => playing && !ONB && !DU && !POS && !NOST ? 1 : 2, avviso: t => hint(t, 3600), conta: () => ON && ON.conta ? ON.conta() : 0, chiuso: c => { AMG.ch = c; if (ON && !ONB) ON.chiuso = c; },
-  con: () => ({ on: !!ON && !ONB, chiuso: !!AMG.ch, l: ON && !ONB ? [...ON.P.values()].filter(o => o.nm).map(o => { const q = o.vis || o.qui || o.pos; return { id: o.id, nm: o.nm, d: q ? distOf(S, q) : null }; }) : [] }), esci: () => { if (ON && !ONB) ON.esci("Da solo"); },
-  async entra(d){ if (AMG.st() !== 1 || AMG.v) return; AMG.v = true; try{ const m = await import("./online.js?v=9"); if (m.libera(d)){ const primo = !ON; ON = m.ON;
+  con: () => ({ on: !!ON && !ONB, chiuso: !!AMG.ch, l: ON && !ONB ? [...ON.P.values()].filter(o => o.nm).map(o => { const q = o.vis || o.qui || o.pos; return { id: o.id, nm: o.nm, d: q ? distOf(S, q) : null }; }) : [], lob: ON && !ONB && ON.lobby ? ON.lobby.leggi() : null }), lobby: () => ON && !ONB ? ON.lobby : null, esci: () => { if (ON && !ONB) ON.esci("Da solo"); },
+  async entra(d){ if (AMG.st() !== 1 || AMG.v) return; AMG.v = true; try{ const m = await import("./online.js?v=10"); if (m.libera(d)){ const primo = !ON; ON = m.ON;
         if (primo){ if (!ONG.acceso){ ONG.acceso = true; onlAccendi(); } ON.arriva = o => { hint(o.nm + " è qui", 4200); if (navigator.vibrate) try{ navigator.vibrate(40); }catch(e){} }; ON.via = o => { hint(o.nm + " via", 3000); amiPulisci(); };
-          ON.finita = t => { amiPulisci(true); ON = null; if (window.AMICI) AMICI.uscito(); if (t) hint(t, 3600); }; }
-        if (d.nm) hint("Con " + d.nm, 4200); } }catch(e){ console.warn("amici", e); hint("Senza rete", 3200); } AMG.v = false; } };
+          ON.finita = t => { amiPulisci(true); ON = null; if (window.AMICI) AMICI.uscito(); if (t) hint(t, 3600); };
+          ON.cambia = o => { const G = ONG.P.get(o.id); if (G && G.col !== onlCol(o.id)) onlVia1(o.id, G); const k = ONG.mk.get(o.id); if (k){ k.remove(); ONG.mk.delete(o.id); } };   // maglietta e segnaposto del colore nuovo
+          ON.lobbyV = () => { if (window.AMICI) AMICI.lobby(); };
+          ON.sfida = via => { if (via){ VITA.hp = 100; ONG.prot = performance.now() + 5000; } const k = ON.lobby.leggi().sq; hint(via ? k >= 0 ? "Squadra " + SQ_NM[k] : "Via!" : "Pausa", 4200); if (window.AMICI) AMICI.sfida(via); if (navigator.vibrate) try{ navigator.vibrate([60, 50, 60]); }catch(e){} };
+          ON.royale = (c, io) => { if (AMG.br) return; AMG.br = true; hint("Battle Royale", 4000); if (io) for (const t of [300, 700, 1100]) setTimeout(() => ON && ON.lobby.ripeti(), t); setTimeout(() => { try{ RIP.salva(); }catch(e){} if (window.AMICI) AMICI.uscito(); location.href = "./?modo=gtv&squadra=" + c; }, io ? 1700 : 600); }; }
+        if (d.nm) hint("Con " + d.nm, 4200); return true; } }catch(e){ console.warn("amici", e); hint("Senza rete", 3200); } AMG.v = false; } };
 function amiPulisci(tutti){ for (const [id, G] of [...ONG.P]) if (tutti || !ON.P.has(id)) onlVia1(id, G); for (const [id, m] of [...ONG.mk]) if (tutti || !ON.P.has(id)){ m.remove(); ONG.mk.delete(id); } }
 window.GTV_AMICI = AMG; { const w = setInterval(() => { if (playing && window.AMICI){ clearInterval(w); AMICI.pronto(); } }, 1000); setInterval(() => { if (ON && !ONB && window.AMICI) AMICI.viva(); }, 20000); }
 function onlNuovo(id){ const keep = DUG, G = { on: id, col: onlCol(id), n: null, rig: null, arms: {}, limb: null, fx: null }; DUG = G; try{ duAvv(); G.n.on = id; G.n.du = false; G.n.kind = "online"; }finally{ DUG = keep; }
@@ -10066,7 +10071,7 @@ function onlFrame(dt, now0){ if (!playing || !NPC.src) return; ON.tick(); if (!O
     { const Me = S.boat || S.car, v = Me ? Math.abs(Me.v) : 0; if (Me && v > 3 && !(V.b & 4096) && ON.pt.guerra() && !ON.pt.compagno(o.id) && now - (G.urT || 0) > 1100){ if (B){ if (S.boat && v > 5 && (boatDistP(S.boat, B) < B.Bw / 2 + .3 || boatDistP(B, gmOff(S.boat, S.boat.h, S.boat.L / 2)) < .35)){ G.urT = now; const a = scafoKg(S.boat), c = scafoKg(B); if (a > c) ON.colpisci(o.id, "veicolo", 200, 2); else if (a < c) onlFerito(200, 2, o); S.boat.v *= .5; } } else if (!inC && V.h < 1.6 && d < Me.L * .5 + .25){ G.urT = now; ON.colpisci(o.id, "veicolo", Math.min(100, v * 9), 0); dmgNum(new THREE.Vector3(e, V.h + 1.6, -n), Math.min(100, v * 9)); } } }
     // nome sopra la testa: solo entro 90 m e se non c'è un muro in mezzo
     const T = G.tag; let on = d < 90 && !(V.b & 128) && N.root.visible; if (on){ N.vdT = N.vdT || 0; on = rispVede(N, now); } if (on) on = onlScritta(T, N);
-    if (on !== G.tOn){ G.tOn = on; T.style.display = on ? "block" : "none"; } if (on){ if (G.nm !== o.nm){ G.nm = o.nm; T.firstChild.textContent = o.nm; } const hp = Math.round(o.hp); if (G.hp !== hp){ G.hp = hp; T.lastChild.style.width = hp + "%"; T.lastChild.style.background = hp > 60 ? "#30d158" : hp > 25 ? "#ffd60a" : "#ff453a"; } }
+    if (on !== G.tOn){ G.tOn = on; T.style.display = on ? "block" : "none"; } if (on){ if (G.nm !== o.nm){ G.nm = o.nm; T.firstChild.textContent = o.nm; if (!ONB && o.sq >= 0) T.firstChild.style.color = ["#ff8a80", "#7cc0ff", "#ffe45c", "#dca0ff"][o.sq]; } const hp = Math.round(o.hp); if (G.hp !== hp){ G.hp = hp; T.lastChild.style.width = hp + "%"; T.lastChild.style.background = hp > 60 ? "#30d158" : hp > 25 ? "#ffd60a" : "#ff453a"; } }
   } }
 const IMV_Y = new THREE.Vector3(0, 1, 0);
 // dove sono gli altri: posizione viva se vicini, altrimenti quella dell'elenco (ogni 5-12 s)

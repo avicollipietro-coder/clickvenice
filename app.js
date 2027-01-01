@@ -14373,6 +14373,7 @@ function gtvBoot(){
     // altre modalità: dopo una ricarica si resta nel menu (la Storia lasciata prima resta su «Continua»)
     ["#gmOn", "#gmPos", "#gmDu"].forEach(k => { const b = $(k); if (b) b.addEventListener("click", () => { const q = store.get("ln_gtv_ripresa", null); if (q){ q.esci = 1; store.set("ln_gtv_ripresa", q); } }); });
     // invito di un amico accettato dall'app (amici.js): si parte subito, da dov'eri rimasto se c'è una partita
+    { const lb = new URLSearchParams(location.search).get("lobby"); if (/^[A-Z0-9]{12,20}$/.test(lb || "")){ try{ sessionStorage.setItem("cv_stanza", JSON.stringify({ s: lb, con: [], t: Date.now(), t0: Date.now(), ap: 1 })); history.replaceState(null, "", "?modo=gtv&invito=1"); }catch(e){} } }   // link di una lobby (amici.js)
     { let q = null; try{ q = JSON.parse(sessionStorage.getItem("cv_stanza") || "null"); }catch(e){} if (/[?&]invito=1/.test(location.search) && q && Date.now() - q.t < 3e5){ if (R && !R.avvio && eta < 7 * 864e5) return ripr(true); store.set("ln_gtv_ripresa", { t: Date.now(), avvio: 1 }); return pick(); } }
     if (R && !R.esci && eta < 18e5 && eta > -6e4 && (R.n || 0) < 2) return ripr(true);
     if (R && !R.avvio && eta < 7 * 864e5){ const b = $("#gmCont"); b.hidden = false; b.onclick = () => { haptic(); ripr(false); }; $("#gmGioca").classList.remove("main"); }
@@ -14399,7 +14400,7 @@ function gtvBoot(){
   if (du) duelloVia(m => m.daLink(du, gtvStart)); else if (sq || /[?&]br=1(&|$)/.test(location.search)) onlineVia(gtvStart, sq || ""); else gtvStart();   // br=1 = /battle e scorciatoie «Battle Royale»: la sala della squadra
 }
 // Online (online.js + partita.js): sala della squadra e partita a squadre dentro la Storia; si carica solo se serve, gtvenice.js lo trova in window.CV_ON
-function onlineVia(f, cod){ import("./online.js?v=9").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire la Battle Royale: controlla la connessione"); }); }
+function onlineVia(f, cod){ import("./online.js?v=10").then(m => { window.CV_ON = m.ON; m.entra(f, cod); }).catch(e => { console.warn("online", e); toast("Non riesco ad aprire la Battle Royale: controlla la connessione"); }); }
 // La tua posizione (posizione.js): la Storia col GPS; la posizione vera non va nel registro né nei passi della scatola nera (i nomi delle zone direbbero dove sei)
 function posizioneVia(f){ const M = $("#gtvMenu"), W = M.querySelector(".gmW"), w0 = W.textContent, stato = t => { W.textContent = t || w0; M.classList.toggle("wait", !!t); }, no = t => { stato(t); setTimeout(() => stato(null), 4200); };
   stato("Cerco la tua posizione…"); import("./posizione.js?v=1").then(m => m.entra(() => { window.CV_POS = m.POS; W.textContent = w0; if (window.SCAT){ const p0 = SCAT.passo; SCAT.passo = x => { if (!/^(zona|libera)/.test(x)) p0(x); }; } f(); }, no, stato)).catch(e => { console.warn("posizione", e); no("Non riesco ad aprire questa modalità: controlla la connessione"); }); }
@@ -14420,7 +14421,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=283").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=284").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -21892,4 +21893,4 @@ function ofcSavedPaint(){
 /* «Correggi mappa» in Naviga, solo per tropss (esplora.js; nel gioco lo avvia gtvenice.js): linguetta sul bordo sinistro */
 if (!CV_GTV && CV_PAGE === "naviga") setTimeout(function esp(){ if (!isTropss() || !map) return void setTimeout(esp, 5000); import("./esplora.js?v=2").then(m => m.espInit({ map, rpc, avviso: t => toast(t), cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.body, entra(){ try{ setFollow(false); closeSheet(); }catch(e){} }, esci(){} })).catch(() => {}); }, 4000);
 /* Amici online: chi c'è e inviti a giocare insieme (amici.js): in Naviga si ricevono soltanto, nel gioco c'è il tasto */
-setTimeout(() => import("./amici.js?v=2").catch(e => console.warn("amici", e)), CV_GTV ? 1500 : 6000);
+setTimeout(() => import("./amici.js?v=3").catch(e => console.warn("amici", e)), CV_GTV ? 1500 : 6000);
