@@ -14421,7 +14421,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=287").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=288").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18554,22 +18554,24 @@ function ptGeos(T, L, W, lite){
    `ptTipo(p)`: 0 = ringhiera di ferro (sopra), 1 = mattoni col parapetto pieno (`ptMattoni`), 2 = legno con le croci di Sant'Andrea (`ptLegno`); scelto dalla posizione, quindi sempre uguale.
    `ptForma(L, k)` = piano su cui si cammina: salita, tratto piano in cima, discesa. Coordinate: x lungo il ponte, y in su (0 = riva, acqua del gioco a -0,5), z di lato. */
 function ptTipo(p){ const x = Math.round((p.A[0] + p.B[0]) / 2), y = Math.round((p.A[1] + p.B[1]) / 2); let h = Math.imul(x, 374761393) + Math.imul(y, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); h = ((h ^ h >>> 16) >>> 0) / 4294967296; p.sm = h;
-  return h < .34 ? 0 : h < .7 || p.L < 6 ? 1 : 2; }
+  return 1; }
 /* tipo scelto a mano da tropss toccando il ponte in Naviga (tabella ponti_tipo: id, lat, lng, tipo; RPC ponti_tipo_list / ponti_tipo_set): ogni punto vale per il ponte
    la cui linea gli passa più vicina (entro 3 m), così è lo stesso in Naviga e nel gioco anche se le lunghezze sono diverse. Cambia solo il modello: posizione, direzione e lunghezza no */
-let PT_TIPI = store.get("ln_ponti_tipo", []) || [], ptTipiOk = false; const PT_NOMI = ["Ringhiera di ferro", "Mattoni", "Legno"];
+let PT_TIPI = store.get("ln_ponti_tipo", []) || [], ptTipiOk = false; const PT_NOMI = ["", "Mattoni", "Legno"];
 async function ptTipiLoad(){ try{ const j = await api("rpc/ponti_tipo_list", { method: "POST", ret: true, body: {} }); if (Array.isArray(j)){ const v = JSON.stringify(j) !== JSON.stringify(PT_TIPI); PT_TIPI = j; store.set("ln_ponti_tipo", j); if (v) ptRifai(); } }catch(e){} }
 function ptRifai(){ PONTI.keys = null; PONTI.at = null; try{ pontiTick(); }catch(e){ console.warn("ponti", e); } }
-function ptScelti(list){ list.forEach(p => { p.k = p.e ? 9 : ptTipo(p); p.ov = null; if (p.e) p.sm = p.e.id % 997 / 997; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { if (p.e) return; const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3]; best.ov = t[0]; } }); list.forEach(p => { if (p.cor && p.cor.d.k != null && !p.e) p.k = p.cor.d.k; }); }
+function ptScelti(list){ list.forEach(p => { p.k = p.e ? 9 : ptTipo(p); if (p.v) p.k = p.v.k; p.ov = null; if (p.e) p.sm = p.e.id % 997 / 997; }); PT_TIPI.forEach(t => { const x = vdE(t[2]), y = vdN(t[1]); let best = null, bd = 3; list.forEach(p => { if (p.e || p.v) return; const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], q = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * q - x, p.A[1] + dy * q - y); if (d < bd){ bd = d; best = p; } }); if (best){ best.k = t[3] || 1; best.ov = t[0]; } }); list.forEach(p => { if (p.cor && p.cor.d.k != null && !p.e) p.k = p.cor.d.k || 1; }); }
 // tocco di tropss su un ponticello 3D: foglio coi tre tipi, la scelta si vede subito e si salva da sola
 function ptTap(e){
   if (!isTropss() || !map || map.getZoom() < 16 || !PONTI.g || !PONTI.g.visible || !PONTI.lista || LY.d3 === false || mapMode === "sat") return false;
   let best = null, bd = 20; const P = q => map.project(salLL(SAL_O, q[0], q[1])); PONTI.lista.forEach(p => { if (p.e) return; const u = [Math.sin(p.b * Math.PI / 180), Math.cos(p.b * Math.PI / 180)], a = P([p.m[0] - u[0] * p.L / 2, p.m[1] - u[1] * p.L / 2]), b = P([p.m[0] + u[0] * p.L / 2, p.m[1] + u[1] * p.L / 2]), dx = b.x - a.x, dy = b.y - a.y, q = Math.max(0, Math.min(1, ((e.point.x - a.x) * dx + (e.point.y - a.y) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a.x + dx * q - e.point.x, a.y + dy * q - e.point.y); if (d < bd){ bd = d; best = p; } });
-  if (!best) return false; haptic(); const ll = salLL(SAL_O, best.m[0], best.m[1]); let id = best.ov, k = best.k, busy = false;
+  if (!best) return false; haptic(); const ll = salLL(SAL_O, best.m[0], best.m[1]); let id = best.ov, k = best.k, busy = false; const V = best.v, riga = () => COR.L.find(q => q.t === "ponte" && q.d.v === 2 && Math.hypot(vdE(q.lng) - vdE(V.lng), vdN(q.lat) - vdN(V.lat)) < 1), scelto = () => V ? !!(riga() && riga().d.k) : id != null;
   openSheet('<h3>Tipo di ponte</h3><div class="sub">Posizione e misure non cambiano</div><div id="ptK" style="display:flex;flex-direction:column;gap:8px;margin-top:12px">' +
-    PT_NOMI.map((n, i) => '<button class="btn ghost" data-k="' + i + '">' + n + '</button>').join("") + '<button class="btn small ghost" data-k="">Automatico</button></div>');
-  const box = $("#ptK"), segna = () => box.querySelectorAll("button").forEach(b => { const on = b.dataset.k !== "" ? +b.dataset.k === k : id == null; b.classList.toggle("ghost", !on || b.dataset.k === ""); b.textContent = (on ? "✓ " : "") + (b.dataset.k === "" ? "Automatico" : PT_NOMI[+b.dataset.k]); }); segna();
-  box.onclick = async ev => { const b = ev.target.closest("[data-k]"); if (!b || busy) return; const v = b.dataset.k === "" ? null : +b.dataset.k; if (v === null ? id == null : v === k && id != null) return; busy = true;
+    [1, 2].map(i => '<button class="btn ghost" data-k="' + i + '">' + PT_NOMI[i] + '</button>').join("") + '<button class="btn small ghost" data-k="">Automatico</button></div>');
+  const box = $("#ptK"), segna = () => box.querySelectorAll("button").forEach(b => { const on = b.dataset.k !== "" ? +b.dataset.k === k : !scelto(); b.classList.toggle("ghost", !on || b.dataset.k === ""); b.textContent = (on ? "✓ " : "") + (b.dataset.k === "" ? "Automatico" : PT_NOMI[+b.dataset.k]); }); segna();
+  box.onclick = async ev => { const b = ev.target.closest("[data-k]"); if (!b || busy) return; const v = b.dataset.k === "" ? null : +b.dataset.k; if (v === null ? !scelto() : v === k && scelto()) return; busy = true;
+    if (V){ const q = riga(), d = Object.assign({}, q ? q.d : {}, { v: 2, k: v }); if (v === null) delete d.k; const vuota = Object.keys(d).length < 2, j = await rpc("correzione_set", { p_id: q ? q.id : null, p_tipo: "ponte", p_lat: V.lat, p_lng: V.lng, p_d: vuota ? null : d }).catch(() => null); busy = false; if (!j || !j.ok) return toast("Non salvato");
+      COR.metti(COR.L.filter(x => x !== q).concat(vuota ? [] : [{ id: q ? q.id : j.id, t: "ponte", lat: V.lat, lng: V.lng, d }])); store.set("ln_correzioni", COR.L); k = v || V.k; ptRifai(); return segna(); }
     const j = v === null && id == null ? { ok: true } : await rpc("ponti_tipo_set", { p_id: id, p_lat: +ll[1].toFixed(7), p_lng: +ll[0].toFixed(7), p_tipo: v }).catch(() => null); busy = false;
     if (!j || !j.ok) return toast("Non salvato"); const old = PT_TIPI.find(t => t[0] === id); PT_TIPI = PT_TIPI.filter(t => t[0] !== id); if (v !== null){ PT_TIPI.push(old && j.id === id ? [id, old[1], old[2], v] : [j.id, +ll[1].toFixed(7), +ll[0].toFixed(7), v]); id = j.id; k = v; } else { id = null; k = ptTipo(best); }
     store.set("ln_ponti_tipo", PT_TIPI); ptRifai(); segna(); };
@@ -18694,7 +18696,7 @@ function ptFind(c, R){
   const seg = [];
   F.forEach(f => { const g = f.geometry; if (!g) return; const Ls = g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
     const cl = f.properties && f.properties.class; if (/rail|motorway|trunk|primary|ferry|pier/.test(cl || "")) return;
-    Ls.forEach(cs => { if (!cs || cs.length < 2) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]).filter((q, i, Z) => !i || Math.hypot(q[0] - Z[i - 1][0], q[1] - Z[i - 1][1]) > .05); if (P.length < 2 || Math.hypot(P[0][0] - ce, P[0][1] - cn) > R + 40) return;
+    Ls.forEach(cs => { if (!cs || cs.length < 2 || PTV.dentro(cs[0][1], cs[0][0])) return; const P = cs.map(q => [vdE(q[0]), vdN(q[1])]).filter((q, i, Z) => !i || Math.hypot(q[0] - Z[i - 1][0], q[1] - Z[i - 1][1]) > .05); if (P.length < 2 || Math.hypot(P[0][0] - ce, P[0][1] - cn) > R + 40) return;
       let len = 0; for (let i = 1; i < P.length; i++) len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
       const e = P[P.length - 1], same = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1]) < .5; if (seg.some(q => { const z = q.P[q.P.length - 1]; return (same(q.P[0], P[0]) && same(z, e)) || (same(q.P[0], e) && same(z, P[0])); })) return;   // stessa linea in due tessere
       seg.push({ P, len }); }); });
@@ -18715,6 +18717,12 @@ function ptFind(c, R){
       // vicino agli imbarcaderi le linee «bridge» sono pontili; un ponte vero ha almeno un pezzo più lontano
       const nearStop = z => stops.some(s => Math.hypot(s[0] - z[0], s[1] - z[1]) < 30); if (nearStop(m) && !(ps && ps.length > 1 && ps.some(q => { const e = q.P[q.P.length - 1]; return !nearStop([(q.P[0][0] + e[0]) / 2, (q.P[0][1] + e[1]) / 2]); }))) return;
       list.push({ A, B, m, L, len, b: (Math.atan2(B[0] - A[0], B[1] - A[1]) * 180 / Math.PI + 360) % 360 }); } });
+  // ponti dei canali uno per uno (ponti-veri.js): posizione, direzione e larghezza dalle piante vere, tipo dall'elenco di Pietro
+  const veri = []; for (const e of PTV.L){ let m = [vdE(e.lng), vdN(e.lat)], L = e.L; if (Math.hypot(m[0] - ce, m[1] - cn) > R || skipBox.some(b => e.lng > b[0] && e.lng < b[2] && e.lat > b[1] && e.lat < b[3])) continue; const u = [Math.sin(e.b * Math.PI / 180), Math.cos(e.b * Math.PI / 180)];
+    if (e.st && WET){ const at = t => WET(e.lat + u[1] * t / VD_KY, e.lng + u[0] * t / VD_KX); let t0 = null, no = false; for (let d = 0; d <= L / 2 && t0 === null; d += .5) for (const sg of [1, -1]){ const w = at(sg * d); if (w === null) no = true; else if (w && t0 === null) t0 = sg * d; } if (no) continue;
+      if (t0 !== null){ let a = t0, b = t0; while (a > t0 - 20 && at(a - .4)) a -= .4; while (b < t0 + 20 && at(b + .4)) b += .4; if (b - a + .4 < L + 6){ m = [m[0] + u[0] * (a + b) / 2, m[1] + u[1] * (a + b) / 2]; L = Math.max(4, b - a + 2.2); } } }
+    if (!WET) L -= .6;   // in Naviga `pontiJob` e percorso.js aggiungono 0,6 m
+    veri.push({ v: e, A: [m[0] - u[0] * L / 2, m[1] - u[1] * L / 2], B: [m[0] + u[0] * L / 2, m[1] + u[1] * L / 2], m, L, len: L, b: e.b, cw: e.W }); }
   // doppioni (lo stesso ponte in due tessere, o due linee affiancate): mai due ponti uno sull'altro, vince quello con la linea più lunga
   list.sort((x, y) => y.len - x.len || y.L - x.L); const ok = [];
   list.forEach(p => { if (ok.some(q => { if (ptOver(p, q) > .1) return true; const dx = q.B[0] - q.A[0], dy = q.B[1] - q.A[1], LL = dx * dx + dy * dy, t = Math.max(0, Math.min(1, ((p.m[0] - q.A[0]) * dx + (p.m[1] - q.A[1]) * dy) / LL));
@@ -18723,12 +18731,12 @@ function ptFind(c, R){
   const gr = []; PTG.L.forEach(e => { const m = [vdE(e.lng), vdN(e.lat)]; if (Math.hypot(m[0] - ce, m[1] - cn) > R + e.L / 2) return; const u = [Math.sin(e.b * Math.PI / 180), Math.cos(e.b * Math.PI / 180)]; let w = null;
     if (WET){ let a = null, b = null; for (let t = -e.L / 2; t <= e.L / 2; t += .4){ const q = WET(e.lat + u[1] * t / VD_KY, e.lng + u[0] * t / VD_KX); if (q === null) return; if (q){ if (a === null) a = t; b = t; } } if (a === null) return; w = [Math.round(a * 5) / 5, Math.round(b * 5) / 5]; }
     gr.push({ e, w, m, L: e.L, W: e.W, b: e.b, len: e.L, A: [m[0] - u[0] * e.L / 2, m[1] - u[1] * e.L / 2], B: [m[0] + u[0] * e.L / 2, m[1] + u[1] * e.L / 2] }); });
-  return corPonti(ok.filter(p => !gr.some(g => { const a = g.b * Math.PI / 180, x = p.m[0] - g.m[0], y = p.m[1] - g.m[1]; return Math.abs(x * Math.sin(a) + y * Math.cos(a)) < g.L / 2 + 2 && Math.abs(x * Math.cos(a) - y * Math.sin(a)) < g.W / 2 + 2.6; })).concat(gr));
+  return corPonti(veri.concat(ok).filter(p => !gr.some(g => { const a = g.b * Math.PI / 180, x = p.m[0] - g.m[0], y = p.m[1] - g.m[1]; return Math.abs(x * Math.sin(a) + y * Math.cos(a)) < g.L / 2 + 2 && Math.abs(x * Math.cos(a) - y * Math.sin(a)) < g.W / 2 + 2.6; })).concat(gr));
 }
-/* correzioni di tropss ai ponti (`COR`, tipo "ponte"): il punto salvato vale per il ponte la cui linea passa più vicina (entro 3 m), come per il tipo */
+/* correzioni di tropss ai ponti (`COR`, tipo "ponte"; per i ponti di ponti-veri.js valgono solo quelle con `v: 2`, fatte dalla 16.0: le altre correggevano la posizione sbagliata di prima): il punto salvato vale per il ponte la cui linea passa più vicina (entro 3 m), come per il tipo */
 function corPonti(L){ const R = COR.L.filter(q => q.t === "ponte"); if (!R.length) return L; const via = new Set();
-  R.forEach(q => { const x = vdE(q.lng), y = vdN(q.lat); let b = null, bd = 3; L.forEach(p => { const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], t = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * t - x, p.A[1] + dy * t - y); if (d < bd){ bd = d; b = p; } }); if (!b) return; if (q.d.via) return via.add(b);
-    b.cor = q; if (b.e) return; const d = q.d; b.m0 = b.m; b.m = [b.m[0] + (d.de || 0), b.m[1] + (d.dn || 0)]; b.b = (b.b + (d.db || 0) + 360) % 360; b.L = Math.max(3, b.L + (d.dl || 0)); b.cw = d.W || null; b.hk = d.hk || 1; });
+  R.forEach(q => { const x = vdE(q.lng), y = vdN(q.lat); let b = null, bd = 3; L.forEach(p => { const dx = p.B[0] - p.A[0], dy = p.B[1] - p.A[1], t = Math.max(0, Math.min(1, ((x - p.A[0]) * dx + (y - p.A[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(p.A[0] + dx * t - x, p.A[1] + dy * t - y); if (d < bd){ bd = d; b = p; } }); if (!b || (b.v && q.d.v !== 2)) return; if (q.d.via) return via.add(b);
+    b.cor = q; if (b.e) return; const d = q.d; b.m0 = b.m; b.m = [b.m[0] + (d.de || 0), b.m[1] + (d.dn || 0)]; b.b = (b.b + (d.db || 0) + 360) % 360; b.L = Math.max(3, b.L + (d.dl || 0)); b.cw = d.W || b.cw || null; b.hk = d.hk || 1; });
   return L.filter(p => !via.has(p)); }
 function pontiTick(){
   if (!map || !SAL.T || !SAL.scene) return; if (!ptTipiOk){ ptTipiOk = true; ptTipiLoad(); } const T = SAL.T, gtv = !!(window.CV_GTV && window.CV_GTV.pos);
