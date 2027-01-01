@@ -14421,7 +14421,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=285").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=286").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -21891,6 +21891,6 @@ function ofcSavedPaint(){
   el.querySelectorAll("[data-offx]").forEach(x => x.onclick = () => { const L2 = store.get("ln_officina") || []; L2.splice(+x.dataset.offx, 1); store.set("ln_officina", L2); ofcSavedPaint(); });
 }
 /* «Correggi mappa» in Naviga, solo per tropss (esplora.js; nel gioco lo avvia gtvenice.js): linguetta sul bordo sinistro */
-if (!CV_GTV && CV_PAGE === "naviga") setTimeout(function esp(){ if (!isTropss() || !map) return void setTimeout(esp, 5000); import("./esplora.js?v=2").then(m => m.espInit({ map, rpc, avviso: t => toast(t), cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.body, entra(){ try{ setFollow(false); closeSheet(); }catch(e){} }, esci(){} })).catch(() => {}); }, 4000);
+if (!CV_GTV && CV_PAGE === "naviga") setTimeout(function esp(){ if (!isTropss() || !map) return void setTimeout(esp, 5000); import("./esplora.js?v=3").then(m => m.espInit({ map, rpc, avviso: t => toast(t), cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.body, entra(){ try{ setFollow(false); closeSheet(); }catch(e){} }, esci(){} })).catch(() => {}); }, 4000);
 /* Amici online: chi c'è e inviti a giocare insieme (amici.js): in Naviga si ricevono soltanto, nel gioco c'è il tasto */
 setTimeout(() => import("./amici.js?v=3").catch(e => console.warn("amici", e)), CV_GTV ? 1500 : 6000);

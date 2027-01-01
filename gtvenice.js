@@ -911,7 +911,8 @@ function corTes(k, m){ const R = COR.L.filter(q => q.t === "ed" && q.d.via && q.
   for (const q of R){ const P = q.d.r[0].map(p => { const t = tileOf(p[1], p[0]); return [(t.fx - tx) * GMT_S, (t.fy - ty) * GMT_S]; }), x0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[0]))) - 1), x1 = Math.min(GMT_S - 1, Math.ceil(Math.max(...P.map(p => p[0]))) + 1), y0 = Math.max(0, Math.floor(Math.min(...P.map(p => p[1]))) - 1), y1 = Math.min(GMT_S - 1, Math.ceil(Math.max(...P.map(p => p[1]))) + 1);
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (m[y * GMT_S + x] & 2 && (pip([P], x + .5, y + .5) || [[-.7, 0], [.7, 0], [0, -.7], [0, .7]].some(d => pip([P], x + .5 + d[0], y + .5 + d[1])))){ if (!o) o = m.slice(); o[y * GMT_S + x] &= ~2; } }
   return o || m; }
-function bits(p){ if (BASIN && basinHas(p)) return 1; const cv = cavBits(p); if (cv) return cv; const t = tileOf(p.lat, p.lng), m = GMT.get(t.tx + "/" + t.ty); if (!m) return null;
+const HAPOR = typeof POR !== "undefined";   // sottoportici di Rialto e pontile dell'Erbaria (portici.js)
+function bits(p){ if (BASIN && basinHas(p)) return 1; const cv = cavBits(p) || (HAPOR ? POR.bits(p) : 0); if (cv) return cv; const t = tileOf(p.lat, p.lng), m = GMT.get(t.tx + "/" + t.ty); if (!m) return null;
   return m[Math.min(GMT_S - 1, Math.floor((t.fy - t.ty) * GMT_S)) * GMT_S + Math.min(GMT_S - 1, Math.floor((t.fx - t.tx) * GMT_S))]; }
 // 1 = acqua, 2 = casa, 4 = ponte o sottoportego (si passa sempre), 8 = linea di una strada o pianta di un ponte (serve agli avversari della Battle Royale: molte calli strette nella griglia risultano chiuse); tessera non pronta = si passa
 function walkable(p){ if (onPier(p)) return true; const b = bits(p); if (b === null) return true; if (b & 4) return true; return !(b & 3); }
@@ -4526,7 +4527,7 @@ function occTick(now){ if (/[?&]noocc=1/.test(location.search)) return;
   if (key === OCC.key){ OCC.pend = ""; return; }
   if (key !== OCC.pend){ OCC.pend = key; OCC.pendT = now; return; }
   if (now - OCC.pendT < 250 || now - OCC.t < 900) return;
-  OCC.key = key; OCC.pend = ""; OCC.t = now;
+  OCC.key = key; OCC.pend = ""; OCC.t = now; if (HAPOR) POR.vetro([...new Set([...hits.keys()].filter(b => b.por).map(b => b.por))]);
   const pts = [...hits.values()];
   window.GTV_OCC = pts.length ? ["!", ["<", ["distance", { type: "MultiPoint", coordinates: pts }], .3]] : null;
   try{ salHideBase(); }catch(e){}
@@ -4538,7 +4539,7 @@ function occTick(now){ if (/[?&]noocc=1/.test(location.search)) return;
       b.R.slice(1).forEach(r => sh.holes.push(new THREE.Path(r.map(([x, y]) => new THREE.Vector2(x, y)))));
       // l'edificio pieno solo se non ha la facciata veneziana (palazzi rifatti, case spente)
       const cr = CASE.rng[BLD.list.indexOf(b)], fac = CASE.O === BLD.O && cr && (cr[1] || cr[7]);
-      if (!fac){ const geo = new THREE.ExtrudeGeometry(sh, { depth: b.h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);   // y = nord → -z, altezza su y
+      if (!fac && !b.por){ const geo = new THREE.ExtrudeGeometry(sh, { depth: b.h, bevelEnabled: false }); geo.rotateX(-Math.PI / 2);   // y = nord → -z, altezza su y
         const m = new THREE.Mesh(geo, OCC_MAT); m.renderOrder = 2; G.add(m); }
       // contorno a terra (striscia di 14 cm fuori dal muro) e spigoli
       let A = 0; r0.forEach((q, i) => { const w = r0[(i + 1) % r0.length]; A += q[0] * w[1] - w[0] * q[1]; }); const v = A > 0 ? 1 : -1;
@@ -5217,6 +5218,7 @@ function bldScan(){ const t0 = performance.now();
     const h = +(f.properties && f.properties.render_height) || 0;
     for (const rings of P){ const r0 = rings[0]; if (!r0 || r0.length < 4) continue;
       const fx = (r0[0][0] - O.lng) * k.x, fy = (r0[0][1] - O.lat) * k.y; if (Math.abs(fx) > R + 80 || Math.abs(fy) > R + 80) continue;
+      if (HAPOR && POR.via(r0)) continue;   // rifatti col piano terra aperto: i nuclei arrivano in fondo
       const cor = COR.ed(r0); if (cor && cor.d.via) continue;   // tolto da tropss (esplora.js)
       if (h <= 5.1 && typeof actvPont === "function" && actvPont(r0.map(q => salEN(SAL_O, q[0], q[1])), h)){ const P = SAL.pont || (SAL.pont = new Map()), kp = r0[0].join(); if (!P.has(kp)){ P.set(kp, COR.punto(r0)); BLD.pont = 1; } continue; }   // piattaforma di un imbarcadero ACTV: non è una casa
       if (window.GAR_VIA && garOn() && Math.abs(r0[0][1] - 45.4385) < .0015 && GAR_VIA((Math.min(...r0.map(q => q[0])) + Math.max(...r0.map(q => q[0]))) / 2, (Math.min(...r0.map(q => q[1])) + Math.max(...r0.map(q => q[1]))) / 2)) continue;   // Autorimessa Comunale (garage.js)
@@ -5235,6 +5237,7 @@ function bldScan(){ const t0 = performance.now();
   const qui = BLD.pO && Math.abs((BLD.pO.lat - O.lat) * 111320) < 40 && Math.abs((BLD.pO.lng - O.lng) * k.x) < 40; if (!qui){ BLD.pO = O; BLD.pn = 0; } BLD.pn = (BLD.pn || 0) + 1; BLD.riT = manca && BLD.pn <= 6 ? performance.now() + 1000 * 1.7 ** BLD.pn : 0;
   if (list.length) casBld(list, grid, O, k, R);
   bldFloors(list, grid); palSegna(list, grid, O, k); for (const b of list) if (b.pal == null && b.cor && b.cor.pi){ b.fl = b.cor.pi; b.h = b.fl * CASA_FL; }
+  if (HAPOR && list.length) POR.bld(list, grid, O, k, R, BG);
   if (list.length || !BLD.O){ BLD.O = O; BLD.k = k; BLD.list = list; BLD.grid = grid; }
   BLD.ria = window.RIA_VIA ? !!RIA.fatto + 2 * !!SMB.fatto : 0; BLD.sig = zoneSig(); BLD.t = performance.now(); if (BLD.pont){ BLD.pont = 0; try{ salHideBase(); }catch(e){} } slowNote("gioco:bldScan", BLD.t - t0);
 }
@@ -6011,11 +6014,11 @@ function vecMove(q, Z){
     for (let gx = Math.floor((x - PED_R) / BG); gx <= Math.floor((x + PED_R) / BG); gx++) for (let gy = Math.floor((y - PED_R) / BG); gy <= Math.floor((y + PED_R) / BG); gy++)
       for (const i of BLD.grid.get(gx + "," + gy) || []){ if (seen.has(i)) continue; seen.add(i); const B = BLD.list[i];
         if (B.h <= Z + STEP || x < B.bb[0] - PED_R || x > B.bb[2] + PED_R || y < B.bb[1] - PED_R || y > B.bb[3] + PED_R) continue;
-        if (pip(B.R, x, y)){ if (pas) continue; return null; }
+        if (pip(B.R, x, y)){ if (pas && !B.por) continue; return null; }
         for (const r of B.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) continue;
           const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)), cx = ax + ex * t, cy = ay + ey * t, dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy); if (d >= PED_R) continue;
           if (d < 1e-4) return null;
-          if (Z < 2){ const w = { lat: BLD.O.lat + (cy - dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx - dx / d * .3) / BLD.k.x }, bq = bits(w); if (bq !== null && (bq & 4)) continue; }
+          if (Z < 2 && !B.por){ const w = { lat: BLD.O.lat + (cy - dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx - dx / d * .3) / BLD.k.x }, bq = bits(w); if (bq !== null && (bq & 4)) continue; }
           x = cx + dx / d * (PED_R + .003); y = cy + dy / d * (PED_R + .003); moved = true; } }
     if (!moved) break; }
   const r = { lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x };
@@ -6027,11 +6030,11 @@ function bldBlock(p, Z, b){
   for (let gx = Math.floor((x - PED_R) / BG); gx <= Math.floor((x + PED_R) / BG); gx++) for (let gy = Math.floor((y - PED_R) / BG); gy <= Math.floor((y + PED_R) / BG); gy++)
     for (const i of BLD.grid.get(gx + "," + gy) || []){ if (seen.has(i)) continue; seen.add(i); const B = BLD.list[i];
       if (B.h <= Z + STEP || x < B.bb[0] - PED_R || x > B.bb[2] + PED_R || y < B.bb[1] - PED_R || y > B.bb[3] + PED_R) continue;
-      if (pip(B.R, x, y)){ if (pas && Z < 2) continue; return true; }
+      if (pip(B.R, x, y)){ if (pas && Z < 2 && !B.por) continue; return true; }
       // il bordo del cerchio tocca un muro?
       for (const r of B.R) for (let j = 1; j < r.length; j++){ const ax = r[j - 1][0], ay = r[j - 1][1], ex = r[j][0] - ax, ey = r[j][1] - ay, L2 = ex * ex + ey * ey; if (L2 < 1e-6) continue;
         const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / L2)), cx = ax + ex * t, cy = ay + ey * t, dx = cx - x, dy = cy - y, d = Math.hypot(dx, dy); if (d >= PED_R) continue;
-        if (Z < 2 && d > 1e-3){ const q = { lat: BLD.O.lat + (cy + dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx + dx / d * .3) / BLD.k.x }, bq = bits(q); if (bq !== null && (bq & 4)) continue; }
+        if (Z < 2 && !B.por && d > 1e-3){ const q = { lat: BLD.O.lat + (cy + dy / d * .3) / BLD.k.y, lng: BLD.O.lng + (cx + dx / d * .3) / BLD.k.x }, bq = bits(q); if (bq !== null && (bq & 4)) continue; }
         return true; } }
   return false;
 }
@@ -7525,7 +7528,7 @@ function espTick(dt, now){ if (VITA.ko && window.ESP_FINE) return void window.ES
 window.GTV_COR = R => { const ed = R.filter(q => q.t === "ed"), ng = R.filter(q => q.t === "neg"); for (const q of ed){ const t = tileOf(q.lat, q.lng); for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++){ const k = (t.tx + i) + "/" + (t.ty + j); if (GMT.has(k)){ GMT.delete(k); TC.checked.delete(k); GMISS.delete(k); } } }
   if (ed.length || R.some(q => q.t === "rampa" || q.t === "zona")){ BLD.riT = 1; BLD.pn = 0; RMP.t = -1; } if (ed.length){ WATER.lat = 1e3; WATER.tried = false; }
   if (ed.length || ng.length) for (const L of [TAB.L, SUP.L, SOL.L, LOC.L]) for (const t of L || []) if (ng.some(q => distOf(q, t) < 2) || ed.some(q => distOf(q, t) < 45)){ t.f = null; t.bt = 0; t.n0 = 0; t.no = 0; } TAB.t = SUP.t = SOL.t = LOC.t = 0; RLAST = null; };
-if (EMB && typeof isTropss === "function" && isTropss() && typeof rpc === "function") import("./esplora.js?v=2").then(m => m.espInit({ map, rpc, gioco: true, avviso: t => { try{ hint(t, 2600); }catch(e){} }, cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.querySelector(".gtvUI") || document.body, entra: espEntra, esci: espEsci,
+if (EMB && typeof isTropss === "function" && isTropss() && typeof rpc === "function") import("./esplora.js?v=3").then(m => m.espInit({ map, rpc, gioco: true, avviso: t => { try{ hint(t, 2600); }catch(e){} }, cerca: async q => [...await civicoSearch(q).catch(() => []), ...localSearch(q)], box: document.querySelector(".gtvUI") || document.body, entra: espEntra, esci: espEsci,
   // edifici come li vede il gioco: pianta, altezza, stile
   case: () => BLD.O ? BLD.list.filter(b => !b.casa).map(b => ({ r: b.R.map(r => r.map(q => [BLD.O.lng + q[0] / BLD.k.x, BLD.O.lat + q[1] / BLD.k.y])), h: b.h + (b.gabH || 0) * .5, pi: b.fl, exc: b.exc, st: b.stile })) : [],
   rampe: () => RMP.list.map(r => ({ ...gmOff(r, (r.h + 180) % 360, RMP.L / 2), id: { lat: r.lat, lng: r.lng }, b: r.h, L: RMP.L, W: RMP.W, y0: r.y - .5, y1: r.y + RMP.H })),

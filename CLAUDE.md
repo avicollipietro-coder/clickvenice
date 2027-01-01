@@ -1,3 +1,10 @@
+## Sottoportici veri di Rialto e pontile di legno dell'Erbaria (16.0; `portici.js` = `POR`, zona `portici`; `HAPOR` in gtvenice.js; segnalazione di Pietro del 01/01/2027, dalle sue 5 foto)
+- Campo Erbaria e Campo San Giacomo di Rialto: Drogheria con Banco Giro (`A`), Fabbriche Nuove con l'ala bassa (`N`), Dieci Savi sulla Ruga (`S`) rifatti col piano terra aperto ad archi. Piante e passaggi da OpenStreetMap; altezze, colori, botteghe e numero degli archi a occhio dalle foto.
+- Il «molo» dell'Erbaria su OpenStreetMap (1153288783) ha `man_made=pier` ma anche `building=yes`: per questo diventava una casa. Ora `POR.via` lo toglie e c'è un pontile calpestabile a L.
+- Nel gioco: `bldScan` salta gli edifici rifatti e `POR.bld` mette solo i nuclei (`b.por`); piani sopra i portici e pilastri = lastre `por`; `POR.bits` = 4 dove si passa. Per `b.por` le linee «sottoportego» delle tessere non contano, se no si attraversavano i muri. `POR.vetro` = trasparenti quando coprono la visuale.
+- Altro sottoportico: nuove strisce in `strumenti/portici/portici.py` (osm.json = piante), rilanciarlo (riscrive `POR_D`), alzare `portici.js?v=` in index.html; è in SHELL.
+- Prove nel simulatore con le piante vere (`strumenti/prove/portici/`). Mai provato su telefoni veri. La Pescheria è ancora un blocco con gli archi disegnati.
+
 ## Risparmio di memoria per tutti i telefoni (15.9; `SVELTO`, `mtCull`, `MT` in gtvenice.js; segnalazione di Pietro del 01/01/2027: 800 MB sui telefoni degli amici; vale al posto di quanto scritto in 8.69, 13.2 e 13.3 su «solo modalità leggera»)
 - Copie doppie buttate (copie.js), modelli lontani sul disco, tele delle case buttate, riquadri della mappa da parte al massimo 8 e tetto di memoria ora valgono per TUTTI tranne il duello: prima solo iPad/iPhone vecchi o dopo una chiusura. `SNELLA` resta solo per ciò che toglie qualità (immagini a metà), `SVELTO` per il resto: una cosa nuova va messa sotto quello giusto. `?risp=0` lo spegne per le prove.
 - Tetto: 500 MB, Android 420 (scelti da Claude), leggera 400, iPadOS/iOS fino al 16 330. Sopra, la distanza dei palazzi 3D scende (`mtCull`, tutti i livelli insieme, minimo 240 m) e poi risale.
