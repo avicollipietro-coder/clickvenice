@@ -1,3 +1,9 @@
+## Corsa e scatto nuovi, anche con le armi (15.7; `Jog_Fwd_Loop`, `Sprint_Loop` in animazioni.json, `makeRig`, `corpoVivo` in gtvenice.js; segnalazione di Pietro del 01/01/2027: «con le armi è rimasta la camminata vecchia»; vale al posto di quanto scritto nella 13.5, 13.6 e 15.0 sulla corsa)
+- Con la levetta spinta si va di corsa, ed era ancora quella di Quaternius (piegata e accucciata). Ora `Jog_Fwd_Loop` = `m_run_neutral` e `Sprint_Loop` = `m_run_fast_01` di Microsoft Rocketbox (MIT, stesso credito), fatte da `strumenti/camminata/corse.py` (stessa fase della camminata; l'originale vecchio sta nel commit prima).
+- `rig.VJ` e `rig.VS` sono numeri fissi: le velocità di gioco non dipendono più dalle registrazioni. Ritmo ~3 passi al secondo correndo e in scatto.
+- Da `corpoVivo` tolte le correzioni per la corsa vecchia (busto raddrizzato, bacino alzato, falcata, spalle): non rimetterle. Di lato e all'indietro si accorciano insieme passo (`rig.fal`) e piedi (`ap`): devono restare uguali, se no i piedi scivolano.
+- Vale anche per avversari, altri giocatori e vigili. Di lato e all'indietro si usa la stessa registrazione girata: animazioni apposta non ce ne sono nel pacchetto. Prove: `strumenti/prove/passi.py`, `lab/r3.py` (ritmo e scivolamento).
+
 ## Due tender sullo yacht: motoscafo nero e gommone veloce (15.6; `TEND`, `tendScegli`, `tendV`, `tendKg`, `croTender(k)`, `croDown(k)` in gtvenice.js; `gommone` in barche-nuove.js; richiesta di Pietro del 01/01/2027; vale al posto di quanto scritto nella 15.1 sul blu, sul peso e su `TEND_SPEC`/`tendModel()`)
 - «Serenissima 350» ora è nera e teak, cuscini crema. Scafo 2.400 kg (era 2.100: così affonda anche il taxi, 2.180), 100 km/h (`yt_vel`).
 - «Gommone Freccia 62»: disegno originale, 6,2 × 2,35 m, due fuoribordo da 150 CV, scafo 420 kg (`kg_gommone`), 130 km/h (`gom_vel`). Non si vende e non gira da solo: sta fuori da `NUOVE.SPEC` apposta. Peso e velocità scelti da Claude.

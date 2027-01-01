@@ -489,7 +489,7 @@ const UI_HTML = `
     <li>L'occhio sopra i tasti cambia la distanza della telecamera.</li>
     <li><b>Radar:</b> toccalo (o premi M) per aprire la mappa grande; tocca un punto per segnare la destinazione, che appare come una colonna viola.</li>
   </ul>
-  <small>Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0); camminata di <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a> (<a href="vendor/rocketbox.LICENSE" target="_blank">MIT</a>), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
+  <small>Modello 3D: marinaio della Serenissima, modificato da clickVenice partendo da «Gangster Dealer Musculo» di <a href="https://sketchfab.com/3d-models/gangster-dealer-musculo-1eed0758ec3d45a7ae5613db8b59eb7b" target="_blank" rel="noopener">EntropyNine</a> (Sketchfab), licenza <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>; texture ridotte per il telefono, animazioni motion capture della Universal Animation Library 1 e 2 di Quaternius (CC0); camminata e corsa di <a href="https://github.com/microsoft/Microsoft-Rocketbox" target="_blank" rel="noopener">Microsoft Rocketbox</a> (<a href="vendor/rocketbox.LICENSE" target="_blank">MIT</a>), adattate da clickVenice. Mappa © OpenStreetMap, OpenFreeMap. Pistola 3D «Pistol» di <a href="https://opengameart.org/node/133229" target="_blank" rel="noopener">loafbrr</a> (OpenGameArt), licenza CC0. Altre armi (OpenGameArt, CC0): <a href="https://opengameart.org/content/low-poly-guns-pack" target="_blank" rel="noopener">Quaternius</a>, <a href="https://opengameart.org/content/machine-gun" target="_blank" rel="noopener">Harrison1</a>, <a href="https://opengameart.org/content/low-poly-rpg7" target="_blank" rel="noopener">Lucian Pavel</a>, <a href="https://opengameart.org/node/109794" target="_blank" rel="noopener">AlexanderZotov</a>. Supercar «Race Future» del Car Kit di Kenney (kenney.nl), licenza CC0.; scritte della compagnia tolte, interni fatti per il gioco.</small>
   <button id="bClose">Torna a giocare</button>
 </div></div>
 
@@ -736,7 +736,7 @@ const layer = {
 };
 const cam = new THREE.Camera();
 
-// camminata: motion capture «m_walk_neutral» di Microsoft Rocketbox (MIT), rifatta da strumenti/camminata; le altre animazioni: Quaternius Universal Animation Library (CC0), adattate allo scheletro del personaggio: gtvenice/animazioni.json
+// camminata, corsa e scatto: motion capture «m_walk_neutral», «m_run_neutral» e «m_run_fast_01» di Microsoft Rocketbox (MIT), rifatti da strumenti/camminata; le altre animazioni: Quaternius Universal Animation Library (CC0), adattate allo scheletro del personaggio: gtvenice/animazioni.json
 // fermo = animazione originale del modello; camminata, corsa e scatto si sfumano con la velocità e il passo segue il terreno (niente piedi che scivolano)
 function makeRig(model, idleClip, A){
   const SLIM = /(Index|Mid|Ring|Pinky|Thumb)\d|Jaw|Tongue|Teeth|Eye|Facial|Breast|RibsTwist|Toe1|ToeBaseShare|KneeShare|ElbowShare|Twist0/;
@@ -746,6 +746,7 @@ function makeRig(model, idleClip, A){
   const act = (n, ts) => { const c = A[n]; if (!c) return null; const a = mixer.clipAction(c.clip); a.play(); a.setEffectiveWeight(0); a.timeScale = ts; return a; };
   const idle = idleClip ? mixer.clipAction(idleClip) : null; if (idle) idle.play();
   const LOC = ["Walk_Loop", "Jog_Fwd_Loop", "Sprint_Loop"].map(n => ({ a: act(n, 0), c: A[n] })).filter(x => x.a);
+  // velocità di corsa e scatto: fisse (regole del gioco), non quelle delle registrazioni; il ritmo dei passi segue da solo (~3 al secondo)
   LOC.forEach((x, i) => { x.v = x.c.s * MAN_K / x.c.d / (i ? 1 : SPD); x.st = x.c.s * MAN_K; });   // la camminata va al suo ritmo vero, non accelerata di SPD;   // velocità e passo naturali (m/s, m per ciclo)
   const air = act("Jump_Loop", 1), land = act("Jump_Land", 1), punch = act("Punch_Cross", 1), dance = act("Dance_Loop", 1);
   const vlt = act("ClimbUp_1m", 1); if (vlt){ vlt.setLoop(THREE.LoopOnce); vlt.clampWhenFinished = true; }
@@ -754,7 +755,7 @@ function makeRig(model, idleClip, A){
   const aimSrc = A.Pistol_Aim_Neutral && A.Pistol_Aim_Neutral.clip, aimA = aimSrc ? mixer.clipAction(new THREE.AnimationClip("aimUp", aimSrc.duration, aimSrc.tracks.filter(t => /Clavicle|Upperarm|Forearm|_Hand_|Neck|Head/.test(t.name)))) : null;
   if (aimA){ aimA.play(); aimA.setEffectiveWeight(0); }
   const mor = act("Death01", 1); if (mor){ mor.setLoop(THREE.LoopOnce); mor.clampWhenFinished = true; }   // a terra (duello)
-  const R = { ph: 0, lift: 0, air: 0, mortW: 0, morto: false, land: 0, landT: 9, punch: 0, punchT: 9, dance: 0, dancing: false, VW: LOC[0] ? LOC[0].v : 1.5, VJ: LOC[1] ? LOC[1].v : 4, VS: LOC[2] ? LOC[2].v : 5.3, sprintW: 0, jogW: 0 };
+  const R = { ph: 0, lift: 0, air: 0, mortW: 0, morto: false, land: 0, landT: 9, punch: 0, punchT: 9, dance: 0, dancing: false, VW: LOC[0] ? LOC[0].v : 1.5, VJ: 2.498 * MAN_K, VS: 3.294 * MAN_K, sprintW: 0, jogW: 0 };
   const v3 = new THREE.Vector3(), feet = []; model.traverse(o => { if (o.isBone && /CC_Base_[LR]_Foot_/.test(o.name)) feet.push(o); });
   const footY = () => { let m = Infinity; for (const b of feet){ b.getWorldPosition(v3); model.worldToLocal(v3); m = Math.min(m, v3.y); } return m; };
   mixer.update(0); model.updateMatrixWorld(true); const rest = footY();
@@ -770,7 +771,7 @@ function makeRig(model, idleClip, A){
     else if (v < R.VJ){ tt = (v - R.VW) / (R.VJ - R.VW); w[0] = 1 - tt; w[1] = tt; stride = LOC[0].st + (LOC[1].st - LOC[0].st) * tt; }
     else if (v < R.VS){ tt = (v - R.VJ) / (R.VS - R.VJ); w[1] = 1 - tt; w[2] = tt; stride = LOC[1].st + (LOC[2].st - LOC[1].st) * tt; }
     else { w[2] = 1; stride = LOC[2].st; }
-    stride *= (R.fal || 1) * (1 + .2 * Math.min(1, Math.max(0, (v - R.VJ * .7) / (R.VS * 1.5))));   // correndo il passo si allunga (le gambe le apre `corpoVivo`): prima erano fino a 9 passi al secondo
+    stride *= R.fal || 1;   // di lato e all'indietro il passo è più corto (`corpoVivo`)
     R.jogW = w[1]; R.sprintW = w[2];
     R.ph = (R.ph + (R.dir || 1) * dt * Math.max(vg, (1 - wi) * .5) / stride + 1) % 1;   // il passo segue la velocità
     LOC.forEach(x => { x.a.time = R.ph * x.c.d; });
@@ -811,7 +812,7 @@ function makeRig(model, idleClip, A){
 // le animazioni salvate in JSON tornano clip di three.js
 async function loadAnims(){
   try{
-    const r = await fetch("gtvenice/animazioni.json?v=6"); const j = await r.json(), A = {};
+    const r = await fetch("gtvenice/animazioni.json?v=7"); const j = await r.json(), A = {};
     for (const c of j.clips) A[c.n] = { d: c.d, s: c.s, clip: new THREE.AnimationClip(c.n, c.d, c.t.map(t =>
       t.b.endsWith(".position") ? new THREE.VectorKeyframeTrack(t.b, t.k, t.v) : new THREE.QuaternionKeyframeTrack(t.b, t.k, t.v))) };
     return A;
@@ -4854,7 +4855,7 @@ function npcTick(dt, now){
     n.root.position.set(e, n.y, -nn); n.root.rotation.y = Math.PI - n.hdg * Math.PI / 180;
     npcW(n, want, dt);
     // il passo segue la velocità; animazioni aggiornate meno spesso lontano
-    if (n.acts.walk) n.acts.walk.timeScale = (n.spd || VW) / VW; if (n.acts.run) n.acts.run.timeScale = 1.1;
+    if (n.acts.walk) n.acts.walk.timeScale = (n.spd || VW) / VW; if (n.acts.run) n.acts.run.timeScale = .8;
     n.upd += dt; if ((Q.l ? d < 10 : d < 45) || n.upd > (Q.l ? (d < 25 ? .045 : .09) : d < 90 ? .05 : .1)){ n.mixer.update(n.upd); n.upd = 0; }
   }
   // pistola per terra: «Prendi la pistola»
@@ -6261,20 +6262,20 @@ function corpoVivo(dt){ if (VIVO.no || !rig) return corpoMira(dt); const O = oss
   const vn = S.v / SPD, wc = Math.min(1, vn / rig.VW) * (1 - rig.jogW - rig.sprintW), co = rig.jogW * .8 + rig.sprintW, mo = Math.min(1, wc + co), ph = rig.ph * Math.PI * 2, s1 = Math.sin(ph), s2 = Math.cos(ph * 2 - .9);
   model.updateWorldMatrix(true, true); const Q = man.getWorldQuaternion(new THREE.Quaternion()), su = VV[0].set(0, 1, 0), av = VV[1].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -o)));   // av = dove vanno le gambe
   // --- gambe: bacino più alto, falcata più aperta, piedi sul terreno vero
-  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, lat = Math.abs(Math.sin(O.tv * Math.PI / 180)), ap = (1 - (.1 + .2 * (O.l || 0)) * co * kk) * (1 - .25 * lat) * (rig.dir < 0 ? .85 : 1), ve = VV[12].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -O.tv * Math.PI / 180))); rig.fal = (1 - .14 * lat - (rig.dir < 0 ? .08 : 0)) * (1 + .1 * rig.jogW + .27 * rig.sprintW); let alza = .1 * co * MAN_K * kk, giu = 0;
+  if (Q_GAMBE() && k * aria > .05 && !FP.on){ const G = [O.gL, O.gR], P = [VV[2], VV[3]], A = [VV[4], VV[5]], R = O.R || (O.R = [new THREE.Quaternion(), new THREE.Quaternion()]), kk = k * aria, lat = Math.abs(Math.sin(O.tv * Math.PI / 180)), ap = (1 - .2 * lat) * (rig.dir < 0 ? .88 : 1), ve = VV[12].set(0, 0, 1).applyQuaternion(VQ[5].copy(Q).multiply(VQ[0].setFromAxisAngle(su, -O.tv * Math.PI / 180))); rig.fal = ap; let alza = 0, giu = 0;
     const km = gmM(S.lat), scal = S.fl > .03 || O.dy || Math.abs(O.tL) + Math.abs(O.tR) > .004;
     for (let i = 0; i < 2; i++){ G[i].u.getWorldPosition(P[i]); G[i].h.getWorldPosition(A[i]); G[i].h.getWorldQuaternion(R[i]); const f = VV[6].copy(A[i]).sub(P[i]).dot(av); A[i].addScaledVector(av, -f).addScaledVector(ve, f * ap);
       if (scal && !VIVO.prova){ const c = VV[7].copy(A[i]).sub(man.position), g = j => { const q = { lat: S.lat + (-(c.z + av.z * j)) / km.y, lng: S.lng + (c.x + av.x * j) / km.x }, h = floorAt(q, S.fl); return h === undefined || Math.abs(h - S.fl) > .42 ? S.fl : h; }; if (!i) O.n = (O.n || 0) + 1; if ((O.n + i) % 2 || O["f" + i] !== S.fl){ O["f" + i] = S.fl; O["h" + i] = (g(-.22) + g(0) + g(.22)) / 3; } const h = Math.max(-.42, Math.min(.42, O["h" + i] - S.fl)), n = i ? "tR" : "tL"; O[n] = ez(O[n], S.y > .05 ? 0 : h, 16); A[i].y += (O[n] - O.dy) * kk; giu = Math.min(giu, (O[n] - O.dy) * kk); }
       else if (!scal) O.h0 = O.h1 = 0; }
     // quanto si può alzare il bacino senza stendere del tutto la gamba d'appoggio
     for (let i = 0; i < 2; i++){ const L = O["L" + i] || (O["L" + i] = G[i].u.getWorldPosition(VV[8]).distanceTo(G[i].f.getWorldPosition(VV[9])) + VV[9].distanceTo(G[i].h.getWorldPosition(VV[10]))), dx = A[i].x - P[i].x, dz = A[i].z - P[i].z, m = Math.sqrt(Math.max(.01, (L * .988) ** 2 - dx * dx - dz * dz)), lib = m - (P[i].y - A[i].y); if (A[i].y - Math.min(A[0].y, A[1].y) < .09) alza = Math.min(alza, Math.max(giu, lib)); }
-    O.su = ez(O.su, alza + Math.max(0, Math.sin(ph * 2 + 1.1)) * .035 * co * kk, 14); model.position.y += O.su; model.updateMatrixWorld(true); const gin = VV[11].copy(av).addScaledVector(su, .15);
+    O.su = ez(O.su, alza, 14); model.position.y += O.su; model.updateMatrixWorld(true); const gin = VV[11].copy(av).addScaledVector(su, .15);
     for (let i = 0; i < 2; i++){ ossoRec(O, G[i].u); ossoRec(O, G[i].f); ossoRec(O, G[i].h); limbIK(G[i], A[i], gin, 1); G[i].h.parent.getWorldQuaternion(VQ[1]).invert(); G[i].h.quaternion.copy(VQ[1].multiply(R[i])); G[i].h.updateMatrixWorld(true); } }
   else { O.su = 0; rig.fal = 1; model.updateMatrixWorld(true); }
   // --- busto e testa
   const w = S.gun && !FP.on ? curW() : "", lun = w && w !== "pistola" && !ARMI[w].melee ? 1 : 0, mi = rig.aiming ? 1 : 0; O.m = ez(O.m, mi, mi ? 20 : 6); O.l = ez(O.l || 0, lun, 9); O.c = ez(O.c, lun && !mi ? Math.min(1, Math.max(0, (vn - rig.VW * 1.5) / (rig.VJ * .55))) : 0, 7);
   const re = Math.sin(performance.now() / 1000 * 1.7), fe = 1 - mo, mira = (S.tpA ?? -2) * Math.PI / 180, pia = O.l * (.6 * O.m + .22 * (1 - O.m) * (1 - O.c));   // pia = spalla destra indietro col fucile
-  const drz = (-.38 * rig.jogW - .52 * rig.sprintW) * aria * (rig.dir < 0 ? .8 : 1) * (1 + .5 * Math.abs(Math.sin(o))), px = drz * Math.cos(o) + .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia + s1 * .07 * co * (1 - .6 * O.m) * (O.l ? 1.3 : .5), pz = drz * Math.sin(o) - s1 * .03 * co - (S.lean || 0) * .25, n = O.sp.length;
+  const px = .1 * O.m * O.l - mira * .35 * O.m + re * .012 * fe, py = o - pia, pz = -(S.lean || 0) * .25, n = O.sp.length;
   for (const b of O.sp) ossoGira(O, b, Q, px * k / n, py * k / n, pz * k / n);
   const gu = playing && !S.gun && terra ? Math.max(-55, Math.min(55, angDiff(S.hdg, S.yaw))) * -Math.PI / 180 * .7 : 0; O.look = ez(O.look, Math.abs(angDiff(S.hdg, S.yaw)) > 115 ? 0 : gu, 5);
   ossoGira(O, O.nk, Q, (.06 * O.m * O.l - .02 * co) * k, (pia * .55 + O.look * .4 - s1 * .03 * co) * k, 0); ossoGira(O, O.hd, Q, (.05 * O.m * O.l - mira * .5 * O.m) * k, (pia * .45 + O.look * .6) * k, (.16 * O.m * O.l + s1 * .012 * co) * k); }
@@ -9820,7 +9821,7 @@ function duDisegna(V, ko, dt, now, X){
   const w = ko || (DU && V.arma > 2) ? "" : DU_W[V.arma] || "", A = DUG.arms; if (w && !A[w]) duMano(w); for (const x in A) A[x].visible = x === w && !cl && !sw; const H = w && A[w];
   if (H){ const a = (R.aiming ? V.a : -32) * Math.PI / 180; DUG.ha = (DUG.ha ?? a) + (a - (DUG.ha ?? a)) * Math.min(1, dt * 10); n.root.updateMatrixWorld(true); H.parent.getWorldQuaternion(HQ[0]).invert(); n.root.getWorldQuaternion(HQ[1]); H.quaternion.copy(HQ[0]).multiply(HQ[1]);
     if (w !== "pistola") H.quaternion.multiply(HQ[2].set(0, 1, 0, 0)).multiply(HQ[2].setFromAxisAngle(HX, DUG.ha)); else H.quaternion.multiply(HQ[2].setFromAxisAngle(HX, -DUG.ha));
-    if (!cl && !sw && LUN[w] && !VIVO.no && (() => { const O = ossa(DUG.n.body), vn = V.v / SPD, on = R.aiming ? 1 : 0; O.m += (on - O.m) * Math.min(1, dt * (on ? 20 : 6)); O.c += ((on ? 0 : Math.min(1, Math.max(0, (vn - R.VW * 1.5) / (R.VJ * .55)))) - O.c) * Math.min(1, dt * 7); n.root.updateMatrixWorld(true); const Qr = n.root.getWorldQuaternion(new THREE.Quaternion()), f = -(.6 * O.m + .22 * (1 - O.m) * (1 - O.c)); for (const b of O.sp) ossoGira(O, b, Qr, (-.2 * Math.min(1, vn) - .15 * O.c) / O.sp.length, f / O.sp.length, 0); ossoGira(O, O.hd, Qr, 0, -f, .14 * O.m); return armaLunga(DUG.n.body, n.root, H, w, dt, { mira: V.a, ph: R.ph, vk: Math.min(1, vn / R.VJ), gira: 0, re: 0 }); })()){}
+    if (!cl && !sw && LUN[w] && !VIVO.no && (() => { const O = ossa(DUG.n.body), vn = V.v / SPD, on = R.aiming ? 1 : 0; O.m += (on - O.m) * Math.min(1, dt * (on ? 20 : 6)); O.c += ((on ? 0 : Math.min(1, Math.max(0, (vn - R.VW * 1.5) / (R.VJ * .55)))) - O.c) * Math.min(1, dt * 7); n.root.updateMatrixWorld(true); const Qr = n.root.getWorldQuaternion(new THREE.Quaternion()), f = -(.6 * O.m + .22 * (1 - O.m) * (1 - O.c)); for (const b of O.sp) ossoGira(O, b, Qr, 0, f / O.sp.length, 0); ossoGira(O, O.hd, Qr, 0, -f, .14 * O.m); return armaLunga(DUG.n.body, n.root, H, w, dt, { mira: V.a, ph: R.ph, vk: Math.min(1, vn / R.VJ), gira: 0, re: 0 }); })()){}
     else if (!cl && !sw){ const q = Math.min(1, R.aimW * 1.15); impugna(DUG.n.body, H, w, q); appoggio(DUG.n.body, DUG.limb[0], H, w, q * (1 - R.punch)); } }
   if (!w || cl || sw){ dita(presa(DUG.n.body), ""); dita(presa(DUG.n.body, "L"), ""); }
   // spari: suono, vampata e scia; passi quando il piede tocca terra
