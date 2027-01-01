@@ -16,6 +16,7 @@ import { negozio } from "./negozio.js?v=12";
 import { copie } from "./copie.js?v=2";
 import { cammino } from "./posizione.js?v=1";
 import { FILM, pausa as cinePausa } from "./cinema.js?v=1";
+import { animali } from "./animali.js?v=1";
 import { BT, biciGeo } from "./bici.js?v=1";
 import { flotta as atvFlotta, posa as atvPosa, accosta as atvAccosta, vesti as atvVesti } from "./mezzi-actv.js?v=1";
 import { MAPPA_HTML, MAPPA_CSS, IMP as MPV, mappaStile, mappaSecca, mappaBenz, mappaSegno, mappaInit } from "./mappa.js?v=12";
@@ -4987,6 +4988,30 @@ function rmpLancio(R, salto){ const g = GRAV * MAN_K, giu = R.y + RMP.H - R.giu.
 function rmpVola(){ const a = Math.abs(S.y) < .02 && S.vy <= 0, R = RMP.su; RMP.su = null; if (!SK.on || !a || S.v < 2.5) return;
   if (R){ const [t, l] = rmpLoc(R, S); if (t > -.02 && t < 1.6 && Math.abs(l) < RMP.W / 2 + .4 && Math.abs(angDiff(skDir(), R.h)) < 60){ S.fl = R.y + RMP.H; rmpLancio(R, 0); SK.flip = 0; SK.fT = 0; skClack(1, 1200); if (navigator.vibrate) try{ navigator.vibrate(18); }catch(e){} return; } }
   for (const s of SLABS) if (s.rmp && Math.abs(S.fl - s.rmp.y) < RMP.H + .4){ const [t, l] = rmpLoc(s.rmp, S); if (t <= 0 && t > -RMP.L && Math.abs(l) < RMP.W / 2 && Math.abs(angDiff(skDir(), s.rmp.h)) < 60){ RMP.su = s.rmp; return; } } }
+/* ---------- Animali di Venezia (animali.js; richiesta di Pietro) ----------
+   Qui solo i collegamenti: cosa c'è nel mondo, chi li spaventa, le voci sintetizzate. Non nel duello. `?animali=0` li spegne. */
+const ANI = { a: null, err: 0, B: [], bT: 0, no: /[?&]animali=0/.test(location.search) };
+function aniBricole(){ const now = performance.now(); if (now - ANI.bT < 3000 || !BRI.cima || typeof BRIC === "undefined" || !Array.isArray(BRIC)) return ANI.B; ANI.bT = now; const k = gmM(S.lat), L = [];
+  for (const b of BRIC){ if (Math.abs(b.lat - S.lat) * k.y > 140 || Math.abs(b.lng - S.lng) * k.x > 140) continue; const seed = Math.abs(Math.round(b.lat * 1e5) * 7 + Math.round(b.lng * 1e5) * 13); if (b.luce || (!b.col && seed % 3 === 0)) continue;   // lì c'è il lampione
+    const c = BRI.cima[seed % 2 ? "A" : "B"], a = seed % 628 / 100; L.push({ lat: b.lat, lng: b.lng, dx: c.x * Math.cos(a) + c.z * Math.sin(a), dy: c.x * Math.sin(a) - c.z * Math.cos(a), z: c.y + .04 + WL + (b.col ? .12 : 0) }); } return ANI.B = L; }
+function aniSuono(tipo, v, k = 1){ if (!(v > .03) || !SND.on) return; const c = SND.ctx, out = c && stepFx(); if (!out || c.state !== "running") return; const t = c.currentTime, G = c.createGain(); G.gain.value = v; G.connect(out);
+  // voce = altezza lungo il tempo [s, Hz], volume [s, valore], timbro
+  const voce = (F, V, type, lp, t0 = 0, q = .8) => { const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(); o.type = type; f.type = "lowpass"; f.frequency.value = lp; f.Q.value = q; o.connect(f); f.connect(g); g.connect(G); g.gain.setValueAtTime(0, t + t0); F.forEach(([a, h], i) => i ? o.frequency.exponentialRampToValueAtTime(h, t + t0 + a) : o.frequency.setValueAtTime(h, t + t0)); V.forEach(([a, h]) => g.gain.linearRampToValueAtTime(h, t + t0 + a)); const e = V[V.length - 1][0]; o.start(t + t0); o.stop(t + t0 + e + .05); };
+  const soffio = (f, q, V, t0 = 0) => { if (!SND.noise) return; const s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = SND.noise; s.loop = true; b.type = "bandpass"; b.frequency.value = f; b.Q.value = q; s.connect(b); b.connect(g); g.connect(G); g.gain.setValueAtTime(0, t + t0); V.forEach(([a, h]) => g.gain.linearRampToValueAtTime(h, t + t0 + a)); s.start(t + t0, Math.random()); s.stop(t + t0 + V[V.length - 1][0] + .05); }, r = .92 + Math.random() * .16;
+  if (tipo === "gabbiano"){ const n = 2 + Math.floor(Math.random() * 4); for (let i = 0; i < n; i++) voce([[0, 820 * r], [.06, 1420 * r], [.2, 1180 * r], [.3, 760 * r]], [[.03, .3], [.18, .24], [.3, 0]], "sawtooth", 2900, i * (.34 - i * .02)); }
+  else if (tipo === "ali") for (let i = 0; i < 9; i++) soffio(900 + Math.random() * 900, .8, [[.015, 1.1 * (1 - i / 11)], [.06, 0]], i * .075 + Math.random() * .02);
+  else if (tipo === "gatto") voce([[0, 520 * r], [.12, 860 * r], [.4, 690 * r], [.62, 430 * r]], [[.07, .32], [.35, .26], [.62, 0]], "sawtooth", 1700, 0, 4);
+  else if (tipo === "cane") for (let i = 0; i < 2; i++){ const h = 330 / Math.sqrt(k) * r; voce([[0, h], [.04, h * 1.7], [.15, h * .8]], [[.015, .6], [.07, .45], [.16, 0]], "sawtooth", 1500, i * .27); soffio(1100, .7, [[.01, .5], [.11, 0]], i * .27); }
+  else if (tipo === "papera") for (let i = 0; i < 3; i++) voce([[0, 330 * r], [.05, 410 * r], [.16, 270 * r]], [[.02, .34 - i * .07], [.1, .22], [.17, 0]], "sawtooth", 1300, i * .21, 5);
+  else if (tipo === "topo") for (let i = 0; i < 3; i++) voce([[0, 2900 * r], [.05, 3900 * r], [.09, 3100 * r]], [[.01, .09], [.08, 0]], "sine", 9000, i * .12);
+  else if (tipo === "splash") soffio(800, .7, [[.02, 1.2], [.28, 0]]); }
+function aniTick(now, dt){ if (ANI.no || !playing) return; if (!ANI.a) ANI.a = animali(THREE, { scene, S, bits, landOk, bldFind, bldTop, bldEdge, slabAt, gmM, WL, ombra: ombShader, bricole: aniBricole, suono: aniSuono,
+    dentro: () => !!wlIn() || SKY.on, yacht: () => CRO.on, notte: () => !!BRI.night, coperto: () => { const f = document.getElementById("ponFade"); return !!f && f.classList.contains("on"); },
+    liv: () => ({ k: (Q.l ? [1, .6, .4, .25][Q.l] : LEGG ? .6 : 1) }), vel: () => S.boat || S.car ? Math.abs((S.boat || S.car).v || 0) : S.v || 0, gente: () => NPC.peds.filter(n => n.placed && n.alive && n.tipo === "veneziano" && !n.ruolo && n.i % 2 === 0 && n.st === "walk"),
+    barca: (x, y) => { const A = ANI.a.A; if (!A.O) return null; const k = gmM(S.lat); if (performance.now() - (ANI.nT || 0) > 400){ ANI.nT = performance.now(); ANI.N = [...boats, ...NPC.boats].filter(B => B.lat && Math.abs(B.v || 0) > .4 && Math.abs(B.lat - S.lat) * k.y < 75 && Math.abs(B.lng - S.lng) * k.x < 75); }
+      for (const B of ANI.N){ const e = x - (B.lng - A.O.lng) * k.x, n = y - (B.lat - A.O.lat) * k.y, d = Math.hypot(e, n); if (d < (B.L || 5) * .5 + 2.5 + Math.abs(B.v)) return { r: (Math.atan2(e, n) * 180 / Math.PI + 360) % 360, forte: Math.abs(B.v) > 4 }; } return null; } });
+  ANI.a.tick(now, dt); }
+const aniSpavento = (p, r) => { if (ANI.a) try{ ANI.a.spavento(p, r); }catch(e){} };
 /* ---------- Monete da 2 schei nelle calli e sui tetti (richiesta di Pietro) ----------
    Posti sempre uguali scelti dalla posizione, nelle stesse celle delle armi: sparse nelle calli e nei campi, sulle tegole di alcune case e, più rade e grandi, in laguna (`monMare`: si prendono in barca o a nuoto). Si prendono passandoci sopra.
    Una cella torna piena `mon_min` minuti dopo la prima moneta presa (`MON.g`: cella → [monete prese, quando], salvato: ricaricare il gioco non le fa tornare). Un solo disegno, la rotazione è nello shader. */
@@ -6826,7 +6851,7 @@ function rocketTick(dt){ for (let i = RKT.length - 1; i >= 0; i--){ const R = RK
     R.lat = S.lat - p.z / k.y; R.lng = S.lng + p.x / k.x; R.y = p.y; R.g.position.copy(p); R.g.lookAt(p.clone().sub(R.d)); R.f.material.rotation = Math.random() * 6;
     R.sm += dt; if (R.sm > .035 && PART.length < PART_N - 50){ R.sm = 0; const c = .55 + Math.random() * .3; PART.push({ a: { lat: S.lat, lng: S.lng }, p: p.clone().addScaledVector(R.d, -.5), v: new THREE.Vector3((Math.random() - .5) * .5, .3, (Math.random() - .5) * .5), life: .9, t: 0, s: .16, c: new THREE.Color(c, c, c), g: -.4 }); } } }
 const BOOM = new THREE.Sprite(gunFlashMat.clone()); BOOM.visible = false; BOOM.renderOrder = 9; scene.add(BOOM);
-function rocketBoom(P, h){ const A = ARMI.razzi, k = gmM(S.lat), a = { lat: S.lat, lng: S.lng }; let any = false, dead = false;
+function rocketBoom(P, h){ const A = ARMI.razzi, k = gmM(S.lat), a = { lat: S.lat, lng: S.lng }; aniSpavento({ lat: S.lat - P.z / k.y, lng: S.lng + P.x / k.x }, 90); let any = false, dead = false;
   for (const n of NPC.peds.concat(onlGente())){ if (!n.placed || !n.alive) continue; const x = (n.lng - S.lng) * k.x, z = -(n.lat - S.lat) * k.y, y = n.y || 0, H = FP.NPC_H * MAN_K, q = new THREE.Vector3(x, Math.max(y, Math.min(y + H, P.y)), z), dd = q.distanceTo(P);
     if (n === h.npc || dd < A.R){ if (n.on ? ON.colpisci(n.on, 'razzi', A.dmg, 0) : npcDamage(n, A.dmg)) dead = true; any = true; if (!n.on) rispondi(n); dmgNum(new THREE.Vector3(x, y + H, z), A.dmg); }
     else if (!n.on && dd < 120 && n.st !== "aim" && n.st !== "flee" && !n.fuoco && !(n.g && n.g.armi)){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
@@ -7098,6 +7123,7 @@ function snipeShoot(){ const now = performance.now();
   setTimeout(() => { if (!hit) return; const Q = P.clone().add(new THREE.Vector3((from.lng - S.lng) * k.x, 0, -(from.lat - S.lat) * k.y));
     hitTarget(hit, ARMI.cecchino.dmg * (hit.head ? ARMI.cecchino.head : 1), Q, hd); }, Math.max(0, tf * 1000));
   // lo sparo si sente lontano: chi è entro 120 m scappa, i vigili ti puntano
+  aniSpavento(S, 110);
   for (const n of NPC.peds){ if (!n.placed || !n.alive || n === (hit && hit.npc)) continue; const dd = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
     if (dd < 120 && n.st !== "aim" && n.st !== "flee" && !n.fuoco && !(n.g && n.g.armi)){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
 }
@@ -7217,6 +7243,7 @@ function shoot(){
       const T = HT.get(key) || { h, P, n: 0, dmg: 0 }; T.n++; T.dmg += dmgAt(A, h.t) / (A.pal || 1) * (h.head ? A.head : 1); if (h.head) T.h = h; HT.set(key, T); }
     for (const T of HT.values()) hitTarget(T.h, A.pal ? Math.min(A.max, T.dmg * Math.max(1, A.min / T.n)) : T.dmg, T.P, d); }
   // chi sente lo sparo scappa, i vigili ti puntano
+  aniSpavento(S, w === "razzi" ? 110 : 60);
   for (const n of NPC.peds){ if (!n.placed || !n.alive || n === r.npc) continue; const dd = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y);
     if (dd < (w === "razzi" ? 120 : 45) && n.st !== "aim" && n.st !== "flee" && !n.fuoco && !(n.g && n.g.armi)){ n.st = n.kind === "cop" ? "aim" : "flee"; n.t = 0; } }
   if (w !== "razzi") rispVicino(o, d, r.t || 60);
@@ -7617,7 +7644,7 @@ function step(now){
   if (DU){ if (model) climbPose(dt); stepTick(); shopTick(dt, now); occTick(now); occPos(); bloodTick(dt); gunTick(dt, now); caseTick(); try{ ambTick(dt, now); duFrame(dt, now); }catch(e){ console.warn("duello", e); } }
   else {
   if (model) climbPose(dt); craneTick(); lodTick(now); lodPos(); try{ parkTick(now); }catch(e){ console.warn("ormeggi", e); } stepTick(); try{ ambTick(dt, now); }catch(e){} taxiTick(dt, now); lootTick(); sinkTick(now); shopTick(dt, now); if (RADIO.track && (!S.boat || !SND.on)) radioStop(); if (now - (S.fuelT || 0) > 400){ S.fuelT = now; fuelShow(); }
-  { const T0 = performance.now(); wlTick(now); try{ rmpTick(now); }catch(e){ if (!RMP.err){ RMP.err = 1; console.warn('rampe', e); } } try{ monTick(now); }catch(e){ if (!MON.err){ MON.err = 1; console.warn('monete', e); } } npcTick(dt, now); const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
+  { const T0 = performance.now(); wlTick(now); try{ rmpTick(now); }catch(e){ if (!RMP.err){ RMP.err = 1; console.warn('rampe', e); } } try{ monTick(now); }catch(e){ if (!MON.err){ MON.err = 1; console.warn('monete', e); } } npcTick(dt, now); try{ aniTick(now, dt); }catch(e){ if (!ANI.err){ ANI.err = 1; console.warn('animali', e); } } const T1 = performance.now(); npcBoatTick(dt, now); const T2 = performance.now(); occTick(now); occPos(); const T3 = performance.now();
     const tm = TM; tm.n++; tm.npc += T1 - T0; tm.nb += T2 - T1; tm.occ += T3 - T2; } briTick(); rispTick(dt, now); try{ if (!POS) ricTick(dt, now); }catch(e){ console.warn('limite', e); } sirTick(now); try{ navLightsTick(now); targaTick(now); }catch(e){} txTick(dt, now); bloodTick(dt); gunTick(dt, now); caseTick(); rescTick(dt, now); aliTick(dt, now); }
   blob.scale.setScalar(MAN_K * Math.max(.5, 1 - S.y * .3));
   bFpTesta(); try{ cielTick(); }catch(e){ if (!CIEL.err){ CIEL.err = 1; console.warn('cielo', e); } }
@@ -10016,3 +10043,4 @@ if (window.GTV_DBG) Object.assign(GTV_DBG, { SHK, trema, affondaUrto, schianto, 
 if (window.GTV_DBG) Object.assign(GTV_DBG, { INC, siEsce, bldTop, bldEdge, blockedAt, vecMove, salta(){ S.vy = JUMP; S.grabT = performance.now() + 1100; }, RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { ESP, espEntra, espEsci, bits, SOL, LOC });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { RIP, CRO, croLeave, gondZona, GZ, distOf });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { ANI, aniTick, aniSuono });
