@@ -2,7 +2,7 @@
    «Rondine 42» = motoscafetto sportivo stile anni '70, «Topa Barena 68» = topa aperta da laguna, «Maestrale 33» = offshore da 10 m con due entrofuoribordo.
    Mai avvicinarle a barche di marca. Script normale, prima di app.js; usa `mbKit`, `mbHelm`, `mbGenericOb` di app.js. x verso prua, z verso dritta, y 0 = pelo dell'acqua, metri veri. */
 window.NUOVE = (() => {
-const tipo = b => { const m = (b && b.model) || ""; return /^rondine 42/i.test(m) ? "rondine" : /^topa barena 68/i.test(m) ? "barena" : /^maestrale 33/i.test(m) ? "maestrale" : null; };
+const tipo = b => { const m = (b && b.model) || ""; return /^rondine 42/i.test(m) ? "rondine" : /^topa barena 68/i.test(m) ? "barena" : /^maestrale 33/i.test(m) ? "maestrale" : /^gommone freccia/i.test(m) ? "gommone" : null; };
 const TX = {}, marca = b => b.engBrand === "Laguna" ? "" : b.engBrand || "";   // «Laguna» = motore di serie, marca inventata
 // scritta col nome della barca (carattere corsivo semplice)
 function scritta(T, testo, col, font){ const k = testo + col; if (TX[k]) return TX[k]; const c = document.createElement("canvas"); c.width = 512; c.height = 96; const x = c.getContext("2d"); x.font = font || "italic 700 74px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillStyle = col; x.fillText(testo, 256, 50, 500);
@@ -125,6 +125,39 @@ function maestrale(T, b){
   if (!b.noAvatar) mbSeatedMan(T, G, W.hand, fy, pel.color, null, { noSeat: true });
   return G; }
 
+/* ---------- Gommone Freccia 62 (secondo tender dello yacht, richiesta di Pietro del 01/01/2027): 6,2 m, carena nera a V stretta, tubolari grigio chiaro, pagliolo in teak,
+   console centrale, sella, roll bar e due fuoribordo neri da 150 CV. Non è in vendita né in giro: lo usa solo `TEND` di gtvenice.js ---------- */
+function gommone(T, b){
+  const K = mbKit(T), { G, M, gel, box, cyl, add } = K, L = +b.loa || 6.2, B = +b.beam || 2.35, r = .235, X = t => -L / 2 + L * t;
+  const nera = gel(b.colorHull || "#111316", { roughness: .15, clearcoat: 1 }), tub = M(b.colorStripe || "#d3d7d8", { roughness: .55 }), scu = M("#1c1f23", { roughness: .8 }), teak = M("#c08a52", { roughness: .7 }), fuga = M("#3a2617", { roughness: .8 }), crema = M("#efe6d4", { roughness: .65 }), nero = M("#14171b", { roughness: .45 });
+  const bw = B / 2 - r, H = scafo(T, K, { L: L * .96, B: bw * 2, gi: .05, ch: .84, bomba: .03, bordo: nera, specchio: nera, yr: t => .27 + .05 * t + .2 * Math.pow(t, 2.4), cr: () => .03, hb: t => bw * (t < .5 ? 1 : Math.pow(Math.max(0, Math.cos((t - .5) / .5 * Math.PI / 2)), .55)),
+    ky: t => t < .5 ? -.34 : -.34 + .78 * Math.pow((t - .5) / .5, 2.5), beta: t => 21 + 28 * Math.pow(Math.max(0, (t - .2) / .8), 1.3), fasce: [[() => -9, () => 9, nera]] });
+  // tubolare unico a ferro di cavallo, con due coni a poppa
+  const ty = t => .36 + .05 * t + .3 * Math.pow(t, 2.6), tz = t => bw * (t < .5 ? 1 : Math.pow(Math.max(0, Math.cos((t - .5) / .5 * Math.PI / 2)), .6)), ts = [0, .1, .2, .3, .4, .5, .58, .66, .74, .82, .89, .945, .98], giro = (dz, dy) => { const p = ts.map(t => [X(t) - r, ty(t) + dy, tz(t) + dz * Math.min(1, tz(t) * 2)]); return [...p, [X(1) - r + dz, ty(1) + dy, 0], ...p.slice().reverse().map(q => [q[0], q[1], -q[2]])]; };
+  const tubo = (p, rr, m, n, k) => add(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q => new T.Vector3(...q))), n, rr, k), m, 0, 0, 0);
+  K.tag = "carena"; tubo(giro(0, 0), r, tub, 110, 16); K.tag = "bottazzo"; tubo(giro(r - .012, -.02), .032, scu, 110, 6);
+  K.tag = "carena"; [1, -1].forEach(s => { const c = add(new T.ConeGeometry(r, .42, 16), scu, X(0) - r - .2, ty(0) + .03, s * bw); c.rotation.z = Math.PI / 2; });
+  // maniglie e fasce scure sui tubolari
+  K.tag = "bitte"; [1, -1].forEach(s => { [.16, .36, .56].forEach(t => { const a = add(new T.TorusGeometry(r + .006, .012, 6, 24), scu, X(t) - r, ty(t), s * tz(t)); a.rotation.y = Math.PI / 2; a.scale.z = 5; K.tube([[X(t) + .1, ty(t) + r, s * tz(t)], [X(t) + .16, ty(t) + r + .06, s * tz(t)], [X(t) + .3, ty(t) + r + .06, s * tz(t)], [X(t) + .36, ty(t) + r, s * tz(t)]], .013, scu, 10); }); });
+  // pagliolo in teak a doghe e prendisole di prua
+  const fy = .2, iz = t => Math.max(.01, tz(t) - r * .55), P = K.st(.02, .93, 26); K.tag = "interni"; K.skin(P.map(t => [[X(t) - r, fy + .2 * Math.pow(Math.max(0, (t - .6) / .4), 2), iz(t)], [X(t) - r, fy + .2 * Math.pow(Math.max(0, (t - .6) / .4), 2), 0]]), teak, true);
+  for (let i = -5; i <= 5; i++) box(L * .58, .004, .012, fuga, X(.31) - r, fy + .004, i * .15);
+  K.tag = "cuscini"; { const sh = new T.Shape(), q = K.st(.66, .9, 12); q.forEach((t, i) => { const x = X(t) - r, z = Math.max(0, iz(t) - .1); i ? sh.lineTo(x, z) : sh.moveTo(x, z); }); q.slice().reverse().forEach(t => sh.lineTo(X(t) - r, -Math.max(0, iz(t) - .1))); sh.closePath(); const c = add(new T.ExtrudeGeometry(sh, { depth: .2, bevelEnabled: true, bevelSize: .03, bevelThickness: .03, bevelSegments: 2 }).rotateX(Math.PI / 2), crema, 0, fy + .33, 0); c.rotation.z = .03; }
+  // console centrale: mobiletto nero, ripiano in teak, vetro basso, volante
+  const xc = X(.52); K.tag = "interni"; { const sh = new T.Shape(); [[-.24, 0], [.3, 0], [.2, .62], [.06, .74], [-.3, .66]].forEach((p, i) => i ? sh.lineTo(...p) : sh.moveTo(...p)); sh.closePath(); add(new T.ExtrudeGeometry(sh, { depth: .68, bevelEnabled: true, bevelSize: .02, bevelThickness: .02, bevelSegments: 2 }), nera, xc, fy, -.34); }
+  box(.34, .025, .66, teak, xc - .12, fy + .735, 0).rotation.z = .22; box(.02, .16, .34, M("#0d2336", { roughness: .1 }), xc - .315, fy + .55, 0); [.24, -.24].forEach(z => { const o = cyl(.05, .05, .02, crema, xc - .315, fy + .55, z, null, 18); o.rotation.z = Math.PI / 2; });
+  const gl = K.quad([xc + .16, fy + .7, -.34], [xc + .16, fy + .7, .34], [xc - .04, fy + 1.02, .3], [xc - .04, fy + 1.02, -.3], new T.MeshPhysicalMaterial({ color: 0x26323a, transparent: true, opacity: .5, roughness: .05, envMap: MB.env, side: T.DoubleSide, depthWrite: false })); gl.castShadow = false; K.tag = "bitte"; K.tube([[xc + .16, fy + .7, .34], [xc - .04, fy + 1.02, .3], [xc - .04, fy + 1.02, -.3], [xc + .16, fy + .7, -.34]], .012, K.chrome, 24);
+  const W = K.volante(xc - .42, fy + .62, 0, .165, .5); mbHelm(T, G, "volante", W.hand, fy); G.userData.helm.wheel = W.c; G.userData.helm.floor = fy + .22;
+  // sella a due posti e panca di poppa
+  K.tag = "cuscini"; box(1.05, .4, .4, nera, xc - 1.2, fy + .2, 0); box(1.08, .13, .44, crema, xc - 1.2, fy + .46, 0); box(.1, .3, .44, crema, xc - 1.72, fy + .64, 0).rotation.z = .18; box(.4, .28, 1.25, nera, X(.1), fy + .14, 0); box(.42, .1, 1.28, crema, X(.1), fy + .33, 0);
+  // roll bar con fanale, bandiera, golfare di prua
+  K.tag = "bitte"; { const x = X(.03), z = bw - .12; [0, .1].forEach(d => K.tube([[x + d, fy, z], [x - .08 + d, .9, z - .02], [x - .16 + d, 1.3, z - .2], [x - .16 + d, 1.34, 0], [x - .16 + d, 1.3, -z + .2], [x - .08 + d, .9, -z + .02], [x + d, fy, -z]], .024, nero, 50)); box(.24, .05, .7, nero, x - .11, 1.36, 0); cyl(.03, .03, .1, crema, x - .11, 1.43, 0, null, 12); }
+  K.bandiera(X(0) - .08, ty(0) + r, -(bw - .1), .5, .34); add(new T.TorusGeometry(.045, .012, 6, 16), K.chrome, X(.97) - r, ty(1) - r - .02, 0);
+  // due fuoribordo sullo stesso perno: si muovono insieme
+  if (!/Nessuno/i.test(b.engType || "")){ K.tag = "lift"; box(.1, .42, 1.15, nera, X(0) - r + .06, .2, 0); const E = new T.Group(); E.userData.ob = true; E.position.set(X(0) - r - .1, .28, 0); G.add(E); [.31, -.31].forEach(z => { const e = mbGenericOb(T, Object.assign({}, b, { engBrand: "", hp: 150 })); let n = 0; e.traverse(o => { if (!n && o.isMesh && o.visible && o.geometry.type === "ExtrudeGeometry" && o.material.color){ o.material.color = new T.Color("#15181b"); o.material.roughness = .2; n = 1; } }); e.userData.ob = false; e.scale.setScalar(.98); e.position.set(0, 0, z); E.add(e); }); }
+  if (!b.noAvatar) mbSeatedMan(T, G, W.hand, fy, crema.color, null, { noSeat: true });
+  K.luci([X(.9) - r, ty(.9) + .2, -tz(.9) * .9], [X(.9) - r, ty(.9) + .2, tz(.9) * .9], null); return G; }
+
 /* pesi, potenze e prezzi da gioco (stimati da Claude): `drive` = kg totali, C di Crouch, CV, trim ottimo */
 const snd = (cyl, rough, dark) => ({ t: 4, cyl, idle: 700, max: 6000, rough, dark });
 const SPEC = {
@@ -134,6 +167,6 @@ const SPEC = {
 const SCAFO = { rondine: 300, barena: 900, maestrale: 3200 }, PREZZO = { rondine: 800, barena: 1500, maestrale: 7500 };
 const COL = { rondine: [["#4fa893", "#f3ead6"], ["#c9452f", "#f6f1e4"], ["#e3b53a", "#2a2f36"], ["#2d4f86", "#f2f2ee"]], barena: [["#1f5566", "#e9dcc0"], ["#7a2b22", "#eee3cb"], ["#3d5a3a", "#e9dcc0"], ["#e8e1cf", "#1f5566"]], maestrale: [["#13284d", "#1fb7b0"], ["#eef1f2", "#2a6fd0"], ["#16181b", "#d9a21b"], ["#8e1420", "#e9ecee"]] };
 // pozzetto (centro, mezza lunghezza, mezza larghezza in frazioni): lì il gioco non disegna l'acqua
-const BUCO = { rondine: [-.175, .22, .36], barena: [-.14, .26, .37], maestrale: [-.105, .1, .34] };
-return { BUCO, tipo, fai: (T, b) => ({ rondine, barena, maestrale })[tipo(b)](T, b), SPEC, SCAFO, PREZZO, COL };
+const BUCO = { rondine: [-.175, .22, .36], barena: [-.14, .26, .37], maestrale: [-.105, .1, .34], gommone: [-.12, .3, .32] };
+return { BUCO, tipo, fai: (T, b) => ({ rondine, barena, maestrale, gommone })[tipo(b)](T, b), SPEC, SCAFO, PREZZO, COL };
 })();

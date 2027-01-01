@@ -1,3 +1,10 @@
+## Due tender sullo yacht: motoscafo nero e gommone veloce (15.6; `TEND`, `tendScegli`, `tendV`, `tendKg`, `croTender(k)`, `croDown(k)` in gtvenice.js; `gommone` in barche-nuove.js; richiesta di Pietro del 01/01/2027; vale al posto di quanto scritto nella 15.1 sul blu, sul peso e su `TEND_SPEC`/`tendModel()`)
+- «Serenissima 350» ora è nera e teak, cuscini crema. Scafo 2.400 kg (era 2.100: così affonda anche il taxi, 2.180), 100 km/h (`yt_vel`).
+- «Gommone Freccia 62»: disegno originale, 6,2 × 2,35 m, due fuoribordo da 150 CV, scafo 420 kg (`kg_gommone`), 130 km/h (`gom_vel`). Non si vende e non gira da solo: sta fuori da `NUOVE.SPEC` apposta. Peso e velocità scelti da Claude.
+- «Scendi» dallo yacht apre `#tendS`: due schede con foto, peso e velocità letti dalle regole. Nei bracci c'è un tender solo, l'ultimo usato (`CRO.k`); scegliendo l'altro si scambia. Il modello del gommone si costruisce alla prima scelta.
+- `croTender` ricava `dv.C` dalla velocità voluta col pieno: cambiando il peso da Strumenti tropss la velocità cambia come per le altre barche, ma la scheda mostra il valore della regola.
+- Foto: `gtvenice/tender.webp` (640 × 512, sopra il motoscafo, sotto il gommone; rifarla se cambiano i modelli, alzare `?v=` nel CSS e in `GTV_ASSETS`). Prove: `lab/td1.py`, `td3.py`. Mai provato su telefoni veri.
+
 ## Rondine 42, Topa Barena 68, Maestrale 33 (15.5; `barche-nuove.js` = `NUOVE`; `NUO`, `nuoveTick`, scheda «Barche nuove» in gtvenice.js; richiesta di Pietro del 01/01/2027)
 - Pietro aveva chiesto tre barche di cantieri veri (un motoscafetto anni '70, una topa da laguna, un offshore da 33 piedi): i modelli di marca non si rifanno, quindi tre disegni originali con nomi e livree inventati. Non avvicinarli a quelli veri.
 - `SPEC` (misure, motore, `drive`), `SCAFO` (peso dello scafo), `PREZZO`, `COL` (4 colori l'una), `BUCO` (pozzetto dove non si disegna l'acqua: con la prua affilata il rettangolo solito lasciava un triangolo chiaro). Pesi, CV, velocità (~70, ~60, ~120 km/h) e prezzi (800, 1.500, 7.500) scelti da Claude. «Laguna» = marca inventata dei motori di serie.
