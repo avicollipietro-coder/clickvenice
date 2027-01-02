@@ -326,6 +326,8 @@ const CP = {
 };
 // variante a mattoni a vista della casa semplice (le case gialle tutte uguali stancavano: richiesta di Pietro)
 CP.casaSempliceMattoni = Object.assign({}, CP.casaSemplice, { brick: "#a95c3e", patch: "rgba(196,150,112,.35)", stone: .75 });
+/* condomini di terraferma (16.9): intonaco liscio, tapparelle a tre altezze, portafinestra larga, portone a vetri e basculante del garage (al posto della porta d'acqua). Disegnati da `condoDraw` */
+CP.condominio = { condo: true, col: "#d9d3c6", wear: 0, shut: ["#d8d2c4", "#7d5a41"], noBal: true };
 export const CASA_STILE = CP;
 /* Colori veri degli intonaci veneziani, per stile: la casa ne prende uno dal suo seme (gtvenice.js, `CASA_PAL`).
    Giallo ocra, paglierino, bianco/avorio, rosso veneziano, rosa antico, arancio, grigio beige, terracotta, salmone. */
@@ -336,7 +338,17 @@ export const CASA_PAL = {
   palazzettoCanale: ["#e8b79a", "#efe9de", "#ddae9c", "#a94b3a", "#e9d29e", "#d8cfc0", "#c98a6c"],
 };
 export const CASA_NEUTRO = "#d8d8d8";
+function condoDraw(D, p, k){ const fl = CASA_FL, ground = "GDWP".includes(k[0]) && k !== "P", tele = "#8a8d8f";
+  D.rect(D.L, 0, D.W, fl, p.col); for (let i = 0; i < 7; i++) D.rect(D.L + D.R() * D.W, D.R() * 1.6, .1 + D.R() * .5, fl, "rgba(70,62,52,.035)"); if (ground){ D.rect(D.L, 0, D.W, .55, "#a9a59c"); D.rect(D.L, .53, D.W, .03, "#7f7b73"); } else D.rect(D.L, 0, D.W, .22, "#c3beb3"), D.rect(D.L, 0, D.W, .02, "#8d897f");
+  const tap = (cx, y, w, h, giu, col) => { D.win({ cx, y, w, h, fw: .05, frame: "#e9e7e1", mull: "#e4e2dc" }); D.rect(cx - w / 2, y + h * .62 - .01, w, .065, "#31424d");   // un vetro solo in altezza: il traverso veneziano si copre
+    const t = h * giu; D.rect(cx - w / 2, y + h - t, w, t, col); for (let yy = y + h - t; yy < y + h; yy += .055) D.rect(cx - w / 2, yy, w, .014, "rgba(0,0,0,.22)"); D.rect(cx - w / 2, y + h - t, w, .035, "rgba(0,0,0,.3)"); };
+  if (k === "G") tap(0, 1.15, 1.1, 1, .25, p.shut[0]);
+  if (k === "D"){ D.rect(-.95, 0, 1.9, 2.6, tele); D.win({ cx: 0, y: .05, w: 1.74, h: 2.45, fw: 0, sill: false, mull: tele }); D.rect(.1, 1, .05, .5, "#d8dadb"); D.rect(1, 1.35, .2, .32, "#b9bcbe"); for (let i = 0; i < 4; i++) D.rect(1.03, 1.4 + i * .06, .14, .025, "#5b5f62"); D.rect(-1.25, 2.68, 2.5, .14, "#b5b1a7"); }
+  if (k === "W"){ D.rect(-1.2, 0, 2.4, 2.3, "#8f9294"); D.rect(-1.12, .02, 2.24, 2.2, "#b9b6ac"); for (let y = .2; y < 2.2; y += .2) D.rect(-1.12, y, 2.24, .02, "#8c897f"); D.rect(-.1, .95, .2, .05, "#4a4c4e"); }
+  if (k === "F") tap(0, .95, 1.25, 1.45, .2, p.shut[0]); if (k === "F2") tap(0, .95, 1.25, 1.45, .55, p.shut[1]); if (k === "FC") tap(0, .95, 1.25, 1.45, 1, p.shut[0]); if (k === "FC2") tap(0, .95, 1.25, 1.45, 1, p.shut[1]);
+  if (k === "B") tap(0, .12, 1.9, 2.3, .22, p.shut[0]); if (k === "T"){ tap(0, .95, 1.25, 1.45, .35, p.shut[0]); D.rect(D.L, fl - .2, D.W, .2, "#b7b2a7"); D.rect(D.L, fl - .22, D.W, .025, "#6f6b64"); } }
 function cellDraw(D, p, k){
+  if (p.condo) return condoDraw(D, p, k);
   const ground = k === "G" || k === "D" || k === "W" || k === "PG", fl = CASA_FL;
   if (p.brick){ D.bricks(D.L, 0, D.Rr, fl, p.brick); D.plasterPatches(p.patch, 2); }
   else { D.plaster(p.col, p.wear, 0, fl, ground); if (p.patch) D.plasterPatches(p.patch, 1); }
@@ -359,7 +371,7 @@ let ATL = null;
 /* L'intonaco si disegna grigio neutro (CASA_NEUTRO) e una seconda tela, la maschera, dice dove c'è intonaco: il gioco lo colora
    per ogni casa coi colori nei vertici (gtvenice.js), mentre cornici, persiane, pietra e mattoni restano del loro colore.
    La maschera viene dalla differenza tra due disegni identici con l'intonaco chiaro e scuro (le macchie e lo sporco restano). */
-export const ATL_IDS = [...STILI_IDS, "casaSempliceMattoni"];
+export const ATL_IDS = [...STILI_IDS, "casaSempliceMattoni", "condominio"];
 export function caseAtlante(){
   if (ATL) return ATL;
   const px = 64, cw = Math.ceil(CASA_BAY * px), ch = Math.ceil(CASA_FL * px), cols = 8, n = ATL_IDS.length * CELLE.length, rows = Math.ceil(n / cols);
