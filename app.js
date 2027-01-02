@@ -14379,7 +14379,7 @@ document.querySelectorAll("#swp .taLogo, #swp .taTit").forEach(L => { let t = nu
 /* ---------- GTVenice dentro Naviga ---------- */
 // file pesanti del gioco (~4,3 MB): salvati sul telefono una volta sola (cache cv-gtv del service worker), non più riscaricati a ogni partita.
 // Tenere le versioni uguali a quelle usate in gtvenice.js (avatar, npc, animazioni, pistola): cambiando ?v= si scarica la nuova.
-const GTV_ASSETS = ["gtvenice/statue.glb?v=1", "gtvenice/tender.webp?v=1", "gtvenice/fondali.png?v=1", "gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=7", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/armi-icone.webp?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/rotte-actv.json?v=1", "gtvenice/vaporetto.glb?v=1", "gtvenice/battello.glb?v=1", "gtvenice/motonave.glb?v=1", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/carta.json?v=1", "gtvenice/calli.json?v=1", "gtvenice/benzinai.json?v=1", "gtvenice/secca.png?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
+const GTV_ASSETS = ["gtvenice/tram.json?v=1", "gtvenice/statue.glb?v=1", "gtvenice/tender.webp?v=1", "gtvenice/fondali.png?v=1", "gtvenice/menu-logo.webp?v=2", "gtvenice/menu-logo-g.webp?v=1", "gtvenice/menu-aria.webp?v=1", "gtvenice/menu-terra.webp?v=1", "gtvenice/marinaio.glb?v=2", "gtvenice/npc.glb?v=1", "gtvenice/persone.glb?v=1", "gtvenice/animazioni.json?v=7", "gtvenice/pistola.glb?v=1", "gtvenice/armi.glb?v=1", "gtvenice/armi-icone.webp?v=1", "gtvenice/bricole.glb?v=1", "gtvenice/moto-acqua.glb?v=2", "gtvenice/rotte-actv.json?v=1", "gtvenice/vaporetto.glb?v=1", "gtvenice/battello.glb?v=1", "gtvenice/motonave.glb?v=1", "gtvenice/moto-vigili.webp?v=2", "gtvenice/moto-yacht.webp?v=1", "gtvenice/yacht-fuori.glb?v=2", "gtvenice/supercar.glb?v=1", "gtvenice/inizio.json?v=2", "gtvenice/linee-actv.json?v=1", "gtvenice/carta.json?v=1", "gtvenice/calli.json?v=1", "gtvenice/benzinai.json?v=1", "gtvenice/secca.png?v=1", "gtvenice/exo2-700.woff2", "gtvenice/exo2-800i.woff2", "gtvenice/tabacchi.json?v=1", "gtvenice/banche.json?v=1", "gtvenice/locali.json?v=1", "gtvenice/trattoria-fuori.glb?v=1", "gtvenice/bar-fuori.glb?v=1", "gtvenice/banca-fuori.glb?v=1", "gtvenice/gioie-fuori.glb?v=1", "gtvenice/tabacchi-fuori.glb?v=1", "gtvenice/tabacchi-dentro.glb?v=1", "gtvenice/squero.glb?v=2", "gtvenice/gondole.glb?v=1", "gtvenice/casa-baia.glb?v=1", "gtvenice/casa-elena.glb?v=1", "gtvenice/casa-dentro.glb?v=1",
   "vendor/GLTFLoader.js", "vendor/BufferGeometryUtils.js", "vendor/meshopt_simplifier.js", "vendor/polygon-clipping.js"];
 function gtvPrecache(){ try{ const sw = navigator.serviceWorker && navigator.serviceWorker.controller; if (sw) sw.postMessage({ t: "precache-gtv", urls: GTV_ASSETS.map(u => new URL(u, location.href).href) }); }catch(e){} }
 function gtvBoot(){
@@ -14440,7 +14440,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=296").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=297").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -18376,12 +18376,12 @@ function salInit(){
 
 /* ---------- zone verdi di Venezia: prati, parchi, giardini, boschi (strato «verde» della mappa) e alberi in 3D (nel livello sal3d) ----------
    dati/verde.json da OpenStreetMap (funzione Supabase «verde», Overpass): a = [tipo, anello esterno, buchi…] in [lat, lng]; t = alberi singoli.
-   tipi: g prato, p parco/giardino, w bosco/macchia, c campi, v vigne/orti, m cimitero, t filare (linea) */
+   terraferma in dati/verde-mestre.json (strumenti/mestre/dati.py), con b = siepi e aiuole, s = campo sportivo; tipi: g prato, p parco/giardino, w bosco/macchia, c campi, v vigne/orti, m cimitero, t filare (linea) */
 const VERDE = { d: null, polys: null, osm: null, at: null, g: null, im: null, n: 0, vis: null, night: null };
-const VD_DENS = { w: 70, p: 170, m: 90, v: 45, g: 1800, c: 0 };   // m² per albero generato dentro le aree (deterministico)
+const VD_DENS = { w: 70, p: 170, m: 90, v: 45, g: 1800, c: 0, b: 22 };   // m² per albero generato dentro le aree (deterministico)
 const VD_MAX = () => window.CV_GTV ? 6000 : 9000, VD_SHOW = () => window.GTV_Q ? window.GTV_Q.alb : VD_MAX();   // GTV_Q = livello di qualità del gioco (Android)
 function verdeLoad(){ if (VERDE.d || VERDE.loading) return; VERDE.loading = true;
-  fetch("dati/verde.json").then(r => r.json()).then(d => { VERDE.d = d; verdeLayer(); verdePrep(); setInterval(verdeTick, 1500); verdeTick(); }).catch(() => { VERDE.loading = false; }); }
+  Promise.all([fetch("dati/verde.json").then(r => r.json()), fetch("dati/verde-mestre.json?v=1").then(r => r.json()).catch(() => null)]).then(([d, m]) => { if (m){ d.a = d.a.concat(m.a); d.t = d.t.concat(m.t); } VERDE.d = d; verdeLayer(); verdePrep(); setInterval(verdeTick, 1500); verdeTick(); }).catch(() => { VERDE.loading = false; }); }
 // erba disegnata (motivo che si ripete): prato, bosco, campi
 function verdeImg(base, dark, light, dens){
   const S = 64, c = document.createElement("canvas"); c.width = c.height = S; const x = c.getContext("2d"); x.fillStyle = base; x.fillRect(0, 0, S, S);
@@ -18445,7 +18445,7 @@ function verdeGen(P){
   const dn = VD_DENS[P.k]; if (!dn) return (P.trees = T);
   const [x0, y0, x1, y1] = P.b, n = Math.min(4000, Math.round((x1 - x0) * (y1 - y0) / dn));
   for (let i = 0; i < n; i++){ const x = x0 + rnd() * (x1 - x0), y = y0 + rnd() * (y1 - y0), r = rnd(); if (!vdInside(P.rings, x, y)) continue;
-    const t = P.k === "m" ? (r < .7 ? "C" : "L") : P.k === "v" ? "S" : P.k === "w" ? (r < .3 ? "P" : r < .45 ? "S" : "L") : (r < .12 ? "P" : r < .2 ? "C" : r < .3 ? "S" : "L");
+    const t = P.k === "m" ? (r < .7 ? "C" : "L") : P.k === "v" || P.k === "b" ? "S" : P.k === "w" ? (r < .3 ? "P" : r < .45 ? "S" : "L") : (r < .12 ? "P" : r < .2 ? "C" : r < .3 ? "S" : "L");
     T.push(vdTree(x, y, t, rnd())); }
   return (P.trees = T);
 }
