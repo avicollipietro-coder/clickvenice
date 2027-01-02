@@ -1242,7 +1242,6 @@ const scafoKg = B => { const k = pesoK(B); return k ? regV(k) : hullKgOf(B.spec,
 const bottino = B => Math.max(3, Math.round(scafoKg(B) / 1000 * regV("bot_ton") * (.85 + Math.random() * .3)));
 function lootMetti(B, sec = 25){ const now = performance.now(); if (!B || now - (B.botT ?? -1e9) < 45000) return 0; B.botT = now; const amt = bottino(B), r = Math.random(), arma = isPol(B) ? r < .55 ? ["pistola", 3] : r < .8 ? ["pompa", 2] : ["fucile", 3] : null, L = NPC.loot, p = L && (L.p || L.b);
   if (L && now < L.until && distOf(p, B) < 40) Object.assign(L, { b: B, p: null, amt: L.amt + amt, arma: L.arma || arma, until: now + sec * 1000 }); else NPC.loot = { b: B, amt, arma, until: now + sec * 1000 }; NPC.lootShown = false; return amt; }
-const lootAmount = () => 5 + Math.round(195 * Math.pow(Math.random(), 3));   // 5-200 schei, i bottini grossi sono rari
 /* ---------- taxi: a bordo del taxi il gioco trova un cliente che aspetta su una riva (colonna gialla + linea viola);
    lo raccogli fermandoti vicino, solo allora scopri dove vuole andare; arrivato, paga da 50 a 160 schei secondo la distanza ---------- */
 const TAXI = { st: null, cust: null, dest: null, n: null, next: 0, beam: null };
@@ -1309,7 +1308,7 @@ function taxiTick(dt, now){
     taxiCancel(); S.wp = null; store.set("ln_gtv_wp", null); try{ radarWp(); }catch(e){} TAXI.next = now + 5000;
   }
 }
-/* ---------- scontri tra barche: sopra ~18 km/h la barca più leggera affonda; chi ha la più pesante può rubarle i soldi (5-200 schei) ---------- */
+/* ---------- scontri tra barche: sopra ~18 km/h la barca più leggera affonda; affondando una barca del gioco se ne prendono i soldi, i tuoi non li prende nessuno ---------- */
 /* gondola contro una barca a motore: affonda sempre la gondola (più fragile di tutte, dopo le patanelle che arriveranno: `B.patanella` la salverà) */
 /* affondando una barca più piccola (richiesta di Pietro) si perde velocità secondo il peso: contro una quasi uguale ~25%, contro una molto più leggera pochi punti; e la visuale trema, di più se è pesante e si va forte */
 const SHK = { t0: -1e9, a: 0 };
@@ -1323,12 +1322,12 @@ function gondCrash(B, o){ const now = performance.now();
   if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){} }
 function boatCrash(B, o, rel){
   // vince lo scafo più pesante (il motore non conta); stesso peso = nessuno affonda
-  const kp = Math.round(scafoKg(B)), ko = Math.round(scafoKg(o)), amt = lootAmount();
+  const kp = Math.round(scafoKg(B)), ko = Math.round(scafoKg(o));
   if (kp === ko){ hint("Pari", 2600); if (navigator.vibrate) try{ navigator.vibrate(60); }catch(e){} return; }
   if (ko < kp){ affondaUrto(B, o); o.sink = { t0: performance.now() }; o.v = 0; lootMetti(o);
     hint("Affondata!", 3200); }
-  else { const lost = -addSchei(-amt) || 0; B.sink = { t0: performance.now() };
-    hint(lost ? "−" + lost + " schei" : "Affondato!", 3800); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
+  else { B.sink = { t0: performance.now() };   // affondando non si perdono più schei (richiesta di Pietro)
+    hint("Affondato!", 3800); setTimeout(() => { try{ sinkMine(B); }catch(e){} }, 2000); }
   if (navigator.vibrate) try{ navigator.vibrate([80, 40, 120]); }catch(e){}
 }
 /* la barca più grande affonda la più piccola al primo colpo (richiesta di Pietro), con qualunque punto dello scafo e anche se la piccola è ormeggiata.

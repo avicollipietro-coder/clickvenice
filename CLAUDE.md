@@ -1,3 +1,7 @@
+## Niente più soldi rubati quando ti affondano (16.8; `boatCrash` in gtvenice.js; richiesta di Pietro del 02/01/2027; vale al posto di quanto scritto in «Scontri tra barche» su «perdi gli schei rubati»)
+- Affondando per uno scontro non si perde più niente (prima 5-200 schei). Restano la multa della polizia (`pol_multa`), gli affitti e «Ruba i soldi» alle barche del gioco.
+- DIFETTO APERTO, trovato cercando 5.000 schei spariti a un giocatore: `syncPush` manda sempre TUTTE le `SYNC_KEYS` senza guardare se il server ha dati più nuovi. Un altro dispositivo, o l'altro sito (venicemaps.it / venicegame.com), rimasto aperto rimette i soldi vecchi cambiando anche solo giorno/notte; lo stesso vale per armi, case e barche. Prova: `strumenti/prove/salvataggio/sync.mjs`.
+
 ## Inviti della lobby che non partivano (16.7; `sicuro`, `causa` in amici.js; `AMG.entra` in gtvenice.js; segnalazione di Pietro del 02/01/2027: «Senza rete» invitando un amico online)
 - Con «Gli altri mi vedono online» spento si mandava `p_st` 9 e `gtv_amici` scartava invito e risposta senza `esito`: l'app scriveva «Senza rete». Ora inviti e risposte passano da `sicuro()`, che per quella chiamata manda lo stato vero (al giro dopo si torna nascosti: chi invita nascosto non riceve il «non ora»).
 - Se la rete salta riprova 2 volte. «Senza rete» solo se la richiesta non arriva; se no «Errore server», «Nome occupato», «Errore lobby» (dettaglio in console).
