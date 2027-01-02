@@ -1,3 +1,8 @@
+## «Con che barca esci oggi?» minimal con le barche in 3D (17.4; `bbChooser`, `BC3`, `bc3Metti`, `mbFine`, `mbLegno`, `ib3Acqua` in app.js; fondo di app.css; richiesta di Pietro del 02/01/2027)
+- Foglio `light mnS bcSheet`: la barca in uso grande in cima, le altre a coppie. Ogni barca si gira col dito, un tocco la sceglie (`c.mosso` = girata, non scelta). Un disegnatore solo (`IB3`) copia l'immagine in ogni tela; chiudendo il foglio i modelli si buttano, le tele restano in `BC3.tele`. Senza WebGL resta `bbSvg`.
+- `mbFine` = scafo rifinito (interno, doghe, consolle, panche, motore completo) per cofani, toppe, pilotine, motoscafi, open e lavoro che non hanno un modello loro; solo con `MB.fine`, acceso da `ib3Crea`. Gioco, mappa e pagina meBarca usano ancora il generico leggero. È ricavato da misure, colori e parti scelte: non dirlo modello vero del cantiere.
+- Scena `IB3` (anche «La tua barca» negli strumenti): ombre vere, acqua increspata che sfuma, aloni delle luci di via solo di notte. Mai provato su telefoni veri.
+
 ## Nascondere i tasti bug ed edit (17.3; `TASTI_TR`, `tastiTr` in app.js; richiesta di Pietro del 02/01/2027)
 - Strumenti tropss → «Tasti sul bordo dello schermo»: due interruttori per le linguette `#bugB` (maggiolino, gioco) e `#espB` (matita, mappa e gioco). Classi `no-bug` / `no-edit` su html, salvate in `ln_tr_tasti` solo su quel dispositivo (non in `SYNC_KEYS`). Nuova linguetta riservata = voce in `TASTI_TR` + riga nel CSS lì sotto.
 

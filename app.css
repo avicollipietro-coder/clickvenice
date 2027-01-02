@@ -2055,14 +2055,6 @@ html.noMap #wzMap, html.noMap #v-map{display:none!important}
 .asC.sold{opacity:.6} .asC.sold .asP em{background:var(--m)}
 .asH{margin:6px 2px 8px;font-size:13px;color:var(--m);}
 
-#sheetIn.bcSheet .bcGrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#sheetIn.bcSheet .bcB{display:flex;flex-direction:column;align-items:stretch;text-align:left;gap:4px;padding:8px 8px 12px;border-radius:18px;border:2px solid #e3e7ea;background:#fff;color:#0b2545;font:inherit;min-height:150px}
-#sheetIn.bcSheet .bcB.on{border-color:#FF5500;box-shadow:0 0 0 3px rgba(255,85,0,.18)}
-#sheetIn.bcSheet .bcImg{display:block;border-radius:12px;overflow:hidden;background:radial-gradient(120% 100% at 50% 0%,#1e3a52,#0e1a26);aspect-ratio:9/5}
-#sheetIn.bcSheet .bcImg svg{display:block;width:100%;height:100%}
-#sheetIn.bcSheet .bcPlus{display:grid;place-items:center;font-size:40px;color:#fff;background:linear-gradient(150deg,#ff7a33,#FF5500)}
-#sheetIn.bcSheet .bcB b{font-size:15.5px;padding:0 4px;line-height:1.2} #sheetIn.bcSheet .bcB small{font-size:12px;color:#6f7a74;padding:0 4px}
-
 .lagT{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
 .lagT button{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;border:1.5px solid #e3e7ea;background:#fff;color:#0b2545;font:inherit;font-weight:700;font-size:14px;text-align:left}
 .lagT button span{font-size:22px} .lagT button.on{border-color:#d95f26;background:#fff4ec}
@@ -3006,3 +2998,10 @@ body.night #routeBox{--b:#0f2030;--t:#eaf2f7;--m:#93a9bb;--l:#1c3143;--k:#1a2f44
 #nvNm{display:none} body.nv.nvN #nvNm{display:block;position:absolute;z-index:13;left:0;right:0;top:calc(var(--nvh) - 1px);height:34px;padding:0 14px;box-sizing:border-box;background:#fff;color:#12304a;font:600 16.5px/34px Exo2V,system-ui,sans-serif;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(8,24,40,.16);pointer-events:none} body.night.nv #nvNm{background:#0f2030!important;color:#e6f6f8!important}
 body.nv.nvN #nvMap{box-shadow:none} body.nv.nvN:not(.nvS,.nvL) #banner{top:calc(var(--nvh) + 42px)} body.nv.nvN:not(.nvS,.nvL) #fpZoomBar{top:calc(var(--nvh) + 44px)}
 body.nv.nvN:is(.nvS,.nvL) #nvNm{right:auto;width:max-content;max-width:min(320px,calc(100% - 28px));height:36px;line-height:36px;padding:0 18px;border-radius:18px;transform:translateX(-50%)} body.nv.nvN.nvL #nvNm{left:var(--nvw);top:auto;bottom:75px} body.nv.nvN.nvL:not(.nvS) #nvBt{bottom:120px} body.nv.nvS.nvL #fpZoomBar{left:200px} body.nv.nvN.nvS #nvNm{left:50%;top:calc(104px + var(--safe-t));bottom:auto} body.nv.nvN.nvS #banner{top:calc(148px + var(--safe-t))}
+/* scegli la barca (17.4): minimal, barche in 3D da girare col dito */
+#sheetIn.bcSheet .bcP{margin:2px 0 14px;font-size:14.5px;line-height:1.35} .bcSheet .bcGrid{display:grid;grid-template-columns:1fr 1fr;gap:18px 12px}
+#sheetIn.bcSheet .bcB{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:flex-start;gap:8px 10px;min-width:0;padding:0;border:0;background:none;color:var(--t);text-align:left}
+.bcSheet .bcB.on{grid-column:1/-1} .bcSheet .bcImg{position:relative;flex:0 0 100%;display:grid;place-items:center;height:118px;border-radius:14px;overflow:hidden;background:linear-gradient(#eef5f8,#d3e8ed)} .bcSheet .bcImg.gr{height:214px} body.night .bcSheet .bcImg{background:linear-gradient(#16304a,#0f3a48)}
+.bcSheet .bcImg svg{width:86%;max-height:84%;opacity:.45} .bcSheet .bc3{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.bcSheet .bcT{flex:1;min-width:0} .bcSheet .bcT b{display:block;font-size:16px;font-weight:600;line-height:1.2;overflow-wrap:anywhere} .bcSheet .bcT small{display:block;margin-top:3px;font-size:13.5px;line-height:1.3;color:var(--m)} .bcSheet .on .bcT b{font-size:20px} .bcSheet .on .bcT small{font-size:15px} .bcSheet .bcB em{font-style:normal;font-size:14px;font-weight:600;color:var(--a);padding-top:4px}
+.bcSheet .bcGiu{display:flex;gap:10px;margin-top:20px} #sheet #sheetIn.bcSheet .bcGiu .btn{flex:1;width:auto;margin:0;padding-inline:8px}
