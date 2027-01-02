@@ -14440,7 +14440,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=294").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=295").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -21186,7 +21186,7 @@ function ponteLib(){
 setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 
 /* ---------- barche, partita e impostazioni salvate sull'account (server), non solo sul telefono ----------
-   Ogni dispositivo manda solo quello che è cambiato lì (16.9): prima mandava sempre tutto e un altro telefono, o l'altro sito, rimasto aperto rimetteva schei, armi e case vecchi.
+   Ogni dispositivo manda solo quello che è cambiato lì (17.0): prima mandava sempre tutto e un altro telefono, o l'altro sito, rimasto aperto rimetteva schei, armi e case vecchi.
    `ln_sync_base` = com'era ogni chiave all'ultimo accordo col server (impronta; per gli schei il numero). Chiave cambiata qui = vale qui, se no vale il server.
    Schei: si sommano le differenze (guadagni e spese di tutti i dispositivi). Tesori presi: si uniscono. `_s` nei dati = ultimo invio di ogni dispositivo: se la risposta si perde
    si capisce lo stesso che l'invio è arrivato (`ln_sync_pend`) e gli schei non si contano due volte. */
@@ -21250,7 +21250,7 @@ async function syncPull(torna){
       const localAt = +(localStorage.getItem("ln_sync_at") || 0); let base = syLeggi("ln_sync_base", null);
       if (!r.at || !r.data) await syncManda({ data: null }, syncSnap(), {});   // l'account non ha ancora niente sul server: ci mando quello che c'è qui
       else {
-        const V = r.data, L1 = syncSnap(), primo = !base; if (primo) base = syBase(r.at > localAt ? L1 : V);   // prima volta con la 16.9: se il server è più nuovo vale lui
+        const V = r.data, L1 = syncSnap(), primo = !base; if (primo) base = syBase(r.at > localAt ? L1 : V);   // prima volta con la 17.0: se il server è più nuovo vale lui
         if (primo && r.at > localAt && V.ln_gtv_schei !== undefined) base.ln_gtv_schei = syImp("ln_gtv_schei", L1.ln_gtv_schei || "0");
         // nei primi secondi la pagina può aver già riscritto qualcosa coi dati vecchi: si confronta con com'era all'apertura
         const L0 = inizio && !primo ? SYNC.s0 : L1, U0 = syncUnisci(L0, V, base), utili = U0.nuovi.filter(k => !torna || k.startsWith("ln_gtv_")), ora = Date.now(), ult = +(sessionStorage.getItem("cv_sync_reload") || 0);
@@ -21269,7 +21269,7 @@ async function syncPull(torna){
     if (!mia) return;
     try{ localStorage.setItem("ln_sync_dirty", "1"); }catch(e){}
     if (!SYNC.timer) SYNC.timer = setTimeout(() => { SYNC.timer = null; syncPush(); }, Math.max(2500, pausa() - (Date.now() - SYNC.ult))); };
-  // il gioco (gtvenice.js) ha il suo `store`: passa da questo, se no quello che succede giocando non arriva mai sull'account (era così fino alla 16.8)
+  // il gioco (gtvenice.js) ha il suo `store`: passa da questo, se no quello che succede giocando non arriva mai sull'account (era così fino alla 16.9)
   window.CV_STORE = store;
   setTimeout(syncPull, 1200);
   // se ti registri o entri mentre usi l'app, appena c'è l'account si sincronizza

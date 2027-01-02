@@ -1,3 +1,12 @@
+## Salvataggio dell'account rifatto, tesoro di vlvhouse (17.0; `SYNC`, `syncUnisci`, `syncManda`, `syncFatto`, `syncPull`, `syDiverso`, `CV_STORE` in app.js; `REGALI`, `regaliTick` in gtvenice.js; richieste di Pietro del 02/01/2027; vale al posto di quanto scritto in «Dati dell'utente sull'account»)
+- Due difetti: 1) gtvenice.js ha un suo `store`, quindi quello che succedeva giocando non segnava niente da mandare e arrivava sul server solo per caso; ora passa da `window.CV_STORE`. 2) ogni invio mandava TUTTE le chiavi: un altro dispositivo o sito rimasto aperto rimetteva dati vecchi.
+- Ora prima di mandare si legge il server e si unisce chiave per chiave con `ln_sync_base` (com'era all'ultimo accordo): cambiata qui = vale qui, se no il server. Schei = somma delle differenze; tesori presi = unione. Stessa chiave cambiata su due dispositivi (barche, case, armi) = vale l'ultimo che manda.
+- `_s` nei dati = numero dell'ultimo invio di ogni dispositivo (`ln_sync_dev`, `ln_sync_pend`): una risposta persa non fa contare gli schei due volte. Non toglierlo.
+- Un invio al massimo ogni 15 s, giocando ogni 60 (subito mettendo via l'app), per il traffico di Supabase. Tornando al gioco dopo 20 s fuori, se altrove sono cambiate chiavi `ln_gtv_*`, la pagina si ricarica e riprende (mai in partita con altri, duello, «La tua posizione»).
+- I dispositivi rimasti su una versione prima della 17.0 possono ancora sovrascrivere tutto (clickvenice.com compreso).
+- Prova: `node strumenti/prove/salvataggio/sync.mjs` (12 prove, anche a caso con tre dispositivi e rete che cade). Mai provato sul server vero con due telefoni.
+- `REGALI` = forzieri personali sullo yacht: { k, chi (nome dell'account), x, z, schei }. Solo quell'account lo vede, una volta sola (`ln_gtv_tes`), sulla terrazza dove comincia la Storia.
+
 ## Condomini a Mestre e macchine parcheggiate da rubare (16.9; stile `condominio`, `condoDraw` in stili-case.js; `PKV`, `pkPosti`, `pkTick`, `pkTogli`, `CASA_TER`, `CIEL.casaT` in gtvenice.js; `PK`, `userData.parcheggi` in strade.js; richiesta di Pietro del 02/01/2027; vale al posto di quanto scritto nella 16.6 su finestre e balconi di terraferma)
 - In terraferma tutte le case sono condomini (tapparelle a tre altezze, portone a vetri, garage nel riquadro `W`, terrazzini col parapetto pieno da 3 piani in su); entro 260 m da Piazza Ferretto il 70% resta casa vecchia. Disegni e proporzioni scelti da Claude, non rilevati. Le case lontane disegnate dalla mappa lì sono beige (`casaT`), non mattone.
 - Parcheggi: strade.js li mette lungo le vie larghe almeno 5,8 m dove c'è spazio (gruppi di posti, due su tre occupati). Posti inventati ma sempre uguali: dipendono da `v.id` (la via) e `v.o` (metri dal suo inizio), così non si spostano quando le strade si rileggono. Strisce, lampioni e rappezzi usano la stessa regola.
@@ -7,7 +16,7 @@
 
 ## Niente più soldi rubati quando ti affondano (16.8; `boatCrash` in gtvenice.js; richiesta di Pietro del 02/01/2027; vale al posto di quanto scritto in «Scontri tra barche» su «perdi gli schei rubati»)
 - Affondando per uno scontro non si perde più niente (prima 5-200 schei). Restano la multa della polizia (`pol_multa`), gli affitti e «Ruba i soldi» alle barche del gioco.
-- DIFETTO APERTO, trovato cercando 5.000 schei spariti a un giocatore: `syncPush` manda sempre TUTTE le `SYNC_KEYS` senza guardare se il server ha dati più nuovi. Un altro dispositivo, o l'altro sito (venicemaps.it / venicegame.com), rimasto aperto rimette i soldi vecchi cambiando anche solo giorno/notte; lo stesso vale per armi, case e barche. Prova: `strumenti/prove/salvataggio/sync.mjs`.
+- 5.000 schei spariti a un giocatore: causa e correzione nella 17.0.
 
 ## Inviti della lobby che non partivano (16.7; `sicuro`, `causa` in amici.js; `AMG.entra` in gtvenice.js; segnalazione di Pietro del 02/01/2027: «Senza rete» invitando un amico online)
 - Con «Gli altri mi vedono online» spento si mandava `p_st` 9 e `gtv_amici` scartava invito e risposta senza `esito`: l'app scriveva «Senza rete». Ora inviti e risposte passano da `sicuro()`, che per quella chiamata manda lo stato vero (al giro dopo si torna nascosti: chi invita nascosto non riceve il «non ora»).
