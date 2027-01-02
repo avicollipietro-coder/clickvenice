@@ -33,7 +33,7 @@ const JUMP = 4.6, GRAV = 11, SPD = 1.5;   // m/s; corsa e scatto vanno a SPD vol
 const VIEWS = [{ z: 21, p: 81, chase: true }, { z: 21, p: 85, fp: true }];   // a piedi: corpo intero alle spalle come Fortnite (`chaseCam`), prima persona (occhi del personaggio, si spara)
 const MAN_K = .8, BOAT_K = MAN_K, CK = MAN_K / 1.6;   // personaggio e barche alla stessa scala; CK = misure dell'arrampicata rispetto al corpo
 // il personaggio un po' più grande del vero, così a zoom 21 si vede bene
-const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };
+const store = { get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } }, set(k, v){ if (window.CV_STORE) return window.CV_STORE.set(k, v); try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} } };   // CV_STORE = `store` di app.js: così l'account sa che qualcosa è cambiato
 
 // GTVenice gira dentro Naviga (index.html?modo=gtv): app.js passa la sua mappa in window.CV_GTV, con i 3D di piazze, ponti e palazzi.
 // Aperto da solo (prove) crea una mappa sua.
@@ -1248,6 +1248,9 @@ function addSchei(n){ n = Math.round(n); if (!n) return 0; if (n < 0) n = -Math.
   const f = document.createElement("div"); f.className = "scheiFly" + (n < 0 ? " neg" : ""); f.textContent = (n > 0 ? "+" : "") + n; $("#schei").appendChild(f); setTimeout(() => f.remove(), 1600);
   const p = $("#schei"); p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop"); return n; }
 scheiShow();
+// schei guadagnati o spesi su un altro dispositivo con lo stesso account (app.js, `syncSchei`) o in un'altra scheda
+addEventListener("cv-schei", e => { S.schei = Math.max(0, Math.round(e.detail) || 0); scheiShow(); });
+addEventListener("storage", e => { if (e.key === "ln_gtv_schei" && e.newValue !== null){ S.schei = Math.max(0, Math.round(+e.newValue) || 0); scheiShow(); } });
 /* bottino (richiesta di Pietro): più la barca è pesante più soldi lascia, affondandola o colpendo il pilota; vale una volta sola per barca. Regola `bot_ton` = schei per tonnellata di scafo.
    Le barche della polizia e della Finanza lasciano anche un'arma. */
 const isPol = B => !!B && (!!B.cop || /polizia|finanza|carabinieri/i.test((B.name || "") + " " + ((B.spec && B.spec.name) || "")));
@@ -1942,6 +1945,19 @@ function tesTick(id, p, now){ const L = TESG[id]; if (!L) return;
   for (const T of L){ const q = TES[id][T.i], U = T.g.userData;
     if (!T.preso && Math.hypot(p.x - q[0], p.z - q[1]) < 1.15){ T.preso = true; T.t = now; U.oro.visible = true; const a = TESP[id] || (TESP[id] = []); a[T.i] = 1; store.set("ln_gtv_tes", TESP); addSchei(q[3]); hint("+" + q[3] + " schei", 2600); if (navigator.vibrate) try{ navigator.vibrate([20, 40, 30]); }catch(e){} }
     if (T.t){ const s = (now - T.t) / 1000, k = Math.min(1, s / .7); U.cop.rotation.x = -1.9 * k * (2 - k); U.oro.visible = s < 2.6; U.oro.position.y = s > 1.6 ? -(s - 1.6) * .12 : 0; if (s > 2.7) T.t = 0; } } }
+/* ---------- Tesoro personale sullo yacht (richiesta di Pietro del 02/01/2027): 10.000 schei, solo per l'account vlvhouse, una volta sola ----------
+   Sulla terrazza di poppa dove comincia la Storia, a sinistra della porta. Gli altri non lo vedono. Presa salvata in `TESP[k]`. Un altro regalo = altra voce. */
+const REGALI = [{ k: "yac_vlv", chi: "vlvhouse", x: -24.2, z: -3, schei: 10000 }], REG_M = {};
+addEventListener("cv-tes", e => { const B = e.detail || {}; for (const k in B){ const L = TESP[k] || (TESP[k] = []); (B[k] || []).forEach((v, i) => { if (v) L[i] = 1; }); } });
+const regMio = R => !NOST && !ONB && typeof PROFILE !== "undefined" && !!PROFILE && (PROFILE.clickname || "").toLowerCase() === R.chi;
+function regaliTick(now){ if (!CRO.g) return; const L = CRO.on && !CRO.low ? croLocal(S) : null;
+  for (const R of REGALI){ let T = REG_M[R.k]; const mio = regMio(R); if (T) T.g.visible = mio; if (!mio) continue; const pr = TESP[R.k] && TESP[R.k][0];
+    if (!T){ const g = tesModel(); g.scale.setScalar(1.35); g.position.set(R.x, WL + 7.25, R.z); g.rotation.y = -Math.PI / 2; if (pr) g.userData.cop.rotation.x = -1.9; CRO.g.add(g); T = REG_M[R.k] = { g, t: 0 }; }
+    const U = T.g.userData;
+    if (!pr && L && Math.abs(S.fl - WL - 7.25) < .6 && Math.hypot(L.x - R.x, L.z - R.z) < 1.3 && (typeof SYNC === "undefined" || SYNC.pulled)){ TESP[R.k] = [1]; store.set("ln_gtv_tes", TESP); addSchei(R.schei); T.t = now; U.oro.visible = true; hint("+" + R.schei.toLocaleString("it-IT") + " schei", 4200); if (navigator.vibrate) try{ navigator.vibrate([30, 50, 60]); }catch(e){} }
+    else if (pr && !T.t) U.cop.rotation.x = -1.9;
+    if (T.t > 0){ const s = (now - T.t) / 1000, k = Math.min(1, s / .7); U.cop.rotation.x = -1.9 * k * (2 - k); U.oro.visible = s < 3.4; if (s > 3.5) T.t = -1; } } }
+const regSolido = (x, z, y) => REGALI.some(R => REG_M[R.k] && REG_M[R.k].g.visible && Math.abs(y - 7.25) < 1 && Math.abs(x - R.x) < .55 && Math.abs(z - R.z) < .68);
 /* ---------- Interni in memoria solo mentre si è dentro (richiesta di Pietro) ----------
    Niente si carica passando vicino: si carica toccando il tasto (`intApri`, poi si entra da soli) e uscendo si cancella tutto: modello, immagini e copia sulla scheda
    grafica. Un interno nuovo = una voce in `INT_L` { c: caricato?, l: carica, u: in uso?, v: dimentica } e `intApri(chiave, entra)` nella sua funzione d'ingresso. */
@@ -3470,7 +3486,7 @@ function croLocal(p){ const k = gmM(CRO.lat), e = (p.lng - CRO.lng) * k.x, n = (
 const croWorld = (x, z) => gmOff(gmOff(CRO, CRO.h, x), CRO.h + 90, z);
 // piano sotto i piedi a bordo (null = non si cammina), e cosa ferma
 function croTop(p, Z){ const L = croLocal(p), f = yFloor(L.x, L.z, (Z ?? S.fl) - WL); return f === null ? null : f + WL; }
-function croBlocked(p, Z){ const L = croLocal(p); return (YM.a && S.fl - WL < 1.6 && Math.abs(L.x - YM.X) < YM.B.L / 2 + .2 && Math.abs(L.z - YM.Z) < YM.B.Bw / 2 + .2) || yBlocked(L.x, L.z, Z - WL, S.fl - WL, ELI.casa); }
+function croBlocked(p, Z){ const L = croLocal(p); return regSolido(L.x, L.z, Z - WL) || (YM.a && S.fl - WL < 1.6 && Math.abs(L.x - YM.X) < YM.B.L / 2 + .2 && Math.abs(L.z - YM.Z) < YM.B.Bw / 2 + .2) || yBlocked(L.x, L.z, Z - WL, S.fl - WL, ELI.casa); }
 /* da un ponte all'altro con «Salta» (richiesta di Pietro), nella direzione in cui si guarda. In su: se entro 1,9 m comincia un ponte più alto di non più di 3,5 m e sopra la testa non c'è soffitto, ci si tira
    su. In giù: se entro 3 m il ponte finisce, si atterra sul primo punto libero di quello sotto. Tutto in coordinate della nave, così funziona anche in viaggio. Prova: strumenti/yacht/salti.mjs */
 const ySalto = (x, z, y, a) => yacSalto(x, z, y, a, ELI.casa);
@@ -3572,6 +3588,7 @@ function croLeave(){ tendVia(); if (!CRO.on) return; if (CRO.low){ document.docu
   const B = CRO.B; CRO.B = null; if (B){ WGRP.remove(B.g); const i = boats.indexOf(B); if (i >= 0) boats.splice(i, 1); } }
 function croTick(dt){
   if (!CRO.D || !CRO.g) return;
+  regaliTick(performance.now());
   // chi è a bordo si muove con la nave (posizione, visuale e telecamera)
   const ride = CRO.on && !CRO.low, L = ride ? croLocal(S) : null, C = ride && S.cam ? croLocal(S.cam) : null, h0 = CRO.h, B = CRO.B, U = (t, a, b) => { const q = Math.max(0, Math.min(1, (t - a) / (b - a))); return q * q * (3 - 2 * q); };
   if (CRO.mv){ CRO.t = ONB ? CRO.T0 + Math.max(0, ON.pt.adesso()) * CRO.K : CRO.t + dt * CRO.K; croAt(CRO.t); if (CRO.t >= CRO.D.p[CRO.D.p.length - 1][3]){ CRO.mv = false; if (CRO.on) hint("Certosa", 5000); } }

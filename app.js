@@ -21185,49 +21185,97 @@ function ponteLib(){
 }
 setInterval(() => { try{ ponteLib(); }catch(e){} }, 1500);
 
-/* ---------- barche e impostazioni salvate sull'account (server), non solo sul telefono ----------
-   Su un altro telefono, entrando con lo stesso account, ritrovi barche, barca di partenza, avatar e impostazioni.
-   Regola: all'avvio vince la copia più recente sul server; le modifiche fatte qui si mandano dopo pochi secondi. */
+/* ---------- barche, partita e impostazioni salvate sull'account (server), non solo sul telefono ----------
+   Ogni dispositivo manda solo quello che è cambiato lì (16.9): prima mandava sempre tutto e un altro telefono, o l'altro sito, rimasto aperto rimetteva schei, armi e case vecchi.
+   `ln_sync_base` = com'era ogni chiave all'ultimo accordo col server (impronta; per gli schei il numero). Chiave cambiata qui = vale qui, se no vale il server.
+   Schei: si sommano le differenze (guadagni e spese di tutti i dispositivi). Tesori presi: si uniscono. `_s` nei dati = ultimo invio di ogni dispositivo: se la risposta si perde
+   si capisce lo stesso che l'invio è arrivato (`ln_sync_pend`) e gli schei non si contano due volte. */
 const SYNC_KEYS = ["ln_pvw", "ln_pvz", "ln_ibw", "ln_ib_suono", "ln_pvstile", "ln_officina", "ln_gtv_auto", "ln_gtv_schei", "ln_gtv_owned", "ln_gtv_inv", "ln_gtv_tab", "ln_gtv_rap", "ln_gtv_gio", "ln_gtv_veste", "ln_gtv_sou", "ln_gtv_mus", "ln_gtv_armi", "ln_gtv_mir", "ln_gtv_bau", "ln_gtv_pes", "ln_gtv_tes", "ln_gtv_casa", "ln_gtv_mis", "ln_boats", "ln_boat_active", "ln_boat_std", "ln_starter", "ln_avatar", "ln_avsize", "ln_ta_col", "ln_ta_sf", "ln_eng", "ln_layers", "ln_inst",
   "ln_voice", "ln_night", "ln_mapmode", "ln_water_col", "ln_srv_theme", "ln_fpzoom2", "ln_fpzoom2p", "ln_gm_save", "ln_city"];
-const SYNC = { pulled: false, timer: null, busy: false };
+const SYNC = { pulled: false, timer: null, busy: false, t0: Date.now(), ult: 0, via: 0, chiuso: false, s0: null, salta: [] };
+const syLeggi = (k, d) => { try{ return JSON.parse(localStorage.getItem(k)) || d; }catch(e){ return d; } };
 function syncAccount(){ return !!(PROFILE && PROFILE.clickname); }
 function syncSnap(){ const o = {}; SYNC_KEYS.forEach(k => { const v = localStorage.getItem(k); if (v !== null) o[k] = v; }); return o; }
+SYNC.s0 = syncSnap();
+// impronta di un valore (testo); schei: il numero
+function syImp(k, v){ if (v === undefined || v === null) return undefined; if (k === "ln_gtv_schei") return Math.round(+v) || 0;
+  let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < v.length; i++){ const c = v.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } return v.length + ":" + (a >>> 0).toString(36) + (b >>> 0).toString(36); }
+const syBase = D => { const o = {}; SYNC_KEYS.forEach(k => { const h = syImp(k, D[k]); if (h !== undefined) o[k] = h; }); return o; };
+// tesori presi: quello preso su un dispositivo è preso dappertutto
+function syTes(a, b){ try{ const A = JSON.parse(a) || {}, B = JSON.parse(b) || {}; for (const k in B){ const L = A[k] || (A[k] = []); B[k].forEach((v, i) => { if (v) L[i] = 1; }); for (let i = 0; i < L.length; i++) if (!L[i]) L[i] = 0; } return JSON.stringify(A); }catch(e){ return a; } }
+// unione tra qui (L), server (V) e ultimo accordo (base): `out` = quello che vale, `nuovi` = chiavi da prendere dal server
+function syncUnisci(L, V, base){ const out = Object.assign({}, V), nuovi = [];
+  SYNC_KEYS.forEach(k => { const l = L[k], v = V[k], b = base[k];
+    if (v === undefined){ if (l !== undefined) out[k] = l; return; }
+    if (l !== undefined && k === "ln_gtv_schei" && b !== undefined){ out[k] = String(Math.max(0, syImp(k, v) + syImp(k, l) - b)); return; }
+    if (l !== undefined && k === "ln_gtv_tes" && syImp(k, l) !== b){ const t = syTes(v, l); if (t !== syTes(v, "{}")) out[k] = t; if (syTes(l, v) !== syTes(l, "{}")) nuovi.push(k); return; }
+    if (syImp(k, l) !== b && !(l === undefined && b === undefined) && k !== "ln_gtv_schei"){ if (l === undefined) delete out[k]; else out[k] = l; return; }   // cambiata (o tolta) qui
+    if (l !== v) nuovi.push(k); });
+  return { out, nuovi }; }
+// schei arrivati dagli altri dispositivi: anche nel gioco aperto (gtvenice.js ascolta `cv-schei`)
+function syncSchei(d){ if (!d) return; const v = Math.max(0, syImp("ln_gtv_schei", localStorage.getItem("ln_gtv_schei") || "0") + d); localStorage.setItem("ln_gtv_schei", String(v)); try{ window.dispatchEvent(new CustomEvent("cv-schei", { detail: v })); }catch(e){} }
+const syDiv = () => { let d = localStorage.getItem("ln_sync_dev"); if (!d) localStorage.setItem("ln_sync_dev", d = Math.random().toString(36).slice(2, 8)); return d; };
+// c'è qualcosa da mandare? (anche scritto senza passare da `store`)
+function syDiverso(){ if (localStorage.getItem("ln_sync_dirty") || localStorage.getItem("ln_sync_pend")) return true; const b = syLeggi("ln_sync_base", null); if (!b) return false; const o = syncSnap(); return SYNC_KEYS.some(k => o[k] !== undefined && !SYNC.salta.includes(k) && syImp(k, o[k]) !== b[k]); }
+// invio riuscito: il nuovo accordo è quello mandato; resta da mandare solo ciò che è cambiato nel frattempo
+function syncFatto(P){ localStorage.setItem("ln_sync_base", JSON.stringify(P.base)); localStorage.removeItem("ln_sync_pend"); SYNC.salta = P.salta || []; syncSchei(P.d);
+  if (P.tes){ localStorage.setItem("ln_gtv_tes", P.tes); try{ window.dispatchEvent(new CustomEvent("cv-tes", { detail: JSON.parse(P.tes) })); }catch(e){} }
+  const S1 = syncSnap(), altro = SYNC_KEYS.some(k => !(P.salta || []).includes(k) && syImp(k, S1[k]) !== P.base[k]); if (!altro) localStorage.removeItem("ln_sync_dirty"); else localStorage.setItem("ln_sync_dirty", "1"); }
+function syncMiei(){ const who = PROFILE.clickname.toLowerCase(); if (localStorage.getItem("ln_sync_who") === who) return; localStorage.setItem("ln_sync_who", who); ["ln_sync_at", "ln_sync_base", "ln_sync_pend"].forEach(k => localStorage.removeItem(k)); }   // altro account su questo telefono: si riparte dai suoi dati
+// un invio di prima rimasto senza risposta: se sul server c'è, era arrivato
+function syncPend(r){ const P = syLeggi("ln_sync_pend", null); if (!P) return; if (r.data && r.data._s && r.data._s[syDiv()] === P.n){ syncFatto(P); ["ln_gtv_schei", "ln_gtv_tes"].forEach(k => { const v = localStorage.getItem(k); if (v !== null) SYNC.s0[k] = v; }); } else localStorage.removeItem("ln_sync_pend"); }
+async function syncManda(r, L, base){ const V = r.data || {}, U = syncUnisci(L, V, base), dev = syDiv();
+  if (r.data && SYNC_KEYS.every(k => U.out[k] === V[k])) return syncFatto(syncP(0, U, L, base));
+  const n = (syLeggi("ln_sync_n", 0) + 1) | 0, q = Object.entries(V._s || {}).filter(x => x[0] !== dev).slice(-7); localStorage.setItem("ln_sync_n", String(n)); U.out._s = Object.fromEntries([...q, [dev, n]]);
+  const P = syncP(n, U, L, base); localStorage.setItem("ln_sync_pend", JSON.stringify(P));
+  const w = await rpc("utente_sync_set", { p_data: U.out }); if (w && w.ok){ localStorage.setItem("ln_sync_at", String(w.at)); if (syLeggi("ln_sync_pend", {}).n === n) syncFatto(P); } }
+// le chiavi cambiate altrove ma non ancora prese qui (il gioco aperto ha quelle vecchie in memoria) tengono il vecchio accordo: si prendono alla prossima apertura
+function syncP(n, U, L, base){ const B = syBase(U.out); U.nuovi.forEach(k => { if (k === "ln_gtv_schei" || k === "ln_gtv_tes") return; if (base[k] === undefined) delete B[k]; else B[k] = base[k]; });
+  const s = "ln_gtv_schei"; return { n, base: B, salta: U.nuovi, tes: U.nuovi.includes("ln_gtv_tes") ? U.out.ln_gtv_tes : null, d: L[s] !== undefined && U.out[s] !== undefined ? syImp(s, U.out[s]) - syImp(s, L[s]) : U.out[s] !== undefined ? syImp(s, U.out[s]) : 0 }; }
 async function syncPush(){
-  if (!SYNC.pulled || SYNC.busy || !syncAccount()) return;
-  SYNC.busy = true;
-  try{ const r = await rpc("utente_sync_set", { p_data: syncSnap() });
-    if (r && r.ok){ localStorage.setItem("ln_sync_at", String(r.at)); localStorage.removeItem("ln_sync_dirty"); } }catch(e){}
-  SYNC.busy = false;
+  if (!SYNC.pulled || SYNC.busy || SYNC.chiuso || !syncAccount()) return;
+  if (!localStorage.getItem("ln_sync_base")) return syncPull();
+  SYNC.busy = true; clearTimeout(SYNC.timer); SYNC.timer = null;
+  try{ syncMiei(); const r = await rpc("utente_sync_get", {});
+    if (r && r.ok){ syncPend(r); const b = localStorage.getItem("ln_sync_base"); if (b) await syncManda(r, syncSnap(), JSON.parse(b)); else SYNC.pulled = false; } }catch(e){}
+  SYNC.busy = false; SYNC.ult = Date.now();
 }
-async function syncPull(){
-  if (!syncAccount()) return;
-  let r; try{ r = await rpc("utente_sync_get", {}); }catch(e){ return; }
-  if (!r || !r.ok) return;
-  SYNC.pulled = true;
-  const who = PROFILE.clickname.toLowerCase(); if (localStorage.getItem("ln_sync_who") !== who){ localStorage.setItem("ln_sync_who", who); localStorage.removeItem("ln_sync_at"); }   // altro account su questo telefono: si riparte dai suoi dati
-  const localAt = +(localStorage.getItem("ln_sync_at") || 0), dirty = !!localStorage.getItem("ln_sync_dirty");
-  if (!r.at || !r.data){ syncPush(); return; }   // l'account non ha ancora niente sul server: ci mando quello che c'è qui
-  if (r.at > localAt){
-    const now = syncSnap(); let diff = false;
-    SYNC_KEYS.forEach(k => { const v = r.data[k]; if (v === undefined) return; if (now[k] !== v){ diff = true; localStorage.setItem(k, v); } });
-    localStorage.setItem("ln_sync_at", String(r.at)); localStorage.removeItem("ln_sync_dirty");
-    const last = +(sessionStorage.getItem("cv_sync_reload") || 0);
-    if (diff && Date.now() - last > 60000){ sessionStorage.setItem("cv_sync_reload", String(Date.now())); location.reload(); }
-    return;
-  }
-  if (dirty) syncPush();
+/* dal server a qui: all'apertura e quando si torna al gioco. Se c'è qualcosa di nuovo si scrive e si ricarica (una volta al minuto) */
+async function syncPull(torna){
+  if (!syncAccount() || SYNC.busy || SYNC.chiuso) return;
+  SYNC.busy = true;
+  try{ const r = await rpc("utente_sync_get", {});
+    if (r && r.ok && syncAccount()){
+      const inizio = !SYNC.pulled && Date.now() - SYNC.t0 < 15000; SYNC.pulled = true; syncMiei(); syncPend(r);
+      const localAt = +(localStorage.getItem("ln_sync_at") || 0); let base = syLeggi("ln_sync_base", null);
+      if (!r.at || !r.data) await syncManda({ data: null }, syncSnap(), {});   // l'account non ha ancora niente sul server: ci mando quello che c'è qui
+      else {
+        const V = r.data, L1 = syncSnap(), primo = !base; if (primo) base = syBase(r.at > localAt ? L1 : V);   // prima volta con la 16.9: se il server è più nuovo vale lui
+        if (primo && r.at > localAt && V.ln_gtv_schei !== undefined) base.ln_gtv_schei = syImp("ln_gtv_schei", L1.ln_gtv_schei || "0");
+        // nei primi secondi la pagina può aver già riscritto qualcosa coi dati vecchi: si confronta con com'era all'apertura
+        const L0 = inizio && !primo ? SYNC.s0 : L1, U0 = syncUnisci(L0, V, base), utili = U0.nuovi.filter(k => !torna || k.startsWith("ln_gtv_")), ora = Date.now(), ult = +(sessionStorage.getItem("cv_sync_reload") || 0);
+        if (utili.length && ora - ult > 60000){ SYNC.chiuso = true;   // da qui la pagina vecchia non scrive più
+          SYNC_KEYS.forEach(k => { if (U0.out[k] !== undefined) localStorage.setItem(k, U0.out[k]); });
+          localStorage.setItem("ln_sync_base", JSON.stringify(syBase(V))); localStorage.setItem("ln_sync_at", String(r.at));
+          if (SYNC_KEYS.some(k => U0.out[k] !== V[k])) localStorage.setItem("ln_sync_dirty", "1"); else localStorage.removeItem("ln_sync_dirty");
+          sessionStorage.setItem("cv_sync_reload", String(ora)); location.reload(); return;
+        } else { localStorage.setItem("ln_sync_base", JSON.stringify(base)); await syncManda(r, syncSnap(), base); }
+      } } }catch(e){}
+  SYNC.busy = false; SYNC.ult = Date.now();
 }
 (function(){
-  const set0 = store.set;
-  store.set = function(k, v){ set0.call(store, k, v);
-    if (SYNC_KEYS.indexOf(k) < 0) return;
+  const set0 = store.set, pausa = () => window.CV_GTV ? 60000 : 15000;   // ogni invio legge prima il server: uno ogni 15 s, giocando ogni minuto (subito se si mette via l'app)
+  store.set = function(k, v){ const mia = SYNC_KEYS.indexOf(k) >= 0; if (mia && SYNC.chiuso) return; set0.call(store, k, v);
+    if (!mia) return;
     try{ localStorage.setItem("ln_sync_dirty", "1"); }catch(e){}
-    clearTimeout(SYNC.timer); SYNC.timer = setTimeout(syncPush, 2500); };
+    if (!SYNC.timer) SYNC.timer = setTimeout(() => { SYNC.timer = null; syncPush(); }, Math.max(2500, pausa() - (Date.now() - SYNC.ult))); };
+  // il gioco (gtvenice.js) ha il suo `store`: passa da questo, se no quello che succede giocando non arriva mai sull'account (era così fino alla 16.8)
+  window.CV_STORE = store;
   setTimeout(syncPull, 1200);
   // se ti registri o entri mentre usi l'app, appena c'è l'account si sincronizza
-  setInterval(() => { if (!syncAccount()) return; if (!SYNC.pulled) syncPull(); else if (localStorage.getItem("ln_sync_dirty")) syncPush(); }, 20000);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden" && SYNC.pulled && localStorage.getItem("ln_sync_dirty")) syncPush(); });
+  setInterval(() => { if (!syncAccount()) return; if (!SYNC.pulled) syncPull(); else if (Date.now() - SYNC.ult > pausa() && syDiverso()) syncPush(); }, 20000);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden"){ SYNC.via = Date.now(); if (SYNC.pulled && syDiverso()) syncPush(); }
+    else if (SYNC.pulled && SYNC.via && Date.now() - SYNC.via > 20000 && window.CV_GTV && !window.CV_ON && !window.CV_DU && !window.CV_POS) syncPull(true); });
 })();
 
 /* ---------- ospedale: tragitto fino al reparto ----------

@@ -1,14 +1,32 @@
-// due dispositivi, stesso account, codice vero di app.js, server finto come utente_sync_set
-import fs from "fs"; import vm from "vm";
-const src = fs.readFileSync(new URL("../../../app.js", import.meta.url),"utf8"), a = src.indexOf("const SYNC_KEYS ="), b = src.indexOf("})();", a) + 5, code = src.slice(a,b);
-let srv = null, T = 1000;
-const rpc = async (n,x) => n.endsWith("get") ? (srv ? {ok:true,at:srv.at,data:srv.data} : {ok:true,at:0}) : (srv = {at: ++T, data: x.p_data}, {ok:true, at: T});
-function dev(nome, init){ const m = new Map(Object.entries(init)), st = o => ({getItem:k=>o.has(k)?o.get(k):null,setItem:(k,v)=>o.set(k,String(v)),removeItem:k=>o.delete(k)});
-  const c = {PROFILE:{clickname:"prova"},rpc,localStorage:st(m),sessionStorage:st(new Map()),store:{set(k,v){m.set(k,JSON.stringify(v))}},setTimeout:()=>0,clearTimeout(){},setInterval(){},document:{addEventListener(){}},location:{reload(){}},Date,console};
-  vm.createContext(c); vm.runInContext(code+";this.pull=syncPull;this.push=syncPush;",c); return {c, schei:()=>m.get("ln_gtv_schei")}; }
-const A = dev("telefono",{ln_gtv_schei:"1000"}); await A.c.pull();
-const B = dev("altro sito",{}); await B.c.pull(); await A.c.pull();
-console.log("inizio", A.schei(), B.schei());
-A.c.store.set("ln_gtv_schei", 6000); await A.c.push(); console.log("A guadagna 5000, server:", srv.data.ln_gtv_schei);
-B.c.store.set("ln_night", 1); await B.c.push(); console.log("B (rimasto aperto) cambia solo giorno/notte, server:", srv.data.ln_gtv_schei);
-await A.c.pull(); console.log("A riapre il gioco:", A.schei());
+// piu' dispositivi, stesso account: codice vero di app.js, server finto come utente_sync_get / utente_sync_set. node sync.mjs
+import fs from "fs"; import vm from "vm"; import assert from "assert";
+const src = fs.readFileSync(new URL("../../../app.js", import.meta.url), "utf8"), a = src.indexOf("const SYNC_KEYS ="), b = src.indexOf("})();", src.indexOf("const set0 = store.set", a)) + 5, code = src.slice(a, b);
+let T0 = 1e12, ok = 0; const prova = async (n, f) => { await f(); ok++; console.log("ok", n); };
+const server = () => { const s = { d: {}, T: 1000, get(u){ const x = s.d[u]; return x ? { ok: true, at: x.at, data: JSON.parse(x.data) } : { ok: true, at: 0 }; }, set(u, d){ s.d[u] = { at: ++s.T, data: JSON.stringify(d) }; return { ok: true, at: s.T }; }, v: (k, u = "prova") => JSON.parse(s.d[u].data)[k] }; return s; };
+function dev(srv, init = {}, m = new Map(Object.entries(init))){
+  const st = o => ({ getItem: k => o.has(k) ? o.get(k) : null, setItem: (k, v) => o.set(k, String(v)), removeItem: k => o.delete(k) }), D = { m, perdi: false, durante: null, ric: 0, set: 0 };
+  const c = { PROFILE: { clickname: "prova" }, localStorage: st(m), sessionStorage: st(new Map()), setTimeout: () => 0, clearTimeout(){}, setInterval(){}, document: { addEventListener(){} }, window: { dispatchEvent(){} }, CustomEvent: class {}, location: { reload(){ D.ric++; } }, Date: class extends Date { static now(){ return T0; } }, console, Math, JSON };
+  c.store = { get: (k, d) => m.has(k) ? JSON.parse(m.get(k)) : d, set: (k, v) => m.set(k, JSON.stringify(v)) };
+  c.rpc = async (n, x) => { if (n.endsWith("get")) return srv.get(c.PROFILE.clickname); D.set++; if (D.perdi === "prima") throw 1; const r = srv.set(c.PROFILE.clickname, JSON.parse(JSON.stringify(x.p_data))); if (D.durante){ const f = D.durante; D.durante = null; f(); } if (D.perdi) throw 1; return r; };
+  vm.createContext(c); vm.runInContext(code + ";this.pull=syncPull;this.push=syncPush;this.SY=SYNC;", c);
+  return Object.assign(D, { c, pull: () => c.pull(), push: () => c.push(), schei: () => +m.get("ln_gtv_schei"), piu: n => c.store.set("ln_gtv_schei", +m.get("ln_gtv_schei") + n), k: k => m.get(k), sporco: () => m.has("ln_sync_dirty"), riapri: async () => { T0 += 2e6; const x = dev(srv, {}, m); x.c.PROFILE = c.PROFILE; await x.pull(); if (x.ric){ const y = dev(srv, {}, m); await y.pull(); return y; } return x; } }); }
+const coppia = async () => { const s = server(), A = dev(s, { ln_gtv_schei: "1000", ln_gtv_inv: '"v"', ln_night: "0" }); await A.pull(); let B = dev(s); await B.pull(); assert.equal(B.ric, 1); B = await B.riapri(); return [s, A, B]; };
+await prova("il difetto: B rimasto aperto cambia giorno/notte e non tocca gli schei di A", async () => { const [s, A, B] = await coppia(); A.piu(5000); A.c.store.set("ln_gtv_inv", "nuovo"); await A.push(); B.c.store.set("ln_night", 1); await B.push();
+  assert.equal(s.v("ln_gtv_schei"), "6000"); assert.equal(s.v("ln_gtv_inv"), '"nuovo"'); assert.equal(s.v("ln_night"), "1"); assert.equal(B.schei(), 6000); assert.equal(B.sporco(), false);
+  const A2 = await A.riapri(); assert.equal(A2.schei(), 6000); assert.equal(A2.k("ln_night"), "1"); const B2 = await B.riapri(); assert.equal(B2.k("ln_gtv_inv"), '"nuovo"'); });
+await prova("guadagni e spese da tutti e due si sommano", async () => { const [s, A, B] = await coppia(); A.piu(5000); B.piu(-300); await A.push(); await B.push(); await A.push(); assert.equal(s.v("ln_gtv_schei"), "5700"); await B.push(); assert.equal(B.schei(), 5700); A.piu(1); await A.push(); assert.equal(A.schei(), 5701); });
+await prova("guadagno durante l'invio", async () => { const [s, A] = await coppia(); A.piu(10); A.durante = () => A.piu(7); await A.push(); assert.equal(A.schei(), 1017); assert(A.sporco()); await A.push(); assert.equal(s.v("ln_gtv_schei"), "1017"); assert(!A.sporco()); });
+await prova("risposta persa: non si conta due volte", async () => { const [s, A, B] = await coppia(); A.piu(500); A.perdi = true; await A.push(); A.perdi = false; B.piu(20); await B.push(); await A.push(); assert.equal(s.v("ln_gtv_schei"), "1520"); assert.equal(A.schei(), 1520); });
+await prova("invio mai partito: si manda dopo", async () => { const [s, A] = await coppia(); A.piu(500); A.perdi = "prima"; await A.push(); A.perdi = false; const A2 = await A.riapri(); assert.equal(s.v("ln_gtv_schei"), "1500"); assert.equal(A2.schei(), 1500); });
+await prova("offline su A, poi riapre con B cambiato", async () => { const [s, A, B] = await coppia(); A.piu(900); B.piu(50); B.c.store.set("ln_gtv_inv", "b"); await B.push(); const A2 = await A.riapri(); assert.equal(A2.schei(), 1950); assert.equal(A2.k("ln_gtv_inv"), '"b"'); assert.equal(s.v("ln_gtv_schei"), "1950"); });
+await prova("tesori uniti", async () => { const [s, A, B] = await coppia(); A.c.store.set("ln_gtv_tes", { yac_vlv: [1] }); B.c.store.set("ln_gtv_tes", { ges: [null, 1] }); await A.push(); await B.push(); await A.push(); for (const x of [s.v("ln_gtv_tes"), B.k("ln_gtv_tes"), A.k("ln_gtv_tes")]) assert.deepEqual([JSON.parse(x).yac_vlv, JSON.parse(x).ges], [[1], [0, 1]]); assert(!A.sporco() || (await A.push(), !A.sporco())); const n = A.set; await A.push(); assert.equal(A.set, n); });
+await prova("prima volta con la 16.9: server piu' nuovo vince, uguale tiene il non mandato", async () => { const s = server(); s.set("prova", { ln_gtv_schei: "6000" }); let A = dev(s, { ln_sync_who: "prova", ln_sync_at: "1", ln_gtv_schei: "1000" }); await A.pull(); A = await A.riapri(); assert.equal(A.schei(), 6000);
+  let B = dev(s, { ln_sync_who: "prova", ln_sync_at: String(s.d.prova.at), ln_sync_dirty: "1", ln_gtv_schei: "6400" }); await B.pull(); assert.equal(s.v("ln_gtv_schei"), "6400"); });
+await prova("altro account sullo stesso telefono", async () => { const [s, A] = await coppia(); s.set("vlv", { ln_gtv_schei: "77", ln_gtv_inv: '"z"' }); A.piu(5); await A.push(); A.c.PROFILE = { clickname: "vlv" }; A.c.store.set("ln_night", 1); await A.push(); assert.equal(s.v("ln_gtv_schei", "vlv"), "77"); await A.pull(); assert.equal(A.ric, 1); assert.equal(A.schei(), 77); assert.equal(s.v("ln_gtv_schei"), "1005"); });
+await prova("account nuovo: si manda quello che c'e'", async () => { const s = server(), A = dev(s, { ln_gtv_schei: "333", ln_sync_dirty: "1" }); await A.pull(); assert.equal(s.v("ln_gtv_schei"), "333"); assert(!A.sporco()); });
+await prova("chiave cambiata altrove a gioco aperto: non si perde mandando altro", async () => { const [s, A, B] = await coppia(); A.c.store.set("ln_gtv_inv", "casa nuova"); await A.push(); B.piu(3); await B.push(); B.piu(3); await B.push(); assert.equal(s.v("ln_gtv_inv"), '"casa nuova"'); assert(!B.sporco()); });
+// a caso: la somma torna sempre
+await prova("200 giri a caso", async () => { for (let g = 0; g < 200; g++){ const s = server(), A = dev(s, { ln_gtv_schei: "100000" }); await A.pull(); let D = [A]; for (let i = 0; i < 2; i++){ const B = dev(s); await B.pull(); D.push(await B.riapri()); } let tot = 100000;
+  for (let i = 0; i < 40; i++){ const j = Math.random() * 3 | 0, X = D[j], u = Math.random(); if (u < .45){ const n = (Math.random() * 400 | 0) - 150; X.piu(n); tot += n; } else if (u < .8){ X.perdi = [false, false, true, "prima"][Math.random() * 4 | 0]; await X.push(); X.perdi = false; } else if (u < .9) D[j] = await X.riapri(); else X.c.store.set("ln_night", i); }
+  for (let r = 0; r < 2; r++) for (const X of D) { X.c.store.set("ln_city", "g" + r); await X.push(); } assert.equal(+s.v("ln_gtv_schei"), tot); for (const X of D) { await X.push(); assert.equal(X.schei(), tot); } } });
+console.log(ok + " prove passate");
