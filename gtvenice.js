@@ -383,7 +383,7 @@ const UI_CSS = `
   html.gtvEli #eliB{display:flex} html.gtvBig #eliB, html.gtvMenu #eliB{display:none!important}
   #eliB div{min-width:84px;padding:7px 10px;border-radius:14px;background:rgba(10,14,22,.62);color:#fff;text-align:center;font:800 15px/1.2 system-ui} #eliB small{display:block;font:700 13px/1.2 system-ui;color:#c4d3dd}
   #eliB button{width:78px;height:78px;border-radius:50%;border:2px solid rgba(255,255,255,.8);background:rgba(10,14,22,.5);color:#fff;font:900 24px/1 system-ui;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;touch-action:none} #eliB button span{font:800 12px/1 system-ui} #eliB button.on{background:#12A361}
-  html.gtvEli #btns, html.gtvEli #wbar, html.gtvEli #ammo, html.gtvEli #bLoot, html.gtvEli #bGun, html.gtvEli #bWpn, html.gtvEli #xhair, html.gtvEli #bTalk{display:none!important}
+  html.gtvEli #btns, html.gtvEli #bAds, html.gtvEli:not(.gtvDrv) #wbar, html.gtvEli #ammo, html.gtvEli #bLoot, html.gtvEli #bGun, html.gtvEli #bWpn, html.gtvEli:not(.gtvDrv) #xhair, html.gtvEli #bTalk{display:none!important}
   html.gtvEli #bBoard{right:calc(116px + var(--safe-r));bottom:calc(30px + var(--safe-b))}
   html.gtvCro #bTalk{margin-bottom:22px}
   #tendS{display:none;position:fixed;z-index:9;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px - var(--safe-l) - var(--safe-r)));max-height:calc(100% - 16px);overflow:auto;padding:12px;border-radius:20px;background:var(--gb,#f6f8f8);color:var(--gt,#12304a);font-family:var(--fo,system-ui);box-shadow:0 12px 40px rgba(0,0,0,.4);pointer-events:auto}
@@ -2298,7 +2298,9 @@ const NEG = {
    Rapina in banca: due poliziotti fanno la ronda (100 punti vita, pistola di `ARMI` a livello `ARM_POL`); si accorgono se spari, li colpisci o punti l'arma sull'impiegato. A terra tutti e due,
    si tiene il mirino sull'impiegato per `RAP_T` secondi: il caveau si apre e arrivano gli schei (`rap_banca`). In gioielleria non c'è guardia e si rapina con «Mira» (`rap_gioie`).
    Una volta al giorno per posto (`ln_gtv_rap`). I dipendenti non si possono ferire. Uscendo: vigili alla porta e, in barca entro un minuto, le pattuglie. */
-const SOL = { L: null, F: {}, pool: { banca: [], gioie: [], ferramenta: [], farmacia: [], cinema: [], frutta: [], pescheria: [], macelleria: [], abiti: [], maschere: [], albergo: [], souvenir: [], panificio: [], museo: [], scommesse: [], cambio: [] }, V: {}, near: null };   // scommesse e cambio: per ora solo la facciata
+// un'armeria per sestiere (richiesta di Pietro); quella di Castello è dietro la Porta Magna (`negDove`). Posti scelti da Claude: la facciata va sul muro libero più vicino al punto
+const ARMERIE = [[45.44445, 12.32945, 0], [45.4343, 12.33205, 1], [45.43435, 12.32395, 2], [45.43745, 12.3296, 3], [45.4397, 12.3275, 4]], ARM_SE = ["Cannaregio", "San Marco", "Dorsoduro", "San Polo", "Santa Croce"];
+const SOL = { L: null, F: {}, pool: { armi: [], banca: [], gioie: [], ferramenta: [], farmacia: [], cinema: [], frutta: [], pescheria: [], macelleria: [], abiti: [], maschere: [], albergo: [], souvenir: [], panificio: [], museo: [], scommesse: [], cambio: [] }, V: {}, near: null };   // scommesse e cambio: per ora solo la facciata
 const solV = () => { const V = {}; for (const q in SOL.pool) V[q] = []; return V; }; SOL.V = solV();
 const RAP_T = 8, RAP = { P: [], all: 0, p: 0, mira: 0, fatto: false, vuota: false, k: "", t0: 0, ric: 0, por: null, mat: [], sp: false, reato: false };
 const RAP_D = store.get("ln_gtv_rap", {}) || {}, GIO = Object.assign({ h: [], on: 0 }, store.get("ln_gtv_gio", {}) || {});
@@ -2459,11 +2461,22 @@ function ferApri(){ const body = $("#shopB"), row = (t, sm, b) => `<div class="s
     body.innerHTML = TANKS.map((t, i) => row("Tanica da " + t.l + " litri", B ? "piena, per " + (B.name || "la tua barca") : "ti serve una barca", bt("t" + i, schN(t.p), !B || S.schei < t.p))).join("") + ELICHE.map((m, i) => row(m.name, m.d + " · " + eliTxt(m), bt("l" + i, schN(m.price), S.schei < m.price))).join("");
     body.querySelectorAll("[data-b]").forEach(b => b.onclick = () => { const a = b.dataset.b, i = +a.slice(1), B = myBoat(); if (a[0] === "t"){ const t = TANKS[i]; if (!B || S.schei < t.p) return; addSchei(-t.p); B.tank = t.l; B.fuel = t.l; saveGame(); }
       else { const m = ELICHE[i]; if (S.schei < m.price) return; addSchei(-m.price); const L = { id: invId(), eli: true, name: m.name, v: m.v, a: m.a, on: null }; INV.lifts.push(L); invSave(); if (B && canMount(B)) mountLift(B, L); hint(L.on ? "Montata" : "In magazzino", 2000); } paint(); }); }; supSheet(NEG.ferramenta.tit, NEG.ferramenta.so, paint); }
-function solLoad(){ if (SOL.L || SOL.ask) return; SOL.ask = 1; Promise.all(["banche.json?v=2", "servizi.json?v=4"].map(f => fetch("gtvenice/" + f).then(r => r.json()))).then(([j, s]) => { SOL.L = [["banca", j.b], ["gioie", j.g], ["ferramenta", j.f], ["scommesse", j.s], ["cambio", j.c], ["farmacia", s.f], ["cinema", s.c], ["frutta", s.v], ["pescheria", s.p], ["macelleria", s.m], ["maschere", s.s], ["abiti", s.a], ["albergo", s.h], ["souvenir", s.g], ["panificio", s.n], ["museo", s.w]].flatMap(([k, L]) => L.map(q => ({ k, lat: q[0], lng: q[1], m: q[2] | 0, f: null, bt: 0 }))); }).catch(() => setTimeout(() => { SOL.ask = 0; }, 20000));
+function solLoad(){ if (SOL.L || SOL.ask) return; SOL.ask = 1; Promise.all(["banche.json?v=2", "servizi.json?v=4"].map(f => fetch("gtvenice/" + f).then(r => r.json()))).then(([j, s]) => { SOL.L = [["armi", ARMERIE], ["banca", j.b], ["gioie", j.g], ["ferramenta", j.f], ["scommesse", j.s], ["cambio", j.c], ["farmacia", s.f], ["cinema", s.c], ["frutta", s.v], ["pescheria", s.p], ["macelleria", s.m], ["maschere", s.s], ["abiti", s.a], ["albergo", s.h], ["souvenir", s.g], ["panificio", s.n], ["museo", s.w]].flatMap(([k, L]) => L.map(q => ({ k, lat: q[0], lng: q[1], m: q[2] | 0, f: null, bt: 0 }))); }).catch(() => setTimeout(() => { SOL.ask = 0; }, 20000));
 }
+// vetrina dell'armeria, fatta dal codice: legno verde scuro, insegna, due vetrine con le foto dei modelli veri (armi-icone.webp). Origine al centro della porta, +z verso la strada
+function armFac(){ const im = new Image(); im.onload = im.onerror = () => { const K = 200, W = 4.5, H = 3.1, c = document.createElement("canvas"); c.width = W * K; c.height = H * K; const x = c.getContext("2d"), R = (f, a, b, w, h) => { x.fillStyle = f; x.fillRect(a * K, (H - b - h) * K, w * K, h * K); };
+    R("#1f3a30", 0, 0, W, H); for (let i = 0; i < 23; i++) R("rgba(0,0,0,.13)", i * .2, 0, .012, H); R("#15281f", 0, 0, W, .12);
+    const vet = (a, L) => { R("#0d1713", a - .05, .5, 1.5, 1.95); const g = x.createLinearGradient(0, (H - 2.4) * K, 0, (H - .55) * K); g.addColorStop(0, "#f6e2b4"); g.addColorStop(1, "#8d6a3c"); x.fillStyle = g; x.fillRect(a * K, (H - 2.4) * K, 1.4 * K, 1.85 * K); L.forEach((n, i) => { const y = 1.82 - i * .58; if (im.width) x.drawImage(im, n * 192, 0, 192, 112, (a + .22) * K, (H - y - .5) * K, .96 * K, .56 * K); R("#5c3f22", a + .05, y - .09, 1.3, .035); }); x.fillStyle = "rgba(255,255,255,.10)"; x.beginPath(); x.moveTo((a + .15) * K, (H - 2.4) * K); x.lineTo((a + .5) * K, (H - 2.4) * K); x.lineTo((a + .1) * K, (H - .55) * K); x.lineTo(a * K, (H - .55) * K); x.lineTo(a * K, (H - 1.5) * K); x.fill(); };
+    vet(.12, [5, 3, 2]); vet(W - 1.52, [6, 4, 1]);
+    R("#0d1713", 1.7, 0, 1.1, 2.45); R("#3a2a1c", 1.75, .03, 1, 2.37); R("#d9b878", 1.87, .95, .76, 1.3); R("#3a2a1c", 2.235, .95, .03, 1.3); R("#e3b341", 2.6, .98, .05, .22);
+    R("#10201a", .05, 2.52, W - .1, .5); R("#d8b25a", .08, 2.55, W - .16, .02); R("#d8b25a", .08, 2.97, W - .16, .02); x.fillStyle = "#f2d68a"; x.font = "700 " + .36 * K + "px Georgia, serif"; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("ARMERIA", W / 2 * K, (H - 2.755) * K);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; const G = new THREE.Group(), m = new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .34 }), p = new THREE.Mesh(new THREE.PlaneGeometry(W, H), m); p.position.set(0, H / 2, .1); G.add(p);
+    const l = new THREE.MeshLambertMaterial({ color: 0x1b3329 }), o = new THREE.MeshLambertMaterial({ color: 0xc9a24a }), B = (mt, w, h, d, a, b, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mt); q.position.set(a, b, z); G.add(q); };
+    B(l, W + .16, .12, .34, 0, H + .02, .12); B(o, W + .18, .025, .36, 0, H - .045, .12); for (const a of [-W / 2, -.62, .62, W / 2]) B(l, .12, H - .55, .16, a, (H - .55) / 2, .1); for (const a of [-1.43, 1.43]) B(l, 1.5, .07, .24, a, .5, .13); B(l, W + .1, .07, .2, 0, 2.5, .12);
+    SOL.F.armi = G; }; im.src = "gtvenice/armi-icone.webp?v=1"; }
 // la facciata di un tipo di negozio si scarica la prima volta che ce n'è uno vicino
-function solFac(k){ const A = SOL.fa = SOL.fa || {}; if (A[k]) return; A[k] = 1; new GLTFLoader().load("gtvenice/" + k + "-fuori.glb?v=1", g => { g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, lit = /^(scritta|atm|bancomat|quote|cambi)/.test(m.name); o.material = new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, vertexColors: true, side: THREE.DoubleSide }); if (m.map && !/^(istria|ebano)$/.test(m.name)){ o.material.emissive.set(0xffffff); o.material.emissiveMap = m.map; o.material.emissiveIntensity = lit ? .6 : .32; } }); SOL.F[k] = g.scene; }, undefined, e => console.warn(k, e)); }
-const SOL_W = { banca: [2.85, 3.2, 5.7], gioie: [2.05, 2.4, 4.3], ferramenta: [2.25, 2.6, 4.5], farmacia: [2.25, 2.6, 4.5], frutta: [2.15, 2.5, 4.3], pescheria: [2.15, 2.5, 4.3], cinema: [2.8, 3.1, 5.6], scommesse: [2.25, 2.6, 4.5], cambio: [1.7, 2.05, 3.4], macelleria: [2.15, 2.5, 4.3], maschere: [2.15, 2.5, 4.3], abiti: [2.35, 2.7, 4.7], albergo: [2.75, 3.1, 5.5], souvenir: [2.15, 2.5, 4.3], panificio: [2.15, 2.5, 4.3], museo: [2.85, 3.2, 5.8] };
+function solFac(k){ const A = SOL.fa = SOL.fa || {}; if (A[k]) return; A[k] = 1; if (k === "armi") return armFac(); new GLTFLoader().load("gtvenice/" + k + "-fuori.glb?v=1", g => { g.scene.traverse(o => { if (!o.isMesh) return; const m = o.material, lit = /^(scritta|atm|bancomat|quote|cambi)/.test(m.name); o.material = new THREE.MeshLambertMaterial({ color: m.color, map: m.map || null, vertexColors: true, side: THREE.DoubleSide }); if (m.map && !/^(istria|ebano)$/.test(m.name)){ o.material.emissive.set(0xffffff); o.material.emissiveMap = m.map; o.material.emissiveIntensity = lit ? .6 : .32; } }); SOL.F[k] = g.scene; }, undefined, e => console.warn(k, e)); }
+const SOL_W = { armi: [2.25, 2.6, 4.5], banca: [2.85, 3.2, 5.7], gioie: [2.05, 2.4, 4.3], ferramenta: [2.25, 2.6, 4.5], farmacia: [2.25, 2.6, 4.5], frutta: [2.15, 2.5, 4.3], pescheria: [2.15, 2.5, 4.3], cinema: [2.8, 3.1, 5.6], scommesse: [2.25, 2.6, 4.5], cambio: [1.7, 2.05, 3.4], macelleria: [2.15, 2.5, 4.3], maschere: [2.15, 2.5, 4.3], abiti: [2.35, 2.7, 4.7], albergo: [2.75, 3.1, 5.5], souvenir: [2.15, 2.5, 4.3], panificio: [2.15, 2.5, 4.3], museo: [2.85, 3.2, 5.8] };
 // le facciate di un tipo di negozio che non c'è più nei dintorni si buttano (prima restavano tutte per sempre: 27 tipi, ~120 MB); tornando si riscaricano dalla copia sul telefono
 const FACV = { t: 0, v: {} };
 function facVia(now){ if (now - FACV.t < 1000) return; FACV.t = now; const att = MT.st ? 2000 : 12000, butta = G => { const T = new Set(); G.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); if (o.isInstancedMesh) o.dispose(); for (const m of [].concat(o.material)){ matTex(m).forEach(t => T.add(t)); m.dispose(); } }); T.forEach(t => t.dispose()); };
@@ -2481,7 +2494,7 @@ function solTick(dt, now){ if (NOST || !playing || !EMB) return null; solLoad();
   for (const q in SOL.pool){ const P = SOL.pool[q], V = SOL.V[q]; if (!SOL.F[q]) continue; while (P.length < V.length && P.length < 14){ const G = new THREE.Group(); G.add(SOL.F[q].clone()); scene.add(G); P.push(G); }
     P.forEach((G, i) => { const t = V[i]; G.visible = !!t && !vetCop(t.f); if (!G.visible) return; const f = t.f; G.position.set((f.C.lng - S.lng) * k.x, .02, -(f.C.lat - S.lat) * k.y); G.rotation.y = Math.PI - f.out * Math.PI / 180; G.scale.set(f.s, 1, 1); }); }
   if (!SOL.near || CRO.on || SKY.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || S.fl > 1.2 || RESC.st || BIA.in || VITA.ko) return null;
-  const q = SOL.near.k; NEG[q].f = SOL.near.f; if (q === "museo") MUSA.k = SOL.near.m || 0; return negO("in", q, NEG[q].ent); }
+  const q = SOL.near.k; NEG[q].f = SOL.near.f; if (q === "museo") MUSA.k = SOL.near.m || 0; if (q === "armi") NEG.armi.tit = "Armeria di " + ARM_SE[SOL.near.m]; return negO("in", q, NEG[q].ent); }
 // ---- rapina
 const rapKey = f => f.C.lat.toFixed(5) + "," + f.C.lng.toFixed(5);
 // ronda in coordinate del negozio: due giri ad anello attorno alle colonne, liberi da panche e cordoni
@@ -2659,8 +2672,8 @@ function locTasto(me){ if (VITA.ko) return null; if (LOC.sit) return LOC.ord ? n
 const negMuro = (x, z, y) => { const N = NEG[TAB.neg]; return Math.abs(x) > N.W - .22 || z < .2 || z > N.D - .2 || N.B.some(b => b[4] + .12 > y && x > b[0] - .1 && x < b[1] + .1 && z > b[2] - .1 && z < b[3] + .1); };
 const negWorld = (x, z) => tabWorld(x, z), negLocal = p => tabLocal(p);
 // porta dell'armeria = portone della Porta Magna (stesso riferimento del Campo dell'Arsenale in app.js)
-function negDove(k){ const N = NEG[k]; if (N.f) return N.f;
-  if (k === "armi"){ const O = [45.4348, 12.3498], m = gmM(O[0]), a = -4.2 * Math.PI / 180, z = .3, e = 8.35 + z * Math.sin(a), n = 3.5 - z * Math.cos(a); return N.f = { C: { lat: O[0] + n / 111320, lng: O[1] + e / (111320 * Math.cos(O[0] * Math.PI / 180)) }, out: 184.2, s: 1 }; }
+function negDove(k){ const N = NEG[k], f0 = k === "armi" ? N.f0 : N.f; if (f0) return f0;
+  if (k === "armi"){ const O = [45.4348, 12.3498], m = gmM(O[0]), a = -4.2 * Math.PI / 180, z = .3, e = 8.35 + z * Math.sin(a), n = 3.5 - z * Math.cos(a); return N.f0 = { C: { lat: O[0] + n / 111320, lng: O[1] + e / (111320 * Math.cos(O[0] * Math.PI / 180)) }, out: 184.2, s: 1 }; }
   const p = { lat: 45.43248, lng: 12.353562 }; if (!bldReady(p) || performance.now() < (N.bt || 0)) return null; const f = tabFace(p, 2.55, 2.6, q => (TAB.L || []).some(u => u.f && distOf(u.f.C, q) < 4.6) || (SUP.L || []).some(u => u.f && distOf(u.f.C, q) < 6)); if (f) N.f = f; else N.bt = performance.now() + 3000; return N.f || null; }
 const NEG_P = { armi: { lat: 45.43483, lng: 12.34991 }, pesca: { lat: 45.43248, lng: 12.353562 } };
 function negLoad(k, fuori){ const N = NEG[k], c = fuori ? "F" : "g"; if (N[c] || N["_" + c]) return; N["_" + c] = 1;
@@ -2683,11 +2696,11 @@ function negTick(dt, now){ if (NOST || !playing || !EMB) return null; const k = 
   NEG.near = null; const via = TAB.in || CHI.in || CMP.in || HOUSE.in || CAS.in || MIC.in || PON.in;
   for (const q in NEG_P){ const N = NEG[q], d = Math.hypot((NEG_P[q].lng - S.lng) * k.x, (NEG_P[q].lat - S.lat) * k.y); if (N.g) N.g.visible = false; if (N.N) N.N.root.visible = false; if (N.F) N.F.visible = false; if (d > (ANDR ? 120 : 200) || via) continue;
     const f = negDove(q); if (!f) continue; if (q === "pesca"){ negLoad(q, true); if (N.F && !vetCop(f)){ N.F.visible = true; N.F.position.set((f.C.lng - S.lng) * k.x, .02, -(f.C.lat - S.lat) * k.y); N.F.rotation.y = Math.PI - f.out * Math.PI / 180; N.F.scale.set(f.s, 1, 1); } }
-    const p = gmOff(f.C, f.out, .9); if (Math.hypot((p.lng - S.lng) * k.x, (p.lat - S.lat) * k.y) < 2.4) NEG.near = q; }
+    const p = gmOff(f.C, f.out, .9); if (Math.hypot((p.lng - S.lng) * k.x, (p.lat - S.lat) * k.y) < 2.4){ NEG.near = q; if (q === "armi"){ N.f = f; N.tit = "Armeria dell'Arsenale"; } } }
   if (!NEG.near || CRO.on || SKY.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || S.fl > 1.2 || RESC.st) return null; return negO("in", NEG.near, NEG[NEG.near].ent); }
 function negEnter(q){ const N = NEG[q]; if (!N || !N.f) return; if (!N.g){ intApri("neg_" + q, () => negEnter(q)); hint("Apro…", 1200); return; } if (SK.on) try{ skSet(false); }catch(e){}
   if (TAB.g) TAB.g.visible = false; NEG.TAB = { W: TAB.W, D: TAB.D, H: TAB.H, g: TAB.g }; Object.assign(TAB, { W: N.W, D: N.D, H: N.H, g: N.g, neg: q, cur: { f: N.f }, o: N.f.C, h: (N.f.out + 180) % 360, in: true, R: 1, near: null }); document.documentElement.classList.add("gtvCmp"); tabPut(tabWorld(0, 1.6), TAB.h); if (q === "banca" || q === "gioie") rapEntra(q, N.f); if (LOC.V[q]) locEntra(q); if (q === "cinema") cineEntra(); hint(N.tit, 2000); if (q === "museo") musEntra(); }
-function negExit(){ const N = NEG[TAB.neg], f = TAB.cur.f, ra = RAP.q; if (LOC.q) try{ locEsce(); }catch(e){ console.warn("locale", e); } if (TAB.neg === "cinema") cineEsce(); if (TAB.neg === "albergo") hotEsce(); N.g.visible = false; if (N.N) N.N.root.visible = false; Object.assign(TAB, NEG.TAB, { neg: null, in: false }); document.documentElement.classList.remove("gtvCmp"); shopClose(); tabPut(gmOff(f.C, f.out, N === NEG.armi ? 4.2 : 1.1), f.out); if (ra) try{ rapEsce(); }catch(e){ console.warn("rapina", e); } try{ saveGame(); }catch(e){} }
+function negExit(){ const N = NEG[TAB.neg], f = TAB.cur.f, ra = RAP.q; if (LOC.q) try{ locEsce(); }catch(e){ console.warn("locale", e); } if (TAB.neg === "cinema") cineEsce(); if (TAB.neg === "albergo") hotEsce(); N.g.visible = false; if (N.N) N.N.root.visible = false; Object.assign(TAB, NEG.TAB, { neg: null, in: false }); document.documentElement.classList.remove("gtvCmp"); shopClose(); tabPut(gmOff(f.C, f.out, f === NEG.armi.f0 ? 4.2 : 1.1), f.out); if (ra) try{ rapEsce(); }catch(e){ console.warn("rapina", e); } try{ saveGame(); }catch(e){} }
 function negTocca(o){ if (o.neg === "in") negEnter(o.k); else if (o.neg === "out") negExit(); else if (o.neg === "siedi") o.k === "cinema" ? cineSiedi() : locSiedi(); else if (o.neg === "letto") hotLetto(); else if (o.neg === "guarda") musGuarda(); else negApri(o.k); }
 /* prezzi (scelti da Claude; tutti insieme si cambiano con la regola `armi_prezzi`): livello 1, poi × 2, 4, 8, 16. Il cecchino leggendario non si vende: sta in cima al Campanile. */
 const NEG_A = { coltello: 15, pistola: 30, pompa: 50, mitra: 60, fucile: 70, cecchino: 100, razzi: 130 }, NEG_M = { pistola: 3, pompa: 3, mitra: 5, fucile: 6, cecchino: 5, razzi: 10 }, NEG_S = {};
@@ -3663,7 +3676,7 @@ function eliSnd(v){ const c = SND.ensure(); if (!c) return; let A = ELI.snd; if 
   const t = c.currentTime; A.m.gain.setTargetAtTime(SND.on ? .5 * v : 0, t, .15); A.l.frequency.setTargetAtTime(2 + 10 * ELI.rot, t, .2); A.o.frequency.setTargetAtTime(300 + 520 * ELI.rot, t, .2); }
 function eliSali(){ if (ELI.on || !NAVE2.g) return; const da = ELI.casa; try{ eliModel(); }catch(e){ console.warn("elicottero", e); return; }
   if (da){ const p = croWorld(ELI_X, 0); ELI.lat = p.lat; ELI.lng = p.lng; ELI.h = CRO.h; ELI.alt = ELI_Y + WL; ELI.nave = true; if (CRO.on) croLeave(); }
-  Object.assign(ELI, { casa: false, on: true, v: 0, vz: 0, su: 0, giu: 0, terra: true, t: 0 }); GUN.adsOn = false; S.gun = false; if (FP.on) try{ fpSet(false); }catch(e){}
+  Object.assign(ELI, { casa: false, on: true, v: 0, vz: 0, su: 0, giu: 0, terra: true, t: 0 }); GUN.adsOn = false; S.gunOwn = !!(S.gun || S.gunOwn); if (FP.on) try{ fpSet(false); }catch(e){}
   S.lat = ELI.lat; S.lng = ELI.lng; S.hdg = S.yaw = ELI.h; S.fl = S.camE = ELI.alt; S.y = S.vy = S.v = 0; S.swim = false; S.cl = null; S.cruise = null; S.chMode = null; S.camT = 0; S.pitch = 72; man.visible = false; document.documentElement.classList.add("gtvEli"); boardShown = null;
   if (S.cam){ S.cam.lat = S.lat; S.cam.lng = S.lng; } hint("Sali", 5200); if (navigator.vibrate) try{ navigator.vibrate(20); }catch(e){} }
 function eliFuori(){ ELI.on = false; ELI.v = ELI.vz = ELI.su = ELI.giu = 0; man.visible = true; ELI.cer.visible = false; document.documentElement.classList.remove("gtvEli"); S.chMode = null; S.tpA = -2; S.pitch = VIEWS[0].p; S.zoom = VIEWS[0].z; S.camT = 0; boardShown = "eli"; S.y = S.vy = S.v = 0; }
@@ -3701,8 +3714,9 @@ function eliDraw(dt){ const N = NAVE2.N; if (N && N.elicottero && ELI.v0 !== ELI
 // da dietro e un po' sopra; trascinando si guarda più in giù o più dritto
 function eliCam(){ const d2r = Math.PI / 180, H = map.transform.height || innerHeight, W = map.transform.width || innerWidth, cl = Math.cos(S.lat * d2r), F = Math.min(85, Math.max(58, 2 * Math.atan(Math.tan(36 * d2r) * H / W) / d2r));
   if (Math.abs((S.chF || 0) - F) > .05){ S.chF = F; try{ const tr = map.transform; tr._fov = F * d2r; tr._calcMatrices(); }catch(e){} }
-  S.pitch = Math.max(52, Math.min(80, S.pitch)); const e = (90 - S.pitch) * d2r, R = 17 + 5 * Math.min(1, Math.abs(ELI.v) / 60), hc = ELI.alt + 2.6 + R * Math.sin(e), Dc = hc / Math.sin(e), z = Math.min(24, Math.log2(H / 2 / (Math.tan(F / 2 * d2r) * Dc) * 40075016.7 * cl / 512));
-  if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){} const q = gmOff(S.cam || S, S.yaw, hc / Math.tan(e) - R * Math.cos(e)); return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e / d2r, zoom: z }; }
+  S.pitch = Math.max(S.drv ? 28 : 52, Math.min(S.drv ? 84 : 80, S.pitch)); const e = (90 - S.pitch) * d2r, R = 17 + 5 * Math.min(1, Math.abs(ELI.v) / 60), U = ELI.alza = (ELI.alza || 0) + ((S.drv ? 4.6 : 0) - (ELI.alza || 0)) * .08, hc = ELI.alt + 2.6 + U * Math.cos(e) + R * Math.sin(e),   // `U`: con un'arma la visuale si alza, così l'elicottero sta sotto il mirino
+    Dc = hc / Math.sin(e), z = Math.min(24, Math.log2(H / 2 / (Math.tan(F / 2 * d2r) * Dc) * 40075016.7 * cl / 512));
+  if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){} const q = gmOff(S.cam || S, S.yaw, hc / Math.tan(e) - R * Math.cos(e) + U * Math.sin(e)); if (S.drv && TP.yS !== .5){ TP.yS = .5; $("#xhair").style.top = "50%"; } return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - e / d2r, zoom: z }; }
 const SHIP = { in: false };   // interni del vecchio traghetto, tolti: resta il segnaposto dei controlli «… || SHIP.in || …»
 /* ---------- Cantiere Selva (Cannaregio, sulla laguna nord tra la Sacca della Misericordia e la fermata Orto, sotto il campanile della Madonna dell'Orto):
    fila di capannoni in mattoni col tetto di coppi, porte verdi, pontile di legno su pali e la piccola gru del rimessaggio sulla porta scura.
@@ -4954,7 +4968,7 @@ let BAU = store.get("ln_gtv_bau", null); const bauK = w => Math.round(w.lat * 1e
 function bauSet(){ const g = wlOggi(); if (!BAU || BAU.g !== g || !Array.isArray(BAU.k)) BAU = { g, k: [] }; return BAU; }
 function wlCell(ci, cj){
   const out = [], O = { lat: 45.4 + (cj + .5) * WL_C / WL_K.y, lng: 12.2 + (ci + .5) * WL_C / WL_K.x }, at = i => ({ lat: O.lat + (wlRnd(ci, cj, i) - .5) * WL_C / WL_K.y, lng: O.lng + (wlRnd(ci, cj, i + 50) - .5) * WL_C / WL_K.x });
-  const arma = (where, p, y) => { const n = where === "tetto" ? 901 : where === "piazza" ? 902 : 903, sp = wlSpec(p); out.push(Object.assign({ t: "arma", where, sp, lat: p.lat, lng: p.lng, y, vy: .35, back: 0 }, wlKind(sp ? "spec" : where === "tetto" ? "tetto" : "terra", wlRnd(ci, cj, n), wlRnd(ci, cj, n + 20)))); };
+  const arma = (where, p, y) => { const n = where === "tetto" ? 901 : where === "piazza" ? 902 : 903, sp = wlSpec(p); out.push(Object.assign({ t: "arma", where, sp, lat: p.lat, lng: p.lng, y, vy: .35, back: 0 }, wlKind(sp ? "spec" : where === "tetto" ? "tetto" : "terra", wlRnd(ci, cj, n + out.length * 40), wlRnd(ci, cj, n + 20 + out.length * 40)))); };
   const roba = (t, p, y, rot) => out.push({ t, kind: t, sp: wlSpec(p), lat: p.lat, lng: p.lng, y, vy: 0, rot, back: 0, r: wlRnd(ci, cj, 950) });
   // a terra: calle = muro entro 2 m, piazza = niente muri entro 5 m ma case entro 22 m; munizioni ovunque; forziere contro un muro
   const SP = wlSpec(O), wantC = wlRnd(ci, cj, 1) < (SP ? .6 : .42), wantP = wlRnd(ci, cj, 2) < (SP ? .7 : .45); let c = !wantC, q = !wantP, m = wlRnd(ci, cj, 4) >= .55, f = wlRnd(ci, cj, 5) >= (SP ? .32 : .2);
@@ -4966,12 +4980,13 @@ function wlCell(ci, cj){
     else if (!q && !bldEdge(p, 5) && (bldEdge(p, 22) || SP)){ arma("piazza", p, 0); q = true; } }
   // mirini: su un terreno libero, uno ogni ~6 celle (uno su 3 nei posti speciali)
   if (wlRnd(ci, cj, 8) < (SP ? .34 : .17)) for (let i = 60; i < 84; i++){ const p = at(i); if (!landOk(p) || bldFind(p) || slabAt(p).length || bldBlock(p, 0, bits(p)) || out.some(w => distOf(w, p) < 3)) continue; const L = wlSpec(p) ? ["quattro", "tre", "stabile", "notte", "rapido", "olo"] : ["punto", "delta", "olo", "punto", "tre", "delta", "olo", "rapido"], k = L[Math.floor(wlRnd(ci, cj, 9) * L.length)]; out.push({ t: "mir", kind: "mir_" + k, mir: k, sp: wlSpec(p), lat: p.lat, lng: p.lng, y: 0, vy: .35, rot: 0, back: 0 }); break; }
-  // tetto: tra le case della cella quella con la sorte più bassa (non dipende dall'ordine), abbastanza grande e non altissima
-  if (wlRnd(ci, cj, 3) < .5){ let best = null, br = 2;
-    for (const b of BLD.list){ bldGab(b); if (b.exc || b.h > 22) continue; const x = (b.bb[0] + b.bb[2]) / 2, y = (b.bb[1] + b.bb[3]) / 2, p = { lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x };
-      if (Math.abs(p.lat - O.lat) * WL_K.y > WL_C / 2 || Math.abs(p.lng - O.lng) * WL_K.x > WL_C / 2 || (b.bb[2] - b.bb[0]) * (b.bb[3] - b.bb[1]) < 40 || bldFind(p) !== b) continue;
-      const r = wlRnd(Math.round(p.lat * 2e4), Math.round(p.lng * 2e4), 7); if (r < br){ br = r; best = { p, b }; } }
-    if (best) arma("tetto", best.p, bldTop(best.b, best.p)); }
+  // tetti (richiesta di Pietro: armi e tesori): le case della cella in ordine di sorte (non dipende dall'ordine dell'elenco), una cosa per casa: arma, forziere, arma, forziere
+  { const T = []; for (const b of BLD.list){ bldGab(b); if (b.exc || b.h > 24) continue; const at = (x, y) => ({ lat: BLD.O.lat + y / BLD.k.y, lng: BLD.O.lng + x / BLD.k.x }), p = at((b.bb[0] + b.bb[2]) / 2, (b.bb[1] + b.bb[3]) / 2), w = b.bb[2] - b.bb[0], d = b.bb[3] - b.bb[1];
+      if (Math.abs(p.lat - O.lat) * WL_K.y > WL_C / 2 || Math.abs(p.lng - O.lng) * WL_K.x > WL_C / 2 || w * d < 40) continue; T.push({ r: wlRnd(Math.round(p.lat * 2e4), Math.round(p.lng * 2e4), 7), b, p, at, w, d }); }
+    T.sort((a, b) => a.r - b.r); const L = [[.9, "arma"], [.7, "bau"], [.45, "arma"], [.3, "bau"]].filter((x, i) => wlRnd(ci, cj, 30 + i) < x[0]); let n = 0;
+    for (const t of T){ if (n >= L.length) break; const z = Math.floor(t.r * 1e6), M = rmpDi(t.b); let q = null, qy = -1;   // il punto più alto tra alcuni a caso, lontano dall'orlo e dal centro (lì a volte c'è l'altana)
+      for (let i = 0; i < 18; i++){ const p = t.at(t.b.bb[0] + t.w * wlRnd(z, i, 11), t.b.bb[1] + t.d * wlRnd(z, i, 12)); if (bldFind(p) !== t.b || bldEdge(p, .9) || distOf(p, t.p) < 1.6 || (M && distOf(M, p) < 3.4)) continue; const y = bldTop(t.b, p); if (y > qy + .05){ qy = y; q = p; } }
+      if (!q) continue; if (L[n++][1] === "arma") arma("tetto", q, qy); else roba("bau", q, qy, Math.floor(wlRnd(z, 1, 13) * 360)); } }
   return out; }
 // cassetta di munizioni: metallo verde aperto con le punte dei colpi
 function munModel(){ const G = new THREE.Group(), M = c => new THREE.MeshLambertMaterial({ color: c }), v = M(0x55683a), v2 = M(0x3c4a29), o = M(0xe0ac3c), r = M(0xb4632c), B = (m, w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); G.add(b); return b; };
@@ -4984,12 +4999,12 @@ function wlPool(){ if (WLOOT.pool || !GUN.glb || !GUN.armi) return WLOOT.pool; c
   for (const kind in ARMI){ let m = armModel(kind); if (kind === "pistola" || kind === "cecchino") m = bake(m); m.scale.setScalar(kind === "pistola" ? 1.9 : kind === "coltello" ? 2 : 1.15);
     O[kind] = Array.from({ length: 6 }, () => { const g = new THREE.Group(), a = m.clone(true); a.name = "arma"; g.add(a, new THREE.Mesh(bg, WLOOT.bm[1])); g.visible = false; scene.add(g); return g; }); }
   const mu = munModel(); O.mun = Array.from({ length: 8 }, () => { const g = new THREE.Group(); g.add(mu.clone(true)); g.visible = false; scene.add(g); return g; });
-  O.bau = Array.from({ length: 4 }, () => { const g = new THREE.Group(), t = tesModel(); g.add(t, new THREE.Mesh(bb, WLOOT.bm[5])); g.userData = t.userData; g.visible = false; scene.add(g); return g; });
+  O.bau = Array.from({ length: 7 }, () => { const g = new THREE.Group(), t = tesModel(); g.add(t, new THREE.Mesh(bb, WLOOT.bm[5])); g.userData = t.userData; g.visible = false; scene.add(g); return g; });
   WLOOT.bm[6] = bm(0x37e0ff); WLOOT.bm[6].opacity = .42; for (const k in MIRINI){ const m = bake(mirinoModel(THREE, MIRINI[k].w[0] === "cecchino" ? "quattro" : k, .035)); m.scale.setScalar(MIRINI[k].w[0] === "cecchino" ? 4 : 5); O["mir_" + k] = Array.from({ length: 3 }, () => { const g = new THREE.Group(); g.add(m.clone(true), new THREE.Mesh(bg, WLOOT.bm[6])); g.visible = false; scene.add(g); return g; }); }
   WLOOT.pool = O; warmUp(O.fucile[0]); warmUp(O.razzi[0]); return O; }
 const wlIn = () => HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in;
 function wlTick(now){
-  if (NOST || !playing) return; const P = wlPool(); if (!P) return; const k = gmM(S.lat), inn = wlIn(), busy = CRO.on || S.boat || S.car || S.pass || S.cl || S.swim || VITA.ko || (inn && !CMP.in) || CMP.ride;
+  if (NOST || !playing) return; const P = wlPool(); if (!P) return; const k = gmM(S.lat), inn = wlIn(), busy = CRO.on || ELI.on || S.boat || S.car || S.pass || S.cl || S.swim || VITA.ko || (inn && !CMP.in) || CMP.ride;
   if (now - WLOOT.T > 400 || WLOOT.cmp !== !!CMP.in){ WLOOT.T = now; WLOOT.cmp = !!CMP.in;
     // celle nuove attorno (al massimo 3 per giro)
     if (!CRO.on && !inn && bldReady(S)){ const ci = Math.floor((S.lng - 12.2) * WL_K.x / WL_C), cj = Math.floor((S.lat - 45.4) * WL_K.y / WL_C); let n = 0;
@@ -6439,6 +6454,12 @@ function skSu(salta = true){ if (!SK.ct) return; const k = skCar(); SK.ct = 0; s
 function saltoTick(dt){ if (SK.ct){ if (saltoNo()) skSu(false); else { const k = skCar(); skBarra(Math.round(k * 100) / 100); if (k >= 1 && !SK.ck){ SK.ck = 1; if (navigator.vibrate) try{ navigator.vibrate(20); }catch(e){} } } } SK.cw = (SK.cw || 0) + ((SK.ct && S.y <= .001 ? .35 + .65 * skCar() : 0) - (SK.cw || 0)) * Math.min(1, dt * 12); if (rig) rig.carica = SK.on || FP.on ? 0 : SK.cw; }
 function skBarra(k){ const b = $("#bJump"); if (k === SK.bk) return; SK.bk = k; b.style.setProperty("--car", k); b.classList.toggle("car", k > 0); b.classList.toggle("pieno", k >= 1); }
 function skJump(h = 1){ if (S.y <= .001){ S.vy = JUMP * .92 * Math.sqrt(h); if (RMP.su){ rmpLancio(RMP.su, S.vy); RMP.su = null; } SK.flip = 0; SK.fT = 0; skClack(.8, 1100); return; } if (!SK.fT && S.y > .05){ SK.fT = 1e-3; } }
+/* atterrare con lo skate sulla testa di una persona la stende sul colpo (richiesta di Pietro): i piedi, scendendo, devono passare alla quota della testa (un tocco di Salta non basta: salto caricato, rampa, ponte o tetto). Poi si rimbalza. */
+function skTesta(z0, dt){ if (DU || ptPace()) return; const k = gmM(S.lat), z1 = feetZ(), H = FP.NPC_H * MAN_K, R = .62 + S.v * dt * .5; let m = null, bd = R;
+  for (const n of TAB.in ? RAP.q === "banca" ? RAP.P : [] : NPC.peds.concat(onlGente())){ if (!n.placed || !n.alive || !n.root || !n.root.visible || (n.on && ON.pt.compagno(n.on))) continue; const y = n.y || 0, d = Math.hypot((n.lng - S.lng) * k.x, (n.lat - S.lat) * k.y); if (d < bd && z0 >= y + H * .72 && z1 <= y + H + .12){ bd = d; m = n; } }
+  if (!m) return; const P = new THREE.Vector3((m.lng - S.lng) * k.x, (m.y || 0) + H, -(m.lat - S.lat) * k.y); let ko;
+  if (m.on) ko = ON.colpisci(m.on, "cecchino", ARMI.cecchino.dmg * ARMI.cecchino.head, 1); else { ko = npcDamage(m, 1000); if (m.kind === "cop" || m.agente) rispondi(m); else if (m.p) perOffeso(m); }
+  gunBurst(P.clone(), "sangue"); hitMark(ko); dmgNum(P, 100, true); skClack(1.3, 420); S.vy = JUMP * .62; S.fallTop = null; SK.sq = .7; if (navigator.vibrate) try{ navigator.vibrate([20, 30, 45]); }catch(e){} }
 // ---- posa e tavola (dopo le animazioni, prima del disegno)
 // l'animazione non riscrive un osso che non cambia: prima di girarlo si riparte dalla sua posa, se no la rotazione si somma a ogni fotogramma
 function skRotW(b, ang){ if (!b) return; const u = b.userData; if (u.skA && b.quaternion.equals(u.skA)) b.quaternion.copy(u.skB); if (!ang){ u.skA = null; return; } u.skB = (u.skB || new THREE.Quaternion()).copy(b.quaternion); b.updateMatrixWorld(true); const q = LIMB.q.setFromAxisAngle(LIMB.v[0].set(0, 1, 0), ang); b.getWorldQuaternion(LIMB.q2); const pq = new THREE.Quaternion(); b.parent.getWorldQuaternion(pq); b.quaternion.copy(pq.invert().multiply(q.multiply(LIMB.q2))); u.skA = (u.skA || new THREE.Quaternion()).copy(b.quaternion); b.updateMatrixWorld(true); }
@@ -6647,7 +6668,7 @@ const muovi = e => {
   } else if (T.look && T.look.id === e.pointerId){
     const vs = MPV.vista / 100, k = (e.pointerType === "mouse" ? .22 : .32) * vs * (FP.on ? Math.max(.12, FP.fov / 60) : 1);
     S.yaw = (S.yaw + (e.clientX - T.look.x) * k + 360) % 360;
-    if (!FP.on){ if (S.boat || S.car || S.pass || ELI.on || HOUSE.in || BIA.in || SHIP.in || PON.in) S.pitch = Math.max(52, Math.min(S.drv || bFp() ? 110 : 82, S.pitch - (e.clientY - T.look.y) * .12 * vs)); else S.tpA = Math.max(-34, Math.min(20, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12 * vs)); }
+    if (!FP.on){ if (S.boat || S.car || S.pass || ELI.on || HOUSE.in || BIA.in || SHIP.in || PON.in) S.pitch = Math.max(ELI.on && S.drv ? 28 : 52, Math.min(S.drv || bFp() ? 110 : 82, S.pitch - (e.clientY - T.look.y) * .12 * vs)); else S.tpA = Math.max(-34, Math.min(20, (S.tpA ?? -2) - (e.clientY - T.look.y) * .12 * vs)); }
     else FP.aim = Math.max(-28, Math.min(22, FP.aim - (e.clientY - T.look.y) * .12 * vs * Math.max(.12, FP.fov / 60)));
     T.look.mx = Math.max(T.look.mx || 0, Math.hypot(e.clientX - T.look.x0, e.clientY - T.look.y0)); T.look.x = e.clientX; T.look.y = e.clientY; S.camT = performance.now();
   }
@@ -7284,13 +7305,13 @@ function snipeTick(dt, now, on){
    In basso un solo riquadro con l'arma in uso: toccandolo si passa alla prossima. Il braccio destro punta il mirino mentre miri o spari. */
 const DRV = { prev: null, L: null };
 const drvGuns = () => Object.keys(ARMI).filter(w => owns(w) && !ARMI[w].melee);
-function drvTick(){ const B = S.boat, on = !!(playing && !BEL.gru && ((B && !B.croL && !B.sink) || S.car || OSP.B) && (S.gun || S.gunOwn) && !SKY.on && !ELI.on && !BIA.in && drvGuns().length);
+function drvTick(){ const B = S.boat, on = !!(playing && !BEL.gru && ((B && !B.croL && !B.sink) || S.car || OSP.B || (ELI.on && !ONB)) && (S.gun || S.gunOwn) && !SKY.on && !BIA.in && drvGuns().length);
   if (on === !!S.drv) return; S.drv = on; document.documentElement.classList.toggle("gtvDrv", on); GUN.adsOn = false; if (T.look) T.look.chk = true;
   if (on){ DRV.prev = !S.gun ? "pugni" : ARM().melee ? curW() : null; if (DRV.prev){ S.gun = S.gunOwn = true; if (ARMI[S.wpn] && !ARMI[S.wpn].melee && owns(S.wpn)) wpnVis(); else wpnSet(drvGuns()[0], true); } gunHud(); }
   else { if (DRV.prev === "pugni") S.gun = false; else if (DRV.prev) wpnSet(DRV.prev, true); DRV.prev = null; wpnVis(); } }
 function drvLimb(){ if (DRV.L || !model) return DRV.L; const L = {}; model.traverse(o => { if (!o.isBone) return; if (/R_Upperarm_\d+$/.test(o.name)) L.u = o; else if (/R_Forearm_\d+$/.test(o.name)) L.f = o; else if (/R_Hand_\d+$/.test(o.name)) L.h = o; }); return DRV.L = L.u && L.f && L.h ? L : null; }
 // da dove parte il colpo: la spalla destra di chi guida (in macchina il personaggio non si vede: il finestrino)
-function drvFrom(){ const L = (S.boat || OSP.B) && drvLimb(); if (!L) return new THREE.Vector3(0, 1.05, 0); L.u.updateWorldMatrix(true, false); const o = new THREE.Vector3(); L.u.getWorldPosition(o); o.y = Math.max(o.y + .1, WL + 1.4); return o; }   // almeno sopra la sponda delle barche accanto
+function drvFrom(){ if (ELI.on){ const a = ELI.h * Math.PI / 180; return new THREE.Vector3(Math.sin(a) * 1.6, ELI.alt + .7, -Math.cos(a) * 1.6); }   /* dal portellone, sotto il muso */ const L = (S.boat || OSP.B) && drvLimb(); if (!L) return new THREE.Vector3(0, 1.05, 0); L.u.updateWorldMatrix(true, false); const o = new THREE.Vector3(); L.u.getWorldPosition(o); o.y = Math.max(o.y + .1, WL + 1.4); return o; }   // almeno sopra la sponda delle barche accanto
 // dopo l'animazione e la posizione della barca: braccio teso verso il mirino e arma in linea; quando non miri l'arma sparisce e la mano torna dov'era
 function drvArm(now){ const w = curW(), H = w === "pistola" ? GUN.hand : w === "cecchino" ? SNIPE.hand : ARMI[w].hand, aim = now - GUN.last < 2200 || (now - (S.camT || 0) < 1500 && S.camT > 0);
   if (H) H.visible = aim; const L = aim && drvLimb(); if (!L) return; (S.boat || OSP.B).g.updateMatrixWorld(true);
@@ -7301,7 +7322,7 @@ function drvArm(now){ const w = curW(), H = w === "pistola" ? GUN.hand : w === "
 function tapAction(e, lev){ if (PES.mano && playing){ if (S.boat ? Math.abs(S.boat.v || 0) < .7 : S.v < .2) pesTocca(); return; }
   if (playing && e && e.clientX !== undefined && !SKY.on && !ELI.on && !S.pass && !RESC.st) try{ if (tapWorld(e)) return; }catch(err){ console.warn("tocco", err); }
   if (lev) return;   // un tocco dalla parte della levetta non spara e non dà pugni (segnalazione di Pietro: sparava da solo)
-  if (BEL.can || BEL.gru) return; if (!playing || SKY.on || ELI.on || ((S.boat || S.car || OSP.B) && !S.drv) || (S.pass && !OSP.B) || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) guarda(S.yaw); punchNow(); } }
+  if (BEL.can || BEL.gru) return; if (!playing || SKY.on || ((S.boat || S.car || OSP.B || ELI.on) && !S.drv) || (S.pass && !OSP.B) || RESC.st === "ask" || RESC.st === "ride") return; if (S.gun) shoot(); else { if (FP.on) guarda(S.yaw); punchNow(); } }
 /* colpito qualcosa: danno, numero, sangue o schegge */
 function hitTarget(r, dmg, P, d){ const back = d.clone().negate(); dmg = Math.round(dmg);
   if (r.npc){ const dead = r.npc.du ? DU.colpisci(curW(), dmg, r.head) : r.npc.on ? ON.colpisci(r.npc.on, curW(), dmg, r.head ? 1 : 0) : npcDamage(r.npc, dmg); if (!r.npc.du && !r.npc.on) rispondi(r.npc); gunBurst(P, "sangue", back); hitMark(dead); if (!(r.npc.on && ON.pt.compagno(r.npc.on))) dmgNum(P, dmg, r.head); if (navigator.vibrate) try{ navigator.vibrate([10, 20, 30]); }catch(e){} }
@@ -7309,7 +7330,7 @@ function hitTarget(r, dmg, P, d){ const back = d.clone().negate(); dmg = Math.ro
   else if (r.kind){ gunBurst(P.addScaledVector(d, -.05), r.kind, back); if (r.boat && dmg > 0){ const v = r.eng ? 200 : dmg; dmgNum(P, v); boatShot(r.boat, r.eng, v); } } }
 function shoot(){
   if (!playing || VITA.ko || (DU && DU.fermo)) return;
-  if (((S.boat || S.car || OSP.B) && !S.drv) || S.cl || RESC.st === "ride") return;
+  if (((S.boat || S.car || OSP.B || ELI.on) && !S.drv) || S.cl || RESC.st === "ride") return;
   if (!S.gun){ if (FP.on) hint("Senza arma", 2400); return; }
   if (snipOn()) return snipeShoot();
   const now = performance.now(), w = curW(), A = ARMI[w]; if (!owns(w)) return;
@@ -7382,6 +7403,7 @@ function boatHitAt(ll, y, skip){ const k = gmM(S.lat);
   for (const B of ONG.boats){ const h = test(B); if (h) return h; }
   return null; }
 function boatShot(B, eng, dmg, arma){
+  if (B.on && ELI.on) return;   // in volo gli altri giocatori non ti vedono: non si possono colpire
   if (B.on){ ON.colpisci(B.on, arma || curW(), dmg, 2); hitMark(false); return; }   // barca di un altro giocatore: il danno lo conta lui
   if (B.sink || B.gone) return; ricOffesa(B); if (!(B.hp > 0)) B.hp = BOAT_HP;
   B.hp = Math.max(0, B.hp - dmg); hitMark(B.hp <= 0);
@@ -7726,7 +7748,7 @@ function step(now){
     if (S.swim !== was){ GUN.adsOn = false; try{ wpnVis(); gunHud(); }catch(e){} }
     if (S.swim && !was){ S.swimY = S.swimY ?? 0; if (!S.swimHint){ S.swimHint = true; hint("Nuota", 3200); } if (navigator.vibrate) try{ navigator.vibrate(15); }catch(e){} } }
   // salto
-  if (S.y > 0 || S.vy > 0){ S.vy -= GRAV * dt; S.y = Math.max(0, S.y + S.vy * dt); if (HASOT && S.y > .55 && S.fl < .6 && SOT.bits(S) === 4){ S.y = .55; S.vy = Math.min(0, S.vy); }   /* la testa contro il soffitto */ S.fallTop = Math.max(S.fallTop ?? -1e9, feetZ());
+  if (S.y > 0 || S.vy > 0){ S.vy -= GRAV * dt; { const z0 = feetZ(); S.y = Math.max(0, S.y + S.vy * dt); if (SK.on && S.vy < 0) skTesta(z0, dt); } if (HASOT && S.y > .55 && S.fl < .6 && SOT.bits(S) === 4){ S.y = .55; S.vy = Math.min(0, S.vy); }   /* la testa contro il soffitto */ S.fallTop = Math.max(S.fallTop ?? -1e9, feetZ());
     if (S.y === 0){ S.vy = 0; rig.landed(); const drop = (S.fallTop ?? S.fl) - S.fl; S.fallTop = null;
       const gr = S.rmpV ? 9 : 4; S.rmpV = 0; if (drop > gr) hurt(S.fl < .2 && inWater(S) ? (drop - 12) / 30 : (drop - gr) / 14, "caduta"); } }
   else S.fallTop = null;
@@ -7764,7 +7786,7 @@ function step(now){
   S.cam.z += ((S.boat || OSP.B ? -.4 : S.car ? -.35 - .45 * Math.min(1, Math.abs(S.car.v) / 60) : SK.on ? -.5 * Math.min(1, S.v / 12) : -.16 * rig.jogW - .38 * rig.sprintW) - S.cam.z) * Math.min(1, dt * 2.5);
   { const fz = feetZ(), falling = !S.boat && !S.car && !S.cl && S.y * MAN_K > 2, tgt = S.boat ? 0 : S.car ? S.car.z || 0 : falling ? fz : S.fl;   // cadendo dall'alto la telecamera scende insieme al personaggio
     S.camE = (S.camE || 0) + (tgt - (S.camE || 0)) * Math.min(1, dt * (falling ? 14 : 4)); }
-  { const tp = !SKY.on && !ELI.on && !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && (!S.pass || OSP.B) && !S.cl && (S.drv || (!S.boat && !S.car)); { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
+  { const tp = !SKY.on && (!ELI.on || S.drv) && !FP.on && !HOUSE.in && !BIA.in && !SHIP.in && !PON.in && (!S.pass || OSP.B) && !S.cl && (S.drv || (!S.boat && !S.car)); { const am = !!(GUN.adsOn && S.gun && !FP.on); if (am !== !!S.amOn){ S.amOn = am; document.documentElement.classList.toggle("gtvAimTP", am); } }
     if (tp !== !!S.tpOn){ S.tpOn = tp; document.documentElement.classList.toggle("gtvTP", tp); if (tp) $("#xhair").style.top = ((TP.yS ?? .5) * 100).toFixed(2) + "%"; } }
   if (ELI.on){ eliTick(dt, ix, iy); eliDraw(dt); camSet(eliCam(), now); }
   else if (SKY.on){ skyTick(dt, ix, iy); if (SKY.on) camSet(skyCam(), now); else camSet(chaseCam(), now); }
@@ -10080,7 +10102,7 @@ const ptRete = { nave: ptNave, padrone: b => { const n = PTG.B.get(b); return n 
       if (!n && !(n = ptMetti(b, p, false, o.id, DU_W[Math.max(0, Math.min(3, q[6] | 0))]))) continue; if (!n.alive) continue; n.pad = o.id; n.rx = p; n.rxT = performance.now(); if (q[4] < n.hp || q[4] > n.hp + 60) n.hp = q[4]; } },
   gentePresa: (b, d) => { const n = PTG.B.get(b); if (!n || !n.mio || !n.alive) return; n.hp -= d; n.st = "hit"; n.t = 0; if (n.hp <= 0) ptCade(n, false); } };
 const ONL_N = ANDR ? 5 : 8, ONL_COL = ["#ff3b30", "#0a84ff", "#ffd60a", "#30d158", "#bf5af2", "#ff9f0a", "#64d2ff", "#ff375f"];
-const onlGente = () => { if (!ONG.P.size) return []; const L = []; for (const G of ONG.P.values()) if (G.n && G.n.placed) L.push(G.n); return L; };
+const onlGente = () => { if (!ONG.P.size || ELI.on) return []; const L = []; for (const G of ONG.P.values()) if (G.n && G.n.placed) L.push(G.n); return L; };
 const SQ_COL = ["#ff3b30", "#0a84ff", "#ffd60a", "#bf5af2"], SQ_NM = ["rossa", "blu", "gialla", "viola"];   // squadre della lobby (amici.js ha gli stessi colori)
 const onlCol = id => { if (ONB && ON.pt.compagno(id)) return ptCol(id); if (!ONB && ON){ const o = ON.P.get(id); if (o && o.sq >= 0) return SQ_COL[o.sq]; } let h = 0; for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0; return ONL_COL[h % ONL_COL.length]; };
 const onlVia = () => !playing || HOUSE.in || BIA.in || SHIP.in || PON.in || CHI.in || CMP.in || MIC.in || TAB.in || CAS.in || (CRO.on && CRO.low) || SKY.on || ELI.on || (S.pass && !OSP.B) || PON.trip || PTG.out;   // qui gli altri non ti vedono
@@ -10162,7 +10184,7 @@ function onlMappa(){ if (!radar) return; if (ONB){ ptMappa(); ptDotMappa(); } co
 if (window.GTV_DBG) Object.assign(GTV_DBG, { perD, ptMacchia, ptStrade, ptFilo, ptFuga, landOk, botOk, ptPunti, ptGente, ptCompare, ptLascia, saltoTick, jump, MIR, MIRINI, mirPrendi, mirGira, mirUpd, aimToggle, fpEsci, tpAimDir, mirPunto, gunTrace, gunScreenRay, TP, curW, wpnSet, wlCell, SK, skSet, polVel, scafoKg, scafoHp, cantTick, cantPunti, scafoDanno, PART, BTZ, muroRiva, boatDrive, boats, NPC, PTG, ptMetti, VITA, ONG, ptPosto, croLocal, croLeave, npcDamage, onlStato });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { MON, monTick, monCell });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { SHK, trema, affondaUrto, schianto, boatCrash, scafoKg, PER, perMax, NPC, monMare });
-if (window.GTV_DBG) Object.assign(GTV_DBG, { INC, siEsce, bldTop, bldEdge, blockedAt, vecMove, salta(){ S.vy = JUMP; S.grabT = performance.now() + 1100; }, RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
+if (window.GTV_DBG) Object.assign(GTV_DBG, { SOL, NEG, TAB, negEnter, negExit, skTesta, WLOOT, NPC, eliSali, ELI, shoot, INC, siEsce, bldTop, bldEdge, blockedAt, vecMove, salta(){ S.vy = JUMP; S.grabT = performance.now() + 1100; }, RMP, rmpDi, rmpTick, SK, skSet, skJump, bldFind, bldTop, distOf, gmOff, SLABS, inW: p => inWater(p) });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { ESP, espEntra, espEsci, bits, SOL, LOC });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { RIP, CRO, croLeave, gondZona, GZ, distOf });
 if (window.GTV_DBG) Object.assign(GTV_DBG, { ANI, aniTick, aniSuono });
