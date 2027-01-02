@@ -14440,7 +14440,7 @@ function gtvStart(){
     try{ setFollow(false); }catch(e){}
     try{ if (watchId !== null){ navigator.geolocation.clearWatch(watchId); watchId = null; } }catch(e){}
     window.CV_GTV = { map };
-    import("./gtvenice.js?v=289").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
+    import("./gtvenice.js?v=290").catch(() => toast("Non riesco a caricare The Venice Game: controlla la connessione"));
   }, 250);
 }
 
@@ -17828,7 +17828,7 @@ function stzBuild(T, pieces){
   const FL = SLU.FL, D = SLU.D, GL = FL + 5.0, CY = GL + 1.0, TOP = CY + 7.2;   // vetrate fino a GL, pensilina GL..CY, corpo in pietra fino a TOP
   // corpo: basamento, piano terra arretrato dietro la pensilina, corpo alto in pietra
   box(0, Lf, 0, FL, -D, 0, 0xcfc8ba);
-  box(0, Lf, FL, GL, -D, -3.2, 0x8f8a80);                                       // interno (dietro le vetrate)
+  const ST_D = STAZ.dentro(T, L);                // interno: atrio, testa dei binari, marciapiedi (stazione.js)
   box(0, Lf, CY, TOP, -D + 4, 0, M.pietra, 8);                                  // corpo alto in pietra d'Istria
   box(-.15, Lf + .15, TOP - .25, TOP + .25, -D + 3.8, .25, 0xece7dc);           // coronamento
   box(0, Lf, TOP - 1.8, TOP - 1.62, .01, .06, 0x3d3a35);                        // riga scura in alto
@@ -17837,7 +17837,7 @@ function stzBuild(T, pieces){
   box(0, 7, FL, GL, -3.2, 0, M.pietra, 8); box(Lf - 4, Lf, FL, GL, -3.2, 0, M.pietra, 8);
   box(2.4, 4.6, FL, FL + 2.6, .01, .08, 0x3a3027);
   // vetrate scure coi montanti
-  { const g = new T.PlaneGeometry(Lf - 11, GL - FL), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (Lf - 11) / 12, uv.getY(i)); const m = new T.Mesh(g, M.vetro); m.position.set(7 + (Lf - 11) / 2, (FL + GL) / 2, -3.15); L.add(m); }
+  [[7, STAZ.AP[0][0]], [STAZ.AP[0][1], STAZ.AP[1][0]], [STAZ.AP[1][1], Lf - 4]].forEach(([a, b]) => { const w = b - a, g = new T.PlaneGeometry(w, GL - FL), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 12, uv.getY(i)); const m = new T.Mesh(g, M.vetro); m.position.set((a + b) / 2, (FL + GL) / 2, -3.15); L.add(m); });   // tra una vetrata e l'altra gli ingressi
   // pensilina a sbalzo: soletta, fascia color rame, bordo chiaro, soffitto a cassettoni
   box(-.3, Lf + .3, GL, CY, -3.2, 4.6, 0xe2dccf);
   box(-.32, Lf + .32, GL + .05, GL + .7, 4.6, 4.75, 0xa0583a); box(-.32, Lf + .32, GL + .7, CY, 4.6, 4.75, 0xe8e2d6);
@@ -17855,7 +17855,7 @@ function stzBuild(T, pieces){
   // scalinata su tutta la facciata: pianerottolo sotto la pensilina, poi 13 gradini fino al piazzale
   const ST = 13, Z0 = 4.6, Z1 = 9.1, dz = (Z1 - Z0) / ST, rise = FL / ST;
   box(1, Lf - 1, 0, FL, -.01, Z0, 0xd6d0c4, 4);
-  for (let k = 0; k < ST; k++){ box(1, Lf - 1, 0, (ST - k) * rise, Z0, Z1 - k * dz, k % 2 ? 0xcfc9bd : 0xd9d3c7, 4); }
+  for (let k = 0; k < ST; k++){ box(1, Lf - 1, 0, (k + 1) * rise - .002, Z0, Z1 - k * dz, k % 2 ? 0xcfc9bd : 0xd9d3c7, 4); }
   // corrimano d'acciaio (due, nel mezzo)
   [Lf * .47, Lf * .56].forEach(x => { const len = Math.hypot(Z1 - Z0, FL), m = new T.Mesh(new T.CylinderGeometry(.03, .03, len, 6), cm(0xb8bcc0)); m.position.set(x, FL / 2 + .9, (Z0 + Z1) / 2); m.rotation.x = Math.atan2(Z1 - Z0, FL); L.add(m);
     for (let k = 0; k <= 4; k++){ const zz = Z0 + (Z1 - Z0) * k / 4, yy = FL * (1 - k / 4); box(x - .025, x + .025, yy, yy + .9, zz - .025, zz + .025, 0xb8bcc0); } });
@@ -17887,25 +17887,16 @@ function stzBuild(T, pieces){
   { const P = new T.Group(); P.position.set(106.4, 0, 52.5); P.rotation.y = -21 * Math.PI / 180; L.add(P); box(-6, 6, -.4, .35, -3.5, 3.5, 0x55595c, 4, P);   // tettoia d'accesso grigia su pali
     for (const px of [-5.5, -1.8, 1.8, 5.5]) for (const pz of [-3, 3]) box(px - .08, px + .08, .35, 3.4, pz - .08, pz + .08, 0x9aa0a4, 4, P);
     box(-6.3, 6.3, 3.4, 3.65, -3.8, 3.8, 0x8d9296, 4, P); box(-6, 6, .35, 1.4, 3.42, 3.48, 0xc9cdd0, 4, P); }
-  // il resto della stazione verso i binari: la pianta OSM alzata a 9 m, tagliata dietro il corpo principale
-  const big = pieces.map(p => ({ p, a: Math.abs(p.rings[0].reduce((s, q, i, r) => { const t = r[(i + 1) % r.length]; return s + q[0] * t[1] - t[0] * q[1]; }, 0) / 2) }))
-    .filter(x => x.a > 4000 && x.p.rings[0].some(q => Math.abs(loc(q)[1]) < 6)).sort((x, y) => y.a - x.a)[0];
-  const hide = [W(Lf / 2, -20)];
-  if (big){ const clip = []; const R = big.p.rings[0].map(loc), inside = q => q[1] <= -D + 4;
-    for (let i = 0; i < R.length; i++){ const P0 = R[i], P1 = R[(i + 1) % R.length], i0 = inside(P0), i1 = inside(P1);
-      if (i0) clip.push(P0); if (i0 !== i1){ const t = (-D + 4 - P0[1]) / (P1[1] - P0[1]); clip.push([P0[0] + (P1[0] - P0[0]) * t, -D + 4]); } }
-    if (clip.length > 2){ const sh = new T.Shape(); clip.forEach(([lx, lz], i) => i ? sh.lineTo(lx, -lz) : sh.moveTo(lx, -lz));
-      const g = new T.ExtrudeGeometry(sh, { depth: Math.max(9, big.p.rh || 0), bevelEnabled: false }); g.rotateX(-Math.PI / 2);
-      const p = g.attributes.position, uv = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++){ uv[i * 2] = (p.getX(i) + p.getZ(i)) / 8; uv[i * 2 + 1] = p.getY(i) / 8; } g.setAttribute("uv", new T.BufferAttribute(uv, 2));
-      L.add(new T.Mesh(g, M.pietra)); } }
+  // tutti i pezzi della stazione sulla mappa si nascondono: li rifà stazione.js
+  const hide = STAZ.HP.map(p => W(p[0], p[1]));
   // gli imbarcaderi della mappa (pianta OSM) si nascondono: li sostituiscono quelli in 3D
   [[89.6, 59.1], [104.4, 64.1], [106.4, 52.5]].forEach(([x, z]) => hide.push(W(x, z)));
   // gradini percorribili nel gioco: una lastra per gradino (rotta verso il canale), più il pianerottolo
   const out = (Math.atan2(n[0], n[1]) * 180 / Math.PI + 360) % 360, sl = [];
   const slab = (z0, z1, top) => { const c = W(Lf / 2, (z0 + z1) / 2), ll = salLL(O, c[0], c[1]); sl.push({ lat: ll[1], lng: ll[0], out, hl: (z1 - z0) / 2, hw: (Lf - 2) / 2, bot: 0, top }); };
-  slab(0, Z0, FL); for (let k = 0; k < ST; k++) slab(Z0, Z1 - k * dz, (ST - k) * rise);
-  window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => !s.stz).concat(sl.map(s => Object.assign(s, { stz: 1 })));
-  SAL.dbg_stazione = { found: !!big, Lf: Math.round(Lf), out: Math.round(out) };
+  slab(0, Z0, FL); for (let k = 0; k < ST; k++) slab(Z0, Z1 - k * dz, (k + 1) * rise);
+  window.SAL_SLABS = (window.SAL_SLABS || []).filter(s => !s.stz).concat(sl.concat(ST_D).map(s => Object.assign(s, { stz: 1 }))); window.SAL_SLABS_V = (window.SAL_SLABS_V || 0) + 1;
+  SAL.dbg_stazione = { Lf: Math.round(Lf), out: Math.round(out) };
   return { group: G, hide: hide.map(p => p) };
 }
 /* ---------- Ca' Vendramin Calergi, Casinò di Venezia, in 3D (dalla foto di Pietro, vista dal Canal Grande) ----------

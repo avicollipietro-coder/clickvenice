@@ -529,6 +529,11 @@ try{ const TP = Object.getPrototypeOf(map.transform); if (!TP.__gtvH){ TP.__gtvH
   // (`farZ` in `_calcMatrices`: 2·atan(h/C)·(0,5 + offset.y/2h) diventa piccolissimo o negativo) e taglia tutto il lontano: in alto
   // restava una fascia grigia senza mappa. Durante `_calcMatrices`, se l'offset è verso l'alto, si dà un orizzonte che rende quel
   // calcolo uguale a quello senza offset (la profondità del lontano non dipende dal centro prospettico).
+  // Mirando in alto con lo zoom il centro prospettico deve uscire dallo schermo (sotto il bordo): MapLibre lo ferma al bordo e la croce scivolava in su mentre si mirava.
+  // Qui il limite si toglie solo per la mappa del gioco; quali tessere servono si decide ancora col centro al bordo (`__inv`), se no guardando il cielo la mappa butterebbe le case attorno.
+  { const d = Object.getOwnPropertyDescriptor(TP, "centerPoint"), lib = t => t === map.transform && !t.__bordo && t._edgeInsets && t._edgeInsets.top > t.height; if (d && d.get){ Object.defineProperty(TP, "centerPoint", Object.assign({}, d, { get(){ const p = d.get.call(this); if (lib(this)) p.y = (this._edgeInsets.top + this.height - this._edgeInsets.bottom) / 2; return p; } }));
+    const M0 = TP._calcMatrices, T0 = TP.coveringTiles; TP._calcMatrices = function(){ this.__inv = null; if (lib(this)){ this.__bordo = 1; try{ M0.apply(this, arguments); this.__inv = this.invModelViewProjectionMatrix; } finally { this.__bordo = 0; } } return M0.apply(this, arguments); };
+    TP.coveringTiles = function(){ if (!this.__inv) return T0.apply(this, arguments); const v = this.invModelViewProjectionMatrix; this.invModelViewProjectionMatrix = this.__inv; this.__bordo = 1; try{ return T0.apply(this, arguments); } finally { this.__bordo = 0; this.invModelViewProjectionMatrix = v; } }; } }
   const C0 = TP._calcMatrices; TP._calcMatrices = function(){ let oy = 0; try{ oy = this.centerOffset.y; }catch(e){} this.__oy = oy < -.5 ? oy : 0; try{ return C0.apply(this, arguments); } finally { this.__oy = 0; nearFix(this); } };
   TP.getHorizon = function(){ const C = this.cameraToCenterDistance, h0 = Math.tan(Math.PI / 2 - this._pitch) * C * HORIZ_K, oy = this.__oy;
     if (!oy || !(h0 > 0)) return h0;
@@ -918,8 +923,9 @@ function corTes(k, m){ const R = COR.L.filter(q => q.t === "ed" && q.d.via && q.
   return o || m; }
 const HASTA = typeof STA !== "undefined";   // statue e pozzi (statue.js)
 const HASOT = typeof SOT !== "undefined" && !SOT.no;   // calli che passano sotto le case (sottoportici.js)
+const HASTAZ = typeof STAZ !== "undefined";   // dentro la stazione di Santa Lucia (stazione.js)
 const HAPOR = typeof POR !== "undefined";   // sottoportici di Rialto e pontile dell'Erbaria (portici.js)
-function bits(p){ if (BASIN && basinHas(p)) return 1; const cv = cavBits(p) || (HAPOR ? POR.bits(p) : 0); if (cv) return cv; const t = tileOf(p.lat, p.lng), m = GMT.get(t.tx + "/" + t.ty); if (!m) return null;
+function bits(p){ if (BASIN && basinHas(p)) return 1; const cv = cavBits(p) || (HAPOR ? POR.bits(p) : 0) || (HASTAZ ? STAZ.bits(p) : 0); if (cv) return cv; const t = tileOf(p.lat, p.lng), m = GMT.get(t.tx + "/" + t.ty); if (!m) return null;
   const v = m[Math.min(GMT_S - 1, Math.floor((t.fy - t.ty) * GMT_S)) * GMT_S + Math.min(GMT_S - 1, Math.floor((t.fx - t.tx) * GMT_S))];
   if (HASOT && (v & 2)){ const q = SOT.bits(p); if (q === 4) return 12; if (q && (v & 4)) return v & ~4; }   // sotto una casa si passa solo dove c'è il sottoportico vero
   return v; }
@@ -4688,7 +4694,7 @@ function perDirector(){
   let x = T.turista - cnt("turista"); if (x >= 2 && free >= 2){ let k = Math.min(4, x, free); if (x - k === 1 && k > 2) k--; if (perSpawn("turista", k)) return; }
   x = T.veneziano - cnt("veneziano"); if (x >= 1 && free >= 1) perSpawn("veneziano", x >= 2 && free >= 2 && Math.random() < .45 ? 2 : 1); }
 // un passo verso un punto: aggira muri e acqua, rallenta arrivando
-const botOk = p => { if (landOk(p)) return true; const b = bits(p); return !!b && !!(b & 8) && !casIn(p) && !onPier(p); };
+const botOk = p => { if (landOk(p)) return true; if (HASTAZ && STAZ.bits(p)) return false; const b = bits(p); return !!b && !!(b & 8) && !casIn(p) && !onPier(p); };
 function perStep(n, q, v, dt, off){ const landOk = n.bot >= 0 ? botOk : terraOk; const d = perD(n, q); const want = d < .1 ? 0 : q.c ? v : Math.min(v * (d > 5 ? 2.3 : d > 1.6 ? 1.5 : 1), Math.max(.25, d * 2.2)); n.v += (want - n.v) * Math.min(1, dt * 7); if (d < .1 || n.v < .02) return d;
   const b0 = bearOf(n, q) + (off || 0); let h = null; for (const a of [0, 28, -28, 58, -58, 95, -95, 140, -140]){ const b = (b0 + a * (n.lato || 1) + 720) % 360; if (landOk(gmOff(n, b, .45)) || landOk(gmOff(n, b, n.v * dt + .02)) && d < .5){ h = b; if (Math.abs(a) > 60 && a * (n.lato || 1) < 0) n.lato = -(n.lato || 1); break; } }
   if (h === null){ n.v = 0; return d; } const p = gmOff(n, h, Math.min(d, n.v * dt)); if (landOk(p)){ n.lat = p.lat; n.lng = p.lng; } n.hdg = (n.hdg + angDiff(n.hdg, h) * Math.min(1, dt * 7) + 360) % 360; return d; }
@@ -4821,7 +4827,7 @@ function npcBuildAll(){ if (NPC.built || !NPC.src || /[?&]nonpc=1/.test(location
   for (let i = 0; i < 5; i++) NPC.peds.push(npcMake("cop", i));
   NPC.peds.forEach(n => { n.root.visible = false; n.placed = false; });
 }
-const terraOk = p => landOk(p), landOk = p => { if (casIn(p) || platIn(p) || HASTA && STA.in(p)) return false; const b = bits(p); return b !== null && (!!(b & 4) || !(b & 3)) && !onPier(p); };
+const terraOk = p => landOk(p), landOk = p => { if (casIn(p) || platIn(p) || HASTA && STA.in(p) || HASTAZ && STAZ.bits(p)) return false; const b = bits(p); return b !== null && (!!(b & 4) || !(b & 3)) && !onPier(p); };
 const waterOk = p => { const b = bits(p); return b !== null && !!(b & 1); };
 const COP_R = 32;   // i vigili restano entro 32 m dalla loro caserma
 function npcSpawnPed(n){
@@ -5228,6 +5234,7 @@ function bldScan(){ const t0 = performance.now();
     for (const rings of P){ const r0 = rings[0]; if (!r0 || r0.length < 4) continue;
       const fx = (r0[0][0] - O.lng) * k.x, fy = (r0[0][1] - O.lat) * k.y; if (Math.abs(fx) > R + 80 || Math.abs(fy) > R + 80) continue;
       if (HASTA && STA.via(r0)) continue;   // colonne e monumenti che su OpenStreetMap sono «edifici»
+      if (HASTAZ && STAZ.via(r0)) continue;   // la stazione è fatta di lastre
       if (HAPOR && POR.via(r0)) continue;   // rifatti col piano terra aperto: i nuclei arrivano in fondo
       const cor = COR.ed(r0); if (cor && cor.d.via) continue;   // tolto da tropss (esplora.js)
       if (h <= 5.1 && typeof actvPont === "function" && actvPont(r0.map(q => salEN(SAL_O, q[0], q[1])), h)){ const P = SAL.pont || (SAL.pont = new Map()), kp = r0[0].join(); if (!P.has(kp)){ P.set(kp, COR.punto(r0)); BLD.pont = 1; } continue; }   // piattaforma di un imbarcadero ACTV: non è una casa
@@ -6769,7 +6776,7 @@ function fpCam(){
   // (padding) finché la direzione mirata arriva al centro (con campo 60° si arriva a ~30° dall'asse: mira da −35° a +25°). Col cannocchiale
   // del cecchino si aggiunge il respiro.
   { const H = map.getCanvas().clientHeight || innerHeight, f = H / 2 / Math.tan(FP.fov / 2 * Math.PI / 180), sc = snipOn() && GUN.ads > .02;
-    const th = (90 - p * 180 / Math.PI + FP.aim + (FP.rec || 0) + (sc ? SNIPE.swY : 0)) * Math.PI / 180, off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, f * Math.tan(th)));
+    const th = (90 - p * 180 / Math.PI + FP.aim + (FP.rec || 0) + (sc ? SNIPE.swY : 0)) * Math.PI / 180, off = Math.max(-H / 2 + 1, f * Math.tan(th));
     const y = (H / 2 + off - f * Math.tan(th)) / H; if (Math.abs(y - (FP.yS ?? -1)) > .001){ FP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
     return { center: [c.lng, c.lat], bearing: sc ? (S.yaw + SNIPE.swX + 360) % 360 : S.yaw, pitch: p * 180 / Math.PI, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
 }
@@ -7450,7 +7457,7 @@ function bFpTesta(){ let on = bFp(); if (on !== BFP.on && BC.mx && (on ? BC.q < 
 function bFpCam(H, cl){ const d2r = Math.PI / 180, B = S.boat || OSP.B; B.g.updateWorldMatrix(true, false); if (BFP.b){ BFP.b.updateWorldMatrix(true, false); BFP.b.getWorldPosition(BFP.v); } else BFP.v.set(0, 1, 0);
   const y = Math.max(.35, BFP.v.y + .12), h = BFP.y = BFP.y === null ? y : BFP.y + (y - BFP.y) * .35, fov = 62 + 11 * BC.k + 4 * BC.air, tf = Math.tan(fov / 2 * d2r), eA = 10 * d2r, z = Math.min(24, Math.log2(H / 2 / (tf * h / Math.sin(eA)) * 40075016.7 * cl / 512));
   if (Math.abs((S.chF || 0) - fov) > .05){ S.chF = fov; try{ const tr = map.transform; tr._fov = fov * d2r; tr._calcMatrices(); }catch(e){} } if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
-  const o = { lat: S.lat - BFP.v.z / 111320, lng: S.lng + BFP.v.x / gmM(S.lat).x }, q = gmOff(o, S.yaw, h / Math.tan(eA) + .1), a = Math.max(-34, Math.min(22, S.pitch - 90 + (B.pitch || 0) / d2r * .4)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(-H / 2 + 1, Math.min(H / 2 - 1, t)), yS = (H / 2 + off - t) / H;
+  const o = { lat: S.lat - BFP.v.z / 111320, lng: S.lng + BFP.v.x / gmM(S.lat).x }, q = gmOff(o, S.yaw, h / Math.tan(eA) + .1), a = Math.max(-34, Math.min(22, S.pitch - 90 + (B.pitch || 0) / d2r * .4)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(-H / 2 + 1, t), yS = (H / 2 + off - t) / H;
   if (Math.abs(yS - (TP.yS ?? -1)) > .001){ TP.yS = yS; $("#xhair").style.top = (yS * 100).toFixed(2) + "%"; }
   return { center: [q.lng, q.lat], bearing: S.yaw, pitch: 80, zoom: z, padding: off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 } }; }
 function chaseCam(){
@@ -7488,7 +7495,7 @@ function chaseCam(){
 function driveCam(R, th, a, fov, H, cl, Y = S.yaw){ const d2r = Math.PI / 180, eC = (10 - .6 * (a + 10)) * d2r, base = (S.boat && S.boat.croY) || (S.car && S.car.z) || 0;
   const camH = Math.max(base + 1.2, th + R * Math.sin(eC)), eA = 10 * d2r, tf = Math.tan(fov / 2 * d2r), z = Math.min(24, Math.log2(H / 2 / (tf * camH / Math.sin(eA)) * 40075016.7 * cl / 512));
   if (z > map.getMaxZoom()) try{ map.setMaxZoom(24); }catch(e){}
-  const q = gmOff(S.cam, Y, camH / Math.tan(eA) - R * Math.cos(eC)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(0, Math.min(H / 2 - 1, t)), y = (H / 2 + off - t) / H;
+  const q = gmOff(S.cam, Y, camH / Math.tan(eA) - R * Math.cos(eC)), f = H / 2 / tf, t = f * Math.tan((10 + a) * d2r), off = Math.max(0, t), y = (H / 2 + off - t) / H;
   if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
   return { center: [q.lng, q.lat], bearing: Y, pitch: 80, zoom: z, padding: { top: 2 * off, bottom: 0, left: 0, right: 0 } }; }
 /* a piedi come Fortnite (richiesta di Pietro): la telecamera resta sempre alla stessa distanza dal personaggio. Prima, col campo visivo fermo a fMax,
@@ -7518,7 +7525,7 @@ function footCam(R, th, tpA){
   // sopra la spalla come Fortnite: telecamera spostata di lato a destra, così il personaggio sta a sinistra e non copre il mirino
   const q = gmOff(gmOff(S.cam, (S.yaw + 90) % 360, SHOULDER * R / kS / 2.1 * (CRO.on ? CRO.sh : CMP.in ? CMP.sh : MIC.in ? MIC.sh : TAB.in ? TAB.sh : CAS.in ? CAS.sh : 1)), S.yaw, camH / Math.tan(eA) - back);
   const o = { center: [q.lng, q.lat], bearing: S.yaw, pitch: 90 - eA / d2r, zoom: z };
-  const f = H / 2 / Math.tan(F / 2 * d2r), tp = (eA / d2r + tpA) * d2r, off = Math.max(-(H / 2 - 1), Math.min(H / 2 - 1, f * Math.tan(tp)));
+  const f = H / 2 / Math.tan(F / 2 * d2r), tp = (eA / d2r + tpA) * d2r, off = Math.max(-(H / 2 - 1), f * Math.tan(tp));
   o.padding = off >= 0 ? { top: 2 * off, bottom: 0, left: 0, right: 0 } : { top: 0, bottom: -2 * off, left: 0, right: 0 };
   const y = (H / 2 + off - f * Math.tan(tp)) / H; if (Math.abs(y - (TP.yS ?? -1)) > .001){ TP.yS = y; if (!FP.on) $("#xhair").style.top = (y * 100).toFixed(2) + "%"; }
   return o;
