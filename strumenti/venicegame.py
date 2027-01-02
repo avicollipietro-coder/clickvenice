@@ -5,6 +5,8 @@ Non si modifica mai niente là: si cambia qui, si lancia pagine.py, poi questo. 
 import json, pathlib, re, shutil, sys
 R = pathlib.Path(__file__).resolve().parent.parent; O = pathlib.Path(sys.argv[1]).resolve(); DOM = "venicegame.com"
 assert R not in O.parents and O != R
+import impronte
+assert impronte.controlla(R), "impronte vecchie: lanciare prima strumenti/pagine.py"
 VIA = {".git", ".github", "generavideo", "strumenti", "sql", "supabase", "funzioni", "eventi", "CLAUDE.md", "CNAME", "index.html", "gtvenice.html", "servizi.html", "food.html", "barketplace.html", "battle.html", "myclick.html", "installa.html",
   "manutenzione.html", "strumenti-ble.html", "prova-stili-case.html", "giro.js", "riprendi.js", "facciate.webp", "ristorazione.js", "dove.js", "manifest.webmanifest", "beta.webmanifest", "v-192.png", "v-512.png", "v-favicon.png", "v-apple.png", "v-logo.webp", "officina.webmanifest", "gtvenice.webmanifest", "food-logo.png", "food-smoke.png", "food-tab.png",
   "barketplace.png", "barketplace.webp", "officina-192.png", "officina-512.png", "officina-apple.png", "officina-maskable.png", "splash.jpg", "rotte-lavoro.json"}
@@ -44,7 +46,7 @@ for a, b in [("<title>Installa clickVenice", "<title>Installa The Venice Game"),
 m["related_applications"] = [{"platform": "webapp", "url": f"https://{DOM}/manifest.webmanifest"}]; (O / "manifest.webmanifest").write_text(json.dumps(m, ensure_ascii=False, indent=1))
 w = (R / "sw.js").read_text(); q = re.search(r"const SHELL = (\[.*?\]);", w, re.S); L = [f for f in json.loads(q[1]) if (O / f.split("?")[0]).is_file()]
 w = w.replace(q[1], json.dumps(L, ensure_ascii=False)); w = cambia(w, '["servizi", "food", "barketplace", "manutenzione", "installa", "gtvenice", "battle"]', '["installa"]')
-(O / "sw.js").write_text(w)
+(O / "sw.js").write_text(w); impronte.scrivi(O)
 (O / "CNAME").write_text(DOM + "\n"); (O / ".nojekyll").write_text("")
 (O / "README.md").write_text("The Venice Game. Cartella generata da strumenti/venicegame.py del repo clickvenice: non modificare qui.\n")
 f = [x for x in O.rglob("*") if x.is_file() and ".git" not in x.parts]; print(len(f), "file,", round(sum(x.stat().st_size for x in f) / 1e6), "MB,", len(L), "in SHELL")

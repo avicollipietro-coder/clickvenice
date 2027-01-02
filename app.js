@@ -316,12 +316,22 @@ async function enablePush(){
 /* ---------- app installabile (Android: icona sulla schermata Home) ---------- */
 let instEvt = null;
 if ("serviceWorker" in navigator) window.addEventListener("load", () => {
-  const had = !!navigator.serviceWorker.controller; let done = false;
-  // mentre si gioca non si ricarica: la versione nuova entra appena si lascia il gioco o l'app va in sottofondo (poi la partita riprende da dov'era)
-  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had || done) return; done = true; const via = () => location.reload(); if (!window.GTV_GIOCA) return via(); toast("Versione nuova pronta: entra quando esci dal gioco"); document.addEventListener("visibilitychange", () => { if (document.hidden) via(); }); });
-  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { r.update(); document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update(); });
+  // (16.3) la versione nuova si scarica in sottofondo ed entra solo se non si sta usando l'app: appena aperta e non ancora toccata, oppure messa da parte da 20 s.
+  // Mai navigando, con un foglio aperto o dopo aver scelto una foto o un file (la fotocamera mette l'app in sottofondo)
+  const had = !!navigator.serviceWorker.controller, t0 = Date.now(); let done = false, mia = false, toccata = false, file = 0, reg = null, T = 0;
+  ["pointerdown", "keydown"].forEach(t => addEventListener(t, () => { toccata = true; }, { capture: true, passive: true }));
+  addEventListener("click", e => { if (e.target.closest && e.target.closest('input[type="file"], label')) file = Date.now(); }, true);
+  const occupata = () => { try{ if (NAV) return true; }catch(e){} const s = $("#sheet"), a = document.activeElement; return Date.now() - file < 3e5 || !!(s && !s.classList.contains("hidden")) || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.value); };
+  let dopo = 0; try{ dopo = +sessionStorage.getItem("cv_agg") || 0; }catch(e){}   // mai due ricariche di fila
+  const nuova = () => !toccata && Date.now() - t0 < 30000 && t0 - dopo > 60000 && !window.GTV_GIOCA, attiva = () => { if (reg && reg.waiting && had){ mia = true; try{ sessionStorage.setItem("cv_agg", Date.now()); }catch(e){} reg.waiting.postMessage({ t: "attiva" }); } };
+  const daParte = () => { clearTimeout(T); if (document.hidden) T = setTimeout(() => { if (!document.hidden || occupata()) return; if (done) location.reload(); else attiva(); }, window.GTV_GIOCA ? 1500 : 20000); };
+  navigator.serviceWorker.addEventListener("controllerchange", () => { if (!had || done) return; done = true; if (mia && (document.hidden || !toccata)) return location.reload(); daParte(); });
+  document.addEventListener("visibilitychange", daParte);
+  const pronta = () => { if (!had) return; if (nuova() && !occupata()) return attiva(); if (document.hidden) return daParte(); if (!window.GTV_GIOCA) try{ toast("Versione nuova pronta: entra quando chiudi l'app"); }catch(e){} };
+  navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => { reg = r; const segui = w => { if (w) w.addEventListener("statechange", () => { if (w.state === "installed") pronta(); }); };
+    r.addEventListener("updatefound", () => segui(r.installing)); segui(r.installing); if (r.waiting) pronta(); r.update().catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) r.update().catch(() => {}); });
     setInterval(() => { if (!document.hidden) r.update().catch(() => {}); }, 5 * 60000);   // anche con l'app aperta a lungo (es. in GTVenice) ogni 5 minuti guarda se c'è una versione nuova
-    r.addEventListener("updatefound", () => { const w = r.installing; if (w && had) w.addEventListener("statechange", () => { if (w.state === "installed" && !window.GTV_GIOCA) try{ toast("Aggiorno clickVenice…"); }catch(e){} }); });
   }).catch(() => {});
 });
 window.addEventListener("beforeinstallprompt", e => { e.preventDefault(); instEvt = e; try{ localStorage.removeItem("cv_installata"); }catch(x){} });
@@ -2545,6 +2555,14 @@ function mapError(msg){
   $("#map").innerHTML = `<div style="padding:150px 24px;color:#333;line-height:1.5;text-align:center">
     <div style="font-size:40px">🗺️</div><b>La mappa non si è caricata</b><br><span style="color:#666">${msg}</span></div>`;
 }
+// la mappa ferma riposa (16.3): MapLibre ridisegna tutto anche quando si riscrive lo stesso valore, e i controlli a tempo lo facevano di continuo
+function mapRiposo(){ const P = maplibregl.Map.prototype; if (P._cvRiposo) return; P._cvRiposo = true;
+  [["setLayoutProperty", "getLayoutProperty"], ["setPaintProperty", "getPaintProperty"]].forEach(([s, g]) => { const f = P[s]; P[s] = function(id, k, v, o){
+    if (this.style && this.getLayer(id)){ const c = this[g](id, k); if (c === v || (v && typeof v === "object" && JSON.stringify(c) === JSON.stringify(v))) return this; } return f.call(this, id, k, v, o); }; });
+  // da vicino un ridisegno leggero al secondo: un pezzo 3D arrivato senza avvisare la mappa si vede lo stesso
+  setInterval(() => { if (!map || CV_GTV || document.hidden || map.getZoom() < 14 || map.isMoving() || (typeof NV !== "undefined" && NV.on)) return; map.triggerRepaint(); }, 1000); }
+// scrive in una sorgente solo se i dati sono cambiati: fermi = niente ridisegno
+function datiNuovi(id, F){ const s = map.getSource(id); if (!s) return; const u = JSON.stringify(F); if (s._cvU === u) return; s._cvU = u; s.setData({ type: "FeatureCollection", features: F }); }
 function initMap(){
   window._mapReady = true;
   if (CV_PAGE !== "naviga") return;   // le pagine senza mappa
@@ -2554,6 +2572,7 @@ function initMap(){
   }
   if (!window.maplibregl){ mapError("Controlla la connessione internet e ricarica la pagina."); return; }
   const LP0 = store.get("ln_lastpos", null);   // ultima posizione nota: la mappa nasce già lì
+  mapRiposo();
   map = new maplibregl.Map({ container: "map", style: STYLE_VECTOR, center: [12.3326, 45.4371], zoom: 13.3,   // si parte da Venezia dall'alto
     maxBounds: [[11.95, 45.12], [12.80, 45.68]], // solo Venezia e la sua laguna
     pitch: 0, maxPitch: 80, attributionControl: { compact: true }, dragRotate: true, touchPitch: true });
@@ -6625,7 +6644,7 @@ document.addEventListener("click", async e => {
   document.querySelectorAll(".maplibregl-popup").forEach(p => p.remove()); toast("Velox: " + VX_NOMI[c].split(" · ")[1]);
 }, true);
 // i rossi lampeggiano piano
-setInterval(() => { if (!map || !map.getLayer("velox") || document.hidden) return; vxBlink.on = !vxBlink.on;
+setInterval(() => { if (!map || !map.getLayer("velox") || document.hidden || !Object.values(VELOX.byId || {}).some(v => v.col === "r")) return; vxBlink.on = !vxBlink.on;
   if (!vxBlink.t){ vxBlink.t = 1; try{ map.setPaintProperty("velox", "icon-opacity-transition", { duration: 800, delay: 0 }); }catch(e){} }
   try{ map.setPaintProperty("velox", "icon-opacity", ["case", ["==", ["get", "c"], "r"], vxBlink.on ? 1 : .45, 1]); if (map.getLayer("vxfm")) map.setPaintProperty("vxfm", "icon-opacity", ["case", ["get", "r"], vxBlink.on ? 1 : .55, 1]); }catch(e){} }, 900);
 function vxBlink(){}
@@ -8181,8 +8200,8 @@ function actvPaint(){
     feats.push({ type: "Feature", properties: { i, k, l: L || "ACTV", a: ang, img, col, al: 0, gps: 1 }, geometry: { type: "Point", coordinates: pos } });
     if (near && BB.contains(pos)) vapGeo(pos[0], pos[1], ang, col, false, v3, { i, k, al: 0 });
   });
-  map.getSource("battelli").setData({ type: "FeatureCollection", features: feats });
-  if (map.getSource("battelli3d") && (near || actvPaint.had)){ map.getSource("battelli3d").setData({ type: "FeatureCollection", features: v3 }); actvPaint.had = near; }
+  datiNuovi("battelli", feats);
+  if (map.getSource("battelli3d") && (near || actvPaint.had)){ datiNuovi("battelli3d", v3); actvPaint.had = near; }
 }
 /* ritardo dal GPS: dove si trova davvero il battello lungo la sua corsa e a che ora ci doveva essere secondo l'orario.
    ACTV_DELAY: corsa (boatKey) → { m: minuti di ritardo (negativo = in anticipo), t: quando l'ho misurato } */
@@ -15783,12 +15802,12 @@ function railFrame(){ if (CV_GTV) return; /* in GTVenice non serve */
       F.push({ type: "Feature", properties: { k: "t", t: e.nome + (e.v === "a" ? " da " : " per ") + String(e.luogo).split(/\s+-\s+/)[0] + (e.v === "a" && head > RAIL_STOP + 1 ? " · arriva tra " + Math.max(1, late) + "'" : e.v === "p" && now < e.t ? " · parte tra " + Math.max(1, late) + "'" : "") }, geometry: { type: "Point", coordinates: rll(mid[0], mid[1]) } });
     });
   });
-  const src = map.getSource("railTrain"); if (src) src.setData({ type: "FeatureCollection", features: F });
+  datiNuovi("railTrain", F);
 }
 async function railCheck(){ if (CV_GTV) return; /* in GTVenice non serve */
   if (!map || !map.isStyleLoaded || !map.isStyleLoaded()) return;
   const z = map.getZoom(), c = map.getCenter(), near = z >= 14.5 && hav(c.lat, c.lng, 45.4445, 12.3130) < 4500;
-  if (!near){ if (RAIL_ON){ RAIL_ON = false; RAIL_SND = []; const s = map.getSource("railTrain"); if (s) s.setData({ type: "FeatureCollection", features: [] }); } return; }
+  if (!near){ if (RAIL_ON){ RAIL_ON = false; RAIL_SND = []; datiNuovi("railTrain", []); } return; }
   if (!RAIL){ if (RAIL_LOADING) return; RAIL_LOADING = true; try{ RAIL = await fetch("dati/binari.json").then(r => r.json()); railPrep(); }catch(e){ RAIL_LOADING = false; return; } }
   try{ railLayers(); }catch(e){ console.warn("rail", e); return; }
   RAIL_ON = true; railFetch(); railFrame();

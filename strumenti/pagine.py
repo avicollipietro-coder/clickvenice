@@ -35,3 +35,7 @@ g = g.replace("<script>/* GTVenice: menu del gioco subito", '<script>if(!/(^|[?&
 assert "gtvenice.webmanifest" in g and "replaceState" in g
 (ROOT / "gtvenice.html").write_text(g)
 print("gtvenice.html (app GTVenice)", len(g), "byte")
+
+# impronte dei file in sw.js (16.3): sempre per ultime
+import impronte
+impronte.scrivi(ROOT)
