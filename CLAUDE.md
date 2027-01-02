@@ -1,3 +1,9 @@
+## Inviti della lobby che non partivano (16.7; `sicuro`, `causa` in amici.js; `AMG.entra` in gtvenice.js; segnalazione di Pietro del 02/01/2027: «Senza rete» invitando un amico online)
+- Con «Gli altri mi vedono online» spento si mandava `p_st` 9 e `gtv_amici` scartava invito e risposta senza `esito`: l'app scriveva «Senza rete». Ora inviti e risposte passano da `sicuro()`, che per quella chiamata manda lo stato vero (al giro dopo si torna nascosti: chi invita nascosto non riceve il «non ora»).
+- Se la rete salta riprova 2 volte. «Senza rete» solo se la richiesta non arriva; se no «Errore server», «Nome occupato», «Errore lobby» (dettaglio in console).
+- `AMG.v` restava acceso dopo il primo ingresso riuscito: uscendo dalla lobby non se ne apriva un'altra senza ricaricare.
+- Prova: `strumenti/prove/amici/invito.mjs` (amici.js e SQL veri con PGlite, pagina finta). Mai provato con due telefoni veri.
+
 ## Strade di Mestre realistiche: asfalto, rotonde, marciapiedi, segnaletica (16.6; `strade.js`: `fai`, `rotonde`, `terreno`, `notte`, `butta`; `roadBuild`, `roadPasso`, `roadVia`, `roadTerra`, `CASA_TER` in gtvenice.js; richiesta di Pietro del 02/01/2027; vale al posto di quanto scritto sul disegno delle strade in «Strade del Lido e supercar»)
 - Tracciati, classi e sensi unici vengono dalle tessere (OpenStreetMap). Strisce, precedenze, lampioni, tombini, rappezzi e larghezze sono messi a regola da Claude, non rilevati: non dirli «veri».
 - Rotonde: nelle tessere non sono segnate. `rotonde(V)` le riconosce dalla forma (pezzi sullo stesso cerchio, raggio 3-48 m, almeno l'80% del giro; mai autostrade) e le ridisegna tonde: anello, aiuola con siepi, corona rossa se l'interno supera 6 m, obbligo blu, triangoli di precedenza. Sotto i 5 m di raggio = mini rotonda col bollo bianco.

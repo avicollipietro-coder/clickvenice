@@ -1,0 +1,28 @@
+// amici.js vero + SQL vero (PGlite) con pagina finta
+import { PGlite } from "@electric-sql/pglite"; import fs from "fs";
+const R="/home/claude/clickvenice/", db=new PGlite();
+await db.exec(`create role anon; create role authenticated;
+create table public.profiles(id bigserial primary key, owner_token uuid, clickname text);
+create table public.blocks(from_id bigint,to_id bigint);
+create table public.gtv_online_uso(mese text primary key,n bigint);
+create function public.is_friend(a bigint,b bigint) returns boolean language sql as 'select false';
+insert into public.profiles(owner_token,clickname) values ('11111111-1111-4111-8111-111111111111','tropss'),('22222222-2222-4222-8222-222222222222','vlvhouse');`);
+await db.exec(fs.readFileSync(R+"sql/amici_online.sql","utf8"));
+const chiama=async b=>{const k=Object.keys(b).filter(x=>b[x]!==undefined);const r=await db.query(`select public.gtv_amici(${k.map((x,i)=>x+":=$"+(i+1)).join(",")}) j`,k.map(x=>b[x]));return r.rows[0].j};
+const V={p_token:'22222222-2222-4222-8222-222222222222',p_id:'VLVHOUSE22',p_chiave:'V'.repeat(24),p_nome:'vlvhouse',p_st:0};
+const store=()=>{const m=new Map();return{getItem:k=>m.has(k)?m.get(k):null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)}};
+globalThis.window=globalThis; globalThis.sessionStorage=store(); globalThis.localStorage=store();
+const el=()=>({dataset:{},style:{},classList:{toggle(){},add(){},contains:()=>false},append(){},setAttribute(){},addEventListener(){},querySelector:()=>el(),querySelectorAll:()=>[el(),el()],remove(){},lastChild:{textContent:""}});
+globalThis.document={hidden:true,documentElement:{classList:{contains:()=>true}},body:el(),head:el(),getElementById:()=>null,querySelector:()=>null,createElement:el,addEventListener(){}};
+globalThis.PROFILE={clickname:"tropss"}; globalThis.TOKEN='11111111-1111-4111-8111-111111111111';
+let guasti=0, modo="", detti=[], lob=null;
+globalThis.api=async(p,o)=>{ if(guasti>0){guasti--; throw new TypeError("Failed to fetch")} if(modo==="sql") throw new Error('{"code":"XX"}'); if(modo==="nome") return {errore:"nome"}; return chiama(o.body)};
+window.GTV_AMICI={st:()=>1,conta:()=>0,chiuso(){},avviso:t=>detti.push(t),con:()=>({lob}),entra:async d=>{lob={cod:d.stanza,p:[],max:6,io:{id:d.id},capo:true};return true},lobby:()=>null};
+let src=fs.readFileSync(R+"amici.js","utf8")+"\nexport const PROVA={invita,batti};"; fs.writeFileSync("am_copia.mjs",src);
+const {PROVA,AMI}=await import("./am_copia.mjs?"+Date.now());
+const prova=async(t,f)=>{await chiama(V);await db.exec("delete from public.gtv_amici_inv");detti=[];guasti=0;modo="";AMI.manda.clear();localStorage.removeItem("ln_amici_no");f();await PROVA.invita(V.p_id);const arr=(await chiama(V)).inv;console.log(t.padEnd(30),"| avviso:",detti.join(" / ")||"-","| invito arrivato:",!!arr)};
+await prova("visibile",()=>{}); await prova("nascosto",()=>localStorage.setItem("ln_amici_no","true"));
+await prova("un vuoto di rete",()=>guasti=1); await prova("rete assente",()=>guasti=99);
+await prova("errore del server",()=>modo="sql"); await prova("nome di un altro",()=>modo="nome");
+modo="";guasti=0;localStorage.setItem("ln_amici_no","true"); await PROVA.batti(); console.log("nascosto, dopo: ancora in elenco?",(await chiama({...V,p_lista:true})).l.length>0);
+process.exit(0);

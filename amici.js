@@ -24,6 +24,11 @@ async function giro(){ const now = performance.now(), g = G(); if (AMI.v || docu
   AMI.v = true; AMI.t = now; try{ await batti(); }catch(e){ AMI.err = "rete"; if (AMI.ap) disegna(); } AMI.v = false; }
 setInterval(giro, 1000); document.addEventListener("visibilitychange", () => { if (!document.hidden) AMI.t = -1e9; });
 
+// invito o risposta (16.7): se la rete salta un attimo riprova da solo (il server non fa doppioni) e dice la causa vera. Chi ha spento «Gli altri mi vedono online» con st 9 veniva scartato
+// dal server senza motivo: per questa chiamata sola si manda lo stato vero, al giro dopo si torna nascosti.
+async function sicuro(x){ const g = G(), y = visibile() ? x : { ...x, p_st: g ? g.st() : 0 }; for (let n = 0; ; n++) try{ return await batti(y); }catch(e){ const rete = e instanceof TypeError; if (rete && n < 2){ await new Promise(k => setTimeout(k, 700 * (n + 1))); continue; } console.warn("amici", e); return { guasto: rete ? "rete" : "server" }; } }
+const causa = r => r.guasto === "rete" ? "Senza rete" : r.errore === "nome" ? "Nome occupato" : "Errore server";
+
 /* ---------- entrare nella stanza ---------- */
 function entra(s, id, nm){ if (!/^[A-Z0-9]{12,20}$/.test(s || "")) return; const g = G(), t0 = Date.now(); SS.set("cv_stanza", { s, con: [id], nm, t: t0, t0, ap: 1 }); if (g && g.st() === 1) pronto(); else location.href = "./?modo=gtv&invito=1"; }
 // il gioco è partito: se c'è una stanza aperta da poco ci si rientra (invito accettato dall'app, o pagina ricaricata)
@@ -33,8 +38,8 @@ function lobby(){ const g = G(), b = g && g.con().lob, s = SS.get("cv_stanza"); 
 const sfida = via => { if (via && AMI.ap) apri(false); };
 export const viva = () => { const s = SS.get("cv_stanza"); if (s){ s.t = Date.now(); SS.set("cv_stanza", s); } };
 export const uscito = () => { SS.set("cv_stanza", null); if (AMI.ap) disegna(); };
-async function invita(id){ const b = G().con().lob, cod = b ? b.cod : await crea("st"); if (!cod) return; AMI.manda.set(id, performance.now()); disegna(); let r = {}; try{ r = await batti({ p_invita: id, p_stanza: cod }); }catch(e){}
-  if (r.esito !== "ok"){ AMI.manda.delete(id); dillo({ via: "Non è più online", occupato: "Occupato", no: "Non ora", troppi: "Aspetta un minuto" }[r.esito] || "Senza rete"); disegna(); } }
+async function invita(id){ const b = G().con().lob, cod = b ? b.cod : await crea("st"); if (!cod) return; AMI.manda.set(id, performance.now()); disegna(); const r = await sicuro({ p_invita: id, p_stanza: cod });
+  if (r.esito !== "ok"){ AMI.manda.delete(id); dillo({ via: "Non è più online", occupato: "Occupato", no: "Non ora", troppi: "Aspetta un minuto" }[r.esito] || causa(r)); disegna(); } }
 
 /* ---------- aspetto ---------- */
 const CSS = `#amB{position:fixed;z-index:4;left:calc(194px + var(--safe-l,0px));top:calc(10px + var(--safe-t,0px));width:44px;height:44px;border-radius:50%;border:1.5px solid var(--gl);background:var(--gb);color:var(--gt);display:grid;place-items:center;padding:0;pointer-events:auto}#amB svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#amB u{position:absolute;right:-5px;top:-4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#12a361;color:#fff;font:700 11px/18px system-ui;text-decoration:none;text-align:center}#amB u:empty{display:none}#amB.on{border-color:#12a361}
@@ -83,5 +88,5 @@ async function manda(){ const b = G().con().lob; if (!b) return; const u = new U
 function invito(q){ AMI.inv = q; stile(); const d = document.createElement("div"); d.id = "amI"; d.className = "amV" + (scuro() ? " no" : ""); d.setAttribute("role", "alertdialog"); d.innerHTML = `<div><b>${esc(q[2])}</b>ti invita nella sua lobby</div><button class="q">No</button><button class="p">Gioca</button>`;
   for (const e of ["pointerdown", "touchstart"]) d.addEventListener(e, x => x.stopPropagation(), { passive: true }); const [no, si] = d.querySelectorAll("button"); no.onclick = () => rispondi(false); si.onclick = () => rispondi(true); box().append(d); if (navigator.vibrate) try{ navigator.vibrate([60, 40, 60]); }catch(e){} }
 function chiudiInvito(){ if (AMI.inv) AMI.visti.add(AMI.inv[0]); AMI.inv = null; const d = document.getElementById("amI"); if (d) d.remove(); }
-async function rispondi(si){ const q = AMI.inv; if (!q || AMI.rs) return; AMI.rs = true; let r = {}; try{ r = await batti({ p_risp: q[0], p_si: si }); }catch(e){} AMI.rs = false; if (!r.esito){ dillo("Senza rete"); return; } chiudiInvito(); if (!si) return; if (r.esito === "entra") entra(r.stanza, r.da, q[2]); else dillo("Invito scaduto"); }
+async function rispondi(si){ const q = AMI.inv; if (!q || AMI.rs) return; AMI.rs = true; const r = await sicuro({ p_risp: q[0], p_si: si }); AMI.rs = false; if (!r.esito){ dillo(causa(r)); return; } chiudiInvito(); if (!si) return; if (r.esito === "entra") entra(r.stanza, r.da, q[2]); else dillo("Invito scaduto"); }
 window.AMICI = { pronto, viva, uscito, lobby, sfida, AMI };
