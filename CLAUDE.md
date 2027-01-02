@@ -1,3 +1,6 @@
+## Nascondere i tasti bug ed edit (17.3; `TASTI_TR`, `tastiTr` in app.js; richiesta di Pietro del 02/01/2027)
+- Strumenti tropss → «Tasti sul bordo dello schermo»: due interruttori per le linguette `#bugB` (maggiolino, gioco) e `#espB` (matita, mappa e gioco). Classi `no-bug` / `no-edit` su html, salvate in `ln_tr_tasti` solo su quel dispositivo (non in `SYNC_KEYS`). Nuova linguetta riservata = voce in `TASTI_TR` + riga nel CSS lì sotto.
+
 ## Mestre e Marghera: alberi e verde, tram, Piazza Ferretto e luoghi che si riconoscono (17.2; `tram.js` = `TR`; `tramTick`, `TRM`, `tramVia` in gtvenice.js; `mestre.js` = `MST`; `dati/verde-mestre.json`, `gtvenice/tram.json`; richiesta di Pietro del 02/01/2027)
 - `strumenti/mestre/dati.py` rifà i due file dai dati OpenStreetMap salvati lì accanto (`*.osm.json.gz`, scaricati il 02/01/2027, ODbL). Se cambiano alzare `?v=` in app.js (`verdeLoad`, `GTV_ASSETS`) e in tram.js.
 - Verde: 1.450 aree e 2.157 alberi veri tra Favaro, Mestre e Marghera, uniti a `VERDE.d` (valgono anche in VeniceMaps). Tipi nuovi: `b` siepi e aiuole, `s` campi sportivi. Dentro parchi e boschi gli alberi sono ancora messi dal codice.
